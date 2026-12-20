@@ -1,7 +1,12 @@
 # Supabase
 
-This directory holds the local configuration for your Supabase project, along with the migrations, functions, and seed data you add over time. Commit it to version control, but leave out local CLI state such as `.temp/` and any file with secrets, like `functions/.env`.
+The RecGames database: migrations, database tests, and the local CLI config.
 
-Run `supabase --help` to see what the CLI can do, or read the [local development guide](https://supabase.com/docs/guides/local-development).
+- `migrations/`: schema changes, applied in order. Pushing to `main` deploys new migrations to the RecGames project
+  through Supabase's GitHub integration (working directory `.`, production branch `main`). Never edit a migration that
+  has been applied; add a new one.
+- `test/`: `npm run db:test` applies every migration to a throwaway local Postgres and runs the SQL tests.
+- `config.jsonc`: settings for a local stack (`supabase start`). Its URLs are local; the production Auth settings
+  (site URL `https://recgames.app` and redirect URLs) are set in the Supabase dashboard.
 
-[Supabase](https://supabase.com) is an open source Postgres development platform.
+Commit this folder, but leave out local CLI state (`.temp/`, `.branches/`) and any file with secrets.
