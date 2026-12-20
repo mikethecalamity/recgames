@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { loadLeagueBySlugs, loadOrg } from "@/lib/org-load";
+import { findLeague, loadOrg } from "@/lib/org-load";
 import type { League } from "@/lib/types";
 import { SeasonList } from "./season-view";
 
@@ -22,10 +22,15 @@ export default function OrgPage({ params }: PageProps<"/[org]">) {
 
 async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
   const { org: slug } = await params;
-  const { org, league, supabase } = await loadLeagueBySlugs((await params).org);
-  // Only an organization's admins (and site admins) can read its admin rows
-  const { count } = await supabase.from("org_admins").select("user_id", { count: "exact", head: true }).eq("org_id", org.id);
-  const isAdmin = (count ?? 0) > 0;
+  const { org, supabase } = await loadOrg(slug);
+  // The main league can be private while the organization is public: then only the other leagues show
+  const league = (await findLeague(slug))?.league ?? null;
+  // Admin rows are readable only by admins (org admins, the league's admins, site admins)
+  const [{ count: orgAdmins }, { count: leagueAdmins }] = await Promise.all([
+    supabase.from("org_admins").select("user_id", { count: "exact", head: true }).eq("org_id", org.id),
+    supabase.from("league_admins").select("user_id, leagues!inner(org_id)", { count: "exact", head: true }).eq("leagues.org_id", org.id),
+  ]);
+  const isAdmin = (orgAdmins ?? 0) + (leagueAdmins ?? 0) > 0;
   const { data: others } = org.multiple_leagues
     ? await supabase.from("leagues").select("*").eq("org_id", org.id).eq("is_main", false).order("name").returns<League[]>()
     : { data: [] as League[] };
@@ -42,7 +47,7 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
           </Link>
         )}
         <h1 className="text-3xl font-extrabold tracking-tight">{org.name}</h1>
-        {league.homepage_url && (
+        {league?.homepage_url && (
           <a
             href={league.homepage_url}
             target="_blank"
@@ -53,7 +58,7 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
           </a>
         )}
       </header>
-      <SeasonList org={org} league={league} />
+      {league && <SeasonList org={org} league={league} />}
       {!!others?.length && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Leagues</h2>

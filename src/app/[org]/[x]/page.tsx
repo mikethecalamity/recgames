@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { loadLeagueBySlugs, loadOrg } from "@/lib/org-load";
 import { getSeason, SeasonList, SeasonView } from "../season-view";
@@ -12,6 +12,7 @@ async function resolve(orgSlug: string, x: string) {
   const { org } = await loadOrg(orgSlug);
   if (!org.multiple_leagues) notFound();
   const { league } = await loadLeagueBySlugs(orgSlug, x);
+  if (league.is_main) redirect(`/${org.slug}`); // the main league lives at the organization's own address
   return { kind: "league" as const, org, league };
 }
 

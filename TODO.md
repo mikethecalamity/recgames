@@ -80,7 +80,11 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 
 Organization follow-ups:
 
-- [ ] League-only admins see the org nav but its Settings and Admins pages 404 for them: hide those links.
+- [ ] Last-owner checks (org and league admins) count then write: two owners demoting each other at once can leave
+      none. Move the check into one database statement.
+- [ ] League admins can read every contact in their organization (they build rosters from its players). Revisit with
+      contact visibility.
+- [ ] Officials rows (ids only) are readable for any public organization, even for a private league's refs.
 - [ ] `import_teams` doesn't enforce the organization's phone/email contact rule.
 - [ ] Organization versions of the console actions (owners, add or remove) in `/system`.
 - [ ] Sign-in activity log: `signIn` logs one `admin_login` per league-admin row only, not for org admins.

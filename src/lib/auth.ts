@@ -137,8 +137,8 @@ export const requireOrgStaff = cache(async (orgId: string) => {
     supabase.from("org_admins").select("role").eq("org_id", org.id).eq("user_id", user.id).maybeSingle<{ role: AdminRole }>(),
     supabase.from("league_admins").select("league_id, leagues!inner(org_id)").eq("user_id", user.id).eq("leagues.org_id", org.id).limit(1),
   ]);
-  if (orgAdmin) return { user, org, supabase, role: orgAdmin.role, siteAdmin: false };
-  if (leagueAdmin?.length) return { user, org, supabase, role: "admin" as AdminRole, siteAdmin: false };
+  if (orgAdmin) return { user, org, supabase, role: orgAdmin.role, siteAdmin: false, orgAdmin: true };
+  if (leagueAdmin?.length) return { user, org, supabase, role: "admin" as AdminRole, siteAdmin: false, orgAdmin: false };
   if (!(await siteAdminPass(user, org, supabase))) notFound();
-  return { user, org, supabase, role: "owner" as AdminRole, siteAdmin: true };
+  return { user, org, supabase, role: "owner" as AdminRole, siteAdmin: true, orgAdmin: true };
 });

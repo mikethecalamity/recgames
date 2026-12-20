@@ -15,12 +15,16 @@ export const loadOrg = cache(async (orgSlug: string) => {
   return { org, supabase };
 });
 
-/** A league by addresses, for pages: no leagueSlug means the organization's main league. 404 when it isn't visible. */
-export const loadLeagueBySlugs = cache(async (orgSlug: string, leagueSlug?: string) => {
+/** A league by addresses: no leagueSlug means the organization's main league. Null when it isn't visible (private). */
+export const findLeague = cache(async (orgSlug: string, leagueSlug?: string) => {
   const { org, supabase } = await loadOrg(orgSlug);
-  if (leagueSlug !== undefined && !SLUG.test(leagueSlug)) notFound();
+  if (leagueSlug !== undefined && !SLUG.test(leagueSlug)) return null;
   const q = supabase.from("leagues").select("*").eq("org_id", org.id);
   const { data: league } = await (leagueSlug === undefined ? q.eq("is_main", true) : q.eq("slug", leagueSlug)).maybeSingle<League>();
-  if (!league) notFound();
-  return { org, league, supabase };
+  return league ? { org, league, supabase } : null;
 });
+
+/** Like findLeague, for pages: 404 when the league isn't visible. */
+export async function loadLeagueBySlugs(orgSlug: string, leagueSlug?: string) {
+  return (await findLeague(orgSlug, leagueSlug)) ?? notFound();
+}

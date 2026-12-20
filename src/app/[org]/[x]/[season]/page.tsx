@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getSeason, SeasonView } from "../../season-view";
 
@@ -24,5 +24,6 @@ async function Season({ params }: { params: PageProps<"/[org]/[x]/[season]">["pa
   const { org, x, season } = await params;
   const found = await getSeason(org, x, season);
   if (!found) notFound();
+  if (found.league.is_main) redirect(`/${org}/${season}`); // main-league seasons live at /<org>/<season>
   return <SeasonView {...found} />;
 }

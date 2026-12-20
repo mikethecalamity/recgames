@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { dateRange } from "@/app/[org]/admin/leagues/[league]/seasons/format";
 import { publicLeaguePath } from "@/app/paths";
-import { loadLeagueBySlugs } from "@/lib/org-load";
+import { findLeague } from "@/lib/org-load";
 import { createClient } from "@/lib/supabase/server";
 import type { League, Organization } from "@/lib/types";
 
@@ -15,7 +15,9 @@ export interface SeasonRow {
 
 /** A season by addresses (no leagueSlug: the main league's). Row-level security hides private ones; null when it isn't there. */
 export async function getSeason(orgSlug: string, leagueSlug: string | undefined, seasonSlug: string) {
-  const { org, league, supabase } = await loadLeagueBySlugs(orgSlug, leagueSlug);
+  const found = await findLeague(orgSlug, leagueSlug);
+  if (!found) return null;
+  const { org, league, supabase } = found;
   const { data: season } = await supabase
     .from("seasons")
     .select("id, slug, name, starts_on, ends_on")

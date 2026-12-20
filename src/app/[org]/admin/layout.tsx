@@ -46,7 +46,7 @@ async function SiteAdminBanner({ params }: { params: LayoutProps<"/[org]/admin">
 async function AdminNav({ params }: { params: LayoutProps<"/[org]/admin">["params"] }) {
   const { org: slug } = await params;
   const { org } = await loadOrg(slug);
-  await requireOrgStaff(org.id);
+  const { orgAdmin } = await requireOrgStaff(org.id);
   const link = "rounded-lg px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800";
   const base = `/${org.slug}/admin`;
   return (
@@ -65,12 +65,16 @@ async function AdminNav({ params }: { params: LayoutProps<"/[org]/admin">["param
       <Link href={`${base}/players`} className={link}>
         Players
       </Link>
-      <Link href={`${base}/settings`} className={link}>
-        Settings
-      </Link>
-      <Link href={`${base}/admins`} className={link}>
-        Admins
-      </Link>
+      {orgAdmin && (
+        <>
+          <Link href={`${base}/settings`} className={link}>
+            Settings
+          </Link>
+          <Link href={`${base}/admins`} className={link}>
+            Admins
+          </Link>
+        </>
+      )}
     </nav>
   );
 }
