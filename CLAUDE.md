@@ -92,3 +92,5 @@ architecture and judgment calls yourself.
 - security-reviewer: contact info is never public; captain, player and ref links never sign anyone in as an admin;
   the Supabase secret key stays server-only.
 - Made-up names only in tests, examples and docs (no real BVLA teams, players or refs).
+
+@.claude/pstack-models.md
