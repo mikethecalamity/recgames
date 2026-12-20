@@ -193,6 +193,9 @@ drop function private.player_league(uuid);
 -- Organizations are created by a server action (secret key), which also adds the first owner
 create policy "read" on organizations for select using (private.org_visible(id));
 create policy "admin update" on organizations for update using (private.is_org_admin(id)) with check (private.is_org_admin(id));
+-- Only the editable columns change through the API (the texting acknowledgement and the address never do)
+revoke update on organizations from anon, authenticated;
+grant update (name, is_private, multiple_leagues, contact_rule) on organizations to authenticated;
 create policy "admin read" on org_admins for select using (private.is_org_admin(org_id));
 create policy "admin read" on org_invites for select using (private.is_org_admin(org_id));
 
@@ -200,7 +203,11 @@ drop policy "read" on leagues;
 create policy "read" on leagues for select
   using (private.org_visible(org_id) and (not is_private or private.is_league_admin(id)));
 
-create policy "read" on players for select using (private.org_visible(org_id));
+-- A player row is public only through a visible season's roster; staff of the organization read all of its players
+create policy "read" on players for select using (
+  private.is_org_staff(org_id)
+  or exists (select 1 from team_players tp where tp.player_id = players.id and private.season_visible(tp.season_id))
+);
 create policy "admin insert" on players for insert with check (private.is_org_staff(org_id));
 create policy "admin update" on players for update using (private.is_org_staff(org_id)) with check (private.is_org_staff(org_id));
 create policy "admin delete" on players for delete using (private.is_org_staff(org_id));

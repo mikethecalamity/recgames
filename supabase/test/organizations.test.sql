@@ -131,7 +131,7 @@ select pg_temp.check(pg_temp.fails($q$insert into officials (org_id, player_id) 
 -- Contacts never public; players of a public organization are readable
 select pg_temp.act('anon');
 select pg_temp.check((select count(*) from player_contacts) = 0, 'contacts are never public');
-select pg_temp.check((select count(*) from players) = 2, 'players of public organizations are readable');
+select pg_temp.check((select count(*) from players) = 0, 'players on no visible roster are not public');
 reset role;
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b', 'stranger@example.com');
 select pg_temp.check((select count(*) from player_contacts) = 0, 'a stranger never sees contacts');
@@ -140,6 +140,34 @@ reset role;
 -- An admin of another organization sees only their own contacts
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000d', 'otherorg@example.com');
 select pg_temp.check((select count(*) from player_contacts) = 1, 'an org admin sees only their organization''s contacts');
+reset role;
+
+-- A player is public only through a visible season's roster; org staff read all of their organization's players
+insert into teams (id, season_id, name) select '40000000-0000-0000-0000-000000000001', s.id, 'Gulls' from seasons s join leagues l on l.id = s.league_id
+  where l.slug = 'harbor';
+insert into team_players (team_id, season_id, player_id)
+  select '40000000-0000-0000-0000-000000000001', season_id, '20000000-0000-0000-0000-000000000001' from teams where id = '40000000-0000-0000-0000-000000000001';
+select pg_temp.act('anon');
+select pg_temp.check((select count(*) from players) = 0, 'a player on a private season''s team isn''t readable by the public, even in a public organization');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b', 'stranger@example.com');
+select pg_temp.check((select count(*) from players) = 0, 'a stranger can''t read a player on a private season''s team');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c', 'leagueadmin@example.com');
+select pg_temp.check((select count(*) from players where org_id = (select id from organizations where slug = 'harbor')) = 1, 'org staff read their organization''s players');
+reset role;
+update seasons set is_private = false where league_id = (select id from leagues where slug = 'harbor');
+select pg_temp.act('anon');
+select pg_temp.check((select count(*) from players) = 1, 'the player becomes readable once the season is public');
+reset role;
+
+-- The texting acknowledgement and the address can't be changed through the API; the editable columns can
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'orgowner@example.com');
+select pg_temp.check(pg_temp.fails($q$update organizations set sms_consent_by = 'someone' where slug = 'harbor'$q$), 'sms_consent_by can''t be changed by an org admin');
+select pg_temp.check(pg_temp.fails($q$update organizations set sms_consent_at = null where slug = 'harbor'$q$), 'sms_consent_at can''t be changed by an org admin');
+select pg_temp.check(pg_temp.fails($q$update organizations set slug = 'moved' where slug = 'harbor'$q$), 'the address can''t be changed through the API');
+update organizations set contact_rule = 'both', name = 'Harbor Rec Club' where slug = 'harbor';
+select pg_temp.check((select contact_rule from organizations where slug = 'harbor') = 'both', 'editable columns still change');
 reset role;
 
 -- A private organization hides itself, its leagues and its seasons from the public; its admins still see them
@@ -152,7 +180,7 @@ select pg_temp.act('anon');
 select pg_temp.check((select count(*) from organizations) = 1, 'a private organization is hidden');
 select pg_temp.check((select count(*) from leagues where org_id = (select id from organizations where slug = 'harbor')) = 0, 'a private organization hides its leagues');
 select pg_temp.check((select count(*) from seasons) = 0, 'a private organization hides its seasons');
-select pg_temp.check((select count(*) from players) = 1, 'a private organization hides its players');
+select pg_temp.check((select count(*) from players) = 0, 'a private organization hides its players');
 reset role;
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c', 'leagueadmin@example.com');
 select pg_temp.check((select count(*) from organizations where slug = 'harbor') = 1, 'a league admin sees their private organization');
