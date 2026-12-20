@@ -265,6 +265,21 @@ create table team_requests (
 );
 create index on team_requests (event_id);
 
+-- Teams kept apart this season: they never play at the same time unless they play each other (a coach with two
+-- teams, say). Player conflict rules give more pairs through each season's rosters.
+create table team_conflicts (
+  id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references events on delete cascade,
+  team_a uuid not null references teams on delete cascade,
+  team_b uuid not null references teams on delete cascade,
+  note text,
+  created_at timestamptz not null default now(),
+  check (team_a < team_b),
+  unique (event_id, team_a, team_b)
+);
+create index on team_conflicts (team_a);
+create index on team_conflicts (team_b);
+
 -- ---------------------------------------------------------------------------
 -- Brackets and matches
 -- ---------------------------------------------------------------------------
@@ -503,6 +518,7 @@ alter table matches enable row level security;
 alter table match_sets enable row level security;
 alter table ref_assignments enable row level security;
 alter table team_requests enable row level security;
+alter table team_conflicts enable row level security;
 alter table access_links enable row level security;
 alter table activity_log enable row level security;
 
@@ -596,6 +612,10 @@ create policy "admin delete" on ref_assignments for delete using (is_league_admi
 
 -- Requests can say why (a new baby, a night class): admins only
 create policy "admin all" on team_requests for all
+  using (is_league_admin(event_league(event_id))) with check (is_league_admin(event_league(event_id)));
+
+-- The reason teams are kept apart can be personal: admins only
+create policy "admin all" on team_conflicts for all
   using (is_league_admin(event_league(event_id))) with check (is_league_admin(event_league(event_id)));
 
 -- Brackets are created through save_brackets; admins can rename them

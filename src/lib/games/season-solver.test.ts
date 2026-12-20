@@ -408,6 +408,7 @@ describe("solveSeason with teams sitting out every week", () => {
     const score = (rule: string) => r.scores.find((s) => s.rule === rule)!.value;
     expect(score("bye_balance")).toBe(0);
     expect(score("bye_b2b")).toBe(0);
+    expect(score("bye_halves")).toBe(0);
     expect(score("time_split")).toBe(0);
     expect(score("court_split")).toBe(0);
   }, 20_000);

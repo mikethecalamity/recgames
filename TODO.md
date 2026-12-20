@@ -16,11 +16,11 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 
 - [ ] Match BVLA's Spring 2027 benchmark: today 0 three-week time streaks and about 24 time back-to-backs (CP-SAT: 20,
       floor 18), court streaks about 7 (CP-SAT: 0) and court back-to-backs about 38 (CP-SAT: 28).
-- [ ] Leagues where teams sit out every week (10 teams on 2 courts × 2 times): working, with byes even and never back to
-      back. Still to do: byes closer to one per half every time, fewer time and court streaks, locked week 1 lineups
+- [ ] Leagues where teams sit out every week (10 teams on 2 courts × 2 times): working: byes even, never back to back, one
+      per half or third (byes rank above the splits). Still to do: fewer time and court streaks, locked week 1 lineups
       and a mirrored final week.
-- [ ] Confirm with Mike where the bye rules rank (today: balance and no back-to-back near the top; requested byes,
-      then spreading, after the splits and kept-apart teams).
+- [ ] Teams kept apart for the solver: this season's `team_conflicts` plus the pairs `teamsKeptApart` finds from
+      player conflict rules and rosters. Pick the rule's name in the app (LeagueLobster: "Coach Constraint").
 - [ ] From code review: full nights without a locked week 1 keep a random week 1 (could be searched); a round robin
       check that hits its search budget counts as "no round robin" (could be "unknown").
 - [ ] Run the generator in a browser worker with a progress bar; let the admin pick effort (quick / thorough).

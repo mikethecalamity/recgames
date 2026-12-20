@@ -235,6 +235,13 @@ insert into team_requests (event_id, team_id, kind, note)
 select pg_temp.act('anon');
 select pg_temp.check((select count(*) from team_requests) = 0, 'the public can''t see team requests');
 reset role;
+insert into team_conflicts (event_id, team_a, team_b, note)
+  values ('30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000002', 'Same coach');
+select pg_temp.expect_error($$insert into team_conflicts (event_id, team_a, team_b) values ('30000000-0000-0000-0000-000000000001',
+  '40000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001')$$, '%check constraint%');
+select pg_temp.act('anon');
+select pg_temp.check((select count(*) from team_conflicts) = 0, 'the public can''t see teams kept apart');
+reset role;
 
 select 'schema tests passed' as result;
 rollback;

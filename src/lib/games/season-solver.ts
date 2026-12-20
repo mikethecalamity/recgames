@@ -14,12 +14,13 @@
  *   no_rematch_b2b    the same two teams in back-to-back weeks (across cycles)
  *   bye_balance       byes shared evenly (when teams sit out: an odd count, or more teams than courts and times)
  *   bye_b2b           a team sitting out back-to-back weeks
- *   time_split        each team's games spread evenly over the time slots (7/7 over 14 weeks)
- *   court_split       …and over the courts
- *   keep_apart        teams with conflicting players at the same time, except when they play each other
  *   bye_requests      a team's own request to sit out a given week (by priority)
  *   bye_halves        byes spread over the season: one in each half (or third…)
  *   bye_spacing       a team's byes as far apart as possible
+ *   time_split        each team's games spread evenly over the time slots (7/7 over 14 weeks)
+ *   court_split       …and over the courts
+ *   keep_apart        teams kept apart (a shared coach, or players who can't play at the same time) playing at the
+ *                     same time, except when they play each other
  *   time_streaks      three weeks running in the same time slot
  *   time_b2b          two weeks running in the same time slot
  *   court_streaks     three weeks running on the same court
@@ -40,12 +41,12 @@ export const RULES = [
   "no_rematch_b2b",
   "bye_balance",
   "bye_b2b",
-  "time_split",
-  "court_split",
-  "keep_apart",
   "bye_requests",
   "bye_halves",
   "bye_spacing",
+  "time_split",
+  "court_split",
+  "keep_apart",
   "time_streaks",
   "time_b2b",
   "court_streaks",
@@ -65,7 +66,7 @@ export const RULE_LABELS: Record<Rule, string> = {
   bye_spacing: "Byes as far apart as possible",
   time_split: "Even early and late games",
   court_split: "Even games on each court",
-  keep_apart: "Players who can't play at the same time",
+  keep_apart: "Teams kept apart",
   time_streaks: "No 3 weeks running at the same time",
   time_b2b: "Fewest back-to-back weeks at the same time",
   court_streaks: "No 3 weeks running on the same court",
