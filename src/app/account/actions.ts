@@ -1,0 +1,96 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { requireUser } from "@/lib/auth";
+import { passwordIsRight, recentEmailLinkLogin } from "@/lib/recent-login";
+import { headers } from "next/headers";
+import { createClient } from "@/lib/supabase/server";
+import type { FormState } from "@/lib/types";
+import { accountFullName, parseAccountName } from "@/lib/account-name";
+import { typedNameMatches } from "@/lib/accounts";
+import { deleteAccountStatus } from "@/lib/account-deletion";
+import { createAdminClient } from "@/lib/supabase/server";
+
+/** Sets or changes the signed-in user's password. */
+export async function setPassword(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  // Just in from an email link (invite, reset): no old password needed. Otherwise the current one is
+  if (!(await recentEmailLinkLogin()) && !(await passwordIsRight(user.email ?? "", String(formData.get("current") ?? "")))) {
+    return { error: "Your current password isn't right." };
+  }
+  if (password.length < 8) return { error: "Use at least 8 characters." };
+  if (password !== confirm) return { error: "The two new passwords don't match." };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    if (/different from the old/i.test(error.message)) return { error: "That's already your password." };
+    if (/reauthenticat/i.test(error.message)) return { error: "For security, log out and back in, then set your password right away." };
+    if (/weak|pwned|leaked/i.test(error.message)) return { error: "That password is too easy to guess. Try a longer one." };
+    return { error: error.message };
+  }
+  // From a "Forgot password" email: log out and back to the login page to use the new password
+  if (formData.get("reset") === "1") {
+    const email = (await supabase.auth.getUser()).data.user?.email ?? "";
+    await supabase.auth.signOut();
+    redirect(`/admin/login?reset=done&email=${encodeURIComponent(email)}`);
+  }
+  // Just accepted an admin invite: on to the league's admin home
+  const league = String(formData.get("league") ?? "");
+  if (league === "admin") redirect("/admin"); // approved to start a league
+  if (/^[a-z0-9-]+$/.test(league)) redirect(`/${league}/admin`);
+  return { message: "Password saved. You can now log in with your email and password." };
+}
+
+/** Saves the signed-in user's first and last name (shown on Activity and Admins). */
+export async function saveAccountName(_: FormState, formData: FormData): Promise<FormState> {
+  await requireUser();
+  const name = parseAccountName(formData.get("first_name"), formData.get("last_name"));
+  if ("error" in name) return { error: name.error };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ data: { first_name: name.first, last_name: name.last } });
+  if (error) return { error: "Couldn't save your name." };
+  // Sent here to add it before using the admin pages: back to them
+  if (formData.get("then") === "admin") redirect("/admin");
+  return { message: "Saved." };
+}
+
+/** Deletes the signed-in account after they type their name (or email, if they never gave a name). */
+export async function deleteMyAccount(typed: string): Promise<{ error?: string }> {
+  const user = await requireUser();
+  const expected = accountFullName(user) ?? user.email ?? "";
+  if (!typedNameMatches(typed, expected)) return { error: "Type it exactly as shown." };
+  const status = await deleteAccountStatus(user);
+  if (status.siteAdmin) return { error: "Site admin accounts can't be deleted here." };
+  if (status.soleOwner.length) return { error: "Make someone else an owner of your leagues first." };
+
+  const supabase = await createClient();
+  await supabase.auth.signOut({ scope: "local" });
+  const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
+  if (error) return { error: "Couldn't delete your account. Try again, or contact us." };
+  redirect("/?deleted=1");
+}
+
+/** Starts an email change: Supabase emails a confirmation link (the email changes once it's clicked). */
+export async function changeEmail(_: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const email = String(formData.get("email") ?? "")
+    .trim()
+    .toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
+  if (email === user.email?.toLowerCase()) return { error: "That's already your email." };
+  if (!(await recentEmailLinkLogin()) && !(await passwordIsRight(user.email ?? "", String(formData.get("current") ?? "")))) {
+    return { error: "Your current password isn't right." };
+  }
+  const origin = (await headers()).get("origin") ?? "";
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: `${origin}/account?email=changed` });
+  if (error) {
+    if (/already|registered|exists/i.test(error.message)) return { error: "Another account already uses that email." };
+    if (/rate limit/i.test(error.message) || error.status === 429)
+      return { error: "Too many emails were sent recently. Try again in a bit." };
+    return { error: "Couldn't start the email change." };
+  }
+  return { message: `Check ${email} for a link to confirm it. Your email stays ${user.email} until you do.` };
+}

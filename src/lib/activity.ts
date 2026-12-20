@@ -1,0 +1,60 @@
+import "server-only";
+import { after } from "next/server";
+import { createAdminClient } from "./supabase/server";
+
+/**
+ * Activity log: who changed what in a league. Best effort: logging never slows a request or breaks it,
+ * since the write happens after the response and fails quietly.
+ */
+export interface ActivityEvent {
+  leagueId: string;
+  /** One of ACTIVITY_KINDS (stored in activity_log.action) */
+  kind: string;
+  userId?: string | null;
+  /** Who, in words: an admin's email */
+  actorLabel?: string | null;
+  detail?: Record<string, unknown>;
+}
+
+/** What each kind of event is called */
+export const ACTIVITY_KINDS: Record<string, string> = {
+  admin_login: "Admin signed in",
+  league_settings_saved: "Changed league settings",
+  admin_invited: "Invited an admin",
+  admin_added: "Added an admin",
+  admin_invite_resent: "Re-sent an admin invite",
+  admin_invite_cancelled: "Cancelled an admin invite",
+  admin_role_changed: "Changed an admin's role",
+  admin_removed: "Removed an admin",
+  site_admin_visit: "A site admin opened or changed the league",
+};
+
+export async function logActivity(e: ActivityEvent) {
+  const run = async () => {
+    try {
+      await createAdminClient()
+        .from("activity_log")
+        .insert({
+          league_id: e.leagueId,
+          user_id: e.userId ?? null,
+          action: e.kind,
+          detail: { ...(e.actorLabel ? { actor: e.actorLabel } : {}), ...e.detail },
+        });
+    } catch {}
+  };
+  try {
+    after(run);
+  } catch {
+    await run();
+  }
+}
+
+/** An admin did something on the admin pages. */
+export async function logAdminAction(
+  league: { id: string },
+  user: { id: string; email?: string | null },
+  kind: string,
+  opts: { detail?: Record<string, unknown> } = {},
+) {
+  await logActivity({ leagueId: league.id, kind, userId: user.id, actorLabel: user.email ?? null, detail: opts.detail });
+}

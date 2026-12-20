@@ -1,0 +1,14 @@
+/**
+ * Where to send someone after a login link. Accepts a path ("/sandbar/admin") or a
+ * full URL on this same site (Supabase passes {{ .RedirectTo }} as a full URL);
+ * anything else falls back, so links can't redirect off-site.
+ */
+export function safeNext(next: string | null, origin: string, fallback = "/admin"): string {
+  if (!next) return fallback;
+  try {
+    const url = new URL(next, origin);
+    return url.origin === origin ? `${url.pathname}${url.search}` : fallback;
+  } catch {
+    return fallback;
+  }
+}

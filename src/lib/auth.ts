@@ -1,7 +1,7 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
-import { isSiteAdmin } from "./site-admin";
+import { accountName } from "./account-name";
 import { createClient } from "./supabase/server";
 import type { AdminRole, League } from "./types";
 
@@ -14,7 +14,7 @@ export const getUser = cache(async () => {
 
 /**
  * Just who's signed in (id and email), from their verified session token: no trip to Supabase. For
- * hot paths like live pages; use getUser when the full, current account is needed.
+ * hot paths like live boards; use getUser when the full, current account is needed.
  */
 export const getSignedIn = cache(async (): Promise<{ id: string; email: string | null } | null> => {
   const supabase = await createClient();
@@ -30,8 +30,15 @@ export async function requireUser() {
   return user;
 }
 
+/** Admin pages: anyone who hasn't given their first and last name goes to Account first. */
+export async function requireNamedUser() {
+  const user = await requireUser();
+  if (!accountName(user)) redirect("/account?name=1");
+  return user;
+}
+
 /**
- * Loads a league by slug and confirms the signed-in user is one of its admins (or a site admin).
+ * Loads a league by slug and confirms the signed-in user is one of its admins.
  * Use in every admin page and server action that touches a league.
  */
 export const requireLeagueAdmin = cache(async (slug: string) => {
@@ -46,8 +53,25 @@ export const requireLeagueAdmin = cache(async (slug: string) => {
     .eq("league_id", league.id)
     .eq("user_id", user.id)
     .maybeSingle<{ role: AdminRole }>();
-  if (admin) return { user, league, supabase, role: admin.role, siteAdmin: false };
-  // Don't reveal admin pages of other people's leagues
-  if (!isSiteAdmin(user)) notFound();
-  return { user, league, supabase, role: "owner" as AdminRole, siteAdmin: true };
+  if (!admin) {
+    // Site admins can open any league, as an owner would (and it's logged)
+    const { isSiteAdmin, logSiteAdminVisit } = await import("./site-admin");
+    if (!(await isSiteAdmin(user))) notFound(); // don't reveal admin pages of other people's leagues
+    await logSiteAdminVisit(user.email!, league);
+    return { user, league, supabase, role: "owner" as AdminRole, siteAdmin: true };
+  }
+
+  // Site admins who are a plain admin here still get owner powers (manage owners and admins)
+  if (admin.role !== "owner") {
+    const { isSiteAdmin } = await import("./site-admin");
+    if (await isSiteAdmin(user)) return { user, league, supabase, role: "owner" as AdminRole, siteAdmin: false };
+  }
+  return { user, league, supabase, role: admin.role, siteAdmin: false };
 });
+
+/** Like requireLeagueAdmin, but only owners (who manage the admin list) pass. */
+export async function requireLeagueOwner(slug: string) {
+  const admin = await requireLeagueAdmin(slug);
+  if (admin.role !== "owner") throw new Error("Only league owners can do that.");
+  return admin;
+}
