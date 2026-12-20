@@ -1,9 +1,20 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getSignedIn } from "@/lib/auth";
+import { isListedSiteAdmin } from "@/lib/site-admin";
 import { ThemeToggle } from "./theme-toggle";
 import { Beta } from "./beta";
 import { Wordmark } from "./wordmark";
+
+/** Only for site admins (reads the session, so it streams in after the page). */
+async function SiteAdminLink() {
+  if (!(await isListedSiteAdmin(await getSignedIn()))) return null;
+  return (
+    <Link href="/system" className="font-medium text-violet-700 hover:underline dark:text-violet-400">
+      Site admin
+    </Link>
+  );
+}
 
 function LoginLink() {
   return (
@@ -35,8 +46,14 @@ export function SiteFooter() {
         <a href="https://recdraft.app" className="hover:underline">
           RecDraft
         </a>
+        <Link href="/contact" className="hover:underline">
+          Contact
+        </Link>
         <Suspense fallback={<LoginLink />}>
           <AccountLink />
+        </Suspense>
+        <Suspense fallback={null}>
+          <SiteAdminLink />
         </Suspense>
       </nav>
       <div className="mt-3 flex justify-center">
