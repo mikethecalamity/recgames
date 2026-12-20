@@ -9,7 +9,16 @@
  */
 import { forfeitSummary, summarizeSets, type MatchFormat, type SetScore, type Side } from "./sets";
 
-export const TIEBREAKERS = ["set_pct", "match_pct", "head_to_head", "point_pct", "point_diff", "sets_won"] as const;
+export const TIEBREAKERS = [
+  "set_pct",
+  "match_pct",
+  "head_to_head",
+  "point_pct",
+  "point_diff",
+  "sets_won",
+  "standings_points",
+  "points_for",
+] as const;
 export type Tiebreaker = (typeof TIEBREAKERS)[number];
 
 export const TIEBREAKER_LABELS: Record<Tiebreaker, string> = {
@@ -19,6 +28,8 @@ export const TIEBREAKER_LABELS: Record<Tiebreaker, string> = {
   point_pct: "Point percentage",
   point_diff: "Point difference",
   sets_won: "Sets won",
+  standings_points: "Standings points",
+  points_for: "Points scored",
 };
 
 export const DEFAULT_TIEBREAKERS: Tiebreaker[] = ["set_pct", "head_to_head", "point_pct"];
@@ -99,10 +110,17 @@ function totalsFor(teams: string[], matches: ReturnType<typeof counted>): Map<st
   return t;
 }
 
-function value(c: Tiebreaker, t: Totals): number {
+/**
+ * How head-to-head compares the tied teams, in the games among them: set percentage (sports scored by sets) or
+ * win percentage (one final score per game).
+ */
+export type HeadToHead = "sets" | "wins";
+
+function value(c: Tiebreaker, t: Totals, headToHead: HeadToHead): number {
   switch (c) {
+    case "head_to_head":
+      return headToHead === "sets" ? pct(t.setsWon, t.setsLost) : value("match_pct", t, headToHead);
     case "set_pct":
-    case "head_to_head": // head-to-head is set percentage in the games among the tied teams
       return pct(t.setsWon, t.setsLost);
     case "match_pct":
       return t.played ? (t.wins + t.ties / 2) / t.played : 0;
@@ -112,13 +130,22 @@ function value(c: Tiebreaker, t: Totals): number {
       return t.pointsFor - t.pointsAgainst;
     case "sets_won":
       return t.setsWon;
+    case "standings_points":
+      return 3 * t.wins + t.ties;
+    case "points_for":
+      return t.pointsFor;
   }
 }
 
 /** Rounded so 2/3 and 4/6 compare equal */
 const key = (v: number) => Math.round(v * 1e9);
 
-export function standings(teams: string[], matches: StandingsMatch[], order: Tiebreaker[] = DEFAULT_TIEBREAKERS): StandingRow[] {
+export function standings(
+  teams: string[],
+  matches: StandingsMatch[],
+  order: Tiebreaker[] = DEFAULT_TIEBREAKERS,
+  headToHead: HeadToHead = "sets",
+): StandingRow[] {
   const games = counted(matches);
   const totals = totalsFor(teams, games);
   const decided = new Map<string, Tiebreaker | null>();
@@ -138,7 +165,7 @@ export function standings(teams: string[], matches: StandingsMatch[], order: Tie
           : totals;
       const buckets = new Map<number, string[]>();
       for (const team of group) {
-        const k = key(value(c, vals.get(team)!));
+        const k = key(value(c, vals.get(team)!, headToHead));
         buckets.set(k, [...(buckets.get(k) ?? []), team]);
       }
       if (buckets.size === 1) continue;
@@ -164,7 +191,7 @@ export function standings(teams: string[], matches: StandingsMatch[], order: Tie
       team,
       rank: tiedWithPrev ? prev.rank : i + 1,
       setPct: pct(t.setsWon, t.setsLost),
-      matchPct: value("match_pct", t),
+      matchPct: value("match_pct", t, headToHead),
       pointPct: pct(t.pointsFor, t.pointsAgainst),
       tied: (tiedWith.get(team)?.length ?? 0) > 1,
       decidedBy: decided.get(team) ?? null,
