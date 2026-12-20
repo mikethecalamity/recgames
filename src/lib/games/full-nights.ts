@@ -7,10 +7,15 @@
  * in three steps, the way the rules are ranked:
  *
  * 1. Time pattern: search each team's week-by-week times directly. The main move swaps two teams' times in two weeks
- *    at once, which keeps every team's split and every time slot's size exactly as they were.
+ *    at once, which keeps every team's split and every time slot's size exactly as they were. Then a walk over
+ *    patterns exactly as good, since the courts suit some better than others.
  * 2. Matchups: fit a round robin to the pattern (teams only play others at the same time that week), by backtracking,
  *    preferring games between kept-apart teams in the weeks they share a time, and no rematch in back-to-back weeks.
- * 3. Courts and home/away: a small search over which game takes which court, and who's home.
+ * 3. Courts and home/away: courts exactly (a week's courts are one order of the games at each time, so a search over
+ *    the weeks with a lower bound finds the best), then a small search over who's home.
+ *
+ * Several time searches per locked week 1 lineup, most of them on the lineup doing best; the best schedule by rule
+ * order wins.
  *
  * Pure and seeded, like the rest of the solver.
  */
@@ -20,9 +25,9 @@ import type { Laid, Problem, Rng, Rule } from "./season-solver";
 type Pair = [number, number];
 
 interface Plan {
-  /** pattern[w * n + t] = time slot */
-  pattern: Int8Array;
-  /** per week: the games, as team pairs */
+  /** Time patterns, equally good on the time rules; pattern[w * n + t] = time slot */
+  patterns: Int8Array[];
+  /** per week: the fixed games (week 1 and its mirror), as team pairs */
   games: Pair[][];
 }
 
@@ -38,47 +43,51 @@ function matchingsOf(members: number[]): Pair[][] {
   return out;
 }
 
-/** Lexicographic-ish weights from the league's rule order: each rule counts `base` times the one below it. */
+/** Weights from the league's rule order: each rule counts `base` times the one below it (lexicographic when `base` is
+ * more than a rule can ever count). */
 function weightsFor(p: Problem, rules: Rule[], base: number): Map<Rule, number> {
   const ranked = p.rules.filter((r) => rules.includes(r));
   return new Map(ranked.map((r, i) => [r, Math.pow(base, ranked.length - 1 - i)]));
 }
 
-// Cost of a time pattern that can't hold a round robin (or wasn't proven to within the search budget)
-const FEASIBLE = 1e9;
+/** Patterns kept from the time search's best plateau, the moves taken between two, and the walk's share of moves. */
+const PATTERNS = 80;
+const MOVES_PER_PATTERN = 1500;
+const PATTERN_STEP = 5;
+const WALK = 0.5;
 /** Search settings, tuned on BVLA's Spring 2027 setup. */
-const fullTuning = { base: 20, hot: 3, cold: 0.1, courtBase: 4, courtHot: 3 };
+const fullTuning = { hot: 3, cold: 0.1, courtBase: 4, courtHot: 3 };
 
 export function solveFullNights(p: Problem, r: Rng, effort: number, judge: (L: Laid) => number[]): Laid | null {
   const lex = lexLess;
-  let best: { L: Laid; v: number[] } | null = null;
+  let best: { L: Laid; v: number[]; layout: number } | null = null;
   const layouts = p.layouts.length ? p.layouts.map((_, i) => i) : [-1];
-  const share = Math.round(effort / layouts.length);
-  for (const layout of layouts) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const plan = timePattern(p, r, layout, share);
-      if (!plan) continue;
-      // Several equally good round robins for this pattern: courts work out better on some than others
-      const options = matchups(p, plan, 12);
-      let pick: { L: Laid; v: number[]; games: Pair[][] } | null = null;
-      for (const games of options) {
-        const L = courtsAndHome(
-          p,
-          r,
-          layout,
-          plan.pattern,
-          games.map((g) => g.slice()),
-          Math.round(share / 8),
-        );
-        const v = judge(L);
-        if (!pick || lex(v, pick.v)) pick = { L, v, games };
-      }
-      if (!pick) continue;
-      const L = courtsAndHome(p, r, layout, plan.pattern, pick.games, share);
-      for (const cand of [pick.L, L]) {
-        const v = judge(cand);
-        if (!best || lex(v, best.v)) best = { L: cand, v };
-      }
+  // The same moves in all as three searches of `effort` each, shared out over the lineups
+  const share = Math.round((effort * 3) / ATTEMPTS / layouts.length);
+  // One attempt per locked week 1 lineup, then the rest on the lineup doing best (some can't avoid a team conflict)
+  for (let attempt = 0; attempt < ATTEMPTS * layouts.length; attempt++) {
+    let layout = layouts[attempt % layouts.length];
+    if (attempt >= layouts.length && best) layout = best.layout;
+    const plan = timePattern(p, r, layout, share);
+    if (!plan) continue;
+    // Patterns equally good on the time rules can differ a lot on courts, and so can the few round robins each
+    // holds: try them all with exact courts, then search home/away on the best. Where courts can't be solved exactly
+    // (more courts), each gets a short court search, together no more than 12 round robins had before
+    const candidates = plan.patterns.flatMap((pattern) =>
+      matchups(p, pattern, plan.games, ROUND_ROBINS).map((games) => ({ pattern, games })),
+    );
+    const screen = Math.round((share * 12) / 8 / Math.max(1, candidates.length));
+    let pick: { L: Laid; v: number[]; pattern: Int8Array; games: Pair[][] } | null = null;
+    for (const { pattern, games } of candidates) {
+      const L = courtsAndHome(p, r, layout, pattern, games, screen, true);
+      const v = judge(L);
+      if (!pick || lex(v, pick.v)) pick = { L, v, pattern, games };
+    }
+    if (!pick) continue;
+    const L = courtsAndHome(p, r, layout, pick.pattern, pick.games, Math.round(share / 8));
+    for (const cand of [pick.L, L]) {
+      const v = judge(cand);
+      if (!best || lex(v, best.v)) best = { L: cand, v, layout };
     }
   }
   return best?.L ?? null;
@@ -121,13 +130,9 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
     order.forEach((t, i) => (pattern[w * n + t] = Math.floor(i / (2 * C))));
   }
   const free = [...Array(W).keys()].filter((w) => !fixed[w]);
-  if (!free.length) return { pattern, games: fixedGames };
+  if (!free.length) return { patterns: [pattern], games: fixedGames };
 
-  const weight = weightsFor(
-    p,
-    ["time_split", "keep_apart", "time_streaks", "time_b2b", "dated_requests", "season_requests"],
-    fullTuning.base,
-  );
+  const weight = weightsFor(p, ["time_split", "keep_apart", "time_streaks", "time_b2b", "dated_requests", "season_requests"], n * W + 1);
   const wt = (rule: Rule) => weight.get(rule) ?? 0;
   const lastSlot = S - 1;
   const counts = new Int16Array(S);
@@ -254,10 +259,11 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
     return week(0);
   };
 
-  const cost = (): number => {
-    let short = shortfall();
-    if (short === 0 && !feasible()) short = 1;
-    let total = short * FEASIBLE;
+  /** Whether the pattern holds a round robin, as a count to bring down to zero. */
+  const unfit = (): number => shortfall() || (feasible() ? 0 : 1);
+  /** The time rules alone. */
+  const timeCost = (): number => {
+    let total = 0;
     for (let t = 0; t < n; t++) {
       counts.fill(0);
       let prev = -1;
@@ -306,41 +312,77 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
     pattern[w * n + b] = x;
   };
 
-  let cur = cost();
+  const reversed = new Int16Array(W);
+  /** A random move: two teams trade times in one week, or (mostly) in two weeks at once. */
+  const propose = (): [number, number, number, number] | null => {
+    const w1 = free[r.int(free.length)];
+    const a = r.int(n);
+    const b = r.int(n);
+    const x = pattern[w1 * n + a];
+    const y = pattern[w1 * n + b];
+    if (x === y) return null;
+    if (r.next() >= 0.8) return [w1, -1, a, b];
+    // In two weeks, the second one where the two teams' times are the other way round: splits and slot sizes stay
+    // exactly as they were
+    let k = 0;
+    for (const w of free) if (w !== w1 && pattern[w * n + a] === y && pattern[w * n + b] === x) reversed[k++] = w;
+    return k ? [w1, reversed[r.int(k)], a, b] : null;
+  };
+  const apply = ([w1, w2, a, b]: [number, number, number, number]) => {
+    swap(w1, a, b);
+    if (w2 >= 0) swap(w2, a, b);
+  };
+
+  // Cost of a pattern that can't hold a round robin (or wasn't proven to within the search budget): more than the
+  // time rules can ever add up to
+  const FEASIBLE = Math.max(1, ...weight.values()) * (n * W + 1) * 2;
+  let cur = unfit() * FEASIBLE + timeCost();
   let best = cur;
   let bestPattern = pattern.slice();
   const t0 = wt("time_streaks") * fullTuning.hot + 1;
   const t1 = wt("time_b2b") * fullTuning.cold + 0.01;
   for (let it = 0; it < moves; it++) {
     const temp = t0 * Math.pow(t1 / t0, it / moves);
-    const w1 = free[r.int(free.length)];
-    const a = r.int(n);
-    const b = r.int(n);
-    const x = pattern[w1 * n + a];
-    const y = pattern[w1 * n + b];
-    if (x === y) continue;
-    let w2 = -1;
-    if (r.next() < 0.8) {
-      // Two teams trade times in two weeks: splits and slot sizes stay exactly as they were
-      w2 = free[r.int(free.length)];
-      if (w2 === w1 || pattern[w2 * n + a] !== y || pattern[w2 * n + b] !== x) continue;
-    }
-    swap(w1, a, b);
-    if (w2 >= 0) swap(w2, a, b);
-    const c = cost();
-    if (c <= cur || r.next() < Math.exp((cur - c) / temp)) {
+    const m = propose();
+    if (!m) continue;
+    apply(m);
+    // Once the pattern holds a round robin, judge the time rules first and check the (slower) round robin only for
+    // a move worth taking: a pattern that can't hold one is never taken then
+    const fits = cur < FEASIBLE;
+    let c = timeCost();
+    if (!fits) c += unfit() * FEASIBLE;
+    let take = c <= cur || r.next() < Math.exp((cur - c) / temp);
+    if (take && fits && unfit()) take = false;
+    if (take) {
       cur = c;
       if (c < best) {
         best = c;
         bestPattern = pattern.slice();
       }
-    } else {
-      swap(w1, a, b);
-      if (w2 >= 0) swap(w2, a, b);
-    }
+    } else apply(m);
   }
   if (best >= FEASIBLE) return null;
-  return { pattern: bestPattern, games: fixedGames };
+
+  // Walk the best plateau: moves that keep the time rules exactly as good give other patterns, which the courts may
+  // suit better
+  pattern.set(bestPattern);
+  const patterns = [bestPattern];
+  // Each pattern kept costs a round robin search and exact courts later, so quick previews keep fewer
+  const keep = Math.min(PATTERNS, Math.ceil(moves / MOVES_PER_PATTERN));
+  for (let it = 0, since = 0; it < moves * WALK && patterns.length < keep; it++) {
+    const m = propose();
+    if (!m) continue;
+    apply(m);
+    if (timeCost() !== best || unfit()) {
+      apply(m);
+      continue;
+    }
+    if (++since >= PATTERN_STEP) {
+      patterns.push(pattern.slice());
+      since = 0;
+    }
+  }
+  return { patterns, games: fixedGames };
 }
 
 function shuffleInPlace<T>(a: T[], r: Rng) {
@@ -354,12 +396,15 @@ function shuffleInPlace<T>(a: T[], r: Rng) {
 // 2. Matchups: a round robin that fits the pattern
 // ---------------------------------------------------------------------------
 const SOLUTIONS = 400;
+/** Time searches per week 1 lineup. */
+const ATTEMPTS = 6;
+/** Round robins kept per time pattern, for the courts to choose from. */
+const ROUND_ROBINS = 4;
 const NODES = 3_000_000;
 
-function matchups(p: Problem, plan: Plan, keep: number): Pair[][][] {
+function matchups(p: Problem, pattern: Int8Array, fixedGames: Pair[][], keep: number): Pair[][][] {
   const { n, slots: S, weeks: W } = p;
-  const pattern = plan.pattern;
-  const games: Pair[][] = plan.games.map((g) => g.map(([a, b]) => [a, b] as Pair));
+  const games: Pair[][] = fixedGames.map((g) => g.map(([a, b]) => [a, b] as Pair));
   const template = matchingsOf(Array.from({ length: 2 * p.courts }, (_, i) => i));
   const used = new Uint8Array(n * n);
   const opp = new Int16Array(W * n).fill(-1);
@@ -447,7 +492,8 @@ function matchups(p: Problem, plan: Plan, keep: number): Pair[][][] {
 // ---------------------------------------------------------------------------
 // 3. Courts and home/away
 // ---------------------------------------------------------------------------
-function courtsAndHome(p: Problem, r: Rng, layout: number, pattern: Int8Array, games: Pair[][], moves: number): Laid {
+/** `screen`: only comparing schedules, so no home/away search when the courts are proven best. */
+function courtsAndHome(p: Problem, r: Rng, layout: number, pattern: Int8Array, games: Pair[][], moves: number, screen = false): Laid {
   const { n, weeks: W, slots: S, courts: C } = p;
   const last = W - 1;
   // court[w][g] and home team of games[w][g]
@@ -483,6 +529,11 @@ function courtsAndHome(p: Problem, r: Rng, layout: number, pattern: Int8Array, g
     });
   };
   mirrorWeek();
+  // Courts solved exactly where the search is small enough; then only home/away is left to search
+  const exact = exactCourts(p, layout, pattern, games);
+  if (exact) for (let w = 0; w < W; w++) court[w].set(exact.courts[w]);
+  const proven = exact?.proven ?? false;
+  if (proven && screen) moves = 0;
 
   // Gentle weights, so the search can pass through a broken split on its way somewhere better; the best is still
   // judged strictly in rule order
@@ -545,7 +596,7 @@ function courtsAndHome(p: Problem, r: Rng, layout: number, pattern: Int8Array, g
     const w = free[r.int(free.length)];
     const i = r.int(games[w].length);
     let undo: () => void;
-    if (r.next() < 0.7) {
+    if (!proven && r.next() < 0.7) {
       // Two games at the same time trade courts
       const s = pattern[w * n + games[w][i][0]];
       const same = games[w].map((g, j) => j).filter((j) => j !== i && pattern[w * n + games[w][j][0]] === s);
@@ -591,4 +642,166 @@ function courtsAndHome(p: Problem, r: Rng, layout: number, pattern: Int8Array, g
     });
   }
   return L;
+}
+
+/** Most court orders a week may have (per time slot, multiplied) for the exact court search; and its state budget. */
+const EXACT_CHOICES = 8;
+const EXACT_NODES = 200_000;
+
+/**
+ * @internal exported for tests
+ *
+ * The best courts: a week's courts are one order of the games at each time, and streaks and back-to-backs only look
+ * two weeks back, so a search over the weeks (cheapest orders first, each team kept within the even split) with a
+ * lower bound for the weeks left finds the best for the court split, streaks and back-to-backs, in rule order.
+ * `proven` is false when the search ran out of budget: the best found then, for courtsAndHome's search to start from.
+ * Null when a week has too many orders (more courts), the split ranks below the streaks or back-to-backs, or no even
+ * split exists; courtsAndHome's search takes over then.
+ */
+export function exactCourts(
+  p: Problem,
+  layout: number,
+  pattern: Int8Array,
+  games: Pair[][],
+): { courts: Int8Array[]; proven: boolean } | null {
+  const { n, weeks: W, courts: C } = p;
+  const last = W - 1;
+  const order = p.rules.filter((x) => x === "court_split" || x === "court_streaks" || x === "court_b2b");
+  const capped = order.includes("court_split");
+  if (capped && order[0] !== "court_split") return null;
+  const ranked = order.filter((x) => x !== "court_split");
+  if (!ranked.length) return null;
+  const big = n * W + 1;
+  const streakWeight = ranked[0] === "court_streaks" ? big : 1;
+  const b2bWeight = ranked[0] === "court_b2b" ? big : 1;
+  const cap = capped ? Math.ceil(W / C) : W;
+  // A week-1 order the final week must mirror, when week 1 isn't locked
+  const linked = p.mirror && layout < 0;
+
+  // choices[w][x][t] = team t's court in week w under order x
+  const choices: Int8Array[][] = [];
+  for (let w = 0; w < W; w++) {
+    if (w === 0 && layout >= 0) {
+      const tc = new Int8Array(n);
+      for (const g of p.layouts[layout]) tc[g.home] = tc[g.away] = g.cell % C;
+      choices.push([tc]);
+      continue;
+    }
+    if (p.mirror && w === last) {
+      choices.push(choices[0].map((tc) => tc.map((c) => C - 1 - c)));
+      continue;
+    }
+    let week: Int8Array[] = [new Int8Array(n)];
+    for (let s = 0; s < p.slots; s++) {
+      const inSlot = games[w].filter(([a]) => pattern[w * n + a] === s);
+      const next: Int8Array[] = [];
+      for (const perm of permutations(inSlot.length, C))
+        for (const tc of week) {
+          const x = tc.slice();
+          inSlot.forEach(([a, b], i) => (x[a] = x[b] = perm[i]));
+          next.push(x);
+        }
+      week = next;
+      if (week.length > EXACT_CHOICES) return null;
+    }
+    choices.push(week);
+  }
+
+  // Each order's cost given the two weeks before: add[w][(y * K + x) * K + z] for order y in week w, x the week
+  // before and z the week before that
+  const K = Math.max(...choices.map((c) => c.length));
+  const add: Int32Array[] = choices.map((cw, w) => {
+    const table = new Int32Array(K * K * K);
+    if (w === 0) return table;
+    cw.forEach((tc, y) =>
+      choices[w - 1].forEach((before, x) => {
+        const zs = w >= 2 ? choices[w - 2].length : 1;
+        for (let z = 0; z < zs; z++) {
+          let cost = 0;
+          for (let t = 0; t < n; t++)
+            if (tc[t] === before[t]) {
+              cost += b2bWeight;
+              if (w >= 2 && tc[t] === choices[w - 2][z][t]) cost += streakWeight;
+            }
+          table[(y * K + x) * K + z] = cost;
+        }
+      }),
+    );
+    return table;
+  });
+  const allowed = (w: number, y: number, first: number) => !(linked && w === last && y !== first);
+  // rest[w][(x * K + z) * K + f]: the least the weeks after w can cost, ignoring the split, with order x in week w,
+  // z the week before, f week 1's (a lower bound for the search below)
+  const F = linked ? K : 1;
+  const rest: Float64Array[] = new Array(W);
+  rest[last] = new Float64Array(K * K * F);
+  for (let w = last - 1; w >= 0; w--) {
+    const table = new Float64Array(K * K * F).fill(Infinity);
+    for (let x = 0; x < choices[w].length; x++)
+      for (let z = 0; z < (w >= 1 ? choices[w - 1].length : 1); z++)
+        for (let f = 0; f < F; f++)
+          for (let y = 0; y < choices[w + 1].length; y++) {
+            if (!allowed(w + 1, y, f)) continue;
+            const c = add[w + 1][(y * K + x) * K + z] + rest[w + 1][(y * K + x) * F + f];
+            if (c < table[(x * K + z) * F + f]) table[(x * K + z) * F + f] = c;
+          }
+    rest[w] = table;
+  }
+
+  // Branch and bound over the weeks, cheapest orders first, keeping each team within the split
+  const counts = new Int16Array(n * C);
+  const path = new Int8Array(W);
+  let best = Infinity;
+  let bestPath: Int8Array | null = null;
+  let nodes = 0;
+  let exhausted = false;
+  const place = (w: number, y: number, sign: number) => {
+    let ok = true;
+    const tc = choices[w][y];
+    for (let t = 0; t < n; t++) if ((counts[t * C + tc[t]] += sign) > cap) ok = false;
+    return ok;
+  };
+  const search = (w: number, cost: number, f: number) => {
+    if (w === W) {
+      if (cost < best) {
+        best = cost;
+        bestPath = path.slice();
+      }
+      return;
+    }
+    if (++nodes > EXACT_NODES) {
+      exhausted = true;
+      return;
+    }
+    const x = w >= 1 ? path[w - 1] : 0;
+    const z = w >= 2 ? path[w - 2] : 0;
+    const options: [number, number][] = [];
+    for (let y = 0; y < choices[w].length; y++) {
+      if (w > 0 && !allowed(w, y, f)) continue;
+      const fy = linked && w === 0 ? y : f;
+      const c = cost + add[w][(y * K + x) * K + z];
+      const bound = c + rest[w][(y * K + (w >= 1 ? x : 0)) * F + fy];
+      if (bound < best) options.push([y, c]);
+    }
+    options.sort((a, b) => a[1] + rest[w][(a[0] * K + x) * F + f] - (b[1] + rest[w][(b[0] * K + x) * F + f]));
+    for (const [y, c] of options) {
+      const fy = linked && w === 0 ? y : f;
+      if (c + rest[w][(y * K + (w >= 1 ? x : 0)) * F + fy] >= best) continue;
+      path[w] = y;
+      if (place(w, y, 1)) search(w + 1, c, fy);
+      place(w, y, -1);
+    }
+  };
+  search(0, 0, 0);
+  if (!bestPath) return null;
+  const chosen: Int8Array = bestPath;
+  return { courts: games.map((g, w) => Int8Array.from(g, ([a]) => choices[w][chosen[w]][a])), proven: !exhausted };
+}
+
+/** Every order of `k` distinct courts out of `c`. */
+function permutations(k: number, c: number): number[][] {
+  if (k === 0) return [[]];
+  const out: number[][] = [];
+  for (const rest of permutations(k - 1, c)) for (let x = 0; x < c; x++) if (!rest.includes(x)) out.push([...rest, x]);
+  return out;
 }

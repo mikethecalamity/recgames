@@ -41,8 +41,9 @@ All pure, all tested (`npx vitest run`).
   week, every pair once before any rematch, an optional locked week 1 lineup (from a few the admin gives) and a
   final week that mirrors it. Seeded, so the same setup gives the same schedule; `scheduleReport` gives each team's
   splits, streaks and patterns.
-  - Full nights (every court at every time) also try `full-nights.ts`: each team's time pattern first, then a round
-    robin that fits it, then courts and home/away. The better schedule wins.
+  - Full nights (every court at every time) also try `full-nights.ts`: each team's time pattern first (then other
+    patterns exactly as good), then a round robin that fits it, then the best courts (found exactly) and home/away.
+    Several searches per locked week 1 lineup, most of them on the lineup doing best. The better schedule wins.
   - Leagues with more teams than the courts and times hold (10 teams on 2 courts × 2 times: 4 games, 2 byes a week)
     use `partial-nights.ts`: each round robin cycle is an order of every pairing, filled four games to a week.
   - Bye rules are in `byes.ts`.
