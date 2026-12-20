@@ -7,31 +7,45 @@
  * - every team plays once a week (or sits out once a cycle, with an odd team count),
  * - strict round robin: every pair meets once per cycle before any rematch (a short last cycle has no repeats),
  * - week 1 uses one of the locked lineups, and the final week is its mirror (time, court and home/away flipped).
- * Every cycle uses the same set of weekly matchups, in its own order.
+ * Leagues where teams sit out every week (more teams than courts and times) use partial-nights.ts; full nights also
+ * try full-nights.ts. The best schedule by rule order wins.
  *
  * Ranked rules (default order, after BVLA's playbook):
  *   no_rematch_b2b    the same two teams in back-to-back weeks (across cycles)
+ *   bye_balance       byes shared evenly (when teams sit out: an odd count, or more teams than courts and times)
+ *   bye_b2b           a team sitting out back-to-back weeks
  *   time_split        each team's games spread evenly over the time slots (7/7 over 14 weeks)
  *   court_split       …and over the courts
  *   keep_apart        teams with conflicting players at the same time, except when they play each other
+ *   bye_requests      a team's own request to sit out a given week (by priority)
+ *   bye_halves        byes spread over the season: one in each half (or third…)
+ *   bye_spacing       a team's byes as far apart as possible
  *   time_streaks      three weeks running in the same time slot
  *   time_b2b          two weeks running in the same time slot
  *   court_streaks     three weeks running on the same court
  *   court_b2b         two weeks running on the same court
  *   home_away         home and away within one of even
- *   dated_requests    requests for one night: a bye, an early or a late game (by priority)
+ *   dated_requests    requests for one night: an early or a late game (by priority)
  *   season_requests   requests for the whole season: early or late games
  *
  * Pure and seeded: the same input and seed give the same schedule. Runs in a browser worker or on the server.
  */
 
+import { annealByRule, lexLess } from "./anneal";
+import { byeCounts } from "./byes";
 import { solveFullNights } from "./full-nights";
+import { solvePartialNights } from "./partial-nights";
 
 export const RULES = [
   "no_rematch_b2b",
+  "bye_balance",
+  "bye_b2b",
   "time_split",
   "court_split",
   "keep_apart",
+  "bye_requests",
+  "bye_halves",
+  "bye_spacing",
   "time_streaks",
   "time_b2b",
   "court_streaks",
@@ -44,6 +58,11 @@ export type Rule = (typeof RULES)[number];
 
 export const RULE_LABELS: Record<Rule, string> = {
   no_rematch_b2b: "No rematch in back-to-back weeks",
+  bye_balance: "Byes shared evenly",
+  bye_b2b: "No byes in back-to-back weeks",
+  bye_requests: "Requested byes",
+  bye_halves: "Byes spread over the season",
+  bye_spacing: "Byes as far apart as possible",
   time_split: "Even early and late games",
   court_split: "Even games on each court",
   keep_apart: "Players who can't play at the same time",
@@ -143,6 +162,7 @@ export interface Problem {
   courts: number;
   cells: number;
   games: number; // games a week
+  partial: boolean; // more teams than the courts and times hold
   rounds: number; // rounds a cycle
   /** circle[r][i] = [vertexA, vertexB]: the circle method on vertices, round r */
   circle: [number, number][][];
@@ -155,7 +175,7 @@ export interface Problem {
   mirror: boolean;
   apart: [number, number][];
   dated: { team: number; kind: "bye" | "early" | "late"; week: number; weight: number }[];
-  season: { team: number; kind: "early" | "late" }[];
+  season: { team: number; kind: "early" | "late"; weight: number }[];
   rules: Rule[];
 }
 
@@ -184,10 +204,14 @@ function prepare(input: SolverInput): Problem {
   };
   const v = n % 2 ? n + 1 : n;
   const bye = n % 2 ? n : -1;
-  const games = Math.floor(n / 2);
   const cells = input.slots * input.courts;
   if (input.slots < 1 || input.courts < 1) throw new Error("A night needs at least one time slot and one court.");
-  if (games > cells) throw new Error(`${games} games don't fit in ${input.slots} time slots on ${input.courts} courts.`);
+  // More teams than the courts and times hold: the extra teams sit out each week
+  const games = Math.min(Math.floor(n / 2), cells);
+  const partial = games < Math.floor(n / 2);
+  if (partial && (input.firstWeek?.length || input.mirrorFinalWeek)) {
+    throw new Error("Locked week 1 lineups and a mirrored final week don't work yet when teams sit out every week.");
+  }
   if (input.weeks < 1) throw new Error("A season needs at least one week.");
   const rounds = v - 1;
   const cycles = Math.ceil(input.weeks / rounds);
@@ -207,9 +231,9 @@ function prepare(input: SolverInput): Problem {
       const cell = g.slot * input.courts + g.court;
       const h = team(g.home);
       const a = team(g.away);
-      if (h === a || seen.has(h) || seen.has(a) || cellsUsed.has(cell)) {
-        throw new Error(`Week 1 lineup ${li + 1} has a team or a court twice.`);
-      }
+      if (h === a) throw new Error(`Week 1 lineup ${li + 1} has ${g.home} playing itself.`);
+      if (seen.has(h) || seen.has(a)) throw new Error(`Week 1 lineup ${li + 1} has a team twice.`);
+      if (cellsUsed.has(cell)) throw new Error(`Week 1 lineup ${li + 1} has two games on one court at the same time.`);
       seen.add(h);
       seen.add(a);
       cellsUsed.add(cell);
@@ -239,23 +263,35 @@ function prepare(input: SolverInput): Problem {
   const dated: Problem["dated"] = [];
   const season: Problem["season"] = [];
   const reqs = input.requests ?? [];
-  const priorities = [...new Set(reqs.filter((r) => r.week !== undefined).map((r) => r.priority ?? 1))].sort((a, b) => b - a);
-  // Lexicographic by priority: one unmet request outweighs every request ranked below it
-  const weightOf = new Map<number, number>();
-  let below = 0;
-  for (const p of priorities) {
-    const w = below + 1;
-    weightOf.set(p, w);
-    below += w * reqs.filter((r) => r.week !== undefined && (r.priority ?? 1) === p).length;
-  }
+  // Lexicographic by priority: one unmet request outweighs every request ranked below it. Season-long requests count
+  // once per game, so they can miss up to a season's worth.
+  const weightsBy = (group: TeamRequest[], units: number) => {
+    const weightOf = new Map<number, number>();
+    let below = 0;
+    for (const pr of [...new Set(group.map((r) => r.priority ?? 1))].sort((a, b) => b - a)) {
+      const w = below + 1;
+      weightOf.set(pr, w);
+      below += w * units * group.filter((r) => (r.priority ?? 1) === pr).length;
+    }
+    return weightOf;
+  };
+  const datedWeight = weightsBy(
+    reqs.filter((r) => r.week !== undefined),
+    1,
+  );
+  const seasonWeight = weightsBy(
+    reqs.filter((r) => r.week === undefined),
+    input.weeks,
+  );
   for (const r of reqs) {
     const t = team(r.team);
     if (r.week === undefined) {
       if (r.kind === "bye") throw new Error("A bye request needs a week.");
-      season.push({ team: t, kind: r.kind });
+      season.push({ team: t, kind: r.kind, weight: seasonWeight.get(r.priority ?? 1)! });
     } else {
       if (r.week < 0 || r.week >= input.weeks) throw new Error(`A request for ${r.team} is outside the season.`);
-      dated.push({ team: t, kind: r.kind, week: r.week, weight: weightOf.get(r.priority ?? 1)! });
+      if (r.kind === "bye" && n % 2 === 0 && !partial) throw new Error(`Nobody sits out in this league, so ${r.team} can't have a bye.`);
+      dated.push({ team: t, kind: r.kind, week: r.week, weight: datedWeight.get(r.priority ?? 1)! });
     }
   }
 
@@ -268,6 +304,7 @@ function prepare(input: SolverInput): Problem {
     courts: input.courts,
     cells,
     games,
+    partial,
     rounds,
     circle: circleRounds(v),
     weekCycle,
@@ -276,7 +313,10 @@ function prepare(input: SolverInput): Problem {
     layouts,
     pinned,
     mirror,
-    apart: (input.keepApart ?? []).map(([a, b]) => [team(a), team(b)]),
+    apart: (input.keepApart ?? []).map(([a, b]) => {
+      if (a === b) throw new Error(`${a} can't be kept apart from itself.`);
+      return [team(a), team(b)];
+    }),
     dated,
     season,
     rules: input.rules ?? [...RULES],
@@ -491,6 +531,11 @@ function runs(p: Problem, arr: Int16Array | Int8Array, t: number): [number, numb
 function score(p: Problem, L: Laid): Record<Rule, number> {
   const sc: Record<Rule, number> = {
     no_rematch_b2b: 0,
+    bye_balance: 0,
+    bye_b2b: 0,
+    bye_requests: 0,
+    bye_halves: 0,
+    bye_spacing: 0,
     time_split: 0,
     court_split: 0,
     keep_apart: 0,
@@ -538,14 +583,20 @@ function score(p: Problem, L: Laid): Record<Rule, number> {
   const lastSlot = p.slots - 1;
   for (const r of p.dated) {
     const sl = L.slot[r.week * n + r.team];
-    const met = r.kind === "bye" ? sl < 0 : r.kind === "early" ? sl === 0 : sl === lastSlot;
-    if (!met) sc.dated_requests += r.weight;
+    if (r.kind === "bye") {
+      if (sl >= 0) sc.bye_requests += r.weight;
+    } else if (sl < 0 || (r.kind === "early" ? sl !== 0 : sl !== lastSlot)) sc.dated_requests += r.weight;
   }
   for (const r of p.season) {
     for (let w = 0; w < p.weeks; w++) {
       const sl = L.slot[w * n + r.team];
-      if (sl >= 0 && (r.kind === "early" ? sl !== 0 : sl !== lastSlot)) sc.season_requests++;
+      if (sl >= 0 && (r.kind === "early" ? sl !== 0 : sl !== lastSlot)) sc.season_requests += r.weight;
     }
+  }
+  if (p.bye >= 0 || p.partial) {
+    const byes: number[][] = Array.from({ length: n }, () => []);
+    for (let w = 0; w < p.weeks; w++) for (let t = 0; t < n; t++) if (L.slot[w * n + t] < 0) byes[t].push(w);
+    Object.assign(sc, byeCounts(p.weeks, byes));
   }
   return sc;
 }
@@ -682,53 +733,16 @@ function move(p: Problem, s: State, r: ReturnType<typeof rng>): Undo | null {
 // ---------------------------------------------------------------------------
 const vector = (p: Problem, sc: Record<Rule, number>) => p.rules.map((k) => sc[k]);
 
-function lexLess(a: number[], b: number[]): boolean {
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
-  return false;
-}
-
-/** Penalty for giving up ground on rules already worked on: steep, but passable for a few moves. */
-/** Penalty for giving up ground on rules already worked on, and the search temperatures. */
-const tuning = { lock: 6, t0: 2, t1: 0.05 };
-
-function solveOnce(p: Problem, r: ReturnType<typeof rng>, movesPerRule: number): { state: State; scores: number[] } {
-  let state = randomState(p, r);
-  const L = lay(p, state);
-  let best = vector(p, score(p, L));
-  let bestState = clone(state);
-  const locked: number[] = [];
-
-  for (let k = 0; k < p.rules.length; k++) {
-    state = clone(bestState);
-    const cost = (v: number[]) => {
-      let pen = 0;
-      for (let j = 0; j < k; j++) if (v[j] > locked[j]) pen += v[j] - locked[j];
-      return tuning.lock * pen + v[k];
-    };
-    let cur = cost(vector(p, score(p, lay(p, state, L))));
-    // Nothing to gain on a rule that's already met
-    if (best[k] > 0) {
-      const t0 = tuning.t0;
-      const t1 = tuning.t1;
-      for (let it = 0; it < movesPerRule; it++) {
-        const temp = t0 * Math.pow(t1 / t0, it / movesPerRule);
-        const undo = move(p, state, r);
-        if (!undo) continue;
-        const v = vector(p, score(p, lay(p, state, L)));
-        const c = cost(v);
-        if (c <= cur || r.next() < Math.exp((cur - c) / temp)) {
-          cur = c;
-          // Keep the best that gives up nothing on the rules before this one
-          if (lexLess(v, best)) {
-            best = v;
-            bestState = clone(state);
-          }
-        } else undo();
-      }
-    }
-    locked.push(best[k]);
-  }
-  return { state: bestState, scores: best };
+function solveOnce(p: Problem, r: Rng, movesPerRule: number): { state: State; scores: number[] } {
+  const L = lay(p, randomState(p, r));
+  return annealByRule({
+    start: randomState(p, r),
+    clone,
+    score: (s) => vector(p, score(p, lay(p, s, L))),
+    move: (s) => move(p, s, r),
+    rng: r,
+    movesPerRule,
+  });
 }
 
 export function solveSeason(input: SolverInput): SolverResult {
@@ -736,21 +750,29 @@ export function solveSeason(input: SolverInput): SolverResult {
   const r = rng(input.seed ?? 1);
   const movesPerRule = input.movesPerRule ?? 60_000;
   const judge = (L: Laid) => vector(p, score(p, L));
-  let best: { L: Laid; v: number[]; layout: number } | null = null;
+  // The best schedule so far, by rule order
+  const best: { L: Laid; v: number[]; layout: number }[] = [];
   const keep = (L: Laid, layout: number) => {
     const v = judge(L);
-    if (!best || lexLess(v, best.v)) best = { L, v, layout };
+    if (!best.length || lexLess(v, best[0].v)) best[0] = { L, v, layout };
   };
   for (let i = 0; i < Math.max(1, input.restarts ?? 1); i++) {
-    // Full nights (every court at every time, nobody sitting out) have a stronger search of their own
-    const full = p.bye < 0 && p.games === p.cells ? solveFullNights(p, r, movesPerRule * 4, judge) : null;
-    if (full) keep(full, layoutOf(p, full));
-    else {
-      const run = solveOnce(p, r, movesPerRule);
-      keep(lay(p, run.state), run.state.layout);
+    if (p.partial) {
+      const run = solvePartialNights(p, r, movesPerRule, judge);
+      if (run) keep(run.L, -1);
+      continue;
     }
+    // Full nights (every court at every time, nobody sitting out) also get a search of their own; keep the better
+    if (p.bye < 0 && p.games === p.cells) {
+      const full = solveFullNights(p, r, movesPerRule * 4, judge);
+      if (full) keep(full, layoutOf(p, full));
+    }
+    const run = solveOnce(p, r, movesPerRule);
+    keep(lay(p, run.state), run.state.layout);
   }
-  const { L, v, layout } = best!;
+  if (!best.length)
+    throw new Error("Couldn't fit the games without a team playing twice in a week. Try more weeks, or more courts or times.");
+  const { L, v, layout } = best[0];
   const games: SolvedGame[] = [];
   const byes: SolverResult["byes"] = [];
   for (let w = 0; w < p.weeks; w++) {

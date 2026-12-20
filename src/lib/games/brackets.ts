@@ -21,7 +21,12 @@ export type Source =
   | { kind: "bye" };
 
 /** Shorthand for a bracket's entrants: every loser of one round of another bracket, top to bottom. */
-export type Entrant = Source | { kind: "losersOf"; bracket: string; round: number };
+export type Entrant =
+  | Source
+  | { kind: "losersOf"; bracket: string; round: number }
+  /** The winner (or runner-up) of another whole bracket: "Toilet Bowl winner" as the Finals' 4th seed */
+  | { kind: "championOf"; bracket: string }
+  | { kind: "runnerUpOf"; bracket: string };
 
 export type BracketKind = "single" | "double";
 export type Part = "winners" | "losers" | "final";
@@ -252,6 +257,11 @@ export function buildBrackets(defs: BracketDef[]): BracketMatch[] {
     if (keys.has(def.key)) throw new Error(`Two brackets are called "${def.key}".`);
     keys.add(def.key);
     const entrants = def.entrants.flatMap((e): Source[] => {
+      if (e.kind === "championOf" || e.kind === "runnerUpOf") {
+        const final = finalOf(raw, e.bracket, defs);
+        if (!final) throw new Error(`${def.name}: "${e.bracket}" has to come before it in the list of brackets.`);
+        return [{ kind: e.kind === "championOf" ? "winner" : "loser", match: final.key }];
+      }
       if (e.kind !== "losersOf") return [e];
       const from = raw.filter((m) => m.bracket === e.bracket && m.part === "winners" && m.round === e.round);
       if (!from.length) throw new Error(`${def.name}: no round ${e.round} in "${e.bracket}" to take losers from.`);
@@ -335,8 +345,26 @@ export function roundName(m: BracketMatch, roundsInPart: number): string {
   return `Round ${m.round}`;
 }
 
+/**
+ * The match that decides a bracket's winner: the last winners-side round (single elimination) or the final (double).
+ * A double-elimination bracket with a reset final can't feed another bracket, since its winner may come from either
+ * final.
+ */
+function finalOf(matches: BracketMatch[], bracket: string, defs: BracketDef[]): BracketMatch | null {
+  const def = defs.find((d) => d.key === bracket);
+  const own = matches.filter((m) => m.bracket === bracket);
+  if (!def || !own.length) return null;
+  if (def.kind === "double") {
+    if (def.grandFinalReset) throw new Error(`${def.name} has a reset final, so its winner can't be placed in another bracket yet.`);
+    return own.find((m) => m.part === "final") ?? null;
+  }
+  const winners = own.filter((m) => m.part === "winners");
+  const last = Math.max(...winners.map((m) => m.round));
+  return winners.find((m) => m.round === last) ?? null;
+}
+
 /** A side that isn't known yet, for display: "Seed 3", "Winner of Semifinal 1", "Loser of Round 1 #2". */
-export function describeSource(s: Source, matches: BracketMatch[]): string {
+export function describeSource(s: Source, matches: BracketMatch[], bracketNames?: Map<string, string>): string {
   switch (s.kind) {
     case "seed":
       return `Seed ${s.seed}`;
@@ -350,7 +378,13 @@ export function describeSource(s: Source, matches: BracketMatch[]): string {
       if (!m) return s.kind === "winner" ? "Winner" : "Loser";
       const inPart = Math.max(...matches.filter((x) => x.bracket === m.bracket && x.part === m.part).map((x) => x.round));
       const sameRound = matches.filter((x) => x.bracket === m.bracket && x.part === m.part && x.round === m.round).length;
-      const name = roundName(m, inPart) + (sameRound > 1 ? ` ${m.position}` : "");
+      const round = roundName(m, inPart);
+      const bracketName = bracketNames?.get(m.bracket);
+      // A whole bracket's result: "Toilet Bowl winner", "Toilet Bowl runner-up"
+      if (bracketName && (round === "Final" || (m.part === "final" && !m.ifNecessary && !m.key.endsWith(":3RD")))) {
+        return `${bracketName} ${s.kind === "winner" ? "winner" : "runner-up"}`;
+      }
+      const name = (bracketName ? `${bracketName} ` : "") + round + (sameRound > 1 ? ` ${m.position}` : "");
       return `${s.kind === "winner" ? "Winner" : "Loser"} of ${name}`;
     }
   }

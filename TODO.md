@@ -9,20 +9,21 @@ Open work, roughly in order. The plan is `docs/handoff.md`; the product as built
 - [ ] Vercel project (iad1) for this repo, with the env settings in `.env.example`.
 - [ ] Buy the domain (`recgames.app` suggested).
 
-## Schedule generator to BVLA's rules (`docs/bvla-scheduler/`)
+## Schedule generator (`src/lib/games/season-solver.ts`)
 
-The current engine balances greedily. BVLA's playbook ranks the rules and meets them one at a time; the generator has
-to match its Spring 2027 benchmark. Missing today:
+Built: rules met one at a time in priority order, locked week 1 lineups, mirrored final week, exact splits, streaks,
+kept-apart teams, team requests, a report like the verify script. Full nights use `full-nights.ts`.
 
-- [ ] Rules in priority order, solved one at a time (lexicographic), as `events.schedule_rules`:
-      hard → medium → soft → team requests. A rule lower down never breaks one above.
-- [ ] Week 1 lineup locked (default or alternate layout), final week the exact mirror of week 1.
-- [ ] Exact splits: every team half early and half on Court 1 (7/7 over 14 weeks).
-- [ ] Streaks: no team in the same slot (or court) 3 weeks running; then fewest back-to-backs.
-- [ ] Partial second round robin (12 weeks: 7 + 5 rematches).
-- [ ] Kept-apart pair as a ranked soft rule (from player conflicts) rather than a fixed penalty.
-- [ ] Team requests, softest of all: preferred bye weeks, preferred early or late (season or one night), by priority.
-- [ ] Report like the verify script: each rule met or not, by team, and the league-wide totals.
+- [ ] Match BVLA's Spring 2027 benchmark: today 0 three-week time streaks and about 24 time back-to-backs (CP-SAT: 20,
+      floor 18), court streaks about 7 (CP-SAT: 0) and court back-to-backs about 38 (CP-SAT: 28).
+- [ ] Leagues where teams sit out every week (10 teams on 2 courts × 2 times): working, with byes even and never back to
+      back. Still to do: byes closer to one per half every time, fewer time and court streaks, locked week 1 lineups
+      and a mirrored final week.
+- [ ] Confirm with Mike where the bye rules rank (today: balance and no back-to-back near the top; requested byes,
+      then spreading, after the splits and kept-apart teams).
+- [ ] From code review: full nights without a locked week 1 keep a random week 1 (could be searched); a round robin
+      check that hits its search budget counts as "no round robin" (could be "unknown").
+- [ ] Run the generator in a browser worker with a progress bar; let the admin pick effort (quick / thorough).
 - [ ] CSV export (and the LeagueLobster format during the switch).
 
 ## Phase 1 pages

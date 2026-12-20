@@ -186,3 +186,48 @@ describe("double elimination", () => {
     }
   });
 });
+
+describe("seeding from another bracket", () => {
+  it("puts the Toilet Bowl winner in the Finals as the 4th seed", () => {
+    const ms = buildBrackets([
+      { key: "toilet-bowl", name: "Toilet Bowl", kind: "single", entrants: seeds(5, 8), bestOf: 3 },
+      def({ entrants: [...seeds(1, 3), { kind: "championOf", bracket: "toilet-bowl" }], bestOf: 5 }),
+    ]);
+    // Seed 1 meets the 4th seed: the Toilet Bowl winner
+    const opener = ms.find((m) => m.key === "finals:W1-1")!;
+    expect(opener.home).toEqual({ kind: "seed", seed: 1 });
+    expect(opener.away).toEqual({ kind: "winner", match: "toilet-bowl:W2-1" });
+    const names = new Map([
+      ["toilet-bowl", "Toilet Bowl"],
+      ["finals", "Finals"],
+    ]);
+    expect(describeSource(opener.away, ms, names)).toBe("Toilet Bowl winner");
+    expect(feedsOf(ms).get("toilet-bowl:W2-1")).toEqual({ winnerTo: { match: "finals:W1-1", side: "away" } });
+    // The best of seeds 5-8 wins the Toilet Bowl, then meets seed 1
+    const results = playOut(ms, teams.slice(0, 8));
+    expect(resolveBrackets(ms, teams.slice(0, 8), results).get("finals:W1-1")).toMatchObject({ home: "T1", away: "T5" });
+    expect(results.get("finals:W2-1")?.winner).toBe("T1");
+  });
+
+  it("takes a runner-up too, and a double-elimination winner", () => {
+    const ms = buildBrackets([
+      { key: "silver", name: "Silver", kind: "double", entrants: seeds(3, 6), bestOf: 1 },
+      def({ entrants: [...seeds(1, 2), { kind: "championOf", bracket: "silver" }, { kind: "runnerUpOf", bracket: "silver" }] }),
+    ]);
+    const names = new Map([["silver", "Silver"]]);
+    const sources = ms.filter((m) => m.bracket === "finals" && m.round === 1).flatMap((m) => [m.home, m.away]);
+    expect(sources.map((s) => describeSource(s, ms, names))).toEqual(["Seed 1", "Silver runner-up", "Seed 2", "Silver winner"]);
+  });
+
+  it("explains what can't be linked", () => {
+    expect(() => buildBrackets([def({ entrants: [...seeds(1, 3), { kind: "championOf", bracket: "later" }] })])).toThrow(
+      /has to come before/,
+    );
+    expect(() =>
+      buildBrackets([
+        { key: "silver", name: "Silver", kind: "double", entrants: seeds(3, 6), bestOf: 1, grandFinalReset: true },
+        def({ entrants: [...seeds(1, 2), { kind: "championOf", bracket: "silver" }] }),
+      ]),
+    ).toThrow(/reset final/);
+  });
+});

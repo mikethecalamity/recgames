@@ -8,8 +8,8 @@ This describes RecGames as it is. Open work is in `TODO.md`; the original plan a
 
 ## Status
 
-Foundation only: the stack, the season engine (pure functions with tests) and the first database migration. No
-admin or public pages yet.
+The stack, the season engine (pure functions with tests, including the schedule generator) and the first database
+migration. No admin or public pages yet.
 
 ## Hierarchy
 
@@ -32,6 +32,20 @@ League            (sport, time zone, privacy, scorecard mode, tiebreaker order, 
 
 All pure, all tested (`npx vitest run`).
 
+- **Schedule generator** (`season-solver.ts`): meets the league's scheduling rules one at a time, in priority order,
+  after BVLA's playbook (`docs/bvla-scheduler/`). Default order: no rematch in back-to-back weeks; byes shared evenly
+  and never back to back; even early/late and court splits; teams with conflicting players apart; a team's requested
+  byes; byes spread over the season (one per half or third) and as far apart as possible; time streaks, then time
+  back-to-backs; court streaks, then court back-to-backs; home/away; requests for a night (early or late); requests
+  for the season. A rule lower down never gives way to one above it. Hard rules hold by construction: every team once a
+  week, every pair once before any rematch, an optional locked week 1 lineup (from a few the admin gives) and a
+  final week that mirrors it. Seeded, so the same setup gives the same schedule; `scheduleReport` gives each team's
+  splits, streaks and patterns.
+  - Full nights (every court at every time) also try `full-nights.ts`: each team's time pattern first, then a round
+    robin that fits it, then courts and home/away. The better schedule wins.
+  - Leagues with more teams than the courts and times hold (10 teams on 2 courts × 2 times: 4 games, 2 byes a week)
+    use `partial-nights.ts`: each round robin cycle is an order of every pairing, filled four games to a week.
+  - Bye rules are in `byes.ts`.
 - **Round robin** (`round-robin.ts`): circle method, single or double (or more cycles), one bye a round for odd
   counts. Home/away within one game of even per cycle (exactly even over a double). The second cycle never starts
   with a rematch, or a repeat bye, of the round before.
@@ -51,9 +65,11 @@ All pure, all tested (`npx vitest run`).
   worked out from results each time, never stored.
 - **Brackets** (`brackets.ts`): single elimination (optional third-place game) and double elimination (optional reset
   final), standard seeding with byes for the top seeds, linked brackets (entrants can be another bracket's round losers,
-  e.g. the Toilet Bowl), a match length per bracket, and the feed pointers the database follows.
-- **Scorecards** (`scorecard.ts`): scorecard mode (league default, season override); the ref for a match (match →
-  night on a court → night → season on a court → season; "no ref" can override); who may enter and confirm a score.
+  e.g. the Toilet Bowl), a whole bracket's winner or runner-up as another bracket's seed (the Toilet Bowl winner as the
+  Finals' 4th seed), a match length per bracket, and the feed pointers the database follows.
+- **Scorecards** (`scorecard.ts`): scorecard mode (league default, season override); the ref for a match: a season
+  default per court ("Ref A on Court 1") or for the whole night, overridden for one night (on a court or all courts)
+  or one match (match → night on a court → night → season on a court → season; "no ref" can override); who may enter and confirm a score.
 - **Links** (`links.ts`): 24-character tokens; ref links expire at midnight in the league's time zone.
 - **Team import** (`team-import.ts`): one row per player (Team, First name, Last name, Email, Phone, Captain,
   Division); explains every problem by line.

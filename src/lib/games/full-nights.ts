@@ -14,6 +14,7 @@
  *
  * Pure and seeded, like the rest of the solver.
  */
+import { lexLess } from "./anneal";
 import type { Laid, Problem, Rng, Rule } from "./season-solver";
 
 type Pair = [number, number];
@@ -43,15 +44,13 @@ function weightsFor(p: Problem, rules: Rule[], base: number): Map<Rule, number> 
   return new Map(ranked.map((r, i) => [r, Math.pow(base, ranked.length - 1 - i)]));
 }
 
+// Cost of a time pattern that can't hold a round robin (or wasn't proven to within the search budget)
 const FEASIBLE = 1e9;
 /** Search settings, tuned on BVLA's Spring 2027 setup. */
-const fullTuning = { base: 20, hot: 3, cold: 0.1, courtBase: 4, courtHot: 3 }; // pairs that never share a time in a cycle can't meet in it: the round robin would be impossible
+const fullTuning = { base: 20, hot: 3, cold: 0.1, courtBase: 4, courtHot: 3 };
 
 export function solveFullNights(p: Problem, r: Rng, effort: number, judge: (L: Laid) => number[]): Laid | null {
-  const lex = (a: number[], b: number[]) => {
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
-    return false;
-  };
+  const lex = lexLess;
   let best: { L: Laid; v: number[] } | null = null;
   const layouts = p.layouts.length ? p.layouts.map((_, i) => i) : [-1];
   const share = Math.round(effort / layouts.length);
@@ -532,10 +531,6 @@ function courtsAndHome(p: Problem, r: Rng, layout: number, pattern: Int8Array, g
     return split * wt("court_split") + streaks * wt("court_streaks") + b2b * wt("court_b2b") + homeAway * wt("home_away");
   };
   const lexParts = () => courtRules.map((x) => parts.get(x)!);
-  const lexLess = (a: number[], b: number[]) => {
-    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i];
-    return false;
-  };
 
   const free = [...Array(W).keys()].filter((w) => !fixedPlaces(w) && !(p.mirror && layout < 0 && w === last));
   // Without a locked lineup, week 1's places are free, and the mirrored final week follows them
