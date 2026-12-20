@@ -4,10 +4,10 @@ Open work, roughly in order. The plan is `docs/handoff.md`; the product as built
 
 ## Set up (needs Mike)
 
-- [ ] Connect the `recGames` Supabase project (Supabase MCP / GitHub integration) and apply the first migration.
+- [x] Connect the `recGames` Supabase project (Supabase MCP / GitHub integration) and apply the first migration.
       The project isn't visible to the Supabase connector yet.
-- [ ] Vercel project (iad1) for this repo, with the env settings in `.env.example`.
-- [ ] Buy the domain (`recgames.app` suggested).
+- [x] Vercel project (iad1) for this repo, with the env settings in `.env.example`.
+- [x] Buy the domain: www.recgames.app.
 
 ## Schedule generator (`src/lib/games/season-solver.ts`)
 
@@ -49,6 +49,28 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
       between moves.
 - [ ] CSV export (and the LeagueLobster format during the switch).
 
+## Next: organizations and RecDraft parity (decided Dec 20, see docs/handoff.md)
+
+1. [ ] Sport list fixes: alphabetical, one Volleyball, "Set win %" / "Match win %" names, ⓘ inside the add chips.
+2. [ ] Organizations: table, org admins (control every league in the org), players and contacts per organization,
+       "Multiple leagues" setting and main league, addresses `/<org>/<season>` and `/<org>/<league>/<season>`, the
+       "phone, email or both" rule per organization, creating an organization (with the texting acknowledgement),
+       request access, home page with an organization search.
+3. [ ] Privacy: lock buttons on the org/league home and each season (RecDraft's), settings switches removed.
+4. [ ] Seasons on the league home: active and past (5 a page), archive by hand and a month after the end date, move
+       back; "Import" disabled; the Seasons tab goes.
+5. [ ] Logos (organization → league → season) and sponsors, copied from RecDraft.
+6. [ ] Players: RecDraft's table, CSV import/export (RecDraft's columns), merge duplicates, photos, extra fields,
+       history and season tags.
+7. [ ] Teams: name and division only; rosters from the organization's players with Captain/Player tags; divisions
+       switch; team import of names and divisions.
+8. [ ] Coaches: accounts added like admins, a league setting (off by default), a Coaches section on the team page,
+       coaches see their team's contacts.
+9. [ ] Privacy, terms and texting pages from RecDraft.
+10. [ ] Scores (with the schedule pages): who enters is a multi-select (Refs, Coaches, Captains, All players); counts
+        right away; the same role on the other team gets a review text; public disputes (name + corrected scores) go
+        to admins by email and text to approve or deny.
+
 ## Phase 1 pages
 
 - [x] Sign up / log in / account (copy RecDraft's flows), site admin.
@@ -75,6 +97,14 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
       import errors; a check on `leagues.sport` against the sport list.
 
 ## Later
+
+- [ ] An "Other" sport (pick sets or one score).
+- [ ] Games across divisions.
+- [ ] Tournaments (shown as "coming soon" when creating under an organization).
+- [ ] Import straight from RecDraft (Mike will add a player export to RecDraft; columns already match).
+- [ ] Rethink who reviews a score when the other team has no one in the matching role.
+- [ ] Coaches with two teams in a season: make those teams a team conflict automatically.
+- [ ] Drafts under organizations (RecDraft's features), so players are shared across draft, league and tournament.
 
 - [ ] Import teams and rosters from RecDraft.
 - [ ] Captains see teammates' contacts per league privacy settings.
