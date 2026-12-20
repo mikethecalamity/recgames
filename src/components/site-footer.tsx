@@ -43,9 +43,6 @@ export function SiteFooter() {
           <Wordmark />
           <Beta className="text-[0.85em] font-normal" />
         </Link>
-        <a href="https://recdraft.app" className="hover:underline">
-          RecDraft
-        </a>
         <Link href="/contact" className="hover:underline">
           Contact
         </Link>
