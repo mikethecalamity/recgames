@@ -41,9 +41,19 @@ All pure, all tested (`npx vitest run`).
   week, every pair once before any rematch, an optional locked week 1 lineup (from a few the admin gives) and a
   final week that mirrors it. Seeded, so the same setup gives the same schedule; `scheduleReport` gives each team's
   splits, streaks and patterns.
+  - Effort: low, medium, high, extra high or max (the default). Each step down does about half the work; low and
+    medium are quick drafts that can miss a time rule.
+  - Locked games: the admin can lock any game (its week, time, court and home team) except in week 1 when it comes
+    from lineups, or the mirrored final week (lock its week 1 game instead). Locks outrank every rule; if they can't
+    all fit a round robin, the generator says so instead of returning a schedule.
+  - Improve: given the schedule the admin has, the generator works from it and returns it unchanged unless it finds
+    one better by rule order, so it can be run again and again (with a new seed each time). Full nights re-solve six
+    weeks at a time with the rest held, then the courts over the season; then the general search starts from the
+    best. The schedule to improve must keep the hard rules.
   - Full nights (every court at every time) also try `full-nights.ts`: each team's time pattern first (then other
     patterns exactly as good), then a round robin that fits it, then the best courts (found exactly) and home/away.
-    Several searches per locked week 1 lineup, most of them on the lineup doing best. The better schedule wins.
+    Several searches per locked week 1 lineup, most of them on the lineup doing best (fewer, longer ones at lower
+    effort). Locked games keep their teams' times, their pairing and their court. The better schedule wins.
   - Leagues with more teams than the courts and times hold (10 teams on 2 courts × 2 times: 4 games, 2 byes a week)
     use `partial-nights.ts`: each round robin cycle is an order of every pairing, filled four games to a week.
   - Bye rules are in `byes.ts`.

@@ -43,6 +43,17 @@ function matchingsOf(members: number[]): Pair[][] {
   return out;
 }
 
+/** Locked games' places, by week and pair (see placeKey). */
+function lockedPlaces(p: Problem): Map<number, { cell: number; home: number }> {
+  return new Map(p.locks.map((g) => [placeKey(p.n, g.week, g.home, g.away), { cell: g.cell, home: g.home }]));
+}
+const placeKey = (n: number, w: number, a: number, b: number) => (w * n + Math.min(a, b)) * n + Math.max(a, b);
+
+/** Matchings of every even group size up to `size` (positions in the group). */
+function matchingsUpTo(size: number): Pair[][][] {
+  return Array.from({ length: size + 1 }, (_, k) => (k % 2 ? [] : matchingsOf(Array.from({ length: k }, (_, i) => i))));
+}
+
 /** Weights from the league's rule order: each rule counts `base` times the one below it (lexicographic when `base` is
  * more than a rule can ever count). */
 function weightsFor(p: Problem, rules: Rule[], base: number): Map<Rule, number> {
@@ -58,17 +69,20 @@ const WALK = 0.5;
 /** Search settings, tuned on BVLA's Spring 2027 setup. */
 const fullTuning = { hot: 3, cold: 0.1, courtBase: 4, courtHot: 3 };
 
-export function solveFullNights(p: Problem, r: Rng, effort: number, judge: (L: Laid) => number[]): Laid | null {
+/** `start`: a schedule to start the time search from (its times must fit the locked games). */
+export function solveFullNights(p: Problem, r: Rng, effort: number, judge: (L: Laid) => number[], start?: Laid): Laid | null {
   const lex = lexLess;
   let best: { L: Laid; v: number[]; layout: number } | null = null;
   const layouts = p.layouts.length ? p.layouts.map((_, i) => i) : [-1];
-  // The same moves in all as three searches of `effort` each, shared out over the lineups
-  const share = Math.round((effort * 3) / ATTEMPTS / layouts.length);
+  // The same moves in all as three searches of `effort` each, shared out over the lineups; at lower effort, fewer
+  // searches, since a short one can't even meet the top time rules
+  const attempts = Math.max(1, Math.min(ATTEMPTS, Math.round(effort / ATTEMPT_MOVES)));
+  const share = Math.round((effort * 3) / attempts / layouts.length);
   // One attempt per locked week 1 lineup, then the rest on the lineup doing best (some can't avoid a team conflict)
-  for (let attempt = 0; attempt < ATTEMPTS * layouts.length; attempt++) {
+  for (let attempt = 0; attempt < attempts * layouts.length; attempt++) {
     let layout = layouts[attempt % layouts.length];
     if (attempt >= layouts.length && best) layout = best.layout;
-    const plan = timePattern(p, r, layout, share);
+    const plan = timePattern(p, r, layout, share, start);
     if (!plan) continue;
     // Patterns equally good on the time rules can differ a lot on courts, and so can the few round robins each
     // holds: try them all with exact courts, then search home/away on the best. Where courts can't be solved exactly
@@ -93,15 +107,63 @@ export function solveFullNights(p: Problem, r: Rng, effort: number, judge: (L: L
   return best?.L ?? null;
 }
 
+/** The courts and home teams again, for a schedule's times and matchups as they are. */
+export function recourt(p: Problem, r: Rng, layout: number, L: Laid, moves: number): Laid {
+  const { n, weeks: W } = p;
+  const pattern = new Int8Array(W * n);
+  const games: Pair[][] = [];
+  for (let w = 0; w < W; w++) {
+    games.push([]);
+    for (let t = 0; t < n; t++) {
+      pattern[w * n + t] = L.slot[w * n + t];
+      if (t < L.opp[w * n + t]) games[w].push([t, L.opp[w * n + t]]);
+    }
+  }
+  return courtsAndHome(p, r, layout, pattern, games, moves);
+}
+
 // ---------------------------------------------------------------------------
 // 1. Time pattern
 // ---------------------------------------------------------------------------
-function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | null {
+function timePattern(p: Problem, r: Rng, layout: number, moves: number, start?: Laid): Plan | null {
   const { n, weeks: W, slots: S, courts: C } = p;
   const last = W - 1;
   const pattern = new Int8Array(W * n);
   const fixedGames: Pair[][] = Array.from({ length: W }, () => []);
   const fixed = new Uint8Array(W);
+  // Locked games keep their teams' time that week
+  const lockedTeam = new Uint8Array(W * n);
+  for (const g of p.locks) {
+    pattern[g.week * n + g.home] = pattern[g.week * n + g.away] = Math.floor(g.cell / C);
+    lockedTeam[g.week * n + g.home] = lockedTeam[g.week * n + g.away] = 1;
+    fixedGames[g.week].push([g.home, g.away]);
+  }
+  /** The week's other teams at random times (or the start schedule's), around the locked ones; returns them by time. */
+  const fillWeek = (w: number): number[][] => {
+    if (start) {
+      const bySlot: number[][] = Array.from({ length: S }, () => []);
+      for (let t = 0; t < n; t++) {
+        if (lockedTeam[w * n + t]) continue;
+        pattern[w * n + t] = start.slot[w * n + t];
+        // Its opponent right after it, so week 1 keeps the start's games
+        if (t < start.opp[w * n + t]) bySlot[pattern[w * n + t]].push(t, start.opp[w * n + t]);
+      }
+      return bySlot;
+    }
+    const room = new Array<number>(S).fill(2 * C);
+    for (let t = 0; t < n; t++) if (lockedTeam[w * n + t]) room[pattern[w * n + t]]--;
+    const order = [...Array(n).keys()].filter((t) => !lockedTeam[w * n + t]);
+    shuffleInPlace(order, r);
+    const bySlot: number[][] = Array.from({ length: S }, () => []);
+    let s = 0;
+    for (const t of order) {
+      while (room[s] === 0) s++;
+      room[s]--;
+      pattern[w * n + t] = s;
+      bySlot[s].push(t);
+    }
+    return bySlot;
+  };
 
   if (layout >= 0) {
     for (const g of p.layouts[layout]) {
@@ -111,11 +173,8 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
     }
     fixed[0] = 1;
   } else if (p.mirror) {
-    // Week 1 isn't locked but the final week mirrors it: pick a random week 1 and keep it
-    const order = Array.from({ length: n }, (_, i) => i);
-    shuffleInPlace(order, r);
-    order.forEach((t, i) => (pattern[t] = Math.floor(i / (2 * C))));
-    for (let i = 0; i < n; i += 2) fixedGames[0].push([order[i], order[i + 1]]);
+    // Week 1 isn't set but the final week mirrors it: pick a random week 1 (around its locked games) and keep it
+    for (const m of fillWeek(0)) for (let i = 0; i < m.length; i += 2) fixedGames[0].push([m[i], m[i + 1]]);
     fixed[0] = 1;
   }
   if (p.mirror) {
@@ -125,9 +184,8 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
   }
   for (let w = 0; w < W; w++) {
     if (fixed[w]) continue;
-    const order = Array.from({ length: n }, (_, i) => i);
-    shuffleInPlace(order, r);
-    order.forEach((t, i) => (pattern[w * n + t] = Math.floor(i / (2 * C))));
+    fillWeek(w);
+    if (fixedGames[w].length === p.games) fixed[w] = 1;
   }
   const free = [...Array(W).keys()].filter((w) => !fixed[w]);
   if (!free.length) return { patterns: [pattern], games: fixedGames };
@@ -167,7 +225,8 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
           if (pinnedOpp[w * n + t] >= 0) continue;
           let m = 0;
           const x = pattern[w * n + t];
-          for (let o = 0; o < n; o++) if (o !== t && !(usedOpp & (1 << o)) && pattern[w * n + o] === x) m |= 1 << o;
+          for (let o = 0; o < n; o++)
+            if (o !== t && !(usedOpp & (1 << o)) && pinnedOpp[w * n + o] < 0 && pattern[w * n + o] === x) m |= 1 << o;
           adj.push(m);
         }
         matchOf.fill(-1);
@@ -196,8 +255,9 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
     return false;
   };
 
-  // Exact check, per cycle: is there a round robin at all? Every perfect matching of a time slot's teams, as positions
-  const template = matchingsOf(Array.from({ length: 2 * C }, (_, i) => i));
+  // Exact check, per cycle: is there a round robin at all? Every perfect matching of a time slot's free teams, as
+  // positions, by how many there are
+  const templates = matchingsUpTo(2 * C);
   const used = new Uint8Array(n * n);
   const groups: number[][] = Array.from({ length: S }, () => []);
   /** Is there a round robin for every cycle, with no rematch in back-to-back weeks? Searched in week order. */
@@ -225,12 +285,10 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
     const notRematch = (w: number, a: number, b: number) => w === 0 || prevOpp[(w - 1) * n + a] !== b;
     const weekInCycle = (w: number): boolean => {
       if (++nodes > 50_000) return false;
-      if (fixedGames[w].length) {
-        for (const [a, b] of fixedGames[w]) if (!notRematch(w, a, b)) return false;
-        return week(w + 1);
-      }
+      for (const [a, b] of fixedGames[w]) if (!notRematch(w, a, b)) return false;
+      if (fixedGames[w].length === p.games) return week(w + 1);
       for (const g of groups) g.length = 0;
-      for (let t = 0; t < n; t++) groups[pattern[w * n + t]].push(t);
+      for (let t = 0; t < n; t++) if (pinnedOpp[w * n + t] < 0) groups[pattern[w * n + t]].push(t);
       const members = groups.map((g) => g.slice());
       const slot = (s: number): boolean => {
         if (s === S) {
@@ -238,7 +296,7 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
           return week(w + 1);
         }
         const m = members[s];
-        for (const pairs of template) {
+        for (const pairs of templates[m.length]) {
           let ok = true;
           for (const [x, y] of pairs) if (used[m[x] * n + m[y]] || !notRematch(w, m[x], m[y])) ok = false;
           if (!ok) continue;
@@ -318,6 +376,7 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
     const w1 = free[r.int(free.length)];
     const a = r.int(n);
     const b = r.int(n);
+    if (lockedTeam[w1 * n + a] || lockedTeam[w1 * n + b]) return null;
     const x = pattern[w1 * n + a];
     const y = pattern[w1 * n + b];
     if (x === y) return null;
@@ -325,7 +384,9 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number): Plan | 
     // In two weeks, the second one where the two teams' times are the other way round: splits and slot sizes stay
     // exactly as they were
     let k = 0;
-    for (const w of free) if (w !== w1 && pattern[w * n + a] === y && pattern[w * n + b] === x) reversed[k++] = w;
+    for (const w of free)
+      if (w !== w1 && !lockedTeam[w * n + a] && !lockedTeam[w * n + b] && pattern[w * n + a] === y && pattern[w * n + b] === x)
+        reversed[k++] = w;
     return k ? [w1, reversed[r.int(k)], a, b] : null;
   };
   const apply = ([w1, w2, a, b]: [number, number, number, number]) => {
@@ -398,6 +459,8 @@ function shuffleInPlace<T>(a: T[], r: Rng) {
 const SOLUTIONS = 400;
 /** Time searches per week 1 lineup. */
 const ATTEMPTS = 6;
+/** Effort per time search, below which there are fewer. */
+const ATTEMPT_MOVES = 40_000;
 /** Round robins kept per time pattern, for the courts to choose from. */
 const ROUND_ROBINS = 4;
 const NODES = 3_000_000;
@@ -405,7 +468,7 @@ const NODES = 3_000_000;
 function matchups(p: Problem, pattern: Int8Array, fixedGames: Pair[][], keep: number): Pair[][][] {
   const { n, slots: S, weeks: W } = p;
   const games: Pair[][] = fixedGames.map((g) => g.map(([a, b]) => [a, b] as Pair));
-  const template = matchingsOf(Array.from({ length: 2 * p.courts }, (_, i) => i));
+  const templates = matchingsUpTo(2 * p.courts);
   const used = new Uint8Array(n * n);
   const opp = new Int16Array(W * n).fill(-1);
   for (let w = 0; w < W; w++)
@@ -431,8 +494,8 @@ function matchups(p: Problem, pattern: Int8Array, fixedGames: Pair[][], keep: nu
     used.fill(0);
     for (let x = w; x < Math.min(W, w + p.rounds); x++) for (const [a, b] of games[x]) used[a * n + b] = used[b * n + a] = 1;
   };
-  const rematch = (w: number, a: number, b: number) =>
-    (w > 0 && opp[(w - 1) * n + a] === b) || (w + 1 < W && games[w + 1].length > 0 && opp[(w + 1) * n + a] === b);
+  // The week after's opponents are only its fixed games' while this week is picked
+  const rematch = (w: number, a: number, b: number) => (w > 0 && opp[(w - 1) * n + a] === b) || (w + 1 < W && opp[(w + 1) * n + a] === b);
 
   const week = (w: number, sofar: number) => {
     if (solutions >= SOLUTIONS || nodes > NODES || sofar > best) return;
@@ -451,20 +514,26 @@ function matchups(p: Problem, pattern: Int8Array, fixedGames: Pair[][], keep: nu
       saved = used.slice();
       startCycle(w);
     }
-    if (games[w].length) {
-      if (!games[w].some(([a, b]) => w > 0 && opp[(w - 1) * n + a] === b)) week(w + 1, sofar + apartCost(w));
+    // A fixed game repeating the week before's: no round robin this way
+    const repeats = games[w].some(([a, b]) => w > 0 && opp[(w - 1) * n + a] === b);
+    if (repeats) {
+      if (saved) used.set(saved);
+      return;
+    }
+    if (games[w].length === p.games) {
+      week(w + 1, sofar + apartCost(w));
     } else {
       const members: number[][] = Array.from({ length: S }, () => []);
-      for (let t = 0; t < n; t++) members[pattern[w * n + t]].push(t);
+      for (let t = 0; t < n; t++) if (opp[w * n + t] < 0) members[pattern[w * n + t]].push(t);
       const combo: Pair[] = [];
       const pick = (s: number) => {
         if (s === S) {
-          chosen[w] = combo.slice();
+          chosen[w] = [...games[w], ...combo];
           week(w + 1, sofar + apartCost(w));
           return;
         }
         const m = members[s];
-        for (const pairs of template) {
+        for (const pairs of templates[m.length]) {
           if (pairs.some(([x, y]) => used[m[x] * n + m[y]] || rematch(w, m[x], m[y]))) continue;
           for (const [x, y] of pairs) {
             used[m[x] * n + m[y]] = used[m[y] * n + m[x]] = 1;
@@ -481,7 +550,7 @@ function matchups(p: Problem, pattern: Int8Array, fixedGames: Pair[][], keep: nu
         }
       };
       pick(0);
-      chosen[w] = [];
+      chosen[w] = games[w].slice();
     }
     if (saved) used.set(saved);
   };
@@ -501,14 +570,30 @@ function courtsAndHome(p: Problem, r: Rng, layout: number, pattern: Int8Array, g
   const homeFirst: Uint8Array[] = [];
   const fixedPlaces = (w: number) => (w === 0 && layout >= 0) || (p.mirror && w === last);
 
+  const places = lockedPlaces(p);
+  // locked[w][g]: the game's court and home team can't change
+  const locked: Uint8Array[] = [];
   for (let w = 0; w < W; w++) {
     const g = games[w];
     court.push(new Int8Array(g.length));
     homeFirst.push(new Uint8Array(g.length));
-    const nextCourt = new Int8Array(S);
+    locked.push(new Uint8Array(g.length));
+    const taken = new Uint8Array(S * C);
+    g.forEach(([a, b], i) => {
+      const place = places.get(placeKey(n, w, a, b));
+      if (!place) return;
+      locked[w][i] = 1;
+      court[w][i] = place.cell % C;
+      taken[place.cell] = 1;
+      homeFirst[w][i] = place.home === a ? 1 : 0;
+    });
     g.forEach(([a], i) => {
+      if (locked[w][i]) return;
       const s = pattern[w * n + a];
-      court[w][i] = nextCourt[s]++;
+      let c = 0;
+      while (taken[s * C + c]) c++;
+      taken[s * C + c] = 1;
+      court[w][i] = c;
       homeFirst[w][i] = r.next() < 0.5 ? 1 : 0;
     });
   }
@@ -530,7 +615,7 @@ function courtsAndHome(p: Problem, r: Rng, layout: number, pattern: Int8Array, g
   };
   mirrorWeek();
   // Courts solved exactly where the search is small enough; then only home/away is left to search
-  const exact = exactCourts(p, layout, pattern, games);
+  const exact = exactCourts(p, layout, pattern, games, screen ? SCREEN_NODES : EXACT_NODES);
   if (exact) for (let w = 0; w < W; w++) court[w].set(exact.courts[w]);
   const proven = exact?.proven ?? false;
   if (proven && screen) moves = 0;
@@ -595,11 +680,12 @@ function courtsAndHome(p: Problem, r: Rng, layout: number, pattern: Int8Array, g
     const temp = t0 * Math.pow(t1 / t0, it / moves);
     const w = free[r.int(free.length)];
     const i = r.int(games[w].length);
+    if (locked[w][i]) continue;
     let undo: () => void;
     if (!proven && r.next() < 0.7) {
       // Two games at the same time trade courts
       const s = pattern[w * n + games[w][i][0]];
-      const same = games[w].map((g, j) => j).filter((j) => j !== i && pattern[w * n + games[w][j][0]] === s);
+      const same = games[w].map((g, j) => j).filter((j) => j !== i && !locked[w][j] && pattern[w * n + games[w][j][0]] === s);
       if (!same.length) continue;
       const j = same[r.int(same.length)];
       [court[w][i], court[w][j]] = [court[w][j], court[w][i]];
@@ -647,6 +733,8 @@ function courtsAndHome(p: Problem, r: Rng, layout: number, pattern: Int8Array, g
 /** Most court orders a week may have (per time slot, multiplied) for the exact court search; and its state budget. */
 const EXACT_CHOICES = 8;
 const EXACT_NODES = 200_000;
+/** The exact court search's budget while only comparing schedules, of which there can be hundreds */
+const SCREEN_NODES = 20_000;
 
 /**
  * @internal exported for tests
@@ -663,6 +751,7 @@ export function exactCourts(
   layout: number,
   pattern: Int8Array,
   games: Pair[][],
+  budget = EXACT_NODES,
 ): { courts: Int8Array[]; proven: boolean } | null {
   const { n, weeks: W, courts: C } = p;
   const last = W - 1;
@@ -678,7 +767,8 @@ export function exactCourts(
   // A week-1 order the final week must mirror, when week 1 isn't locked
   const linked = p.mirror && layout < 0;
 
-  // choices[w][x][t] = team t's court in week w under order x
+  const places = lockedPlaces(p);
+  // choices[w][x][t] = team t's court in week w under order x (locked games on their own court)
   const choices: Int8Array[][] = [];
   for (let w = 0; w < W; w++) {
     if (w === 0 && layout >= 0) {
@@ -695,12 +785,15 @@ export function exactCourts(
     for (let s = 0; s < p.slots; s++) {
       const inSlot = games[w].filter(([a]) => pattern[w * n + a] === s);
       const next: Int8Array[] = [];
-      for (const perm of permutations(inSlot.length, C))
+      const fit = inSlot.map(([a, b]) => places.get(placeKey(n, w, a, b))?.cell);
+      for (const perm of permutations(inSlot.length, C)) {
+        if (perm.some((c, i) => fit[i] !== undefined && fit[i]! % C !== c)) continue;
         for (const tc of week) {
           const x = tc.slice();
           inSlot.forEach(([a, b], i) => (x[a] = x[b] = perm[i]));
           next.push(x);
         }
+      }
       week = next;
       if (week.length > EXACT_CHOICES) return null;
     }
@@ -769,7 +862,7 @@ export function exactCourts(
       }
       return;
     }
-    if (++nodes > EXACT_NODES) {
+    if (++nodes > budget) {
       exhausted = true;
       return;
     }

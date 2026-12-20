@@ -34,7 +34,7 @@
 
 import { annealByRule, lexLess } from "./anneal";
 import { byeCounts } from "./byes";
-import { solveFullNights } from "./full-nights";
+import { recourt, solveFullNights } from "./full-nights";
 import { solvePartialNights } from "./partial-nights";
 
 export const RULES = [
@@ -76,6 +76,12 @@ export const RULE_LABELS: Record<Rule, string> = {
   season_requests: "Requests for the season",
 };
 
+/** How hard the solver searches. Max is the full search; each step down does about half the work. */
+export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
+export type Effort = (typeof EFFORTS)[number];
+export const EFFORT_LABELS: Record<Effort, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
+const EFFORT_MOVES: Record<Effort, number> = { low: 3_750, medium: 7_500, high: 15_000, xhigh: 30_000, max: 60_000 };
+
 /** One game in a lineup: the cell is slot * courts + court (slot 0 = earliest, court 0 = first court). */
 export interface LineupGame {
   slot: number;
@@ -109,7 +115,17 @@ export interface SolverInput {
   /** Rule order; rules left out aren't worked on. Default: RULES. */
   rules?: Rule[];
   seed?: number;
-  /** Search effort per rule (default 60,000 moves); scale down for quick previews. */
+  /** How hard to search (default max). */
+  effort?: Effort;
+  /** Games that can't change: each stays in its week, at its time, on its court, with the same home team. */
+  locked?: SolvedGame[];
+  /**
+   * A schedule to improve, instead of starting over: the search starts from it and returns it unchanged unless it
+   * finds one better by rule order. Run it again, with a new seed, to keep improving. Its locked games must be where
+   * it has them. `restarts` doesn't apply.
+   */
+  current?: SolvedGame[];
+  /** Search moves per rule, in place of `effort` (tests and benchmarks). */
   movesPerRule?: number;
   /** Independent starts; the best by rule order is kept (default 1). */
   restarts?: number;
@@ -172,6 +188,8 @@ export interface Problem {
   cycles: number;
   cycleLength: number[];
   layouts: { cell: number; home: number; away: number }[][];
+  /** Games that can't change (team indices) */
+  locks: { week: number; cell: number; home: number; away: number }[];
   pinned: [number, number][] | null; // week 1 matchups (team indices, bye included)
   mirror: boolean;
   apart: [number, number][];
@@ -261,6 +279,26 @@ function prepare(input: SolverInput): Problem {
   const mirror = !!input.mirrorFinalWeek;
   if (mirror && cycles < 2) throw new Error("A final week that mirrors week 1 needs more than one round robin.");
 
+  const taken = new Set<string>();
+  const locks = (input.locked ?? []).map((g) => {
+    const where = `The locked game in week ${g.week + 1}`;
+    if (g.week < 0 || g.week >= input.weeks) throw new Error(`A locked game is outside the season.`);
+    if (g.slot < 0 || g.slot >= input.slots || g.court < 0 || g.court >= input.courts)
+      throw new Error(`${where} uses a time or court that isn't on the schedule.`);
+    if (layouts.length && g.week === 0) throw new Error("Week 1 comes from its lineups, so its games can't be locked one by one.");
+    if (mirror && g.week === input.weeks - 1 && g.week > 0)
+      throw new Error("The final week mirrors week 1: lock the game in week 1 instead.");
+    const h = team(g.home);
+    const a = team(g.away);
+    if (h === a) throw new Error(`${where} has ${g.home} playing itself.`);
+    const cell = g.slot * input.courts + g.court;
+    for (const k of [`t${h}`, `t${a}`, `c${cell}`].map((x) => `${g.week}:${x}`)) {
+      if (taken.has(k)) throw new Error(`Two locked games in week ${g.week + 1} share a team, or a court at the same time.`);
+      taken.add(k);
+    }
+    return { week: g.week, cell, home: h, away: a };
+  });
+
   const dated: Problem["dated"] = [];
   const season: Problem["season"] = [];
   const reqs = input.requests ?? [];
@@ -312,6 +350,7 @@ function prepare(input: SolverInput): Problem {
     cycles,
     cycleLength,
     layouts,
+    locks,
     pinned,
     mirror,
     apart: (input.keepApart ?? []).map(([a, b]) => {
@@ -734,46 +773,108 @@ function move(p: Problem, s: State, r: ReturnType<typeof rng>): Undo | null {
 // ---------------------------------------------------------------------------
 const vector = (p: Problem, sc: Record<Rule, number>) => p.rules.map((k) => sc[k]);
 
-function solveOnce(p: Problem, r: Rng, movesPerRule: number): { state: State; scores: number[] } {
+/** Locked games not where they were locked. */
+function lockMisses(p: Problem, L: Laid): number {
+  let miss = 0;
+  for (const g of p.locks) {
+    const i = g.week * p.n + g.home;
+    if (L.opp[i] !== g.away || L.home[i] !== 1 || L.slot[i] * p.courts + L.court[i] !== g.cell) miss++;
+  }
+  return miss;
+}
+
+function solveOnce(
+  p: Problem,
+  r: Rng,
+  movesPerRule: number,
+  judge: (L: Laid) => number[],
+  start?: State,
+): { state: State; scores: number[] } {
   const L = lay(p, randomState(p, r));
   return annealByRule({
-    start: randomState(p, r),
+    start: start ?? randomState(p, r),
     clone,
-    score: (s) => vector(p, score(p, lay(p, s, L))),
+    score: (s) => judge(lay(p, s, L)),
     move: (s) => move(p, s, r),
     rng: r,
     movesPerRule,
   });
 }
 
+/** Weeks re-solved at a time when improving a full-nights schedule, and how many times. */
+const WINDOW = 6;
+const WINDOWS = 8;
+
 export function solveSeason(input: SolverInput): SolverResult {
   const p = prepare(input);
   const r = rng(input.seed ?? 1);
-  const movesPerRule = input.movesPerRule ?? 60_000;
-  const judge = (L: Laid) => vector(p, score(p, L));
+  const movesPerRule = input.movesPerRule ?? EFFORT_MOVES[input.effort ?? "max"];
+  // Locked games first: a schedule that moves one loses to any that doesn't
+  const judge = (L: Laid) => [lockMisses(p, L), ...vector(p, score(p, L))];
   // The best schedule so far, by rule order
-  const best: { L: Laid; v: number[]; layout: number }[] = [];
+  let best: { L: Laid; v: number[]; layout: number } | null = null;
   const keep = (L: Laid, layout: number) => {
     const v = judge(L);
-    if (!best.length || lexLess(v, best[0].v)) best[0] = { L, v, layout };
+    if (!best || lexLess(v, best.v)) best = { L, v, layout };
   };
-  for (let i = 0; i < Math.max(1, input.restarts ?? 1); i++) {
-    if (p.partial) {
+  const full = p.bye < 0 && p.games === p.cells;
+  const current = input.current ? laidFrom(p, input.teams, input.current) : null;
+  if (current && lockMisses(p, current))
+    throw new Error("A locked game isn't where the schedule to improve has it. Move it there first, or start over.");
+  if (current) {
+    keep(current, layoutOf(p, current));
+    if (full) {
+      // Re-solve a few weeks at a time with the rest of the schedule locked, keeping only what's better
+      for (let k = 0; k < WINDOWS; k++) {
+        const b = best!;
+        const open = windowOf(p, r);
+        const locks = [...p.locks];
+        for (let w = 0; w < p.weeks; w++) {
+          if (open.has(w) || (w === 0 && p.layouts.length) || (p.mirror && w === lastWeek(p) && w > 0)) continue;
+          for (let t = 0; t < p.n; t++) {
+            const i = w * p.n + t;
+            if (b.L.home[i] !== 1) continue;
+            // The admin's own locks are in already (and the schedule keeps them)
+            if (!p.locks.some((g) => g.week === w && g.home === t))
+              locks.push({ week: w, cell: b.L.slot[i] * p.courts + b.L.court[i], home: t, away: b.L.opp[i] });
+          }
+        }
+        const layouts = open.has(0) || b.layout < 0 ? p.layouts : [p.layouts[b.layout]];
+        const L = solveFullNights({ ...p, locks, layouts }, r, Math.round((movesPerRule * 4) / WINDOWS), judge, b.L);
+        if (L) keep(L, layoutOf(p, L));
+      }
+      // Then the courts over the whole season, for the times and matchups found
+      const b = best!;
+      keep(recourt(p, r, b.layout, b.L, movesPerRule), b.layout);
+    }
+    // The general search, from the schedule as it is (shortcut: leagues where teams sit out every week only get a
+    // fresh search, kept if better; give them their own start state if that proves too weak)
+    const b = best!;
+    const start = p.partial ? null : stateFrom(p, b.L, b.layout, r);
+    if (start) keep(lay(p, solveOnce(p, r, movesPerRule, judge, start).state), start.layout);
+    else if (p.partial) {
       const run = solvePartialNights(p, r, movesPerRule, judge);
       if (run) keep(run.L, -1);
-      continue;
     }
-    // Full nights (every court at every time, nobody sitting out) also get a search of their own; keep the better
-    if (p.bye < 0 && p.games === p.cells) {
-      const full = solveFullNights(p, r, movesPerRule * 4, judge);
-      if (full) keep(full, layoutOf(p, full));
+  } else {
+    for (let i = 0; i < Math.max(1, input.restarts ?? 1); i++) {
+      if (p.partial) {
+        const run = solvePartialNights(p, r, movesPerRule, judge);
+        if (run) keep(run.L, -1);
+        continue;
+      }
+      // Full nights (every court at every time, nobody sitting out) also get a search of their own; keep the better
+      if (full) {
+        const L = solveFullNights(p, r, movesPerRule * 4, judge);
+        if (L) keep(L, layoutOf(p, L));
+      }
+      const run = solveOnce(p, r, movesPerRule, judge);
+      keep(lay(p, run.state), run.state.layout);
     }
-    const run = solveOnce(p, r, movesPerRule);
-    keep(lay(p, run.state), run.state.layout);
   }
-  if (!best.length)
-    throw new Error("Couldn't fit the games without a team playing twice in a week. Try more weeks, or more courts or times.");
-  const { L, v, layout } = best[0];
+  if (!best) throw new Error("Couldn't fit the games without a team playing twice in a week. Try more weeks, or more courts or times.");
+  const { L, v, layout } = best as { L: Laid; v: number[]; layout: number };
+  if (v[0] > 0) throw new Error("Couldn't keep every locked game in a round robin. Unlock some and try again.");
   const games: SolvedGame[] = [];
   const byes: SolverResult["byes"] = [];
   for (let w = 0; w < p.weeks; w++) {
@@ -788,9 +889,163 @@ export function solveSeason(input: SolverInput): SolverResult {
   return {
     games,
     byes,
-    scores: p.rules.map((rule, i) => ({ rule, value: v[i] })),
+    scores: p.rules.map((rule, i) => ({ rule, value: v[i + 1] })),
     firstWeekLayout: layout >= 0 ? layout : null,
   };
+}
+
+/** Weeks to re-solve: a run of weeks in a row, or (half the time) weeks anywhere; never the mirrored final week. */
+function windowOf(p: Problem, r: Rng): Set<number> {
+  const weeks = [...Array(p.weeks).keys()].filter((w) => !(p.mirror && w === lastWeek(p) && w > 0));
+  const k = Math.min(WINDOW, weeks.length);
+  if (r.next() < 0.5) {
+    const from = r.int(weeks.length - k + 1);
+    return new Set(weeks.slice(from, from + k));
+  }
+  shuffle(weeks, r);
+  return new Set(weeks.slice(0, k));
+}
+
+/** A schedule to improve, laid out; checked for the rules the solver never breaks. */
+function laidFrom(p: Problem, teams: string[], games: SolvedGame[]): Laid {
+  const size = p.weeks * p.n;
+  const L: Laid = {
+    slot: new Int16Array(size).fill(-1),
+    court: new Int16Array(size).fill(-1),
+    home: new Int8Array(size).fill(-1),
+    opp: new Int16Array(size).fill(-1),
+  };
+  const idx = new Map(teams.map((t, i) => [t, i]));
+  const bad = (why: string) => new Error(`The schedule to improve ${why}.`);
+  const perWeek = new Array<number>(p.weeks).fill(0);
+  const cells = new Set<number>();
+  for (const g of games) {
+    const h = idx.get(g.home);
+    const a = idx.get(g.away);
+    if (h === undefined || a === undefined) throw bad("has a team that isn't in the league");
+    if (g.week < 0 || g.week >= p.weeks || g.slot < 0 || g.slot >= p.slots || g.court < 0 || g.court >= p.courts || h === a)
+      throw bad("has a game outside the weeks, times or courts");
+    const cell = g.week * p.cells + g.slot * p.courts + g.court;
+    if (cells.has(cell) || L.opp[g.week * p.n + h] >= 0 || L.opp[g.week * p.n + a] >= 0)
+      throw bad(`has a team or a court twice in week ${g.week + 1}`);
+    cells.add(cell);
+    perWeek[g.week]++;
+    for (const [t, o, home] of [
+      [h, a, 1],
+      [a, h, 0],
+    ]) {
+      const i = g.week * p.n + t;
+      L.slot[i] = g.slot;
+      L.court[i] = g.court;
+      L.home[i] = home;
+      L.opp[i] = o;
+    }
+  }
+  if (perWeek.some((x) => x !== p.games)) throw bad(`needs ${p.games} games every week`);
+  // Strict round robin: a pair (or a team and its bye) meets a k-th time only once every pair has met k - 1 times
+  const met = new Int16Array(p.v * p.v);
+  const pairs = (p.v * (p.v - 1)) / 2;
+  const level = new Int32Array(Math.ceil((p.weeks * p.v) / 2 / pairs) + 2);
+  level[0] = pairs;
+  let floor = 0;
+  for (let w = 0; w < p.weeks; w++) {
+    const games: [number, number][] = [];
+    for (let t = 0; t < p.n; t++) {
+      const o = L.opp[w * p.n + t];
+      if (o < 0) {
+        if (p.bye < 0 && !p.partial) throw bad(`has ${teams[t]} sitting out in week ${w + 1}`);
+        if (p.bye >= 0 && !p.partial) games.push([t, p.bye]);
+      } else if (t < o) games.push([t, o]);
+    }
+    for (const [a, b] of games) {
+      const k = met[a * p.v + b]++;
+      met[b * p.v + a]++;
+      if (k > floor) throw bad(`repeats a game in week ${w + 1} before every team has played every other`);
+      level[k]--;
+      level[k + 1]++;
+      while (level[floor] === 0) floor++;
+    }
+  }
+  if (p.mirror && p.weeks > 1) {
+    const last = lastWeek(p);
+    for (let t = 0; t < p.n; t++) {
+      const i = t;
+      const j = last * p.n + t;
+      // A team sitting out week 1 sits out the final week too
+      if (L.opp[i] < 0) {
+        if (L.opp[j] >= 0) throw bad("has a final week that doesn't mirror week 1");
+        continue;
+      }
+      if (
+        L.opp[j] !== L.opp[i] ||
+        L.slot[j] !== p.slots - 1 - L.slot[i] ||
+        L.court[j] !== p.courts - 1 - L.court[i] ||
+        L.home[j] !== 1 - L.home[i]
+      )
+        throw bad("has a final week that doesn't mirror week 1");
+    }
+  }
+  if (p.layouts.length && layoutOf(p, L) < 0) throw bad("doesn't start with one of the week 1 lineups");
+  return L;
+}
+
+/** The general search's state for a laid-out schedule; null if a short last cycle's unplayed rounds can't be filled in. */
+function stateFrom(p: Problem, L: Laid, layout: number, r: Rng): State | null {
+  const rows = rowsOf(p);
+  const s: State = {
+    partner: [],
+    cell: Array.from({ length: rows }, () => new Int16Array(p.v).fill(-1)),
+    home: Array.from({ length: rows }, () => new Uint8Array(p.v)),
+    layout,
+  };
+  for (let w = 0; w < p.weeks; w++) {
+    const part = new Int16Array(p.v);
+    for (let t = 0; t < p.n; t++) {
+      const i = w * p.n + t;
+      if (L.opp[i] < 0) {
+        // The one team sitting out (laidFrom checked every week has all its games)
+        part[t] = p.bye;
+        part[p.bye] = t;
+        continue;
+      }
+      part[t] = L.opp[i];
+      s.cell[w][t] = L.slot[i] * p.courts + L.court[i];
+      s.home[w][t] = L.home[i];
+    }
+    s.partner.push(part);
+  }
+  if (rows === p.weeks) return s;
+  // The last cycle's unplayed rounds: the pairs it hasn't played yet, split into rounds by backtracking
+  const left = new Uint8Array(p.v * p.v);
+  for (let a = 0; a < p.v; a++) for (let b = 0; b < p.v; b++) left[a * p.v + b] = a === b ? 0 : 1;
+  for (let w = (p.cycles - 1) * p.rounds; w < p.weeks; w++) for (let t = 0; t < p.v; t++) left[t * p.v + s.partner[w][t]] = 0;
+  let nodes = 0;
+  const round = (row: number): boolean => {
+    if (row === rows) return true;
+    const part = new Int16Array(p.v).fill(-1);
+    const pick = (): boolean => {
+      if (++nodes > 200_000) return false;
+      const a = part.indexOf(-1);
+      if (a < 0) {
+        s.partner[row] = part.slice();
+        return round(row + 1);
+      }
+      for (let b = a + 1; b < p.v; b++) {
+        if (part[b] >= 0 || !left[a * p.v + b]) continue;
+        part[a] = b;
+        part[b] = a;
+        left[a * p.v + b] = left[b * p.v + a] = 0;
+        if (pick()) return true;
+        left[a * p.v + b] = left[b * p.v + a] = 1;
+        part[a] = part[b] = -1;
+      }
+      return false;
+    };
+    return pick();
+  };
+  if (!round(p.weeks)) return null;
+  for (let row = p.weeks; row < rows; row++) randomPlaces(p, s, row, r);
+  return s;
 }
 
 /** Which locked week 1 lineup a laid-out schedule uses. */

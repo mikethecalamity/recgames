@@ -8,7 +8,8 @@ type Pair = [number, number];
 // 8 teams, 2 times × 2 courts, 8 weeks of made-up games: small enough to try every court choice
 const n = 8;
 const W = 8;
-const problem = (mirror: boolean) => ({ n, weeks: W, slots: 2, courts: 2, mirror, layouts: [], rules: [...RULES] }) as unknown as Problem;
+const problem = (mirror: boolean) =>
+  ({ n, weeks: W, slots: 2, courts: 2, mirror, layouts: [], locks: [], rules: [...RULES] }) as unknown as Problem;
 
 /** Random games: each week, teams in a shuffled order, the first four early and the rest late. */
 function season(seed: number, mirror: boolean): { pattern: Int8Array; games: Pair[][] } {

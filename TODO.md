@@ -12,14 +12,23 @@ Open work, roughly in order. The plan is `docs/handoff.md`; the product as built
 ## Schedule generator (`src/lib/games/season-solver.ts`)
 
 Built: rules met one at a time in priority order, locked week 1 lineups, mirrored final week, exact splits, streaks,
-kept-apart teams, team requests, a report like the verify script. Full nights use `full-nights.ts`.
+kept-apart teams, team requests, a report like the verify script. Full nights use `full-nights.ts`. Effort levels
+(low to max), locked games, and improving a schedule the admin already has.
 
 - [ ] Match BVLA's Spring 2027 benchmark. Today (mean of 8 seeds, about 6 s): 0 three-week time streaks, about 23 time
       back-to-backs (CP-SAT: 20, floor 18), court streaks about 7 (CP-SAT: 0) and court back-to-backs about 38
       (CP-SAT: 28). Twice the effort: about 21.5 time back-to-backs and 5.6 court streaks, in about 10 s.
       Courts are now exact for a given time pattern and round robin, so what's left is choosing among time patterns:
       the best ones have no equally good neighbors to walk to, so courts only improve with more searches that reach
-      the best time, or a search that weighs courts while it chooses times.
+      the best time, or a search that weighs courts while it chooses times. Improving helps: five improve runs at high
+      effort (about 0.65 s each) took BVLA's setup from 27 to 21 time back-to-backs, at about 8 court streaks.
+- [ ] Effort levels on BVLA's setup (mean of 8 seeds): low 0.4 s, 32.5 time back-to-backs, and a higher rule broken
+      in 3 of 8; medium 0.8 s, 27.8, 2 of 8; high 1.5 s, 25.0; extra high 3 s, 24.8; max 6 s, 22.3. Low and medium
+      can't always meet the time streak rule; the admin can improve from there.
+- [ ] Improving leagues where teams sit out every week only runs a fresh search (kept if better); they could start
+      from the schedule as it is, like the others.
+- [ ] Full nights without a locked week 1 are slow: 8 teams on 2 × 2 over 14 weeks take about 7 s at a quarter of
+      the default effort (BVLA's setup with lineups takes 1.5 s). The exact courts rarely finish without a fixed week 1.
 - [ ] Leagues where teams sit out every week (10 teams on 2 courts × 2 times): working: byes even, never back to back, one
       per half or third (byes rank above the splits). Still to do: fewer time and court streaks, locked week 1 lineups
       and a mirrored final week.
@@ -28,11 +37,11 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
       teams never play at the same time, unless they play each other."
 - [ ] From code review: full nights without a locked week 1 keep a random week 1 (could be searched); a round robin
       check that hits its search budget counts as "no round robin" (could be "unknown").
-- [ ] Bigger full nights are far too slow: 12 teams on 2 times � 3 courts over 22 weeks took 17 minutes (44 before
+- [ ] Bigger full nights are far too slow: 12 teams on 2 times × 3 courts over 22 weeks took 17 minutes (44 before
       the Dec 20 full-nights changes) at a quarter of the default effort. Likely the round robin searches (6 teams a
       time, budgets of 50,000 and 3,000,000 steps per check); exact courts also stop at 2 courts a time.
-- [ ] Run the generator in a browser worker with a progress bar; let the admin pick effort (quick / thorough; twice
-      the effort is worth about 1.5 fewer time back-to-backs on BVLA's setup).
+- [ ] Run the generator in a browser worker with a progress bar; the admin picks the effort (low, medium, high, extra
+      high, max: `EFFORTS`), locks games, and presses Improve as often as they like (a new seed each time).
 - [ ] CSV export (and the LeagueLobster format during the switch).
 
 ## Phase 1 pages

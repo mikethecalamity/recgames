@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { RULES, RULE_LABELS, scheduleReport, solveSeason, type LineupGame, type SolverInput, type SolverResult } from "./season-solver";
+import { lexLess } from "./anneal";
+import {
+  RULES,
+  RULE_LABELS,
+  scheduleReport,
+  solveSeason,
+  type LineupGame,
+  type SolvedGame,
+  type SolverInput,
+  type SolverResult,
+} from "./season-solver";
 
 const teams = (n: number) => Array.from({ length: n }, (_, i) => `Team${i + 1}`);
 const pairKey = (a: string, b: string) => [a, b].sort().join("|");
@@ -425,4 +435,126 @@ describe("solveSeason with teams sitting out every week", () => {
     });
     expect(r.byes).toContainEqual({ week: 5, team: "Team7" });
   }, 20_000);
+});
+
+// A made-up league shaped like BVLA's: 8 teams, 2 times x 2 courts, 14 weeks, two week 1 lineups, a mirrored final week
+const eight = teams(8);
+const at = (slot: number, court: number, h: number, a: number): LineupGame => ({ slot, court, home: eight[h - 1], away: eight[a - 1] });
+const league: SolverInput = {
+  teams: eight,
+  weeks: 14,
+  slots: 2,
+  courts: 2,
+  firstWeek: [
+    [at(0, 0, 1, 2), at(0, 1, 3, 4), at(1, 0, 5, 6), at(1, 1, 7, 8)],
+    [at(0, 0, 1, 2), at(0, 1, 5, 6), at(1, 0, 3, 4), at(1, 1, 7, 8)],
+  ],
+  mirrorFinalWeek: true,
+  keepApart: [["Team2", "Team3"]],
+  seed: 1,
+};
+const noWorse = (after: SolverResult, before: SolverResult) =>
+  expect(
+    lexLess(
+      before.scores.map((s) => s.value),
+      after.scores.map((s) => s.value),
+    ),
+  ).toBe(false);
+const hasGame = (r: SolverResult, g: SolvedGame) => expect(r.games).toContainEqual(g);
+
+describe("solveSeason effort", () => {
+  for (const { name, input } of shapes)
+    it(`keeps the hard rules at low effort: ${name}`, () => {
+      expectHardRules(input, solveSeason({ ...input, seed: 4, effort: "low" }));
+    });
+});
+
+describe("solveSeason locked games", () => {
+  it("keeps locked games on a full night", () => {
+    const locked: SolvedGame[] = [
+      { week: 1, slot: 1, court: 0, home: "Team1", away: "Team5" },
+      { week: 4, slot: 0, court: 1, home: "Team3", away: "Team1" },
+      { week: 8, slot: 1, court: 1, home: "Team6", away: "Team1" },
+      { week: 8, slot: 0, court: 0, home: "Team7", away: "Team4" },
+    ];
+    const r = solveSeason({ ...league, effort: "low", locked });
+    expectHardRules(league, r);
+    locked.forEach((g) => hasGame(r, g));
+  });
+
+  it("keeps locked games with byes", () => {
+    const input: SolverInput = { teams: teams(5), weeks: 10, slots: 1, courts: 2, seed: 3, movesPerRule: 4000 };
+    const locked: SolvedGame[] = [{ week: 3, slot: 0, court: 1, home: "Team4", away: "Team2" }];
+    const r = solveSeason({ ...input, locked });
+    expectHardRules(input, r);
+    hasGame(r, locked[0]);
+  });
+
+  it("fails when the locked games can't fit a round robin", () => {
+    const locked: SolvedGame[] = [
+      { week: 2, slot: 0, court: 0, home: "Team1", away: "Team5" },
+      { week: 3, slot: 0, court: 0, home: "Team5", away: "Team1" },
+    ];
+    expect(() => solveSeason({ ...league, effort: "low", locked })).toThrow(/locked game/);
+  });
+
+  it("rejects locks it can't take", () => {
+    const one = (g: Partial<SolvedGame>) => [{ week: 2, slot: 0, court: 0, home: "Team1", away: "Team5", ...g }];
+    expect(() => solveSeason({ ...league, locked: one({ week: 0 }) })).toThrow(/lineups/);
+    expect(() => solveSeason({ ...league, locked: one({ week: 13 }) })).toThrow(/mirrors week 1/);
+    expect(() => solveSeason({ ...league, locked: one({ court: 2 }) })).toThrow(/isn't on the schedule/);
+    expect(() => solveSeason({ ...league, locked: [...one({}), ...one({ home: "Team6", court: 1 })] })).toThrow(/share a team/);
+  });
+});
+
+describe("solveSeason improving a schedule", () => {
+  it("is never worse, and keeps the league's rules", () => {
+    let r = solveSeason({ ...league, effort: "low" });
+    for (const seed of [2, 3]) {
+      const next = solveSeason({ ...league, seed, effort: "low", current: r.games });
+      expectHardRules(league, next);
+      noWorse(next, r);
+      expect([0, 1]).toContain(next.firstWeekLayout);
+      r = next;
+    }
+  }, 15_000);
+
+  it("keeps locked games", () => {
+    const r = solveSeason({ ...league, effort: "low" });
+    const locked = r.games.filter((g) => g.week === 3 || (g.week === 9 && g.slot === 1));
+    const next = solveSeason({ ...league, seed: 5, effort: "low", current: r.games, locked });
+    noWorse(next, r);
+    locked.forEach((g) => hasGame(next, g));
+  });
+
+  it("works with byes", () => {
+    const input: SolverInput = { teams: teams(7), weeks: 9, slots: 2, courts: 2, seed: 1, movesPerRule: 3000 };
+    const r = solveSeason(input);
+    const next = solveSeason({ ...input, seed: 2, current: r.games });
+    expectHardRules(input, next);
+    noWorse(next, r);
+  });
+
+  it("works with byes and a mirrored final week", () => {
+    const input: SolverInput = { teams: teams(7), weeks: 14, slots: 2, courts: 2, mirrorFinalWeek: true, seed: 1, effort: "low" };
+    const r = solveSeason(input);
+    const next = solveSeason({ ...input, seed: 2, current: r.games });
+    expectHardRules(input, next);
+    noWorse(next, r);
+  });
+
+  it("rejects locked games the schedule doesn't have", () => {
+    const r = solveSeason({ ...league, effort: "low" });
+    const g = r.games.find((x) => x.week === 3)!;
+    const locked = [{ ...g, slot: 1 - g.slot }];
+    expect(() => solveSeason({ ...league, current: r.games, locked })).toThrow(/locked game isn't where/);
+  });
+
+  it("rejects a schedule that breaks the round robin", () => {
+    const r = solveSeason({ ...league, effort: "low" });
+    // Week 3 replays week 2's games
+    const games = r.games.filter((g) => g.week !== 2).concat(r.games.filter((g) => g.week === 1).map((g) => ({ ...g, week: 2 })));
+    expect(() => solveSeason({ ...league, current: games })).toThrow(/repeats a game/);
+    expect(() => solveSeason({ ...league, current: r.games.slice(1) })).toThrow(/4 games every week/);
+  });
 });
