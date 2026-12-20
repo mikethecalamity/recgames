@@ -23,6 +23,28 @@ the plan and decisions, and [CLAUDE.md](CLAUDE.md) for how the agent team works 
 3. Apply the schema: `npx supabase link`, then `npx supabase db push`.
 4. `npm run dev`
 
+## Auth and email setup
+
+Do this in the Supabase dashboard (RecGames project) before inviting anyone.
+
+**1. URL configuration:** Authentication → URL Configuration
+
+- Site URL: `https://www.recgames.app`
+- Redirect URLs: `https://www.recgames.app/**`, `https://recgames.app/**`, and `http://localhost:3000/**` for local work
+
+**2. Email templates:** Authentication → Emails → Templates. Paste each file from `supabase/email-templates/` into its
+template and set the subject from the comment at the top of the file: Confirm signup (`confirm-signup.html`), Invite user
+(`invite.html`), Magic link (`magic-link.html`), Change email address (`change-email.html`), Reset password
+(`reset-password.html`), Reauthentication (`reauthentication.html`). Their links go to `/auth/confirm`, which logs the
+right person in on the server, so they work on any device.
+
+**3. Custom SMTP (needed to email anyone):** Supabase's built-in email only reaches your Supabase team and is capped at a
+few an hour. Connect Resend under Authentication → SMTP Settings, and set `RESEND_API_KEY` (and `EMAIL_DOMAIN`, default
+`mail.recgames.app`) for the emails the app sends itself.
+
+Site admins: list your email in `SITE_ADMIN_EMAILS`. Others are invited from /system and need a phone number, a login in
+the last 24 hours and an emailed code.
+
 ## Checks
 
 - `npx prettier --print-width 140 --write <files>`
