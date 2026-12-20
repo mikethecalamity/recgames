@@ -15,6 +15,12 @@ describe("sports", () => {
     }
   });
 
+  it("lists sports alphabetically, with one volleyball", () => {
+    const labels = SPORTS.map((s) => s.label);
+    expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)));
+    expect(sportOf("beach-volleyball").key).toBe("volleyball");
+  });
+
   it("falls back to volleyball for an unknown sport", () => {
     expect(sportOf("quidditch").key).toBe("volleyball");
     expect(sportOf(null).key).toBe("volleyball");
@@ -25,8 +31,9 @@ describe("sports", () => {
     expect(tiebreakerLabel("point_diff", soccer)).toBe("Goal difference");
     expect(tiebreakerLabel("points_for", soccer)).toBe("Goals scored");
     expect(tiebreakerLabel("point_diff", sportOf("softball"))).toBe("Run difference");
-    expect(tiebreakerLabel("set_pct", sportOf("pickleball"))).toBe("Game percentage");
-    expect(tiebreakerLabel("match_pct", sportOf("basketball"))).toBe("Win percentage");
+    expect(tiebreakerLabel("set_pct", sportOf("pickleball"))).toBe("Game win %");
+    expect(tiebreakerLabel("match_pct", sportOf("volleyball"))).toBe("Match win %");
+    expect(tiebreakerLabel("match_pct", sportOf("basketball"))).toBe("Win %");
     expect(tiebreakersFor(soccer)).toContain("standings_points");
     expect(tiebreakersFor(sportOf("basketball"))).not.toContain("standings_points");
     expect(tiebreakersFor(sportOf("basketball"))).not.toContain("set_pct");

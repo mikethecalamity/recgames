@@ -22,8 +22,8 @@ export const TIEBREAKERS = [
 export type Tiebreaker = (typeof TIEBREAKERS)[number];
 
 export const TIEBREAKER_LABELS: Record<Tiebreaker, string> = {
-  set_pct: "Set percentage",
-  match_pct: "Match record",
+  set_pct: "Set win %",
+  match_pct: "Match win %",
   head_to_head: "Head-to-head",
   point_pct: "Point percentage",
   point_diff: "Point difference",

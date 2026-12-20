@@ -85,11 +85,15 @@ export function TiebreakerEditor({ defaultValue, sport: key }: { defaultValue: T
       {left.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {left.map((t) => (
-            <span key={t} className="inline-flex items-center gap-1">
+            // One bubble, two buttons: the name adds it, the ⓘ explains it
+            <span
+              key={t}
+              className="inline-flex items-center gap-1 rounded-full border border-neutral-300 py-0.5 pr-1.5 pl-3 text-sm hover:border-emerald-500 dark:border-neutral-700"
+            >
               <button
                 type="button"
                 onClick={() => change([...order, t])}
-                className="rounded-full border border-neutral-300 px-3 py-1 text-sm hover:border-emerald-500 hover:bg-emerald-50 dark:border-neutral-700 dark:hover:bg-emerald-950/40"
+                className="py-0.5 hover:text-emerald-700 dark:hover:text-emerald-400"
               >
                 + {tiebreakerLabel(t, sport)}
               </button>

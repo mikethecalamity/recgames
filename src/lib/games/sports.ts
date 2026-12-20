@@ -55,7 +55,6 @@ const bestOf3: MatchFormat = { kind: "best_of", sets: 3 };
 
 export const SPORTS: Sport[] = [
   setSport("volleyball", "Volleyball", "Set", { kind: "fixed", sets: 3 }, ["set_pct", "head_to_head", "point_pct"]),
-  setSport("beach-volleyball", "Beach volleyball", "Set", bestOf3, ["match_pct", "head_to_head", "set_pct", "point_pct"]),
   setSport("pickleball", "Pickleball", "Game", bestOf3, ["match_pct", "head_to_head", "set_pct", "point_diff"]),
   setSport("tennis", "Tennis", "Set", bestOf3, ["match_pct", "head_to_head", "set_pct", "point_pct"]),
   setSport("badminton", "Badminton", "Game", bestOf3, ["match_pct", "head_to_head", "set_pct", "point_diff"]),
@@ -72,6 +71,9 @@ export const SPORTS: Sport[] = [
   scoreSport("ultimate", "Ultimate", "Points", false),
   scoreSport("lacrosse", "Lacrosse", "Goals", true),
 ];
+
+// Alphabetical, as the settings page lists them
+SPORTS.sort((a, b) => a.label.localeCompare(b.label));
 
 export const DEFAULT_SPORT = "volleyball";
 
@@ -92,9 +94,9 @@ export function tiebreakerLabel(t: Tiebreaker, sport: Sport): string {
   const pt = pts.replace(/s$/, "").toLowerCase(); // "point", "goal", "run"
   switch (t) {
     case "set_pct":
-      return `${sport.set} percentage`;
+      return `${sport.set} win %`;
     case "match_pct":
-      return sport.scoring === "sets" ? "Match record" : "Win percentage";
+      return sport.scoring === "sets" ? "Match win %" : "Win %";
     case "head_to_head":
       return "Head-to-head";
     case "point_pct":
