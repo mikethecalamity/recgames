@@ -6,24 +6,28 @@ architecture and judgment calls yourself.
 
 ## The team
 
-| Agent                | Model  | Edits files?   | Use for                                                |
-| -------------------- | ------ | -------------- | ------------------------------------------------------ |
-| explorer             | haiku  | no             | Mapping code before planning                           |
-| test-runner          | haiku  | no             | Running tests, reporting failures                      |
-| linter               | haiku  | style only     | Formatting and lint fixes                              |
-| code-reviewer        | haiku  | no             | Reviewing every change                                 |
-| doc-writer           | haiku  | docs only      | Updating docs after changes                            |
-| dependency-checker   | haiku  | no             | Dependency audits                                      |
-| security-reviewer    | sonnet | no             | Changes to auth, input, data, APIs, config             |
-| refactorer           | sonnet | assigned files | Cleanup work                                           |
-| test-writer          | sonnet | tests only     | Missing tests                                          |
-| debugger             | sonnet | no             | Root-causing bugs                                      |
-| performance-reviewer | sonnet | no             | Speed of live/real-time features, pages, APIs, queries |
+| Agent                | Model  | Edits files?            | Use for                                                                                                                       |
+| -------------------- | ------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| explorer             | haiku  | no                      | Mapping code before planning                                                                                                  |
+| test-runner          | haiku  | no                      | Running tests, reporting failures                                                                                             |
+| linter               | haiku  | style only              | Formatting and lint fixes                                                                                                     |
+| code-reviewer        | haiku  | no                      | Reviewing every change                                                                                                        |
+| doc-writer           | haiku  | docs only               | Updating docs after changes                                                                                                   |
+| dependency-checker   | haiku  | no                      | Dependency audits                                                                                                             |
+| security-reviewer    | sonnet | no                      | Changes to auth, input, data, APIs, config                                                                                    |
+| frontend-dev         | sonnet | assigned frontend files | Components, client state and UI, in the existing design patterns                                                              |
+| backend-dev          | sonnet | assigned files          | API routes, server actions, queries, migrations, business logic, permission checks, input validation                          |
+| realtime-dev         | sonnet | assigned files          | Live updates (broadcast, WebSocket, SSE, subscriptions) with cleanup, backoff and throttling; checked by performance-reviewer |
+| refactorer           | sonnet | assigned files          | Cleanup work                                                                                                                  |
+| test-writer          | sonnet | tests only              | Missing tests                                                                                                                 |
+| debugger             | sonnet | no                      | Root-causing bugs                                                                                                             |
+| performance-reviewer | sonnet | no                      | Speed of live/real-time features, pages, APIs, queries                                                                        |
 
 ## How many to run
 
 - explorer: 1–3 in parallel (one per area of the codebase)
 - refactorer: up to 3 in parallel, each assigned different files
+- frontend-dev, backend-dev, realtime-dev: 1 each per feature, on separate files (up to 2 of a kind if the files don't overlap)
 - code-reviewer: 1 per changed module
 - security-reviewer, test-runner, linter, doc-writer, performance-reviewer: 1 each
 - Never more than 6 agents at once.
@@ -40,12 +44,13 @@ architecture and judgment calls yourself.
 
 **New feature:**
 
-1. explorer → you plan
-2. You (or refactorer) implement
+1. explorer → you plan, and split the files between the builders
+2. backend-dev (data, actions, rules) first when the UI needs its API;
+   then frontend-dev (UI) and realtime-dev (live updates) in parallel
 3. test-writer → test-runner
 4. code-reviewer + security-reviewer in parallel
-   (+ performance-reviewer if it touches real-time features, data
-   fetching or rendering)
+   (+ performance-reviewer on anything realtime-dev wrote, and on changes
+   to data fetching or rendering)
 5. doc-writer
 
 **Performance check (before releases, or when something feels slow):**
