@@ -27,7 +27,9 @@ async function LeagueHome({ params }: { params: PageProps<"/[league]">["params"]
   // Row-level security hides private leagues from everyone but their admins
   const { data: league } = await supabase.from("leagues").select("*").eq("slug", slug).maybeSingle<League>();
   if (!league) notFound();
-  const isAdmin = (await supabase.rpc("is_league_admin", { p_league: league.id })).data === true;
+  // Only a league's admins (and site admins) can read its admin rows
+  const { count } = await supabase.from("league_admins").select("user_id", { count: "exact", head: true }).eq("league_id", league.id);
+  const isAdmin = (count ?? 0) > 0;
 
   return (
     <header>
