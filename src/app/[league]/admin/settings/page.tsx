@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AutoSaveForm } from "@/components/form";
 import { Segmented } from "@/components/segmented";
-import { Stepper } from "@/components/stepper";
 import { Card, Field, Input, Page, Select, Switch } from "@/components/ui";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { SCORECARD_MODES } from "@/lib/games/scorecard";
-import { DEFAULT_TIEBREAKERS, TIEBREAKERS, type Tiebreaker } from "@/lib/games/standings";
+import { SPORTS, sportOf, tiebreakersFor } from "@/lib/games/sports";
+import type { Tiebreaker } from "@/lib/games/standings";
 import type { League } from "@/lib/types";
 import { saveLeagueSettings } from "../actions";
+import { MatchFormat } from "./match-format";
 import { TiebreakerEditor } from "./tiebreaker-editor";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -43,7 +44,9 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[league]/admin/sett
 }
 
 function LeagueSettings({ league }: { league: League }) {
-  const tiebreakers = (league.tiebreakers ?? []).filter((t): t is Tiebreaker => (TIEBREAKERS as readonly string[]).includes(t));
+  const sport = sportOf(league.sport);
+  const allowed = tiebreakersFor(sport);
+  const picked = (league.tiebreakers ?? []).filter((t): t is Tiebreaker => (allowed as string[]).includes(t));
   const zone = TIME_ZONES.some(([v]) => v === league.timezone) ? league.timezone : "America/New_York";
   return (
     <AutoSaveForm action={saveLeagueSettings.bind(null, league.slug)} className="space-y-6">
@@ -67,7 +70,13 @@ function LeagueSettings({ league }: { league: League }) {
           defaultChecked={league.is_private}
         />
         <Field label="Sport">
-          <Input name="sport" defaultValue={league.sport} placeholder="volleyball" maxLength={60} />
+          <Select name="sport" defaultValue={sport.key}>
+            {SPORTS.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
         </Field>
         <Field label="Time zone" hint="Start times and link expiry (midnight) use it.">
           <Select name="timezone" defaultValue={zone}>
@@ -85,44 +94,25 @@ function LeagueSettings({ league }: { league: League }) {
       </Card>
 
       <Card title="Standings">
-        <TiebreakerEditor defaultValue={tiebreakers.length ? tiebreakers : DEFAULT_TIEBREAKERS} />
+        <TiebreakerEditor key={sport.key} sport={sport.key} defaultValue={picked.length ? picked : sport.tiebreakers} />
       </Card>
 
-      <Card title="Match format">
-        <Segmented
-          name="set_format"
-          label="Sets"
-          defaultValue={league.set_format}
-          options={[
-            { value: "fixed", label: "Fixed sets", hint: "Every set is played and counts." },
-            { value: "best_of", label: "Best of", hint: "Play until one team has won a majority. Use an odd number." },
-          ]}
-        />
-        <Field label="Sets per match">
-          <Stepper name="sets_per_match" label="Sets per match" min={1} max={9} defaultValue={league.sets_per_match} />
-        </Field>
-      </Card>
-
-      <Card title="Volleyball scoring">
-        <p className="-mt-2 text-sm text-neutral-500">Used only to flag odd scores. A ref can still save one on purpose.</p>
-        <Field label="Set to">
-          <Stepper name="set_to" label="Set to" min={1} max={50} defaultValue={league.set_to} />
-        </Field>
-        <Field label="Last set to" hint="Leave blank to use the same score.">
-          <Input
-            name="last_set_to"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={50}
-            defaultValue={league.last_set_to ?? ""}
-            placeholder="15"
+      {sport.scoring === "sets" ? (
+        <Card title="Regular season match format">
+          <p className="-mt-2 text-sm text-neutral-500">Playoff brackets set their own match length.</p>
+          <MatchFormat
+            key={sport.key}
+            set={sport.set}
+            kind={league.set_format === "best_of" ? "best_of" : "fixed"}
+            sets={league.sets_per_match}
           />
-        </Field>
-        <Field label="Win by">
-          <Stepper name="win_by" label="Win by" min={1} max={5} defaultValue={league.win_by} />
-        </Field>
-      </Card>
+        </Card>
+      ) : (
+        <>
+          <input type="hidden" name="set_format" value="fixed" />
+          <input type="hidden" name="sets_per_match" value="1" />
+        </>
+      )}
     </AutoSaveForm>
   );
 }
