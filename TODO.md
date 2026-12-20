@@ -51,8 +51,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 
 ## Next: organizations and RecDraft parity (decided Dec 20, see docs/handoff.md)
 
-1. [ ] Sport list fixes: alphabetical, one Volleyball, "Set win %" / "Match win %" names, ⓘ inside the add chips.
-2. [ ] Organizations: table, org admins (control every league in the org), players and contacts per organization,
+1. [x] Sport list fixes: alphabetical, one Volleyball, "Set win %" / "Match win %" names, ⓘ inside the add chips.
+2. [x] Organizations: table, org admins (control every league in the org), players and contacts per organization,
        "Multiple leagues" setting and main league, addresses `/<org>/<season>` and `/<org>/<league>/<season>`, the
        "phone, email or both" rule per organization, creating an organization (with the texting acknowledgement),
        request access, home page with an organization search.
@@ -69,7 +69,22 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 9. [ ] Privacy, terms and texting pages from RecDraft.
 10. [ ] Scores (with the schedule pages): who enters is a multi-select (Refs, Coaches, Captains, All players); counts
         right away; the same role on the other team gets a review text; public disputes (name + corrected scores) go
-        to admins by email and text to approve or deny.
+        to admins by email and text to approve or deny. Scores can be entered or changed any time after the game, not
+        only on game night (rescheduled games, mostly outdoors): the same link or login works until the season ends.
+11. [ ] Venues: name, address, notes and zero or more courts. A game is at a court, or at a venue with no courts (a
+        park). Parks need no special times: a park season just has one time slot. The scheduler plans by "places"
+        (a court, or a court-less venue).
+12. [ ] Contact visibility (waiting on Mike's answers): per role (captain, coach, player) pick who they see (nobody,
+        their team, their team plus other captains, everyone in the season) and which fields (phone, email, both).
+        League default with a season override. Public last names: full, initial or first name only.
+
+Organization follow-ups:
+
+- [ ] League-only admins see the org nav but its Settings and Admins pages 404 for them: hide those links.
+- [ ] `import_teams` doesn't enforce the organization's phone/email contact rule.
+- [ ] Organization versions of the console actions (owners, add or remove) in `/system`.
+- [ ] Sign-in activity log: `signIn` logs one `admin_login` per league-admin row only, not for org admins.
+- [ ] Refs who aren't on a roster aren't named publicly yet; decide how refs show on public pages.
 
 ## Phase 1 pages
 
@@ -100,6 +115,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 
 - [ ] An "Other" sport (pick sets or one score).
 - [ ] Games across divisions.
+- [ ] How many games a park can hold at once (a court count for court-less venues).
+- [ ] Should a changed score send a fresh review text after it was already confirmed? (Default: yes.)
 - [ ] Tournaments (shown as "coming soon" when creating under an organization).
 - [ ] Import straight from RecDraft (Mike will add a player export to RecDraft; columns already match).
 - [ ] Rethink who reviews a score when the other team has no one in the matching role.

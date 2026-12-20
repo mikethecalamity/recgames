@@ -9,7 +9,8 @@ This describes RecGames as it is. Open work is in `TODO.md`; the original plan a
 ## Status
 
 The stack, the season engine (pure functions with tests, including the schedule generator), the database, accounts,
-the site admin console and league admin. No season, team or schedule pages yet. RecGames is plain pages: no live
+the site admin console, organizations and league admin, seasons, divisions, teams and rosters. No schedule or
+score pages yet. RecGames is plain pages: no live
 updates.
 
 ## Accounts and admin (ported from RecDraft)
@@ -23,19 +24,28 @@ updates.
 - **Site admin console** (`/system`): league and account counts, email and texting status, the contact inbox, leagues
   (owners, add or remove owners), accounts, site admins and their log. Who may create leagues: site admins, league
   owners, and anyone approved from a request.
-- **Your leagues** (`/admin`): the leagues you run, with your role, and creating a league (you become its owner).
-- **League admin** (`/<league>/admin`): settings (name, homepage, private, sport, time zone, scorecard mode,
+- **Organizations** (`docs/organizations.md`): every league belongs to an organization. Org admins run all its
+  leagues and its players; league admins run only their league. "Multiple leagues" off means one main league whose
+  seasons live at `/<org>/<season>`; on, leagues live at `/<org>/<league>/<season>`. Players and contacts belong to
+  the organization, with a "phone, email or both" rule.
+- **Your organizations** (`/admin`): the organizations and leagues you run, creating an organization (approved
+  creators, with the texting acknowledgement) at `/admin/new`, or requesting access. The home page searches public
+  organizations.
+- **Organization admin** (`/<org>/admin`): settings, admins, leagues (with multiple leagues) and players.
+- **League admin** (`/<org>/admin/leagues/<league>`): settings (name, homepage, private, sport, time zone, scorecard mode,
   tiebreaker order, match format, volleyball scoring), and admins: owners and admins, email invites, at least one owner
   always. Owners manage admins. Changes go to the activity log.
-- **Public league page** (`/<league>`): private leagues show as not found to anyone but their admins.
+- **Public pages** (`/<org>`, `/<org>/<x>`, `/<org>/<league>/<season>`): private organizations and leagues show as
+  not found to anyone but their admins.
 
 ## Hierarchy
 
 ```
-League            (sport, time zone, privacy, scorecard mode, tiebreaker order, set format and scoring)
- ├─ Venue ─ Court
+Organization      ("multiple leagues", phone/email rule, private)
  ├─ Player        (+ private contacts; + conflict rules "never at the same time")
  │   └─ Official  (a ref; non-playing refs are players who aren't on a team)
+League            (sport, time zone, privacy, scorecard mode, tiebreaker order, set format and scoring)
+ ├─ Venue ─ Court (zero or more; a park has none)
  └─ Season ─ Division, Team ─ roster (captain flag)
      └─ Event     (what's played; a season has one, tournaments later have none)
          ├─ Time slots, courts used, nights (with blackouts, playoff nights)
