@@ -216,6 +216,7 @@ export async function addToRoster(slug: string, teamId: string, _: FormState, fd
   if (!team) return { error: "That team isn't in this league." };
 
   let playerId = text(fd, "player_id");
+  let created = false;
   if (playerId) {
     if (!(await playerInLeague(supabase, league.id, playerId))) return { error: "That player isn't in this league." };
   } else {
@@ -224,6 +225,7 @@ export async function addToRoster(slug: string, teamId: string, _: FormState, fd
     const made = await createPlayer(supabase, league.id, parsed.contact);
     if ("error" in made) return made;
     playerId = made.id;
+    created = true;
   }
 
   const { data: other } = await supabase
@@ -239,7 +241,11 @@ export async function addToRoster(slug: string, teamId: string, _: FormState, fd
     };
   }
   const { error } = await supabase.from("team_players").insert({ team_id: teamId, season_id: team.season_id, player_id: playerId });
-  if (error) return { error: error.code === "23505" ? "They're already on a team this season." : "Couldn't add them to the team." };
+  if (error) {
+    // Don't leave the player we just made behind: a retry would make them twice
+    if (created) await supabase.from("players").delete().eq("id", playerId);
+    return { error: error.code === "23505" ? "They're already on a team this season." : "Couldn't add them to the team." };
+  }
   await logAdminAction(league, user, "roster_changed", { detail: { team_id: teamId, added: playerId } });
   refresh();
   return { message: "Added." };
@@ -247,7 +253,8 @@ export async function addToRoster(slug: string, teamId: string, _: FormState, fd
 
 export async function removeFromRoster(slug: string, teamId: string, playerId: string): Promise<Result> {
   const { league, supabase, user } = await requireLeagueAdmin(slug);
-  if (!(await teamInLeague(supabase, league.id, teamId)) || !isUuid(playerId)) return { error: "That team isn't in this league." };
+  if (!(await teamInLeague(supabase, league.id, teamId))) return { error: "That team isn't in this league." };
+  if (!isUuid(playerId)) return { error: "That player isn't on this team." };
   const { error } = await supabase.from("team_players").delete().eq("team_id", teamId).eq("player_id", playerId);
   if (error) return { error: "Couldn't remove them." };
   await logAdminAction(league, user, "roster_changed", { detail: { team_id: teamId, removed: playerId } });
@@ -257,7 +264,8 @@ export async function removeFromRoster(slug: string, teamId: string, playerId: s
 
 export async function setCaptain(slug: string, teamId: string, playerId: string, captain: boolean): Promise<Result> {
   const { league, supabase, user } = await requireLeagueAdmin(slug);
-  if (!(await teamInLeague(supabase, league.id, teamId)) || !isUuid(playerId)) return { error: "That team isn't in this league." };
+  if (!(await teamInLeague(supabase, league.id, teamId))) return { error: "That team isn't in this league." };
+  if (!isUuid(playerId)) return { error: "That player isn't on this team." };
   const { data, error } = await supabase
     .from("team_players")
     .update({ is_captain: captain === true })

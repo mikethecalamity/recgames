@@ -70,6 +70,9 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 - [ ] From security review (low): make the site admin code's attempt count atomic; HMAC the code hash with a server
       secret; a site-wide cap on contact messages; sync `SITE_ADMIN_EMAILS` at login instead of on every check; send
       an invite even when the email already has an account (today it adds them at once and says so).
+- [ ] From security review of seasons (low, admins only): caps on team/player counts and name lengths inside
+      `import_teams` (the app caps the CSV, a direct call doesn't); fixed error strings instead of database text for
+      import errors; a check on `leagues.sport` against the sport list.
 
 ## Later
 

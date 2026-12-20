@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ActionForm, AutoSaveForm, SubmitButton } from "@/components/form";
+import { HideWhilePending } from "@/components/undo-later";
 import { Card, Field, Input, Page, Select, Switch } from "@/components/ui";
 import { saveSeason, addTeam } from "../actions";
 import { loadSeason } from "../load";
@@ -98,22 +99,24 @@ async function Season({ params }: { params: PageProps<"/[league]/admin/seasons/[
                   .filter((p) => p.is_captain && p.players)
                   .map((p) => p.players!.first_name + " " + p.players!.last_name);
                 return (
-                  <li key={t.id}>
-                    <Link href={`${base}/teams/${t.id}`} className="flex items-center gap-3 py-3">
-                      <span
-                        aria-hidden
-                        className="h-3 w-3 shrink-0 rounded-full border border-neutral-300 bg-neutral-200 dark:border-neutral-600 dark:bg-neutral-700"
-                        style={t.color ? { backgroundColor: t.color, borderColor: t.color } : undefined}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate font-medium">{t.name}</span>
-                        <span className="block truncate text-sm text-neutral-500">
-                          {t.team_players.length} player{t.team_players.length === 1 ? "" : "s"}
-                          {captains.length > 0 && ` · Captain ${captains.join(", ")}`}
+                  <HideWhilePending key={t.id} id={t.id}>
+                    <li>
+                      <Link href={`${base}/teams/${t.id}`} className="flex items-center gap-3 py-3">
+                        <span
+                          aria-hidden
+                          className="h-3 w-3 shrink-0 rounded-full border border-neutral-300 bg-neutral-200 dark:border-neutral-600 dark:bg-neutral-700"
+                          style={t.color ? { backgroundColor: t.color, borderColor: t.color } : undefined}
+                        />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate font-medium">{t.name}</span>
+                          <span className="block truncate text-sm text-neutral-500">
+                            {t.team_players.length} player{t.team_players.length === 1 ? "" : "s"}
+                            {captains.length > 0 && ` · Captain ${captains.join(", ")}`}
+                          </span>
                         </span>
-                      </span>
-                    </Link>
-                  </li>
+                      </Link>
+                    </li>
+                  </HideWhilePending>
                 );
               })}
             </ul>

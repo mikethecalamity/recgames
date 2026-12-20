@@ -6,7 +6,7 @@ import { TrashButton } from "@/components/autosave";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { Field, Input } from "@/components/ui";
 import { HideWhilePending, useUndoLater } from "@/components/undo-later";
-import { addToRoster, removeFromRoster, setCaptain } from "../../../actions";
+import { addToRoster, deleteTeam, removeFromRoster, setCaptain } from "../../../actions";
 
 export interface RosterPlayer {
   id: string;
@@ -68,6 +68,28 @@ export function Roster({ slug, teamId, players }: { slug: string; teamId: string
       </ul>
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
     </div>
+  );
+}
+
+/** Deletes the team after the Undo bar runs out, back on the season page. Teams with games on the schedule stay. */
+export function DeleteTeam({ slug, teamId, name, seasonHref }: { slug: string; teamId: string; name: string; seasonHref: string }) {
+  const router = useRouter();
+  const { later } = useUndoLater();
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        router.push(seasonHref);
+        later(teamId, `Deleted ${name}`, async () => {
+          const r = await deleteTeam(slug, teamId);
+          router.refresh();
+          return r;
+        });
+      }}
+      className="rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950"
+    >
+      Delete team
+    </button>
   );
 }
 

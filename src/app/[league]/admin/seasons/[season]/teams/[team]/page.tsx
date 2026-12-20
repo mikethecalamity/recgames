@@ -5,7 +5,7 @@ import { AutoSaveForm } from "@/components/form";
 import { Card, Field, Input, Page, Select } from "@/components/ui";
 import { saveTeam } from "../../../actions";
 import { loadSeason } from "../../../load";
-import { AddPlayer, Roster } from "./roster";
+import { AddPlayer, DeleteTeam, Roster } from "./roster";
 
 export const metadata: Metadata = { title: "Team" };
 
@@ -113,6 +113,8 @@ async function Team({ params }: { params: PageProps<"/[league]/admin/seasons/[se
           <AddPlayer slug={league.slug} teamId={team.id} available={available} />
         </div>
       </Card>
+
+      <DeleteTeam slug={league.slug} teamId={team.id} name={team.name} seasonHref={`/${league.slug}/admin/seasons/${season.slug}`} />
     </Page>
   );
 }

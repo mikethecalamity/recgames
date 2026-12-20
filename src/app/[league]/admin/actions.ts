@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { logAdminAction } from "@/lib/activity";
 import { requireLeagueAdmin } from "@/lib/auth";
+import { sportOf } from "@/lib/games/sports";
 import { changedKeys, parseLeagueSettings } from "@/lib/league-settings";
 import type { FormState } from "@/lib/types";
 
@@ -10,7 +11,7 @@ import type { FormState } from "@/lib/types";
 
 export async function saveLeagueSettings(slug: string, _: FormState, formData: FormData): Promise<FormState> {
   const { league, supabase, user } = await requireLeagueAdmin(slug);
-  const parsed = parseLeagueSettings(formData, league.sport);
+  const parsed = parseLeagueSettings(formData, sportOf(league.sport).key);
   if ("error" in parsed) return { error: parsed.error };
 
   const { error } = await supabase.from("leagues").update(parsed.settings).eq("id", league.id);

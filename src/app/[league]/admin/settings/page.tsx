@@ -69,7 +69,7 @@ function LeagueSettings({ league }: { league: League }) {
           hint="Only the league's admins can see it. Turn off to let anyone with the link see it."
           defaultChecked={league.is_private}
         />
-        <Field label="Sport">
+        <Field label="Sport" hint="Changing it resets the tiebreakers and match format to that sport's.">
           <Select name="sport" defaultValue={sport.key}>
             {SPORTS.map((s) => (
               <option key={s.key} value={s.key}>
