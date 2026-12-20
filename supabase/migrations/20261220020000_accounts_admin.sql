@@ -36,6 +36,8 @@ language sql stable security definer set search_path = public, private as $$
   select exists (
     select 1 from site_admins
     where email = lower(auth.jwt() ->> 'email')
+      -- an unconfirmed address could belong to anyone who typed it at sign-up
+      and exists (select 1 from auth.users u where u.id = (select auth.uid()) and u.email_confirmed_at is not null)
       and (
         from_settings
         or (phone is not null

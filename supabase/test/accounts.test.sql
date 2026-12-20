@@ -33,6 +33,13 @@ select pg_temp.check((select count(*) from leagues) = 1, 'a site admin can read 
 select pg_temp.check((select count(*) from league_invites) = 1, 'a site admin can read invites');
 reset role;
 
+-- Someone who signed up with the founder's address but never confirmed it is not a site admin
+update auth.users set email_confirmed_at = null where id = '00000000-0000-0000-0000-00000000000c';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c', 'founder@example.com');
+select pg_temp.check((select count(*) from leagues) = 0, 'an unconfirmed email is not a site admin');
+reset role;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-00000000000c';
+
 -- An invited site admin passes only after entering a code since login
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000d', 'helper@example.com');
 select pg_temp.check((select count(*) from leagues) = 0, 'an invited site admin without a code is a stranger');

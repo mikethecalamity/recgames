@@ -10,6 +10,9 @@ describe("safeNext", () => {
   it("blocks other sites and protocol-relative tricks", () => {
     expect(safeNext("https://evil.com/admin", origin)).toBe("/admin");
     expect(safeNext("//evil.com", origin)).toBe("/admin");
+    expect(safeNext("/.//evil.com", origin)).toBe("/admin");
+    expect(safeNext("/a/..//evil.com", origin)).toBe("/admin");
+    expect(safeNext("/\\evil.com", origin)).toBe("/admin");
     expect(safeNext(null, origin)).toBe("/admin");
   });
 });

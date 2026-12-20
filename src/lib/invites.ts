@@ -8,7 +8,8 @@ import { createAdminClient } from "./supabase/server";
  * log in with a magic link or password, or sign up fresh with that address.
  */
 export async function claimInvites(user: User | null): Promise<void> {
-  if (!user?.email) return;
+  // An unconfirmed address could belong to anyone who typed it at sign-up
+  if (!user?.email || !user.email_confirmed_at) return;
   const db = createAdminClient();
   const { data: invites } = await db
     .from("league_invites")

@@ -57,10 +57,13 @@ export async function saveAccountName(_: FormState, formData: FormData): Promise
 }
 
 /** Deletes the signed-in account after they type their name (or email, if they never gave a name). */
-export async function deleteMyAccount(typed: string): Promise<{ error?: string }> {
+export async function deleteMyAccount(typed: string, current = ""): Promise<{ error?: string }> {
   const user = await requireUser();
   const expected = accountFullName(user) ?? user.email ?? "";
   if (!typedNameMatches(typed, expected)) return { error: "Type it exactly as shown." };
+  if (!(await recentEmailLinkLogin()) && !(await passwordIsRight(user.email ?? "", current))) {
+    return { error: "Your password isn't right." };
+  }
   const status = await deleteAccountStatus(user);
   if (status.siteAdmin) return { error: "Site admin accounts can't be deleted here." };
   if (status.soleOwner.length) return { error: "Make someone else an owner of your leagues first." };

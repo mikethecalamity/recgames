@@ -10,18 +10,23 @@ export function DeleteAccount({
   name,
   soleOwner,
   siteAdmin,
+  needsPassword,
 }: {
   name: string;
+  /** No recent login link: ask for the password before deleting */
+  needsPassword: boolean;
   soleOwner: { name: string; slug: string }[];
   siteAdmin: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
+  const [current, setCurrent] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const close = () => {
     setOpen(false);
     setTyped("");
+    setCurrent("");
     setError(null);
   };
 
@@ -87,7 +92,7 @@ export function DeleteAccount({
         if (!matches) return setError("Type it exactly as shown.");
         start(async () => {
           setError(null);
-          const r = await deleteMyAccount(typed);
+          const r = await deleteMyAccount(typed, current);
           if (r?.error) setError(r.error);
         });
       }}
@@ -114,11 +119,25 @@ export function DeleteAccount({
         aria-label="Type your name"
         className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base dark:border-neutral-700 dark:bg-neutral-900"
       />
+      {needsPassword && (
+        <input
+          type="password"
+          value={current}
+          onChange={(e) => {
+            setCurrent(e.target.value);
+            setError(null);
+          }}
+          autoComplete="current-password"
+          placeholder="Your password"
+          aria-label="Your password"
+          className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-base dark:border-neutral-700 dark:bg-neutral-900"
+        />
+      )}
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <button
           type="submit"
-          disabled={!matches || pending}
+          disabled={!matches || (needsPassword && !current) || pending}
           className="rounded-lg bg-red-600 px-6 py-2.5 text-base font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
         >
           {pending ? "Deleting…" : "Delete"}

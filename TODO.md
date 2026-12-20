@@ -46,8 +46,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 
 ## Phase 1 pages
 
-- [ ] Sign up / log in / account (copy RecDraft's flows), site admin.
-- [ ] Create a league; league settings (scorecard mode, tiebreakers, set format and scoring).
+- [x] Sign up / log in / account (copy RecDraft's flows), site admin.
+- [x] Create a league; league settings (scorecard mode, tiebreakers, set format and scoring).
 - [ ] Players, contacts, conflict rules, officials.
 - [ ] Seasons: divisions, teams by hand or CSV (`parseTeamCsv`), rosters and captains.
 - [ ] Import a past season (higher priority): its teams, schedule and results (from a CSV, and LeagueLobster's
@@ -60,8 +60,11 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 - [ ] Captain and player links and score entry (`decideEntry`).
 - [ ] Standings, team pages, schedule, brackets, TV view, calendar feed per team.
 - [ ] Playoffs: build brackets from standings (`buildBrackets` → `save_brackets`), seeds into the first round.
-- [ ] Live updates: `/api/event-version` + broadcast listener, the RecDraft way (`PERFORMANCE.md`).
 - [ ] Activity log page.
+- [ ] League logo, About page (site_content table is ready), "Also a player" for admins who play.
+- [ ] From security review (low): make the site admin code's attempt count atomic; HMAC the code hash with a server
+      secret; a site-wide cap on contact messages; sync `SITE_ADMIN_EMAILS` at login instead of on every check; send
+      an invite even when the email already has an account (today it adds them at once and says so).
 
 ## Later
 

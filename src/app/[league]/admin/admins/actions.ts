@@ -118,8 +118,14 @@ export async function setAdminRole(slug: string, userId: string, role: AdminRole
       .single<{ role: AdminRole }>();
     if (data?.role === "owner") return { error: "A league needs at least one owner. Make someone else an owner first." };
   }
-  const { error } = await createAdminClient().from("league_admins").update({ role }).eq("league_id", owner.league.id).eq("user_id", userId);
+  const { data: changed, error } = await createAdminClient()
+    .from("league_admins")
+    .update({ role })
+    .eq("league_id", owner.league.id)
+    .eq("user_id", userId)
+    .select("user_id");
   if (error) return { error: "Couldn't change their role." };
+  if (!changed?.length) return { error: "They're not an admin of this league." };
   await logAdminAction(owner.league, owner.user, "admin_role_changed", { detail: { user_id: userId, role } });
   refresh();
   return {};

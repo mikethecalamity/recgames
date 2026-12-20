@@ -8,8 +8,26 @@ This describes RecGames as it is. Open work is in `TODO.md`; the original plan a
 
 ## Status
 
-The stack, the season engine (pure functions with tests, including the schedule generator) and the first database
-migration. No admin or public pages yet.
+The stack, the season engine (pure functions with tests, including the schedule generator), the database, accounts,
+the site admin console and league admin. No season, team or schedule pages yet. RecGames is plain pages: no live
+updates.
+
+## Accounts and admin (ported from RecDraft)
+
+- **Sign in:** password or emailed login link, forgot password, request access (no open sign-up), `/account` (name,
+  email, password, delete). Email changes, password changes and deleting the account need the current password or a
+  recent login link. Invites and site admin access count only for a confirmed email.
+- **Site admins:** everyone in `SITE_ADMIN_EMAILS`, plus people invited from the console, who give a phone number and
+  enter an emailed code after each login (good for 24 hours). Site admins act as owners of every league, and opening
+  a league that isn't theirs is logged.
+- **Site admin console** (`/system`): league and account counts, email and texting status, the contact inbox, leagues
+  (owners, add or remove owners), accounts, site admins and their log. Who may create leagues: site admins, league
+  owners, and anyone approved from a request.
+- **Your leagues** (`/admin`): the leagues you run, with your role, and creating a league (you become its owner).
+- **League admin** (`/<league>/admin`): settings (name, homepage, private, sport, time zone, scorecard mode,
+  tiebreaker order, match format, volleyball scoring), and admins: owners and admins, email invites, at least one owner
+  always. Owners manage admins. Changes go to the activity log.
+- **Public league page** (`/<league>`): private leagues show as not found to anyone but their admins.
 
 ## Hierarchy
 

@@ -1,5 +1,9 @@
 # RecGames: live-load rules
 
+**Decision (Dec 20, 2026): RecGames is plain pages, with no live updates.** Performance matters less than in RecDraft.
+The live-update machinery below (the "changed" trigger is already in the database) is kept for reference in case a
+live feature comes back; don't build the screens' side of it without asking.
+
 RecDraft's first live draft took its database down (up to 93% of requests failed) because every screen did its own
 work on every change. These are the rules that fixed it, for RecGames' game nights: several leagues at once, public
 standings on TVs, refs saving scores from phones. Read RecDraft's `PERFORMANCE.md` for the full story.

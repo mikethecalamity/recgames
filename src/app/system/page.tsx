@@ -38,6 +38,7 @@ async function Dashboard() {
       .order("name")
       .returns<{ id: string; name: string; slug: string; is_private: boolean; created_at: string }[]>(),
     db.from("league_admins").select("league_id, user_id, role").returns<{ league_id: string; user_id: string; role: string }[]>(),
+    // shortcut: first 1000 accounts only; page through (as accountByEmail does) once the site passes that
     db.auth.admin.listUsers({ perPage: 1000 }),
     db
       .from("site_admins")

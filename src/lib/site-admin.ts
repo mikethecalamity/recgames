@@ -16,7 +16,8 @@ export { settingsSiteAdmins } from "./site-admin-settings";
  */
 export const isSiteAdmin = cache(async (user: User | null): Promise<boolean> => {
   const email = user?.email?.toLowerCase();
-  if (!email) return false;
+  // An unconfirmed address could belong to anyone who typed it at sign-up
+  if (!email || !user?.email_confirmed_at) return false;
   const db = createAdminClient();
   const fromSettings = settingsSiteAdmins();
 

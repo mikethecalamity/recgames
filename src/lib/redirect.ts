@@ -7,7 +7,9 @@ export function safeNext(next: string | null, origin: string, fallback = "/admin
   if (!next) return fallback;
   try {
     const url = new URL(next, origin);
-    return url.origin === origin ? `${url.pathname}${url.search}` : fallback;
+    const path = `${url.pathname}${url.search}`;
+    // "/.//evil.com" normalizes to "//evil.com", which a browser reads as another site
+    return url.origin === origin && !/^\/[\/\\]/.test(path) ? path : fallback;
   } catch {
     return fallback;
   }

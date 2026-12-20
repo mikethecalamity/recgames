@@ -15,6 +15,7 @@ chats), with the decisions made since at the top. Where a decision below differs
 | Ref week overrides                         | **Swap refs only** (whole night, one court, or one match). The scorecard mode is set by the league and the season, not per week.                                                                |
 | Scheduling rules                           | Follow BVLA's playbook (`docs/bvla-scheduler/`): ranked rules, met one at a time. Added: **preferred byes** and **preferred early/late games** from signups, the softest rules, never promised. |
 | Domain                                     | Not bought yet (`recgames.app` suggested).                                                                                                                                                      |
+| Live updates                               | None: RecGames is plain pages (Mike, Dec 20). Performance matters less than in RecDraft; see `PERFORMANCE.md`.                                                                                  |
 | Agent team                                 | `CLAUDE.md`: RecDraft's kit plus frontend-dev, backend-dev and realtime-dev.                                                                                                                    |
 
 ## 1. What RecGames is
@@ -153,7 +154,7 @@ match is the deliberate exception); Undo bars instead of "Are you sure?". Short 
 - [ ] Vercel project (iad1) linked to the RecGames Supabase project; apply the first migration
 - [ ] Schedule generator to the BVLA playbook's rules and benchmark
 - [ ] Admin pages, public pages, ref scorecard page + Twilio texting
-- [ ] Live updates the RecDraft way
+- [x] ~~Live updates the RecDraft way~~ (not needed: plain pages)
 - [ ] Supabase on Pro: Micro at rest, Small for busy nights
 - [ ] Load test a game night before real use
 - [ ] Privacy page and terms for RecGames
