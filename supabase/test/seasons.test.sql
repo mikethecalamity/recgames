@@ -1,0 +1,93 @@
+-- Seasons, team imports and who can read them. Rolled back at the end. Made-up names only.
+begin;
+
+create function pg_temp.act(p_role text, p_sub uuid default null, p_email text default null) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', p_role, 'sub', p_sub, 'email', p_email)::text, true);
+  execute format('set local role %I', p_role);
+end;
+$$;
+create function pg_temp.check(p_ok boolean, p_what text) returns void language plpgsql as $$
+begin
+  if not coalesce(p_ok, false) then raise exception 'FAILED: %', p_what; end if;
+end;
+$$;
+-- true if running the statement raises
+create function pg_temp.fails(p_sql text) returns boolean language plpgsql as $$
+begin
+  execute p_sql;
+  return false;
+exception when others then
+  return true;
+end;
+$$;
+
+insert into auth.users values
+  ('00000000-0000-0000-0000-00000000000a', 'owner@example.com', now()),
+  ('00000000-0000-0000-0000-00000000000b', 'stranger@example.com', now());
+insert into leagues (id, slug, name) values ('10000000-0000-0000-0000-000000000001', 'sandbar', 'Sandbar Volleyball');
+insert into league_admins values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'owner');
+insert into players (id, league_id, slug, first_name, last_name) values
+  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'ada-lovelace', 'Ada', 'Lovelace');
+insert into player_contacts (player_id, email) values ('20000000-0000-0000-0000-000000000001', 'ada@example.com');
+
+-- A stranger can't create a season
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b', 'stranger@example.com');
+select pg_temp.check(pg_temp.fails($q$select create_season('10000000-0000-0000-0000-000000000001', 'Fall', 'fall', null, null)$q$),
+  'a stranger can''t create a season');
+reset role;
+
+-- The owner can; the season starts private and gets its event
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
+select create_season('10000000-0000-0000-0000-000000000001', 'Fall 2026', 'fall-2026', null, null);
+select pg_temp.check((select is_private from seasons where slug = 'fall-2026'), 'new seasons are private');
+select pg_temp.check((select count(*) from events e join seasons s on s.id = e.season_id where s.slug = 'fall-2026' and e.kind = 'season') = 1,
+  'the season has its event');
+select pg_temp.check(pg_temp.fails($q$select create_season('10000000-0000-0000-0000-000000000001', 'Again', 'fall-2026', null, null)$q$),
+  'a taken season address is refused');
+select pg_temp.check(pg_temp.fails($q$select create_season('10000000-0000-0000-0000-000000000001', 'Bad', 'Not A Slug', null, null)$q$),
+  'a bad season address is refused');
+
+-- Import: new players, an existing one reused, divisions created
+select import_teams((select id from seasons where slug = 'fall-2026'), $j$[
+  {"name": "Net Ninjas", "division": "A", "players": [
+    {"player_id": "20000000-0000-0000-0000-000000000001", "first_name": "Ada", "last_name": "Lovelace", "captain": true},
+    {"first_name": "Grace", "last_name": "Hopper", "email": "Grace@Example.com", "phone": "5550100100", "captain": false}]},
+  {"name": "Spike Girls", "division": "A", "players": [{"first_name": "Alan", "last_name": "Turing", "captain": true}]}
+]$j$::jsonb);
+select pg_temp.check((select count(*) from teams) = 2, 'two teams created');
+select pg_temp.check((select count(*) from divisions) = 1, 'one division created');
+select pg_temp.check((select count(*) from players) = 3, 'Ada reused, two new players');
+select pg_temp.check((select count(*) from team_players where is_captain) = 2, 'captains kept');
+select pg_temp.check((select email from player_contacts c join players p on p.id = c.player_id where p.slug = 'grace-hopper') = 'grace@example.com',
+  'email lowercased and stored');
+
+-- A player can't end up on two teams
+select pg_temp.check(pg_temp.fails($q$select import_teams((select id from seasons where slug = 'fall-2026'),
+  '[{"name": "Third", "players": [{"player_id": "20000000-0000-0000-0000-000000000001", "first_name": "Ada"}]}]'::jsonb)$q$),
+  'a player on two teams is refused');
+select pg_temp.check((select count(*) from teams) = 2, 'the refused import changed nothing');
+-- A new player with an email that's taken is refused
+select pg_temp.check(pg_temp.fails($q$select import_teams((select id from seasons where slug = 'fall-2026'),
+  '[{"name": "Fourth", "players": [{"first_name": "Ada", "last_name": "Two", "email": "ada@example.com"}]}]'::jsonb)$q$),
+  'a taken email is refused');
+reset role;
+
+-- A stranger can't import
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b', 'stranger@example.com');
+select pg_temp.check(pg_temp.fails($q$select import_teams((select id from seasons where slug = 'fall-2026'), '[]'::jsonb)$q$),
+  'a stranger can''t import teams');
+reset role;
+
+-- Public: a private season is hidden; once public its teams show, contacts never do
+select pg_temp.act('anon');
+select pg_temp.check((select count(*) from teams) = 0, 'a private season''s teams are hidden');
+reset role;
+update seasons set is_private = false;
+select pg_temp.act('anon');
+select pg_temp.check((select count(*) from teams) = 2, 'a public season''s teams are readable');
+select pg_temp.check((select count(*) from team_players) = 3, 'a public season''s rosters are readable');
+select pg_temp.check((select count(*) from player_contacts) = 0, 'contacts are never public');
+reset role;
+
+rollback;

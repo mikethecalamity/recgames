@@ -26,6 +26,15 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   admin_invite_cancelled: "Cancelled an admin invite",
   admin_role_changed: "Changed an admin's role",
   admin_removed: "Removed an admin",
+  season_created: "Created a season",
+  season_saved: "Changed a season",
+  season_deleted: "Deleted a season",
+  division_changed: "Changed a division",
+  team_changed: "Changed a team",
+  roster_changed: "Changed a roster",
+  teams_imported: "Imported teams",
+  player_added: "Added a player",
+  player_saved: "Changed a player",
   site_admin_visit: "A site admin opened or changed the league",
 };
 
