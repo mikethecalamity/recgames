@@ -1,0 +1,76 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { loadLeagueBySlugs, loadOrg } from "@/lib/org-load";
+import type { League } from "@/lib/types";
+import { SeasonList } from "./season-view";
+
+export async function generateMetadata({ params }: PageProps<"/[org]">): Promise<Metadata> {
+  const { org } = await params;
+  return { title: (await loadOrg(org)).org.name };
+}
+
+export default function OrgPage({ params }: PageProps<"/[org]">) {
+  return (
+    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10">
+      <Suspense fallback={<p className="text-neutral-500">Loading…</p>}>
+        <OrgHome params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
+  const { org: slug } = await params;
+  const { org, league, supabase } = await loadLeagueBySlugs((await params).org);
+  // Only an organization's admins (and site admins) can read its admin rows
+  const { count } = await supabase.from("org_admins").select("user_id", { count: "exact", head: true }).eq("org_id", org.id);
+  const isAdmin = (count ?? 0) > 0;
+  const { data: others } = org.multiple_leagues
+    ? await supabase.from("leagues").select("*").eq("org_id", org.id).eq("is_main", false).order("name").returns<League[]>()
+    : { data: [] as League[] };
+
+  return (
+    <>
+      <header>
+        {isAdmin && (
+          <Link
+            href={`/${slug}/admin`}
+            className="float-right rounded-lg border border-neutral-300 px-3 py-1.5 text-sm font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+          >
+            Admin
+          </Link>
+        )}
+        <h1 className="text-3xl font-extrabold tracking-tight">{org.name}</h1>
+        {league.homepage_url && (
+          <a
+            href={league.homepage_url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-sm text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            Website ↗
+          </a>
+        )}
+      </header>
+      <SeasonList org={org} league={league} />
+      {!!others?.length && (
+        <section className="space-y-3">
+          <h2 className="text-lg font-semibold">Leagues</h2>
+          <ul className="space-y-2">
+            {others.map((l) => (
+              <li key={l.id}>
+                <Link
+                  href={`/${org.slug}/${l.slug}`}
+                  className="block rounded-xl border border-neutral-200 p-4 font-semibold transition hover:border-emerald-500 dark:border-neutral-800"
+                >
+                  {l.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+}

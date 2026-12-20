@@ -34,9 +34,11 @@ async function Dashboard() {
   const [leagues, admins, users, siteAdmins, open, log, ownerInvites] = await Promise.all([
     db
       .from("leagues")
-      .select("id, name, slug, is_private, created_at")
+      .select("id, name, slug, is_main, is_private, created_at, org:organizations(slug)")
       .order("name")
-      .returns<{ id: string; name: string; slug: string; is_private: boolean; created_at: string }[]>(),
+      .returns<
+        { id: string; name: string; slug: string; is_main: boolean; is_private: boolean; created_at: string; org: { slug: string } }[]
+      >(),
     db.from("league_admins").select("league_id, user_id, role").returns<{ league_id: string; user_id: string; role: string }[]>(),
     // shortcut: first 1000 accounts only; page through (as accountByEmail does) once the site passes that
     db.auth.admin.listUsers({ perPage: 1000 }),
@@ -73,6 +75,8 @@ async function Dashboard() {
       id: l.id,
       name: l.name,
       slug: l.slug,
+      orgSlug: l.org.slug,
+      isMain: l.is_main,
       created: l.created_at,
       owners,
       ownerInvites: (ownerInvites.data ?? []).filter((i) => i.league_id === l.id).map((i) => i.email),

@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { saveOrgSettings } from "@/app/org-actions";
+import { AutoSaveForm } from "@/components/form";
+import { Segmented } from "@/components/segmented";
+import { Card, Field, Input, Page, Switch } from "@/components/ui";
+import { requireOrgAdmin } from "@/lib/auth";
+import { loadLeagueBySlugs, loadOrg } from "@/lib/org-load";
+import type { ContactRule } from "@/lib/types";
+import { LeagueSettings } from "../leagues/[league]/settings/league-settings";
+
+export const metadata: Metadata = { title: "Settings" };
+
+const CONTACT_OPTIONS: { value: ContactRule; label: string; hint: string }[] = [
+  { value: "either", label: "Either", hint: "Players need a phone number or an email." },
+  { value: "email", label: "Email", hint: "Players need an email." },
+  { value: "phone", label: "Phone", hint: "Players need a phone number, so they can get texts." },
+  { value: "both", label: "Both", hint: "Players need a phone number and an email." },
+];
+
+export default function OrgSettingsPage({ params }: PageProps<"/[org]/admin/settings">) {
+  return (
+    <Suspense fallback={<Page title="Settings">Loading…</Page>}>
+      <OrgSettings params={params} />
+    </Suspense>
+  );
+}
+
+async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/settings">["params"] }) {
+  const { org: slug } = await params;
+  const { org: found } = await loadOrg(slug);
+  const { org } = await requireOrgAdmin(found.id);
+  // With one league its settings sit here too
+  const main = org.multiple_leagues ? null : (await loadLeagueBySlugs(org.slug)).league;
+
+  return (
+    <Page title="Settings" back={{ href: `/${org.slug}/admin`, label: org.name }}>
+      <AutoSaveForm action={saveOrgSettings.bind(null, org.id)} className="space-y-6">
+        <Card title="Organization">
+          <Field label="Organization name">
+            <Input name="name" defaultValue={org.name} required />
+          </Field>
+          <Switch
+            name="multiple_leagues"
+            label="Multiple leagues"
+            hint="Run more than one league, each with its own seasons. Turn off to keep a single league."
+            defaultChecked={org.multiple_leagues}
+          />
+          <Segmented name="contact_rule" label="Player contact info" defaultValue={org.contact_rule} options={CONTACT_OPTIONS} />
+          <Switch
+            name="is_private"
+            label="Private organization"
+            hint="Only its admins can see it. Turn off to let anyone with the link see it."
+            defaultChecked={org.is_private}
+          />
+        </Card>
+      </AutoSaveForm>
+      {main && (
+        <>
+          <h2 className="text-lg font-semibold">League</h2>
+          <p className="-mt-4 text-sm text-neutral-500">Defaults for every season. Each season starts with them and can change them.</p>
+          <LeagueSettings league={main} />
+        </>
+      )}
+    </Page>
+  );
+}

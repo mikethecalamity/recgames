@@ -1,0 +1,140 @@
+import Link from "next/link";
+import { dateRange } from "@/app/[org]/admin/leagues/[league]/seasons/format";
+import { publicLeaguePath } from "@/app/paths";
+import { loadLeagueBySlugs } from "@/lib/org-load";
+import { createClient } from "@/lib/supabase/server";
+import type { League, Organization } from "@/lib/types";
+
+export interface SeasonRow {
+  id: string;
+  slug: string;
+  name: string;
+  starts_on: string | null;
+  ends_on: string | null;
+}
+
+/** A season by addresses (no leagueSlug: the main league's). Row-level security hides private ones; null when it isn't there. */
+export async function getSeason(orgSlug: string, leagueSlug: string | undefined, seasonSlug: string) {
+  const { org, league, supabase } = await loadLeagueBySlugs(orgSlug, leagueSlug);
+  const { data: season } = await supabase
+    .from("seasons")
+    .select("id, slug, name, starts_on, ends_on")
+    .eq("league_id", league.id)
+    .eq("slug", seasonSlug)
+    .maybeSingle<SeasonRow>();
+  return season ? { org, league, season } : null;
+}
+
+/** A league's seasons, newest first. */
+export async function SeasonList({ org, league }: { org: Organization; league: League }) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("seasons")
+    .select("slug, name, starts_on, ends_on")
+    .eq("league_id", league.id)
+    .order("starts_on", { ascending: false, nullsFirst: true })
+    .order("created_at", { ascending: false })
+    .returns<Omit<SeasonRow, "id">[]>();
+  if (!data?.length) return <p className="text-neutral-500">No seasons yet.</p>;
+  return (
+    <ul className="space-y-2">
+      {data.map((s) => (
+        <li key={s.slug}>
+          <Link
+            href={league.is_main ? `/${org.slug}/${s.slug}` : `/${org.slug}/${league.slug}/${s.slug}`}
+            className="block rounded-xl border border-neutral-200 p-4 transition hover:border-emerald-500 dark:border-neutral-800"
+          >
+            <span className="block truncate font-semibold">{s.name}</span>
+            {dateRange(s.starts_on, s.ends_on) && (
+              <span className="block text-sm text-neutral-500">{dateRange(s.starts_on, s.ends_on)}</span>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface TeamRow {
+  id: string;
+  name: string;
+  color: string | null;
+  division_id: string | null;
+  team_players: { is_captain: boolean; players: { first_name: string; last_name: string } | null }[];
+}
+
+export async function SeasonView({ org, league, season }: { org: Organization; league: League; season: SeasonRow }) {
+  const supabase = await createClient();
+
+  // Names only: contact details are in a table the public can't read
+  const [{ data: divisions }, { data: teams }] = await Promise.all([
+    supabase
+      .from("divisions")
+      .select("id, name")
+      .eq("season_id", season.id)
+      .order("sort_order")
+      .order("name")
+      .returns<{ id: string; name: string }[]>(),
+    supabase
+      .from("teams")
+      .select("id, name, color, division_id, team_players(is_captain, players(first_name, last_name))")
+      .eq("season_id", season.id)
+      .order("sort_order")
+      .order("name")
+      .returns<TeamRow[]>(),
+  ]);
+  const divs = divisions ?? [];
+  const all = teams ?? [];
+  const groups = [
+    ...divs.map((d) => ({ key: d.id, name: d.name, teams: all.filter((t) => t.division_id === d.id) })),
+    { key: "none", name: divs.length ? "No division" : "", teams: all.filter((t) => !divs.some((d) => d.id === t.division_id)) },
+  ].filter((g) => g.teams.length);
+  const range = dateRange(season.starts_on, season.ends_on);
+
+  return (
+    <>
+      <header>
+        <Link href={publicLeaguePath(org.slug, league)} className="text-sm text-neutral-500 hover:underline">
+          ← {league.is_main ? org.name : league.name}
+        </Link>
+        <h1 className="text-3xl font-extrabold tracking-tight">{season.name}</h1>
+        {range && <p className="text-sm text-neutral-500">{range}</p>}
+      </header>
+      {groups.length === 0 && <p className="text-neutral-500">No teams yet.</p>}
+      {groups.map((g) => (
+        <section key={g.key} className="space-y-3">
+          {g.name && <h2 className="text-lg font-semibold">{g.name}</h2>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            {g.teams.map((t) => {
+              const roster = t.team_players
+                .filter((p) => p.players)
+                .map((p) => ({ name: `${p.players!.first_name} ${p.players!.last_name}`.trim(), captain: p.is_captain }))
+                .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
+              return (
+                <article key={t.id} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+                  <h3 className="flex items-center gap-2 font-semibold">
+                    <span
+                      aria-hidden
+                      className="h-3 w-3 shrink-0 rounded-full bg-neutral-300 dark:bg-neutral-600"
+                      style={t.color ? { backgroundColor: t.color } : undefined}
+                    />
+                    <span className="truncate">{t.name}</span>
+                  </h3>
+                  <ul className="mt-2 space-y-0.5 text-sm text-neutral-600 dark:text-neutral-300">
+                    {roster.map((p, i) => (
+                      <li key={i}>
+                        {p.name}
+                        {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
+                      </li>
+                    ))}
+                    {roster.length === 0 && <li className="text-neutral-500">No players yet</li>}
+                  </ul>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </>
+  );
+}

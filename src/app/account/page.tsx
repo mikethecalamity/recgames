@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { Card, Field, Input, Page } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
+import { leagueAdminPath } from "@/lib/organizations";
 import { changeEmail, saveAccountName, setPassword } from "./actions";
 import { recentEmailLinkLogin } from "@/lib/recent-login";
 import { deleteAccountStatus } from "@/lib/account-deletion";
@@ -29,7 +30,7 @@ export default function AccountPage({ searchParams }: PageProps<"/account">) {
 async function AccountFor({ searchParams }: { searchParams: PageProps<"/account">["searchParams"] }) {
   await requireUser();
   return (
-    <Page title="Account" back={{ href: "/admin", label: "Your leagues" }}>
+    <Page title="Account" back={{ href: "/admin", label: "Your organizations" }}>
       <Account searchParams={searchParams} />
     </Page>
   );
@@ -42,7 +43,7 @@ async function Account({ searchParams }: { searchParams: PageProps<"/account">["
   const skipCurrent = await recentEmailLinkLogin();
   const saved = accountName(user);
   const mustName = !saved && askName === "1";
-  const league = typeof welcome === "string" && /^[a-z0-9-]+$/.test(welcome) ? welcome : null;
+  const league = typeof welcome === "string" && /^[a-z0-9-]+(\/[a-z0-9-]+)?$/.test(welcome) ? welcome : null;
   return (
     <>
       {league && (
@@ -55,10 +56,16 @@ async function Account({ searchParams }: { searchParams: PageProps<"/account">["
           </p>
           {/* "admin": approved to start a league (no league yet) */}
           <a
-            href={league === "admin" ? "/admin" : `/${league}/admin`}
+            href={
+              league === "admin"
+                ? "/admin"
+                : league.includes("/")
+                  ? leagueAdminPath(...(league.split("/") as [string, string]))
+                  : `/${league}/admin`
+            }
             className="inline-block font-medium text-emerald-700 underline dark:text-emerald-300"
           >
-            {league === "admin" ? "Create your league →" : "Go to your league →"}
+            {league === "admin" ? "Create your organization →" : "Go to your league →"}
           </a>
         </div>
       )}

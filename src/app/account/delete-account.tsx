@@ -66,7 +66,7 @@ export function DeleteAccount({
       <div className="space-y-3 rounded-xl border border-red-200 p-4 dark:border-red-900">
         <p className="text-sm">
           You can&apos;t delete your account until you transfer ownership. You&apos;re the only owner of{" "}
-          {soleOwner.length === 1 ? "this league" : "these leagues"}:
+          {soleOwner.length === 1 ? "this organization" : "these organizations"}:
         </p>
         <ul className="list-disc space-y-1 pl-6 text-sm">
           {soleOwner.map((l) => (
@@ -77,7 +77,7 @@ export function DeleteAccount({
             </li>
           ))}
         </ul>
-        <p className="text-sm text-neutral-500">Make another admin an owner on each league&apos;s Admins page, then come back.</p>
+        <p className="text-sm text-neutral-500">Make another admin an owner on each Admins page, then come back.</p>
         {cancel}
       </div>
     );

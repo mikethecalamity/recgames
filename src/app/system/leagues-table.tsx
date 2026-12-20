@@ -8,6 +8,8 @@ export type LeagueRow = {
   id: string;
   name: string;
   slug: string;
+  orgSlug: string;
+  isMain: boolean;
   created: string;
   owners: { userId: string; email: string }[];
   /** Emails invited as owners who haven't signed in yet */
@@ -23,7 +25,7 @@ export function LeaguesTable({ rows, accounts }: { rows: LeagueRow[]; accounts: 
   const [q, setQ] = useState("");
   const term = q.trim().toLowerCase();
   const matches = term
-    ? rows.filter((r) => [r.name, r.slug, ...r.owners.map((o) => o.email)].some((v) => v.toLowerCase().includes(term)))
+    ? rows.filter((r) => [r.name, r.slug, r.orgSlug, ...r.owners.map((o) => o.email)].some((v) => v.toLowerCase().includes(term)))
     : rows;
   const { shown, controls, resetPage } = usePager(matches, rows.length);
   return (
@@ -45,7 +47,7 @@ export function LeaguesTable({ rows, accounts }: { rows: LeagueRow[]; accounts: 
             <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
               <div className="min-w-0">
                 <p className="font-semibold">
-                  {r.name} <span className="font-normal text-neutral-500">/{r.slug}</span>
+                  {r.name} <span className="font-normal text-neutral-500">/{r.isMain ? r.orgSlug : `${r.orgSlug}/${r.slug}`}</span>
                   {r.isPrivate && (
                     <span className="ml-2 rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-medium text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300">
                       Private
@@ -77,7 +79,7 @@ export function LeaguesTable({ rows, accounts }: { rows: LeagueRow[]; accounts: 
                 )}
               </div>
               <div className="flex gap-3 text-sm">
-                <a href={`/${r.slug}`} className="text-neutral-500 hover:underline">
+                <a href={r.isMain ? `/${r.orgSlug}` : `/${r.orgSlug}/${r.slug}`} className="text-neutral-500 hover:underline">
                   Public page
                 </a>
                 <button
@@ -88,7 +90,10 @@ export function LeaguesTable({ rows, accounts }: { rows: LeagueRow[]; accounts: 
                 >
                   Owners
                 </button>
-                <a href={`/${r.slug}/admin`} className="font-medium text-violet-700 hover:underline dark:text-violet-400">
+                <a
+                  href={`/${r.orgSlug}/admin/leagues/${r.slug}`}
+                  className="font-medium text-violet-700 hover:underline dark:text-violet-400"
+                >
                   Open as admin
                 </a>
               </div>

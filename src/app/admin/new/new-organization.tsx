@@ -1,0 +1,47 @@
+"use client";
+
+import { useState } from "react";
+import { createOrganization } from "@/app/org-actions";
+import { ActionForm, SubmitButton } from "@/components/form";
+import { Card, Checkbox, Field, Input } from "@/components/ui";
+import { slugify } from "@/lib/slug";
+
+/** Name, address (from the name until edited, with a live preview) and the texting acknowledgement. */
+export function NewOrganization() {
+  const [name, setName] = useState("");
+  const [address, setAddress] = useState<string | null>(null);
+  const slug = slugify(address ?? name);
+  return (
+    <Card>
+      <ActionForm action={createOrganization}>
+        <Field label="Organization name">
+          <Input name="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Riverside Rec" required autoFocus />
+        </Field>
+        <Field label="Address" hint="Short and unique. Lowercase letters, numbers and dashes.">
+          <Input
+            name="slug"
+            value={address ?? slugify(name)}
+            onChange={(e) => setAddress(e.target.value)}
+            placeholder="riverside-rec"
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            pattern="[a-z0-9]+(-[a-z0-9]+)*"
+          />
+        </Field>
+        <p className="text-sm text-neutral-500">
+          Your page will live at{" "}
+          <span className="font-medium text-neutral-800 dark:text-neutral-200">recgames.app/{slug || "your-address"}</span>
+        </p>
+        <Checkbox
+          name="sms_ack"
+          required
+          label="I understand RecGames will text this organization's players, coaches and refs about their games"
+        />
+        <div className="flex justify-end">
+          <SubmitButton>Create organization</SubmitButton>
+        </div>
+      </ActionForm>
+    </Card>
+  );
+}

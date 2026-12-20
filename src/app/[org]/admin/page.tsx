@@ -1,0 +1,84 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Page } from "@/components/ui";
+import { requireOrgStaff } from "@/lib/auth";
+import { loadOrg } from "@/lib/org-load";
+import { leagueAdminPath } from "@/lib/organizations";
+import type { League } from "@/lib/types";
+import { SeasonsCard, Tile } from "./seasons-card";
+
+export const metadata: Metadata = { title: "Admin" };
+
+export default function OrgDashboardPage({ params }: PageProps<"/[org]/admin">) {
+  return (
+    <Suspense fallback={<Page title="Organization">Loading…</Page>}>
+      <OrgDashboard params={params} />
+    </Suspense>
+  );
+}
+
+async function OrgDashboard({ params }: { params: PageProps<"/[org]/admin">["params"] }) {
+  const { org: slug } = await params;
+  const { org: found } = await loadOrg(slug);
+  const { org, supabase, role } = await requireOrgStaff(found.id);
+  const { data } = await supabase
+    .from("leagues")
+    .select("*")
+    .eq("org_id", org.id)
+    .order("is_main", { ascending: false })
+    .order("name")
+    .returns<League[]>();
+  const leagues = data ?? [];
+  const main = leagues.find((l) => l.is_main) ?? leagues[0];
+  const base = `/${org.slug}/admin`;
+
+  return (
+    <Page title={org.name} back={{ href: "/admin", label: "Your organizations" }}>
+      <div className="-mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+        <Link href={`/${org.slug}`} className="text-emerald-700 hover:underline dark:text-emerald-400">
+          Public page
+        </Link>
+        {org.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only admins can see this organization</span>}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Tile href={`${base}/players`} title="Players">
+          Everyone who plays with {org.name}
+        </Tile>
+        <Tile href={`${base}/settings`} title="Settings">
+          Name, contact info
+          {org.multiple_leagues ? " and leagues" : ", time zone, scorecards and scoring"}
+        </Tile>
+        <Tile href={`${base}/admins`} title="Admins">
+          You&apos;re {role === "owner" ? "an owner" : "an admin"}
+        </Tile>
+      </div>
+      {org.multiple_leagues ? (
+        <section className="space-y-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+          <h2 className="text-lg font-semibold">Leagues</h2>
+          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {leagues.map((l) => (
+              <li key={l.id} className="py-2 first:pt-0 last:pb-0">
+                <Link href={leagueAdminPath(org.slug, l.slug)} className="flex items-center justify-between gap-3 font-medium">
+                  <span className="truncate">{l.name}</span>
+                  <span className="shrink-0 text-xs text-neutral-500">
+                    {l.is_main ? "Main" : ""}
+                    {l.is_private ? " Private" : ""}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link
+            href={`${base}/leagues#new`}
+            className="inline-block text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            New league
+          </Link>
+        </section>
+      ) : (
+        main && <SeasonsCard org={org} league={main} />
+      )}
+    </Page>
+  );
+}

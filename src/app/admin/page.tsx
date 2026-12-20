@@ -7,16 +7,16 @@ import { redirect } from "next/navigation";
 import { claimInvites } from "@/lib/invites";
 import { isListedSiteAdmin, openMessageCount } from "@/lib/site-admin";
 import { createClient } from "@/lib/supabase/server";
-import type { AdminRole, League } from "@/lib/types";
+import type { AdminRole, League, Organization } from "@/lib/types";
 import { signOut } from "./actions";
-import { CreateLeague } from "./create-league";
-import { canCreateLeague } from "@/lib/league-creators";
+import { canCreateOrganization } from "@/lib/league-creators";
+import { leagueAdminPath } from "@/lib/organizations";
 
-export const metadata = { title: "Leagues" };
+export const metadata = { title: "Organizations" };
 
 export default function AdminHome() {
   return (
-    <Page title="Your leagues">
+    <Page title="Your organizations">
       <Suspense fallback={<p className="text-neutral-500">Loading…</p>}>
         <Leagues />
       </Suspense>
@@ -31,35 +31,50 @@ async function Leagues() {
   const siteAdmin = await isListedSiteAdmin(user);
   const openMessages = siteAdmin ? await openMessageCount() : 0;
   const supabase = await createClient();
-  const { data } = await supabase
-    .from("league_admins")
-    .select("role, leagues(*)")
-    .eq("user_id", user.id)
-    .returns<{ role: AdminRole; leagues: League }[]>();
-  // Alphabetical by league name
-  const leagues = (data ?? [])
-    .filter((row) => row.leagues)
-    .map((row) => ({ ...row.leagues, role: row.role }))
-    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const [{ data: orgRows }, { data: leagueRows }] = await Promise.all([
+    supabase
+      .from("org_admins")
+      .select("role, organizations(*)")
+      .eq("user_id", user.id)
+      .returns<{ role: AdminRole; organizations: Organization }[]>(),
+    supabase
+      .from("league_admins")
+      .select("role, leagues(*, org:organizations(slug, name))")
+      .eq("user_id", user.id)
+      .returns<{ role: AdminRole; leagues: (League & { org: { slug: string; name: string } }) | null }[]>(),
+  ]);
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  const orgs = (orgRows ?? [])
+    .filter((r) => r.organizations)
+    .map((r) => ({ ...r.organizations, role: r.role }))
+    .sort(byName);
+  // Leagues they admin in organizations they don't admin, grouped by organization
+  const orgIds = new Set(orgs.map((o) => o.id));
+  const leagueGroups = new Map<string, { name: string; leagues: (League & { role: AdminRole; orgSlug: string })[] }>();
+  for (const r of leagueRows ?? []) {
+    if (!r.leagues || orgIds.has(r.leagues.org_id)) continue;
+    const g = leagueGroups.get(r.leagues.org_id) ?? { name: r.leagues.org.name, leagues: [] };
+    g.leagues.push({ ...r.leagues, role: r.role, orgSlug: r.leagues.org.slug });
+    leagueGroups.set(r.leagues.org_id, g);
+  }
+  const groups = [...leagueGroups.values()].sort(byName);
 
-  const canCreate = await canCreateLeague(user);
-  if (!accountName(user) && (leagues.length > 0 || canCreate)) redirect("/account?name=1");
+  const canCreate = await canCreateOrganization(user);
+  if (!accountName(user) && (orgs.length > 0 || groups.length > 0 || canCreate)) redirect("/account?name=1");
+  const card = "flex items-center gap-3 rounded-xl border border-neutral-200 p-4 hover:border-emerald-500 dark:border-neutral-800";
 
   return (
     <>
-      {leagues.length > 0 && (
+      {orgs.length > 0 && (
         <ul className="space-y-2">
-          {leagues.map((league) => (
-            <li key={league.id}>
-              <Link
-                href={`/${league.slug}/admin`}
-                className="flex items-center gap-3 rounded-xl border border-neutral-200 p-4 hover:border-emerald-500 dark:border-neutral-800"
-              >
+          {orgs.map((org) => (
+            <li key={org.id}>
+              <Link href={`/${org.slug}/admin`} className={card}>
                 <span className="min-w-0">
-                  <span className="block font-semibold">{league.name}</span>
+                  <span className="block font-semibold">{org.name}</span>
                   <span className="block text-sm text-neutral-500">
-                    {league.role === "owner" ? "Owner" : "Admin"}
-                    {league.is_private ? " · Private" : ""}
+                    {org.role === "owner" ? "Owner" : "Admin"}
+                    {org.is_private ? " · Private" : ""}
                   </span>
                 </span>
               </Link>
@@ -67,10 +82,35 @@ async function Leagues() {
           ))}
         </ul>
       )}
+      {groups.map((g) => (
+        <section key={g.name} className="space-y-2">
+          <h2 className="text-sm font-semibold text-neutral-500">{g.name}</h2>
+          <ul className="space-y-2">
+            {g.leagues.sort(byName).map((l) => (
+              <li key={l.id}>
+                <Link href={leagueAdminPath(l.orgSlug, l.slug)} className={card}>
+                  <span className="min-w-0">
+                    <span className="block font-semibold">{l.name}</span>
+                    <span className="block text-sm text-neutral-500">
+                      {l.role === "owner" ? "Owner" : "Admin"}
+                      {l.is_private ? " · Private" : ""}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
 
-      {leagues.length === 0 && <p className="text-neutral-500">You don&apos;t have any leagues yet.</p>}
+      {orgs.length === 0 && groups.length === 0 && <p className="text-neutral-500">You don&apos;t have any organizations yet.</p>}
       {canCreate ? (
-        <CreateLeague />
+        <Link
+          href="/admin/new"
+          className="block rounded-xl border border-dashed border-neutral-300 p-4 text-center text-sm font-medium text-emerald-700 hover:border-emerald-500 dark:border-neutral-700 dark:text-emerald-400"
+        >
+          New organization
+        </Link>
       ) : (
         <p className="text-sm text-neutral-500">
           Want to run your own league?{" "}
@@ -79,6 +119,15 @@ async function Leagues() {
           </Link>
         </p>
       )}
+      <div
+        aria-disabled
+        className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-neutral-200 p-4 text-sm text-neutral-400 dark:border-neutral-800 dark:text-neutral-600"
+      >
+        <span>New tournament</span>
+        <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
+          Coming soon
+        </span>
+      </div>
 
       <form action={signOut} className="flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-500">
         <span>Signed in as {user.email}</span>

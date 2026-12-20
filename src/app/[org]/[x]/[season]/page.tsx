@@ -1,0 +1,28 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { getSeason, SeasonView } from "../../season-view";
+
+export async function generateMetadata({ params }: PageProps<"/[org]/[x]/[season]">): Promise<Metadata> {
+  const { org, x, season } = await params;
+  const found = await getSeason(org, x, season);
+  return { title: found ? `${found.season.name} · ${found.league.name}` : season };
+}
+
+/** A season of a league that isn't the organization's main one. */
+export default function LeagueSeasonPage({ params }: PageProps<"/[org]/[x]/[season]">) {
+  return (
+    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10">
+      <Suspense fallback={<p className="text-neutral-500">Loading…</p>}>
+        <Season params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Season({ params }: { params: PageProps<"/[org]/[x]/[season]">["params"] }) {
+  const { org, x, season } = await params;
+  const found = await getSeason(org, x, season);
+  if (!found) notFound();
+  return <SeasonView {...found} />;
+}
