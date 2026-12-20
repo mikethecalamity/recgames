@@ -243,5 +243,9 @@ select pg_temp.act('anon');
 select pg_temp.check((select count(*) from team_conflicts) = 0, 'the public can''t see teams kept apart');
 reset role;
 
+-- Access-check helpers aren't in the public API (they live in private, where the rules still reach them)
+select pg_temp.check(to_regprocedure('public.league_visible(uuid)') is null and to_regprocedure('private.league_visible(uuid)') is not null,
+  'access-check helpers are out of the public API');
+
 select 'schema tests passed' as result;
 rollback;
