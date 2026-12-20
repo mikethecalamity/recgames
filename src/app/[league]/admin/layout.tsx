@@ -53,6 +53,12 @@ async function AdminNav({ params }: { params: LayoutProps<"/[league]/admin">["pa
       <Link href={`/${league.slug}/admin`} className={link}>
         Home
       </Link>
+      <Link href={`/${league.slug}/admin/seasons`} className={link}>
+        Seasons
+      </Link>
+      <Link href={`/${league.slug}/admin/players`} className={link}>
+        Players
+      </Link>
       <Link href={`/${league.slug}/admin/settings`} className={link}>
         Settings
       </Link>
