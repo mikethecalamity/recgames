@@ -49,6 +49,9 @@ alter table org_invites enable row level security;
 -- ---------------------------------------------------------------------------
 alter table leagues add column org_id uuid references organizations on delete cascade, add column is_main boolean not null default false;
 
+-- The texting acknowledgement names the account by id, not by email (organizations and leagues are publicly readable)
+update leagues l set sms_consent_by = u.id::text from auth.users u where lower(u.email) = lower(l.sms_consent_by);
+update leagues set sms_consent_by = null where sms_consent_by like '%@%';
 insert into organizations (slug, name, is_private, sms_consent_at, sms_consent_by, created_at)
   select slug, name, is_private, sms_consent_at, sms_consent_by, created_at from leagues;
 update leagues l set org_id = o.id, is_main = true from organizations o where o.slug = l.slug;
@@ -196,6 +199,10 @@ create policy "admin update" on organizations for update using (private.is_org_a
 -- Only the editable columns change through the API (the texting acknowledgement and the address never do)
 revoke update on organizations from anon, authenticated;
 grant update (name, is_private, multiple_leagues, contact_rule) on organizations to authenticated;
+-- League admins change settings only: never the organization, the main flag, the address or the texting acknowledgement
+revoke update on leagues from anon, authenticated;
+grant update (name, homepage_url, is_private, sport, timezone, scorecard_mode, tiebreakers, set_format, sets_per_match)
+  on leagues to authenticated;
 create policy "admin read" on org_admins for select using (private.is_org_admin(org_id));
 create policy "admin read" on org_invites for select using (private.is_org_admin(org_id));
 

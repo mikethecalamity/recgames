@@ -38,7 +38,7 @@ export async function createOrganization(_: FormState, fd: FormData): Promise<Fo
     p_name: name,
     p_slug: slug,
     p_owner: user.id,
-    p_consent_by: user.email ?? user.id,
+    p_consent_by: user.id,
   });
   if (error || !id) {
     return { error: error?.code === "23505" ? `recgames/${slug} is already taken.` : "Couldn't create the organization." };

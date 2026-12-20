@@ -22,6 +22,15 @@ exception when others then
   return true;
 end;
 $$;
+-- Refused for lack of permission (not for some other error, like a duplicate address)
+create function pg_temp.denied(p_sql text) returns boolean language plpgsql as $$
+begin
+  execute p_sql;
+  return false;
+exception when insufficient_privilege then
+  return true;
+end;
+$$;
 
 insert into auth.users values
   ('00000000-0000-0000-0000-00000000000a', 'orgowner@example.com', now()),
@@ -36,14 +45,14 @@ select pg_temp.check(pg_temp.fails($q$select create_organization('X', 'x', '0000
   'a signed-in user can''t create an organization directly');
 reset role;
 select pg_temp.act('service_role');
-select create_organization('Harbor Rec', 'harbor', '00000000-0000-0000-0000-00000000000a', 'orgowner@example.com');
-select create_organization('Pine Hall', 'pine', '00000000-0000-0000-0000-00000000000d', 'otherorg@example.com');
+select create_organization('Harbor Rec', 'harbor', '00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000a');
+select create_organization('Pine Hall', 'pine', '00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-00000000000d');
 select pg_temp.check(pg_temp.fails($q$select create_organization('Dupe', 'harbor', '00000000-0000-0000-0000-00000000000b', 'a')$q$),
   'an organization address can''t be reused');
 select pg_temp.check((select count(*) from leagues l join organizations o on o.id = l.org_id where o.slug = 'harbor' and l.is_main and l.slug = 'harbor') = 1,
   'the new organization has its main league');
 select pg_temp.check((select role from org_admins a join organizations o on o.id = a.org_id where o.slug = 'harbor') = 'owner', 'the creator is an owner');
-select pg_temp.check((select sms_consent_by from organizations where slug = 'harbor') = 'orgowner@example.com', 'the texting acknowledgement is recorded');
+select pg_temp.check((select sms_consent_by from organizations where slug = 'harbor') = '00000000-0000-0000-0000-00000000000a', 'the texting acknowledgement is recorded');
 reset role;
 
 -- Main league: exactly one per organization
@@ -103,6 +112,12 @@ select pg_temp.check((select name from organizations where slug = 'harbor') = 'H
 select pg_temp.check((select count(*) from org_admins) = 0, 'a league admin can''t read the organization''s admins');
 select pg_temp.check(pg_temp.fails($q$select create_league((select id from organizations where slug = 'harbor'), 'Mine', 'mine')$q$),
   'a league admin can''t create leagues');
+select pg_temp.check(pg_temp.denied($q$update leagues set org_id = (select id from organizations where slug = 'pine') where slug = 'kids'$q$),
+  'a league admin can''t move their league to another organization');
+select pg_temp.check(pg_temp.denied($q$update leagues set is_main = true where slug = 'kids'$q$), 'a league admin can''t make their league the main one');
+select pg_temp.check(pg_temp.denied($q$update leagues set slug = 'kids2' where slug = 'kids'$q$), 'a league admin can''t change the league address');
+update leagues set name = 'Kids League' where slug = 'kids';
+select pg_temp.check((select name from leagues where slug = 'kids' and org_id = (select id from organizations where slug = 'harbor')) = 'Kids League', 'a league admin can still change league settings');
 reset role;
 
 -- Players and contacts belong to the organization; its league admins can build rosters from them
