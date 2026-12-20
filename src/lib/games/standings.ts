@@ -1,0 +1,179 @@
+/**
+ * Standings and tiebreakers. Pure, and worked out from the match results every time rather than stored, so
+ * a corrected score or a changed tiebreaker order can never leave a stale table behind.
+ *
+ * The ranking is the league's ordered list of criteria. BVLA's: set percentage, then head-to-head, then
+ * point percentage. Teams level on one criterion go to the next. When a criterion splits a tied group,
+ * each smaller group starts over from the first criterion, so head-to-head is always worked out among
+ * exactly the teams still tied.
+ */
+import { forfeitSummary, summarizeSets, type MatchFormat, type SetScore, type Side } from "./sets";
+
+export const TIEBREAKERS = ["set_pct", "match_pct", "head_to_head", "point_pct", "point_diff", "sets_won"] as const;
+export type Tiebreaker = (typeof TIEBREAKERS)[number];
+
+export const TIEBREAKER_LABELS: Record<Tiebreaker, string> = {
+  set_pct: "Set percentage",
+  match_pct: "Match record",
+  head_to_head: "Head-to-head",
+  point_pct: "Point percentage",
+  point_diff: "Point difference",
+  sets_won: "Sets won",
+};
+
+export const DEFAULT_TIEBREAKERS: Tiebreaker[] = ["set_pct", "head_to_head", "point_pct"];
+
+export interface StandingsMatch {
+  home: string;
+  away: string;
+  status: "final" | "forfeit";
+  format: MatchFormat;
+  sets: SetScore[];
+  /** For forfeits: the team that wins */
+  forfeitWinner?: Side;
+}
+
+export interface Totals {
+  played: number;
+  wins: number;
+  losses: number;
+  ties: number;
+  setsWon: number;
+  setsLost: number;
+  pointsFor: number;
+  pointsAgainst: number;
+}
+
+export interface StandingRow extends Totals {
+  team: string;
+  /** 1-based; teams still level after every tiebreaker share a rank */
+  rank: number;
+  setPct: number;
+  matchPct: number;
+  pointPct: number;
+  /** Still level with a neighbor after every tiebreaker */
+  tied: boolean;
+  /** The criterion that put this team above the next one down (null for the last team or a tie) */
+  decidedBy: Tiebreaker | null;
+}
+
+const zero = (): Totals => ({ played: 0, wins: 0, losses: 0, ties: 0, setsWon: 0, setsLost: 0, pointsFor: 0, pointsAgainst: 0 });
+
+const pct = (a: number, b: number) => (a + b === 0 ? 0 : a / (a + b));
+
+/** Each counted match as (home, away, summary). Incomplete or invalid results don't count. */
+function counted(matches: StandingsMatch[]) {
+  return matches.flatMap((m) => {
+    const s = m.status === "forfeit" && m.forfeitWinner ? forfeitSummary(m.forfeitWinner, m.format) : summarizeSets(m.sets, m.format);
+    return s.complete ? [{ m, s }] : [];
+  });
+}
+
+function totalsFor(teams: string[], matches: ReturnType<typeof counted>): Map<string, Totals> {
+  const t = new Map(teams.map((id) => [id, zero()]));
+  for (const { m, s } of matches) {
+    const h = t.get(m.home);
+    const a = t.get(m.away);
+    if (!h || !a) continue; // a team from outside this table (another division)
+    h.played++;
+    a.played++;
+    h.setsWon += s.homeSets;
+    h.setsLost += s.awaySets;
+    a.setsWon += s.awaySets;
+    a.setsLost += s.homeSets;
+    h.pointsFor += s.homePoints;
+    h.pointsAgainst += s.awayPoints;
+    a.pointsFor += s.awayPoints;
+    a.pointsAgainst += s.homePoints;
+    if (s.winner === "home") {
+      h.wins++;
+      a.losses++;
+    } else if (s.winner === "away") {
+      a.wins++;
+      h.losses++;
+    } else {
+      h.ties++;
+      a.ties++;
+    }
+  }
+  return t;
+}
+
+function value(c: Tiebreaker, t: Totals): number {
+  switch (c) {
+    case "set_pct":
+    case "head_to_head": // head-to-head is set percentage in the games among the tied teams
+      return pct(t.setsWon, t.setsLost);
+    case "match_pct":
+      return t.played ? (t.wins + t.ties / 2) / t.played : 0;
+    case "point_pct":
+      return pct(t.pointsFor, t.pointsAgainst);
+    case "point_diff":
+      return t.pointsFor - t.pointsAgainst;
+    case "sets_won":
+      return t.setsWon;
+  }
+}
+
+/** Rounded so 2/3 and 4/6 compare equal */
+const key = (v: number) => Math.round(v * 1e9);
+
+export function standings(teams: string[], matches: StandingsMatch[], order: Tiebreaker[] = DEFAULT_TIEBREAKERS): StandingRow[] {
+  const games = counted(matches);
+  const totals = totalsFor(teams, games);
+  const decided = new Map<string, Tiebreaker | null>();
+  const tiedWith = new Map<string, string[]>();
+
+  /** Orders a group of teams that are level on everything before criterion `from`. */
+  const rank = (group: string[], from: number): string[] => {
+    if (group.length <= 1) return group;
+    for (let i = from; i < order.length; i++) {
+      const c = order[i];
+      const vals =
+        c === "head_to_head"
+          ? totalsFor(
+              group,
+              games.filter(({ m }) => group.includes(m.home) && group.includes(m.away)),
+            )
+          : totals;
+      const buckets = new Map<number, string[]>();
+      for (const team of group) {
+        const k = key(value(c, vals.get(team)!));
+        buckets.set(k, [...(buckets.get(k) ?? []), team]);
+      }
+      if (buckets.size === 1) continue;
+      const parts = [...buckets.entries()].sort((a, b) => b[0] - a[0]).map(([, ts]) => rank(ts, 0));
+      // The last team of each part was separated from the next part by this criterion
+      parts.slice(0, -1).forEach((p) => decided.set(p[p.length - 1], c));
+      return parts.flat();
+    }
+    // Level on everything: a true tie, listed by id so the order is stable
+    const sorted = [...group].sort();
+    for (const team of sorted) tiedWith.set(team, sorted);
+    return sorted;
+  };
+
+  const ordered = rank([...teams], 0);
+  const rows: StandingRow[] = [];
+  ordered.forEach((team, i) => {
+    const t = totals.get(team)!;
+    const prev = rows[i - 1];
+    const tiedWithPrev = !!prev && tiedWith.get(team)?.includes(prev.team);
+    rows.push({
+      ...t,
+      team,
+      rank: tiedWithPrev ? prev.rank : i + 1,
+      setPct: pct(t.setsWon, t.setsLost),
+      matchPct: value("match_pct", t),
+      pointPct: pct(t.pointsFor, t.pointsAgainst),
+      tied: (tiedWith.get(team)?.length ?? 0) > 1,
+      decidedBy: decided.get(team) ?? null,
+    });
+  });
+  return rows;
+}
+
+/** "Set %" style: three decimals without the leading zero, like a batting average (.667, 1.000). */
+export function formatPct(v: number): string {
+  return v >= 1 ? "1.000" : v.toFixed(3).replace(/^0/, "");
+}

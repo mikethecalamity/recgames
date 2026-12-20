@@ -1,0 +1,188 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildBrackets,
+  describeSource,
+  feedsOf,
+  resolveBrackets,
+  roundName,
+  seedOrder,
+  type BracketDef,
+  type BracketMatch,
+  type MatchOutcome,
+} from "./brackets";
+
+const seeds = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "seed" as const, seed: from + i }));
+const def = (over: Partial<BracketDef>): BracketDef => ({
+  key: "finals",
+  name: "Finals",
+  kind: "single",
+  entrants: seeds(1, 8),
+  bestOf: 3,
+  ...over,
+});
+const teams = Array.from({ length: 16 }, (_, i) => `T${i + 1}`);
+
+/** Plays every bracket out, the better (lower) seed always winning. */
+function playOut(
+  matches: BracketMatch[],
+  seeded: string[],
+  pick: (a: string, b: string) => string = (a, b) => (seeded.indexOf(a) < seeded.indexOf(b) ? a : b),
+) {
+  const results = new Map<string, MatchOutcome>();
+  for (let progress = true; progress; ) {
+    progress = false;
+    const state = resolveBrackets(matches, seeded, results);
+    for (const m of matches) {
+      const s = state.get(m.key)!;
+      if (results.has(m.key) || !s.home || !s.away || !s.needed) continue;
+      const winner = pick(s.home, s.away);
+      results.set(m.key, { winner, loser: winner === s.home ? s.away : s.home });
+      progress = true;
+    }
+  }
+  return results;
+}
+
+describe("seedOrder", () => {
+  it("puts the top seeds furthest apart", () => {
+    expect(seedOrder(2)).toEqual([1, 2]);
+    expect(seedOrder(4)).toEqual([1, 4, 2, 3]);
+    expect(seedOrder(8)).toEqual([1, 8, 4, 5, 2, 7, 3, 6]);
+  });
+});
+
+describe("single elimination", () => {
+  it("builds 8 teams as 4 + 2 + 1 with best of 3", () => {
+    const ms = buildBrackets([def({})]);
+    expect(ms).toHaveLength(7);
+    expect(ms.every((m) => m.format.kind === "best_of" && m.format.sets === 3)).toBe(true);
+    const r1 = ms.filter((m) => m.round === 1);
+    expect(r1.map((m) => [m.home, m.away].map((s) => (s.kind === "seed" ? s.seed : 0)))).toEqual([
+      [1, 8],
+      [4, 5],
+      [2, 7],
+      [3, 6],
+    ]);
+    const results = playOut(ms, teams.slice(0, 8));
+    expect(results.get("finals:W3-1")).toEqual({ winner: "T1", loser: "T2" });
+  });
+
+  it("gives the top seeds byes when the count isn't a power of two", () => {
+    const ms = buildBrackets([def({ entrants: seeds(1, 6) })]);
+    expect(ms).toHaveLength(5);
+    // Seeds 1 and 2 skip round 1 and wait in the semifinals
+    const semis = ms.filter((m) => m.round === 2);
+    expect(semis.map((m) => m.home)).toEqual([
+      { kind: "seed", seed: 1 },
+      { kind: "seed", seed: 2 },
+    ]);
+    expect(roundName(semis[0], 3)).toBe("Semifinal");
+    expect(describeSource(semis[0].away, ms)).toBe("Winner of Quarterfinal 1");
+    expect(playOut(ms, teams.slice(0, 6)).get(ms[ms.length - 1].key)?.winner).toBe("T1");
+  });
+
+  it("adds a third-place match", () => {
+    const ms = buildBrackets([def({ entrants: seeds(1, 4), thirdPlace: true })]);
+    const third = ms.find((m) => m.key === "finals:3RD")!;
+    expect(third.home).toEqual({ kind: "loser", match: "finals:W1-1" });
+    expect(roundName(third, 1)).toBe("Third place");
+    expect(playOut(ms, teams.slice(0, 4)).get("finals:3RD")).toEqual({ winner: "T3", loser: "T4" });
+  });
+});
+
+describe("linked brackets (BVLA playoffs)", () => {
+  it("sends the Finals' first-round losers to the Toilet Bowl, each with its own match length", () => {
+    const ms = buildBrackets([
+      def({ bestOf: 5 }),
+      { key: "toilet-bowl", name: "Toilet Bowl", kind: "single", entrants: [{ kind: "losersOf", bracket: "finals", round: 1 }], bestOf: 3 },
+    ]);
+    expect(ms.filter((m) => m.bracket === "finals").every((m) => m.format.sets === 5)).toBe(true);
+    const tb = ms.filter((m) => m.bracket === "toilet-bowl");
+    expect(tb).toHaveLength(3);
+    expect(tb.every((m) => m.format.sets === 3)).toBe(true);
+    const feeds = feedsOf(ms);
+    expect(feeds.get("finals:W1-1")).toEqual({
+      winnerTo: { match: "finals:W2-1", side: "home" },
+      loserTo: { match: "toilet-bowl:W1-1", side: "home" },
+    });
+    const results = playOut(ms, teams.slice(0, 8));
+    // Losers of 1v8, 4v5, 2v7, 3v6 are 8, 5, 7, 6; the best of them (5) wins the Toilet Bowl
+    expect(results.get("toilet-bowl:W2-1")?.winner).toBe("T5");
+  });
+
+  it("can split the table instead: seeds 1-4 in the Finals, 5-8 in the Toilet Bowl", () => {
+    const ms = buildBrackets([def({ entrants: seeds(1, 4) }), def({ key: "toilet-bowl", name: "Toilet Bowl", entrants: seeds(5, 8) })]);
+    const results = playOut(ms, teams.slice(0, 8));
+    expect(results.get("finals:W2-1")?.winner).toBe("T1");
+    expect(results.get("toilet-bowl:W2-1")?.winner).toBe("T5");
+  });
+
+  it("drops byes from a linked bracket too", () => {
+    // 6 teams: only two first-round games, so only two losers to send on
+    const ms = buildBrackets([
+      def({ entrants: seeds(1, 6) }),
+      { key: "consolation", name: "Consolation", kind: "single", entrants: [{ kind: "losersOf", bracket: "finals", round: 1 }], bestOf: 1 },
+    ]);
+    const cons = ms.filter((m) => m.bracket === "consolation");
+    expect(cons).toHaveLength(1);
+    expect(cons[0].round).toBe(1);
+  });
+
+  it("refuses bad setups", () => {
+    expect(() => buildBrackets([def({ bestOf: 2 })])).toThrow(/odd/);
+    expect(() => buildBrackets([def({ entrants: seeds(1, 1) })])).toThrow(/at least 2/);
+    expect(() => buildBrackets([def({}), def({})])).toThrow(/Two brackets/);
+    expect(() => buildBrackets([def({ entrants: [{ kind: "losersOf", bracket: "nope", round: 1 }, ...seeds(1, 2)] })])).toThrow(
+      /no round 1/,
+    );
+  });
+});
+
+describe("double elimination", () => {
+  it("has 2n - 1 matches, or 2n with the reset final", () => {
+    for (const n of [4, 8, 16]) {
+      expect(buildBrackets([def({ kind: "double", entrants: seeds(1, n) })])).toHaveLength(2 * n - 2);
+      expect(buildBrackets([def({ kind: "double", entrants: seeds(1, n), grandFinalReset: true })])).toHaveLength(2 * n - 1);
+    }
+  });
+
+  it("gives every team two losses before it's out", () => {
+    for (const n of [3, 4, 5, 6, 8, 11, 16]) {
+      const ms = buildBrackets([def({ kind: "double", entrants: seeds(1, n), grandFinalReset: true })]);
+      // Upsets everywhere: the worse seed always wins, to push teams through the losers side
+      const seeded = teams.slice(0, n);
+      const results = playOut(ms, seeded, (a, b) => (seeded.indexOf(a) > seeded.indexOf(b) ? a : b));
+      const losses = new Map<string, number>();
+      for (const r of results.values()) losses.set(r.loser, (losses.get(r.loser) ?? 0) + 1);
+      const champion = [...seeded].filter((t) => (losses.get(t) ?? 0) < 2);
+      expect(champion).toHaveLength(1);
+      expect([...losses.values()].every((l) => l <= 2)).toBe(true);
+    }
+  });
+
+  it("skips the reset final when the winners-side team takes the first final", () => {
+    const ms = buildBrackets([def({ kind: "double", entrants: seeds(1, 4), grandFinalReset: true })]);
+    const results = playOut(ms, teams.slice(0, 4));
+    expect(results.has("finals:F1")).toBe(true);
+    expect(results.has("finals:F2")).toBe(false);
+    const reset = ms.find((m) => m.ifNecessary)!;
+    expect(resolveBrackets(ms, teams.slice(0, 4), results).get(reset.key)?.needed).toBe(false);
+    expect(roundName(reset, 1)).toBe("Final (if needed)");
+  });
+
+  it("keeps teams that met apart on the losers side until the losers final", () => {
+    const ms = buildBrackets([def({ kind: "double", entrants: seeds(1, 8) })]);
+    const seeded = teams.slice(0, 8);
+    const results = playOut(ms, seeded);
+    const met = new Set<string>();
+    const state = resolveBrackets(ms, seeded, results);
+    // The losers final takes the winners-final loser, so a repeat there can't always be avoided
+    const lbRounds = Math.max(...ms.filter((m) => m.part === "losers").map((m) => m.round));
+    const lb = ms.filter((m) => m.part === "losers" && m.round < lbRounds);
+    for (const m of ms.filter((x) => x.part === "winners")) met.add([state.get(m.key)!.home, state.get(m.key)!.away].sort().join("|"));
+    for (const m of lb) {
+      const s = state.get(m.key)!;
+      expect(met.has([s.home, s.away].sort().join("|"))).toBe(false);
+    }
+  });
+});
