@@ -265,7 +265,7 @@ create table team_requests (
 );
 create index on team_requests (event_id);
 
--- Teams kept apart this season: they never play at the same time unless they play each other (a coach with two
+-- Team conflicts this season (LeagueLobster: "Coach Constraint"): they never play at the same time unless they play each other (a coach with two
 -- teams, say). Player conflict rules give more pairs through each season's rosters.
 create table team_conflicts (
   id uuid primary key default gen_random_uuid(),

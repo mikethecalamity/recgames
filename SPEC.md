@@ -21,7 +21,7 @@ League            (sport, time zone, privacy, scorecard mode, tiebreaker order, 
  └─ Season ─ Division, Team ─ roster (captain flag)
      └─ Event     (what's played; a season has one, tournaments later have none)
          ├─ Time slots, courts used, nights (with blackouts, playoff nights)
-         ├─ Scheduling rules (schedule_rules), team requests (preferred byes, early/late), teams kept apart
+         ├─ Scheduling rules (schedule_rules), team requests (preferred byes, early/late), team conflicts
          ├─ Matches ─ sets
          ├─ Brackets (linked through match feed pointers; best of N per bracket)
          ├─ Ref assignments (season, court, night, match)
@@ -35,7 +35,7 @@ All pure, all tested (`npx vitest run`).
 - **Schedule generator** (`season-solver.ts`): meets the league's scheduling rules one at a time, in priority order,
   after BVLA's playbook (`docs/bvla-scheduler/`). Default order: no rematch in back-to-back weeks; byes shared evenly
   and never back to back; a team's requested byes; byes spread over the season (one per half or third) and as far apart
-  as possible; even early/late and court splits; teams kept apart; time streaks, then time back-to-backs; court
+  as possible; even early/late and court splits; team conflicts (two teams never at the same time, unless they play each other); time streaks, then time back-to-backs; court
   streaks, then court back-to-backs; home/away; requests for a night (early or late); requests for the season. A rule
   never gives way to one ranked below it. Hard rules hold by construction: every team once a
   week, every pair once before any rematch, an optional locked week 1 lineup (from a few the admin gives) and a

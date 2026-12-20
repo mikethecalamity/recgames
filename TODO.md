@@ -19,8 +19,9 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 - [ ] Leagues where teams sit out every week (10 teams on 2 courts × 2 times): working: byes even, never back to back, one
       per half or third (byes rank above the splits). Still to do: fewer time and court streaks, locked week 1 lineups
       and a mirrored final week.
-- [ ] Teams kept apart for the solver: this season's `team_conflicts` plus the pairs `teamsKeptApart` finds from
-      player conflict rules and rosters. Pick the rule's name in the app (LeagueLobster: "Coach Constraint").
+- [ ] Team conflicts for the solver: this season's `team_conflicts` plus the pairs `teamsKeptApart` finds from player
+      conflict rules and rosters. In the app: "Team conflict" (LeagueLobster's "Coach Constraint"), explained as "These
+      teams never play at the same time, unless they play each other."
 - [ ] From code review: full nights without a locked week 1 keep a random week 1 (could be searched); a round robin
       check that hits its search budget counts as "no round robin" (could be "unknown").
 - [ ] Run the generator in a browser worker with a progress bar; let the admin pick effort (quick / thorough).

@@ -19,7 +19,7 @@
  *   bye_spacing       a team's byes as far apart as possible
  *   time_split        each team's games spread evenly over the time slots (7/7 over 14 weeks)
  *   court_split       …and over the courts
- *   keep_apart        teams kept apart (a shared coach, or players who can't play at the same time) playing at the
+ *   keep_apart        team conflicts: two teams (a shared coach, or players who can't play at the same time) playing at the
  *                     same time, except when they play each other
  *   time_streaks      three weeks running in the same time slot
  *   time_b2b          two weeks running in the same time slot
@@ -66,7 +66,7 @@ export const RULE_LABELS: Record<Rule, string> = {
   bye_spacing: "Byes as far apart as possible",
   time_split: "Even early and late games",
   court_split: "Even games on each court",
-  keep_apart: "Teams kept apart",
+  keep_apart: "Team conflicts",
   time_streaks: "No 3 weeks running at the same time",
   time_b2b: "Fewest back-to-back weeks at the same time",
   court_streaks: "No 3 weeks running on the same court",
