@@ -42,6 +42,11 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
       time, budgets of 50,000 and 3,000,000 steps per check); exact courts also stop at 2 courts a time.
 - [ ] Run the generator in a browser worker with a progress bar; the admin picks the effort (low, medium, high, extra
       high, max: `EFFORTS`), locks games, and presses Improve as often as they like (a new seed each time).
+- [ ] Generator time limits: extra high finishes in 5 minutes or less (in the admin's browser); max warns up front that
+      it may take a long time. At any effort the admin can press "This is good" mid-run: the generator wraps up at once
+      with a complete, valid schedule (every hard rule met), the best it has found so far, even if not every ranked rule
+      is as good as it could get. Needs the search to keep its best complete schedule at all times and stop cleanly
+      between moves.
 - [ ] CSV export (and the LeagueLobster format during the switch).
 
 ## Phase 1 pages
