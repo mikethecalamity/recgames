@@ -1,10 +1,11 @@
 /**
  * Addresses that leagues and seasons can't use, because the site needs them.
- * League slugs sit at the top level (/sandbar), season slugs under a league (/sandbar/fall-2026).
+ * Organization slugs sit at the top level (/sandbar). Under one, /<org>/<x> is the main league's season x or the
+ * league x, so those two share reserved words and can't clash with each other (see organizations.ts).
  */
 
 /** Top-level pages and names kept free for the future. */
-export const RESERVED_LEAGUE_SLUGS = new Set([
+export const RESERVED_ORG_SLUGS = new Set([
   // Pages that exist or are planned
   "about",
   "account",
@@ -58,5 +59,6 @@ export const RESERVED_LEAGUE_SLUGS = new Set([
   "_next",
 ]);
 
-/** Pages under a league that a season slug would collide with. */
+/** Pages under an organization that a season slug (of the main league) or a league slug would collide with. */
 export const RESERVED_SEASON_SLUGS = new Set(["admin", "brackets", "live", "new", "now", "schedule", "settings", "standings", "teams"]);
+export const RESERVED_LEAGUE_SLUGS = RESERVED_SEASON_SLUGS;

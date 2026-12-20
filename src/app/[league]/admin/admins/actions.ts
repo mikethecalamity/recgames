@@ -10,8 +10,8 @@ import { createAdminClient } from "@/lib/supabase/server";
 import type { AdminRole, FormState } from "@/lib/types";
 
 /** Owner check that returns an error message instead of throwing. */
-async function asOwner(slug: string) {
-  const admin = await requireLeagueAdmin(slug);
+async function asOwner(leagueId: string) {
+  const admin = await requireLeagueAdmin(leagueId);
   return admin.role === "owner" ? admin : null;
 }
 const NOT_OWNER = { error: "Only league owners can manage admins." };
@@ -30,8 +30,8 @@ async function ownerCount(leagueId: string): Promise<number> {
  * away (and emailed a login link); anyone else gets an invite that adds them when
  * they sign up or log in with that email.
  */
-export async function inviteAdmin(slug: string, _: FormState, formData: FormData): Promise<FormState> {
-  const owner = await asOwner(slug);
+export async function inviteAdmin(leagueId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const owner = await asOwner(leagueId);
   if (!owner) return NOT_OWNER;
   const email = cleanEmail(formData.get("email"));
   if (!email) return { error: "Enter a valid email." };
@@ -54,7 +54,7 @@ export async function inviteAdmin(slug: string, _: FormState, formData: FormData
     if (error) return { error: "Couldn't add them." };
     await db.from("league_invites").delete().eq("league_id", owner.league.id).eq("email", email);
     await logAdminAction(owner.league, owner.user, "admin_added", { detail: { email, role } });
-    const emailError = await sendInviteEmail(email, owner.league.slug);
+    const emailError = await sendInviteEmail(email, { org: owner.org.slug, league: owner.league.slug });
     refresh();
     return emailError
       ? { message: `Added ${email} as ${label}. (The heads-up email didn't send: ${emailProblem(emailError)}.)` }
@@ -65,7 +65,7 @@ export async function inviteAdmin(slug: string, _: FormState, formData: FormData
   if (error) return { error: "Couldn't save the invite." };
   await logAdminAction(owner.league, owner.user, "admin_invited", { detail: { email, role } });
 
-  const emailError = await sendInviteEmail(email, owner.league.slug);
+  const emailError = await sendInviteEmail(email, { org: owner.org.slug, league: owner.league.slug });
   refresh();
   if (emailError) {
     return {
@@ -75,8 +75,8 @@ export async function inviteAdmin(slug: string, _: FormState, formData: FormData
   return { message: `Invite sent to ${email}. They'll be ${label} once they sign up.` };
 }
 
-export async function resendInvite(slug: string, email: string): Promise<{ error?: string; message?: string }> {
-  const owner = await asOwner(slug);
+export async function resendInvite(leagueId: string, email: string): Promise<{ error?: string; message?: string }> {
+  const owner = await asOwner(leagueId);
   if (!owner) return NOT_OWNER;
   const clean = cleanEmail(email);
   if (!clean) return { error: "Enter a valid email." };
@@ -88,13 +88,13 @@ export async function resendInvite(slug: string, email: string): Promise<{ error
     .eq("email", clean)
     .maybeSingle();
   if (!invite) return { error: "There's no pending invite for that email." };
-  const emailError = await sendInviteEmail(clean, owner.league.slug);
+  const emailError = await sendInviteEmail(clean, { org: owner.org.slug, league: owner.league.slug });
   if (!emailError) await logAdminAction(owner.league, owner.user, "admin_invite_resent", { detail: { email: clean } });
   return emailError ? { error: emailProblem(emailError) } : { message: "Sent." };
 }
 
-export async function cancelInvite(slug: string, email: string): Promise<{ error?: string }> {
-  const owner = await asOwner(slug);
+export async function cancelInvite(leagueId: string, email: string): Promise<{ error?: string }> {
+  const owner = await asOwner(leagueId);
   if (!owner) return NOT_OWNER;
   const clean = cleanEmail(email);
   if (!clean) return { error: "Enter a valid email." };
@@ -104,8 +104,8 @@ export async function cancelInvite(slug: string, email: string): Promise<{ error
   return {};
 }
 
-export async function setAdminRole(slug: string, userId: string, role: AdminRole): Promise<{ error?: string }> {
-  const owner = await asOwner(slug);
+export async function setAdminRole(leagueId: string, userId: string, role: AdminRole): Promise<{ error?: string }> {
+  const owner = await asOwner(leagueId);
   if (!owner) return NOT_OWNER;
   if (role !== "owner" && role !== "admin") return { error: "Unknown role." };
   if (!isUuid(userId)) return { error: "They're not an admin of this league." };
@@ -131,8 +131,8 @@ export async function setAdminRole(slug: string, userId: string, role: AdminRole
   return {};
 }
 
-export async function removeAdmin(slug: string, userId: string): Promise<{ error?: string }> {
-  const owner = await asOwner(slug);
+export async function removeAdmin(leagueId: string, userId: string): Promise<{ error?: string }> {
+  const owner = await asOwner(leagueId);
   if (!owner) return NOT_OWNER;
   if (!isUuid(userId)) return { error: "They're not an admin of this league." };
   const db = createAdminClient();

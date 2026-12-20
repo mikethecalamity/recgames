@@ -7,8 +7,9 @@ import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { parseTeamCsv } from "@/lib/games/team-import";
 import { matchPlayer } from "@/lib/player-match";
+import { addressClash, leagueAdminPath } from "@/lib/organizations";
 import { RESERVED_SEASON_SLUGS } from "@/lib/reserved";
-import { cleanDate, createPlayer, playerInLeague, readContact, seasonInLeague, teamInLeague, text } from "@/lib/roster";
+import { cleanDate, createPlayer, playerInOrg, readContact, seasonInLeague, teamInLeague, text } from "@/lib/roster";
 import type { TeamImportPreview } from "@/lib/season-types";
 import { slugify } from "@/lib/slug";
 import type { FormState } from "@/lib/types";
@@ -25,8 +26,8 @@ const dates = (fd: FormData) => {
 };
 const validName = (n: string) => (!n ? "Enter a name." : n.length > 100 ? "That name is too long." : null);
 
-export async function createSeason(slug: string, _: FormState, fd: FormData): Promise<FormState> {
-  const { league, supabase, user } = await requireLeagueAdmin(slug);
+export async function createSeason(leagueId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { league, org, supabase, user } = await requireLeagueAdmin(leagueId);
   const name = text(fd, "name");
   const bad = validName(name);
   if (bad) return { error: bad };
@@ -35,6 +36,16 @@ export async function createSeason(slug: string, _: FormState, fd: FormData): Pr
   if (RESERVED_SEASON_SLUGS.has(seasonSlug)) return { error: `"${seasonSlug}" is kept for the site. Pick another address.` };
   const d = dates(fd);
   if ("error" in d) return d;
+  if (league.is_main) {
+    const { data: others } = await supabase
+      .from("leagues")
+      .select("slug")
+      .eq("org_id", org.id)
+      .eq("is_main", false)
+      .returns<{ slug: string }[]>();
+    const clash = addressClash("season", seasonSlug, { otherLeagueSlugs: (others ?? []).map((l) => l.slug), mainSeasonSlugs: [] });
+    if (clash) return { error: clash };
+  }
 
   const { data, error } = await supabase.rpc("create_season", {
     p_league: league.id,
@@ -43,13 +54,17 @@ export async function createSeason(slug: string, _: FormState, fd: FormData): Pr
     p_starts_on: d.starts_on,
     p_ends_on: d.ends_on,
   });
-  if (error) return { error: error.code === "23505" ? "This league already has a season at that address." : "Couldn't create the season." };
+  if (error) {
+    return {
+      error: error.code === "23505" ? "That address is already taken in this league or organization." : "Couldn't create the season.",
+    };
+  }
   await logAdminAction(league, user, "season_created", { detail: { season_id: data, name } });
-  redirect(`/${slug}/admin/seasons/${seasonSlug}`);
+  redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${seasonSlug}`);
 }
 
-export async function saveSeason(slug: string, seasonId: string, _: FormState, fd: FormData): Promise<FormState> {
-  const { league, supabase, user } = await requireLeagueAdmin(slug);
+export async function saveSeason(leagueId: string, seasonId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
   const name = text(fd, "name");
   const bad = validName(name);
@@ -68,8 +83,8 @@ export async function saveSeason(slug: string, seasonId: string, _: FormState, f
   return { message: "Saved." };
 }
 
-export async function deleteSeason(slug: string, seasonId: string): Promise<Result> {
-  const { league, supabase, user } = await requireLeagueAdmin(slug);
+export async function deleteSeason(leagueId: string, seasonId: string): Promise<Result> {
+  const { league, org, supabase, user } = await requireLeagueAdmin(leagueId);
   const season = await seasonInLeague(supabase, league.id, seasonId);
   if (!season) return { error: "That season isn't in this league." };
   const { data: ev } = await supabase.from("events").select("id").eq("season_id", seasonId).maybeSingle();
@@ -84,7 +99,7 @@ export async function deleteSeason(slug: string, seasonId: string): Promise<Resu
   const { error } = await supabase.from("seasons").delete().eq("id", seasonId).eq("league_id", league.id);
   if (error) return { error: "Couldn't delete the season." };
   await logAdminAction(league, user, "season_deleted", { detail: { name: season.name } });
-  redirect(`/${slug}/admin/seasons`);
+  redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons`);
 }
 
 // ---------------------------------------------------------------------------------------------- divisions
@@ -103,8 +118,8 @@ async function divisionInLeague(admin: Admin, divisionId: string) {
 const dupe = (e: { code?: string }, what: string) =>
   e.code === "23505" ? `There's already a ${what} with that name.` : `Couldn't save the ${what}.`;
 
-export async function addDivision(slug: string, seasonId: string, _: FormState, fd: FormData): Promise<FormState> {
-  const admin = await requireLeagueAdmin(slug);
+export async function addDivision(leagueId: string, seasonId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireLeagueAdmin(leagueId);
   const { league, supabase, user } = admin;
   if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
   const name = text(fd, "name");
@@ -118,8 +133,8 @@ export async function addDivision(slug: string, seasonId: string, _: FormState, 
   return { message: "Added." };
 }
 
-export async function renameDivision(slug: string, divisionId: string, name: string): Promise<Result> {
-  const admin = await requireLeagueAdmin(slug);
+export async function renameDivision(leagueId: string, divisionId: string, name: string): Promise<Result> {
+  const admin = await requireLeagueAdmin(leagueId);
   const clean = String(name ?? "")
     .replace(/\s+/g, " ")
     .trim();
@@ -134,8 +149,8 @@ export async function renameDivision(slug: string, divisionId: string, name: str
 }
 
 /** Teams keep their place; their division is cleared (the foreign key does it). */
-export async function removeDivision(slug: string, divisionId: string): Promise<Result> {
-  const admin = await requireLeagueAdmin(slug);
+export async function removeDivision(leagueId: string, divisionId: string): Promise<Result> {
+  const admin = await requireLeagueAdmin(leagueId);
   if (!(await divisionInLeague(admin, divisionId))) return { error: "That division isn't in this league." };
   const { error } = await admin.supabase.from("divisions").delete().eq("id", divisionId);
   if (error) return { error: "Couldn't remove the division." };
@@ -153,8 +168,8 @@ async function formDivision(admin: Admin, seasonId: string, raw: string): Promis
   return d && d.season_id === seasonId ? { id: d.id } : { error: "That division isn't in this season." };
 }
 
-export async function addTeam(slug: string, seasonId: string, _: FormState, fd: FormData): Promise<FormState> {
-  const admin = await requireLeagueAdmin(slug);
+export async function addTeam(leagueId: string, seasonId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireLeagueAdmin(leagueId);
   const { league, supabase, user } = admin;
   if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
   const name = text(fd, "name");
@@ -170,8 +185,8 @@ export async function addTeam(slug: string, seasonId: string, _: FormState, fd: 
   return { message: "Added." };
 }
 
-export async function saveTeam(slug: string, teamId: string, _: FormState, fd: FormData): Promise<FormState> {
-  const admin = await requireLeagueAdmin(slug);
+export async function saveTeam(leagueId: string, teamId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const admin = await requireLeagueAdmin(leagueId);
   const { league, supabase, user } = admin;
   const team = await teamInLeague(supabase, league.id, teamId);
   if (!team) return { error: "That team isn't in this league." };
@@ -192,8 +207,8 @@ export async function saveTeam(slug: string, teamId: string, _: FormState, fd: F
   return { message: "Saved." };
 }
 
-export async function deleteTeam(slug: string, teamId: string): Promise<Result> {
-  const { league, supabase, user } = await requireLeagueAdmin(slug);
+export async function deleteTeam(leagueId: string, teamId: string): Promise<Result> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   const team = await teamInLeague(supabase, league.id, teamId);
   if (!team) return { error: "That team isn't in this league." };
   const { count } = await supabase
@@ -210,19 +225,19 @@ export async function deleteTeam(slug: string, teamId: string): Promise<Result> 
 
 // ---------------------------------------------------------------------------------------------- rosters
 
-export async function addToRoster(slug: string, teamId: string, _: FormState, fd: FormData): Promise<FormState> {
-  const { league, supabase, user } = await requireLeagueAdmin(slug);
+export async function addToRoster(leagueId: string, teamId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { league, org, supabase, user } = await requireLeagueAdmin(leagueId);
   const team = await teamInLeague(supabase, league.id, teamId);
   if (!team) return { error: "That team isn't in this league." };
 
   let playerId = text(fd, "player_id");
   let created = false;
   if (playerId) {
-    if (!(await playerInLeague(supabase, league.id, playerId))) return { error: "That player isn't in this league." };
+    if (!(await playerInOrg(supabase, org.id, playerId))) return { error: "That player isn't in this organization." };
   } else {
-    const parsed = readContact(fd);
+    const parsed = readContact(fd, org.contact_rule);
     if ("error" in parsed) return parsed;
-    const made = await createPlayer(supabase, league.id, parsed.contact);
+    const made = await createPlayer(supabase, org.id, parsed.contact);
     if ("error" in made) return made;
     playerId = made.id;
     created = true;
@@ -251,8 +266,8 @@ export async function addToRoster(slug: string, teamId: string, _: FormState, fd
   return { message: "Added." };
 }
 
-export async function removeFromRoster(slug: string, teamId: string, playerId: string): Promise<Result> {
-  const { league, supabase, user } = await requireLeagueAdmin(slug);
+export async function removeFromRoster(leagueId: string, teamId: string, playerId: string): Promise<Result> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   if (!(await teamInLeague(supabase, league.id, teamId))) return { error: "That team isn't in this league." };
   if (!isUuid(playerId)) return { error: "That player isn't on this team." };
   const { error } = await supabase.from("team_players").delete().eq("team_id", teamId).eq("player_id", playerId);
@@ -262,8 +277,8 @@ export async function removeFromRoster(slug: string, teamId: string, playerId: s
   return {};
 }
 
-export async function setCaptain(slug: string, teamId: string, playerId: string, captain: boolean): Promise<Result> {
-  const { league, supabase, user } = await requireLeagueAdmin(slug);
+export async function setCaptain(leagueId: string, teamId: string, playerId: string, captain: boolean): Promise<Result> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   if (!(await teamInLeague(supabase, league.id, teamId))) return { error: "That team isn't in this league." };
   if (!isUuid(playerId)) return { error: "That player isn't on this team." };
   const { data, error } = await supabase
@@ -283,16 +298,16 @@ export async function setCaptain(slug: string, teamId: string, playerId: string,
 
 const MAX_CSV = 500_000;
 
-/** Parses the CSV and matches each row to a league player. Used by both the preview and the import itself. */
+/** Parses the CSV and matches each row to an organization player. Used by both the preview and the import itself. */
 async function readImport(admin: Admin, seasonId: string, csv: string): Promise<TeamImportPreview | { error: string }> {
-  const { league, supabase } = admin;
+  const { league, org, supabase } = admin;
   if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
   if (typeof csv !== "string" || csv.length > MAX_CSV) return { error: "That file is too big." };
   const parsed = parseTeamCsv(csv);
 
   const [{ data: players }, { data: contacts }] = await Promise.all([
-    supabase.from("players").select("id, first_name, last_name").eq("league_id", league.id),
-    supabase.from("player_contacts").select("player_id, email").eq("league_id", league.id),
+    supabase.from("players").select("id, first_name, last_name").eq("org_id", org.id),
+    supabase.from("player_contacts").select("player_id, email").eq("org_id", org.id),
   ]);
   const emails = new Map((contacts ?? []).map((c) => [c.player_id as string, (c.email as string | null) ?? null]));
   const known = (players ?? []).map((p) => ({
@@ -349,15 +364,15 @@ async function readImport(admin: Admin, seasonId: string, csv: string): Promise<
   return out;
 }
 
-export async function previewTeamImport(slug: string, seasonId: string, csv: string): Promise<TeamImportPreview> {
-  const admin = await requireLeagueAdmin(slug);
+export async function previewTeamImport(leagueId: string, seasonId: string, csv: string): Promise<TeamImportPreview> {
+  const admin = await requireLeagueAdmin(leagueId);
   const r = await readImport(admin, seasonId, csv);
   return "error" in r ? { teams: [], errors: [{ line: 1, message: r.error }], warnings: [] } : r;
 }
 
-export async function importTeams(slug: string, seasonId: string, csv: string): Promise<Result> {
-  const admin = await requireLeagueAdmin(slug);
-  const { league, supabase, user } = admin;
+export async function importTeams(leagueId: string, seasonId: string, csv: string): Promise<Result> {
+  const admin = await requireLeagueAdmin(leagueId);
+  const { league, org, supabase, user } = admin;
   const season = await seasonInLeague(supabase, league.id, seasonId);
   const r = await readImport(admin, seasonId, csv);
   if ("error" in r) return r;
@@ -381,5 +396,5 @@ export async function importTeams(slug: string, seasonId: string, csv: string): 
   });
   if (error) return { error: ["23505", "22023", "23503"].includes(error.code) ? error.message : "Couldn't import the teams." };
   await logAdminAction(league, user, "teams_imported", { detail: { season_id: seasonId, teams: r.teams.length, players: data } });
-  redirect(`/${slug}/admin/seasons/${season!.slug}`);
+  redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${season!.slug}`);
 }

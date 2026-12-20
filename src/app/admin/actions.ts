@@ -2,19 +2,13 @@
 
 import { logActivity } from "@/lib/activity";
 
-import { canCreateLeague } from "@/lib/league-creators";
-import { RESERVED_LEAGUE_SLUGS } from "@/lib/reserved";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient as createStatelessClient } from "@supabase/supabase-js";
-import { requireUser } from "@/lib/auth";
 import { claimInvites } from "@/lib/invites";
-import { slugify } from "@/lib/slug";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/lib/types";
-
-const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export async function signIn(_: FormState, formData: FormData): Promise<FormState> {
   const email = String(formData.get("email") ?? "").trim();
@@ -94,37 +88,6 @@ export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/");
-}
-
-export async function createLeague(_: FormState, formData: FormData): Promise<FormState> {
-  const user = await requireUser();
-  if (!(await canCreateLeague(user))) return { error: "RecGames is invite-only during the beta. Request access from the home page." };
-  const name = String(formData.get("name") ?? "").trim();
-  const slug = slugify(String(formData.get("slug") || name));
-
-  if (!name) return { error: "Give your league a name." };
-  if (!SLUG_PATTERN.test(slug)) return { error: "The URL can only use lowercase letters, numbers and dashes." };
-  if (RESERVED_LEAGUE_SLUGS.has(slug)) return { error: `"${slug}" is reserved. Try another URL.` };
-
-  // Leagues have no insert policy for regular users, so create with the secret key
-  // after the checks above, then make the creator its owner.
-  const db = createAdminClient();
-  const { data: taken } = await db.from("leagues").select("id").eq("slug", slug).maybeSingle();
-  if (taken) return { error: `recgames/${slug} is already taken. Try another URL.` };
-
-  // SMS consent stays empty until RecGames has a texting page to agree to
-  const { data: league, error } = await db.from("leagues").insert({ name, slug }).select("id").single<{ id: string }>();
-  if (error) {
-    return { error: error.code === "23505" ? `recgames/${slug} is already taken.` : "Couldn't create the league." };
-  }
-  if (!league) return { error: "Couldn't create the league." };
-  const { error: adminError } = await db.from("league_admins").insert({ league_id: league.id, user_id: user.id, role: "owner" });
-  if (adminError) {
-    await db.from("leagues").delete().eq("id", league.id);
-    return { error: "Couldn't create the league." };
-  }
-
-  redirect(`/${slug}/admin`);
 }
 
 /**

@@ -35,6 +35,15 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   teams_imported: "Imported teams",
   player_added: "Added a player",
   player_saved: "Changed a player",
+  org_created: "Created the organization",
+  org_settings_saved: "Changed organization settings",
+  league_created: "Created a league",
+  org_admin_invited: "Invited an organization admin",
+  org_admin_added: "Added an organization admin",
+  org_admin_invite_resent: "Re-sent an organization admin invite",
+  org_admin_invite_cancelled: "Cancelled an organization admin invite",
+  org_admin_role_changed: "Changed an organization admin's role",
+  org_admin_removed: "Removed an organization admin",
   site_admin_visit: "A site admin opened or changed the league",
 };
 
@@ -66,4 +75,28 @@ export async function logAdminAction(
   opts: { detail?: Record<string, unknown> } = {},
 ) {
   await logActivity({ leagueId: league.id, kind, userId: user.id, actorLabel: user.email ?? null, detail: opts.detail });
+}
+
+/** An admin did something at the organization level. The log is per league, so it goes against the main league. */
+export async function logOrgAction(
+  orgId: string,
+  user: { id: string; email?: string | null },
+  kind: string,
+  opts: { detail?: Record<string, unknown> } = {},
+) {
+  const run = async () => {
+    try {
+      const db = createAdminClient();
+      const { data: main } = await db.from("leagues").select("id").eq("org_id", orgId).eq("is_main", true).maybeSingle<{ id: string }>();
+      if (!main) return;
+      await db
+        .from("activity_log")
+        .insert({ league_id: main.id, user_id: user.id, action: kind, detail: { actor: user.email ?? undefined, ...opts.detail } });
+    } catch {}
+  };
+  try {
+    after(run);
+  } catch {
+    await run();
+  }
 }

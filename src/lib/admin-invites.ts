@@ -1,19 +1,22 @@
 import "server-only";
 import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { headers } from "next/headers";
+import { leagueAdminPath } from "./organizations";
 import { supabasePublishableKey, supabaseUrl } from "./supabase/env";
 import { createAdminClient } from "./supabase/server";
 
 /**
  * Emails an invite: a Supabase invite for new people, a login link for people
- * who already have an account. Either way the link lands on the league.
+ * who already have an account. Either way the link lands on the organization or league.
  */
-export async function sendInviteEmail(email: string, leagueSlug: string): Promise<string | null> {
+export async function sendInviteEmail(email: string, where: { org: string; league?: string }): Promise<string | null> {
   const origin = (await headers()).get("origin") ?? "";
-  const redirectTo = `${origin}/${leagueSlug}/admin`;
+  const redirectTo = `${origin}${where.league ? leagueAdminPath(where.org, where.league) : `/${where.org}/admin`}`;
+  // "org" or "org/league", which the Account page passes back (see account/actions.ts)
+  const welcome = where.league ? `${where.org}/${where.league}` : where.org;
   // New people land on their account page first to set a password, then go on to the league
   const { error } = await createAdminClient().auth.admin.inviteUserByEmail(email, {
-    redirectTo: `${origin}/account?welcome=${encodeURIComponent(leagueSlug)}`,
+    redirectTo: `${origin}/account?welcome=${encodeURIComponent(welcome)}`,
   });
   if (!error) return null;
   if (error.code === "email_exists" || /already.*registered/i.test(error.message)) {

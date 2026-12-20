@@ -25,10 +25,11 @@ $$;
 insert into auth.users values
   ('00000000-0000-0000-0000-00000000000a', 'owner@example.com', now()),
   ('00000000-0000-0000-0000-00000000000b', 'stranger@example.com', now());
-insert into leagues (id, slug, name) values ('10000000-0000-0000-0000-000000000001', 'sandbar', 'Sandbar Volleyball');
+insert into organizations (id, slug, name) values ('a0000000-0000-0000-0000-000000000001', 'sandbar', 'Sandbar Volleyball');
+insert into leagues (id, org_id, is_main, slug, name) values ('10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', true, 'sandbar', 'Sandbar Volleyball');
 insert into league_admins values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'owner');
-insert into players (id, league_id, slug, first_name, last_name) values
-  ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'ada-lovelace', 'Ada', 'Lovelace');
+insert into players (id, org_id, slug, first_name, last_name) values
+  ('20000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'ada-lovelace', 'Ada', 'Lovelace');
 insert into player_contacts (player_id, email) values ('20000000-0000-0000-0000-000000000001', 'ada@example.com');
 
 -- A stranger can't create a season

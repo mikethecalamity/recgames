@@ -14,7 +14,8 @@ export async function deleteAccountStatus(user: User): Promise<{ siteAdmin: bool
     .eq("role", "owner")
     .returns<{ league_id: string }[]>();
   const leagueIds = (mine ?? []).map((m) => m.league_id);
-  if (!leagueIds.length) return { siteAdmin: await isSiteAdmin(user), soleOwner: [] };
+  const orgOnly = await soleOrgOwnerships(user.id);
+  if (!leagueIds.length) return { siteAdmin: await isSiteAdmin(user), soleOwner: orgOnly };
   const [{ data: owners }, { data: leagues }, siteAdmin] = await Promise.all([
     db
       .from("league_admins")
@@ -28,9 +29,32 @@ export async function deleteAccountStatus(user: User): Promise<{ siteAdmin: bool
   const only = new Set(soleOwnerOf(user.id, owners ?? []));
   return {
     siteAdmin,
-    soleOwner: (leagues ?? [])
-      .filter((l) => only.has(l.id))
-      .map((l) => ({ name: l.name, slug: l.slug }))
-      .sort((a, b) => a.name.localeCompare(b.name)),
+    soleOwner: [...(leagues ?? []).filter((l) => only.has(l.id)).map((l) => ({ name: l.name, slug: l.slug })), ...orgOnly].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    ),
   };
+}
+
+/** Organizations this account is the only owner of. */
+async function soleOrgOwnerships(userId: string): Promise<{ name: string; slug: string }[]> {
+  const db = createAdminClient();
+  const { data: mine } = await db
+    .from("org_admins")
+    .select("org_id")
+    .eq("user_id", userId)
+    .eq("role", "owner")
+    .returns<{ org_id: string }[]>();
+  const ids = (mine ?? []).map((m) => m.org_id);
+  if (!ids.length) return [];
+  const [{ data: owners }, { data: orgs }] = await Promise.all([
+    db.from("org_admins").select("org_id, user_id").eq("role", "owner").in("org_id", ids).returns<{ org_id: string; user_id: string }[]>(),
+    db.from("organizations").select("id, name, slug").in("id", ids).returns<{ id: string; name: string; slug: string }[]>(),
+  ]);
+  const only = new Set(
+    soleOwnerOf(
+      userId,
+      (owners ?? []).map((o) => ({ league_id: o.org_id, user_id: o.user_id })),
+    ),
+  );
+  return (orgs ?? []).filter((o) => only.has(o.id)).map((o) => ({ name: o.name, slug: o.slug }));
 }

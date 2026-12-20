@@ -19,7 +19,8 @@ insert into auth.users values
   ('00000000-0000-0000-0000-00000000000b', 'stranger@example.com', now()),
   ('00000000-0000-0000-0000-00000000000c', 'founder@example.com', now()),
   ('00000000-0000-0000-0000-00000000000d', 'helper@example.com', now());
-insert into leagues (id, slug, name, is_private) values ('10000000-0000-0000-0000-000000000001', 'sandbar', 'Sandbar Volleyball', true);
+insert into organizations (id, slug, name) values ('a0000000-0000-0000-0000-000000000001', 'sandbar', 'Sandbar Volleyball');
+insert into leagues (id, org_id, is_main, slug, name, is_private) values ('10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', true, 'sandbar', 'Sandbar Volleyball', true);
 insert into league_admins values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'owner');
 insert into league_invites (league_id, email) values ('10000000-0000-0000-0000-000000000001', 'new@example.com');
 insert into site_admins (email, from_settings) values ('founder@example.com', true);

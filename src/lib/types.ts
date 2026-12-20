@@ -6,8 +6,26 @@ export type AdminRole = "owner" | "admin";
 /** Who can enter scores: ref only, either captain (other confirms), or anyone on either roster. */
 export type ScorecardMode = "ref" | "captains" | "players";
 
+/** What a player needs on file: a phone or an email, only one of them, or both. */
+export type ContactRule = "either" | "email" | "phone" | "both";
+
+export interface Organization {
+  id: string;
+  slug: string;
+  name: string;
+  is_private: boolean;
+  multiple_leagues: boolean;
+  contact_rule: ContactRule;
+  sms_consent_at: string | null;
+  sms_consent_by: string | null;
+  created_at: string;
+}
+
 export interface League {
   id: string;
+  org_id: string;
+  /** The organization's main league (exactly one each) */
+  is_main: boolean;
   slug: string;
   name: string;
   homepage_url: string | null;

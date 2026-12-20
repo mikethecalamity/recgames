@@ -1,8 +1,10 @@
 import "server-only";
 import { cleanEmail, isUuid } from "./accounts";
+import { contactRuleError } from "./organizations";
 import { normalizePhone } from "./games/team-import";
 import { uniquePlayerSlug } from "./player-match";
 import type { createClient } from "./supabase/server";
+import type { ContactRule } from "./types";
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -25,8 +27,8 @@ export interface Contact {
   phone: string | null;
 }
 
-/** A player's name, email and phone from a form, checked. */
-export function readContact(fd: FormData): { contact: Contact } | { error: string } {
+/** A player's name, email and phone from a form, checked against the organization's contact rule. */
+export function readContact(fd: FormData, rule: ContactRule): { contact: Contact } | { error: string } {
   const first_name = text(fd, "first_name");
   const last_name = text(fd, "last_name");
   if (!first_name) return { error: "Enter the player's first name." };
@@ -37,28 +39,30 @@ export function readContact(fd: FormData): { contact: Contact } | { error: strin
   const rawPhone = text(fd, "phone");
   const phone = rawPhone ? normalizePhone(rawPhone) : null;
   if (rawPhone && !phone) return { error: "Phones need 10 digits." };
+  const missing = contactRuleError(rule, { email, phone });
+  if (missing) return { error: missing };
   return { contact: { first_name, last_name, email, phone } };
 }
 
-/** The player who already has this email in the league (other than `exceptId`), if any. */
-export async function emailOwner(db: Db, leagueId: string, email: string, exceptId?: string): Promise<string | null> {
-  const { data } = await db.from("player_contacts").select("player_id").eq("league_id", leagueId).eq("email", email).limit(2);
+/** The player who already has this email in the organization (other than `exceptId`), if any. */
+export async function emailOwner(db: Db, orgId: string, email: string, exceptId?: string): Promise<string | null> {
+  const { data } = await db.from("player_contacts").select("player_id").eq("org_id", orgId).eq("email", email).limit(2);
   return data?.find((r) => r.player_id !== exceptId)?.player_id ?? null;
 }
 
-/** Creates a player (and contact) in the league. Returns the id, or an error message. */
-export async function createPlayer(db: Db, leagueId: string, c: Contact): Promise<{ id: string } | { error: string }> {
-  if (c.email && (await emailOwner(db, leagueId, c.email))) return { error: `Someone in this league already has the email ${c.email}.` };
+/** Creates a player (and contact) in the organization. Returns the id, or an error message. */
+export async function createPlayer(db: Db, orgId: string, c: Contact): Promise<{ id: string } | { error: string }> {
+  if (c.email && (await emailOwner(db, orgId, c.email))) return { error: `Someone in this organization already has the email ${c.email}.` };
   for (let attempt = 0; attempt < 3; attempt++) {
     const { data: taken } = await db
       .from("players")
       .select("slug")
-      .eq("league_id", leagueId)
+      .eq("org_id", orgId)
       .ilike("slug", `${uniquePlayerSlug(c.first_name, c.last_name, new Set())}%`);
     const slug = uniquePlayerSlug(c.first_name, c.last_name, new Set((taken ?? []).map((r) => String(r.slug))));
     const { data, error } = await db
       .from("players")
-      .insert({ league_id: leagueId, slug, first_name: c.first_name, last_name: c.last_name })
+      .insert({ org_id: orgId, slug, first_name: c.first_name, last_name: c.last_name })
       .select("id")
       .single();
     if (error?.code === "23505") continue; // slug taken a moment ago: pick again
@@ -68,7 +72,8 @@ export async function createPlayer(db: Db, leagueId: string, c: Contact): Promis
       if (ce) {
         await db.from("players").delete().eq("id", data.id);
         return {
-          error: ce.code === "23505" ? `Someone in this league already has the email ${c.email}.` : "Couldn't save their contact info.",
+          error:
+            ce.code === "23505" ? `Someone in this organization already has the email ${c.email}.` : "Couldn't save their contact info.",
         };
       }
     }
@@ -95,8 +100,8 @@ export async function seasonInLeague(db: Db, leagueId: string, seasonId: string)
   return data as { id: string; slug: string; name: string } | null;
 }
 
-export async function playerInLeague(db: Db, leagueId: string, playerId: string) {
+export async function playerInOrg(db: Db, orgId: string, playerId: string) {
   if (!isUuid(playerId)) return null;
-  const { data } = await db.from("players").select("id, first_name, last_name").eq("id", playerId).eq("league_id", leagueId).maybeSingle();
+  const { data } = await db.from("players").select("id, first_name, last_name").eq("id", playerId).eq("org_id", orgId).maybeSingle();
   return data as { id: string; first_name: string; last_name: string } | null;
 }

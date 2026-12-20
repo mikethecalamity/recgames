@@ -84,23 +84,28 @@ export async function deleteAccount(userId: string): Promise<{ error?: string }>
   const me = await requireSiteAdmin();
   if (!isUuid(userId)) return { error: "That account doesn't exist anymore." };
   const db = createAdminClient();
-  const [{ data: target }, { data: owners }, { data: leagues }, { data: siteAdmins }] = await Promise.all([
-    db.auth.admin.getUserById(userId),
-    db.from("league_admins").select("league_id, user_id").eq("role", "owner").returns<{ league_id: string; user_id: string }[]>(),
-    db.from("leagues").select("id, name").returns<{ id: string; name: string }[]>(),
-    db.from("site_admins").select("email").returns<{ email: string }[]>(),
-  ]);
+  const [{ data: target }, { data: owners }, { data: leagues }, { data: siteAdmins }, { data: orgOwners }, { data: orgs }] =
+    await Promise.all([
+      db.auth.admin.getUserById(userId),
+      db.from("league_admins").select("league_id, user_id").eq("role", "owner").returns<{ league_id: string; user_id: string }[]>(),
+      db.from("leagues").select("id, name").returns<{ id: string; name: string }[]>(),
+      db.from("site_admins").select("email").returns<{ email: string }[]>(),
+      db.from("org_admins").select("org_id, user_id").eq("role", "owner").returns<{ org_id: string; user_id: string }[]>(),
+      db.from("organizations").select("id, name").returns<{ id: string; name: string }[]>(),
+    ]);
   const user = target?.user;
   if (!user) return { error: "That account doesn't exist anymore." };
   const ownerMap = new Map<string, string[]>();
   for (const o of owners ?? []) ownerMap.set(o.league_id, [...(ownerMap.get(o.league_id) ?? []), o.user_id]);
+  // Organizations count like leagues: an account can't be deleted while it's the only owner of one
+  for (const o of orgOwners ?? []) ownerMap.set(o.org_id, [...(ownerMap.get(o.org_id) ?? []), o.user_id]);
   const blocked = deleteBlocker(
     { id: user.id, email: user.email ?? "" },
     {
       me: me.id,
       siteAdminEmails: new Set([...(siteAdmins ?? []).map((s) => s.email.toLowerCase()), ...settingsSiteAdmins()]),
       owners: ownerMap,
-      leagueNames: new Map((leagues ?? []).map((l) => [l.id, l.name])),
+      leagueNames: new Map([...(leagues ?? []), ...(orgs ?? [])].map((l) => [l.id, l.name])),
     },
   );
   if (blocked) return { error: blocked };
@@ -210,9 +215,9 @@ export async function addLeagueOwner(
   const db = createAdminClient();
   const { data: league } = await db
     .from("leagues")
-    .select("id, name, slug")
+    .select("id, name, slug, org:organizations(slug)")
     .eq("id", leagueId)
-    .maybeSingle<{ id: string; name: string; slug: string }>();
+    .maybeSingle<{ id: string; name: string; slug: string; org: { slug: string } }>();
   if (!league) return { error: "League not found." };
 
   let userId = "userId" in who ? who.userId : null;
@@ -241,7 +246,7 @@ export async function addLeagueOwner(
   // No account yet: an owner invite, claimed when they sign up or log in with that email
   const { error } = await db.from("league_invites").upsert({ league_id: league.id, email, role: "owner", invited_by: me.id });
   if (error) return { error: "Couldn't save the invite." };
-  const emailError = await sendInviteEmail(email, league.slug);
+  const emailError = await sendInviteEmail(email, { org: league.org.slug, league: league.slug });
   await logOwnerChange(me.email!, league, `invited ${email} as owner`);
   refresh();
   return emailError

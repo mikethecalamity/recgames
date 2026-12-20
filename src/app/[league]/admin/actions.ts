@@ -9,8 +9,8 @@ import type { FormState } from "@/lib/types";
 
 // Every action re-checks that the caller admins this league; row-level security enforces the same thing again in the database.
 
-export async function saveLeagueSettings(slug: string, _: FormState, formData: FormData): Promise<FormState> {
-  const { league, supabase, user } = await requireLeagueAdmin(slug);
+export async function saveLeagueSettings(leagueId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   const parsed = parseLeagueSettings(formData, sportOf(league.sport).key);
   if ("error" in parsed) return { error: parsed.error };
 

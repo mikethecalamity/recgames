@@ -39,7 +39,8 @@ insert into auth.users values
   ('00000000-0000-0000-0000-00000000000a', 'admin@example.com'),
   ('00000000-0000-0000-0000-00000000000b', 'stranger@example.com');
 
-insert into leagues (id, slug, name) values ('10000000-0000-0000-0000-000000000001', 'sandbar', 'Sandbar Volleyball');
+insert into organizations (id, slug, name) values ('a0000000-0000-0000-0000-000000000001', 'sandbar', 'Sandbar Volleyball');
+insert into leagues (id, org_id, is_main, slug, name) values ('10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', true, 'sandbar', 'Sandbar Volleyball');
 insert into league_admins values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'owner');
 insert into seasons (id, league_id, slug, name, is_private)
   values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '2027-spring', 'Spring 2027', true);
@@ -50,9 +51,9 @@ insert into teams (id, season_id, name) values
   ('40000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'Herons'),
   ('40000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', 'Badgers'),
   ('40000000-0000-0000-0000-000000000004', '20000000-0000-0000-0000-000000000001', 'Foxes');
-insert into players (id, league_id, slug, first_name, last_name) values
-  ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'ava-stone', 'Ava', 'Stone'),
-  ('50000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'ben-okafor', 'Ben', 'Okafor');
+insert into players (id, org_id, slug, first_name, last_name) values
+  ('50000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'ava-stone', 'Ava', 'Stone'),
+  ('50000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000001', 'ben-okafor', 'Ben', 'Okafor');
 insert into player_contacts values ('50000000-0000-0000-0000-000000000001', '5550100101', 'ava@example.com');
 insert into team_players (team_id, season_id, player_id, is_captain)
   values ('40000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', true);
@@ -62,7 +63,7 @@ select pg_temp.expect_error($$insert into team_players (team_id, season_id, play
   values ('40000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001')$$,
   '%duplicate key%');
 -- Conflict rules are stored in a fixed order
-select pg_temp.expect_error($$insert into player_conflicts (league_id, player_a, player_b) values ('10000000-0000-0000-0000-000000000001',
+select pg_temp.expect_error($$insert into player_conflicts (org_id, player_a, player_b) values ('a0000000-0000-0000-0000-000000000001',
   '50000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000001')$$, '%check constraint%');
 
 -- ---------------------------------------------------------------------------
@@ -223,8 +224,8 @@ reset role;
 -- ---------------------------------------------------------------------------
 -- Ref assignments: one rule per level
 -- ---------------------------------------------------------------------------
-insert into players (id, league_id, slug, first_name) values ('50000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000001', 'riley', 'Riley');
-insert into officials (id, league_id, player_id) values ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000009');
+insert into players (id, org_id, slug, first_name) values ('50000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000001', 'riley', 'Riley');
+insert into officials (id, org_id, player_id) values ('60000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000009');
 insert into ref_assignments (event_id, official_id) values ('30000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001');
 select pg_temp.expect_error($$insert into ref_assignments (event_id, official_id)
   values ('30000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001')$$, '%duplicate key%');

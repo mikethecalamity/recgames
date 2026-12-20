@@ -1,0 +1,240 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { isUuid, cleanEmail } from "@/lib/accounts";
+import { logOrgAction } from "@/lib/activity";
+import { accountByEmail, emailProblem, sendInviteEmail } from "@/lib/admin-invites";
+import { requireOrgAdmin, requireUser } from "@/lib/auth";
+import { canCreateOrganization } from "@/lib/league-creators";
+import { addressClash, isContactRule, leagueAdminPath } from "@/lib/organizations";
+import { RESERVED_LEAGUE_SLUGS, RESERVED_ORG_SLUGS } from "@/lib/reserved";
+import { text } from "@/lib/roster";
+import { slugify } from "@/lib/slug";
+import { createAdminClient } from "@/lib/supabase/server";
+import type { AdminRole, FormState } from "@/lib/types";
+
+// Organization-level actions. Each re-checks who's asking; row-level security enforces it again in the database.
+
+const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const NOT_OWNER = { error: "Only organization owners can manage admins." };
+
+/** New organization: its main league and first owner are created together (create_organization, secret key, after the checks). */
+export async function createOrganization(_: FormState, fd: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (!(await canCreateOrganization(user))) return { error: "RecGames is invite-only during the beta. Request access from the home page." };
+  const name = text(fd, "name");
+  const slug = slugify(text(fd, "slug") || name);
+  if (!name) return { error: "Give your organization a name." };
+  if (name.length > 100) return { error: "That name is too long." };
+  if (!SLUG_PATTERN.test(slug) || slug.length > 60) return { error: "The address can only use lowercase letters, numbers and dashes." };
+  if (RESERVED_ORG_SLUGS.has(slug)) return { error: `"${slug}" is reserved. Try another address.` };
+  if (fd.get("sms_ack") !== "on") return { error: "Confirm that you understand people will get texts from RecGames." };
+
+  const db = createAdminClient();
+  const { data: taken } = await db.from("organizations").select("id").eq("slug", slug).maybeSingle();
+  if (taken) return { error: `recgames/${slug} is already taken. Try another address.` };
+  const { data: id, error } = await db.rpc("create_organization", {
+    p_name: name,
+    p_slug: slug,
+    p_owner: user.id,
+    p_consent_by: user.email ?? user.id,
+  });
+  if (error || !id) {
+    return { error: error?.code === "23505" ? `recgames/${slug} is already taken.` : "Couldn't create the organization." };
+  }
+  await logOrgAction(String(id), user, "org_created", { detail: { slug } });
+  redirect(`/${slug}/admin`);
+}
+
+/** Name, address visibility, multiple leagues and the contact rule. Fields: name, is_private, multiple_leagues ("on"), contact_rule. */
+export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { org, supabase, user } = await requireOrgAdmin(orgId);
+  const name = text(fd, "name");
+  if (!name) return { error: "The organization needs a name." };
+  if (name.length > 100) return { error: "That name is too long." };
+  const rule = text(fd, "contact_rule");
+  if (!isContactRule(rule)) return { error: "Pick what players need to give." };
+  const multiple = fd.get("multiple_leagues") === "on";
+  if (!multiple && org.multiple_leagues) {
+    const { count } = await supabase.from("leagues").select("id", { count: "exact", head: true }).eq("org_id", org.id);
+    if ((count ?? 0) > 1) return { error: "This organization has more than one league. Remove the extra leagues before turning this off." };
+  }
+  const { error } = await supabase
+    .from("organizations")
+    .update({ name, multiple_leagues: multiple, contact_rule: rule, is_private: fd.get("is_private") === "on" })
+    .eq("id", org.id);
+  if (error) return { error: "Couldn't save settings." };
+  refresh();
+  await logOrgAction(org.id, user, "org_settings_saved", { detail: { multiple_leagues: multiple, contact_rule: rule } });
+  return { message: "Saved." };
+}
+
+/** Another league in an organization that allows several. Fields: name, slug (optional, from the name). Goes to the league's dashboard. */
+export async function createLeague(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { org, supabase, user } = await requireOrgAdmin(orgId);
+  if (!org.multiple_leagues) return { error: "Turn on multiple leagues in the organization settings first." };
+  const name = text(fd, "name");
+  if (!name) return { error: "Give the league a name." };
+  if (name.length > 100) return { error: "That name is too long." };
+  const slug = slugify(text(fd, "slug") || name);
+  if (!SLUG_PATTERN.test(slug) || slug.length > 60) return { error: "The address can only use lowercase letters, numbers and dashes." };
+  if (RESERVED_LEAGUE_SLUGS.has(slug)) return { error: `"${slug}" is kept for the site. Pick another address.` };
+
+  const { data: seasons } = await supabase
+    .from("seasons")
+    .select("slug, leagues!inner(org_id, is_main)")
+    .eq("leagues.org_id", org.id)
+    .eq("leagues.is_main", true)
+    .returns<{ slug: string }[]>();
+  const clash = addressClash("league", slug, { otherLeagueSlugs: [], mainSeasonSlugs: (seasons ?? []).map((s) => s.slug) });
+  if (clash) return { error: clash };
+
+  const { data, error } = await supabase.rpc("create_league", { p_org: org.id, p_name: name, p_slug: slug });
+  if (error)
+    return { error: error.code === "23505" ? "This organization already has a league at that address." : "Couldn't create the league." };
+  await logOrgAction(org.id, user, "league_created", { detail: { league_id: data, name } });
+  redirect(leagueAdminPath(org.slug, slug));
+}
+
+// ---------------------------------------------------------------------------------------------- organization admins
+
+/** Owner check that returns an error message instead of throwing. */
+async function asOwner(orgId: string) {
+  const admin = await requireOrgAdmin(orgId);
+  return admin.role === "owner" ? admin : null;
+}
+
+async function ownerCount(orgId: string): Promise<number> {
+  const { count } = await createAdminClient()
+    .from("org_admins")
+    .select("user_id", { count: "exact", head: true })
+    .eq("org_id", orgId)
+    .eq("role", "owner");
+  return count ?? 0;
+}
+
+/** Adds an org admin or owner (fields: email, role). Existing accounts are added at once; anyone else gets an invite. */
+export async function inviteOrgAdmin(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const owner = await asOwner(orgId);
+  if (!owner) return NOT_OWNER;
+  const email = cleanEmail(fd.get("email"));
+  if (!email) return { error: "Enter a valid email." };
+  const role: AdminRole = fd.get("role") === "owner" ? "owner" : "admin";
+  const label = role === "owner" ? "an owner" : "an admin";
+  const { org, user } = owner;
+
+  const db = createAdminClient();
+  const account = await accountByEmail(email);
+  if (account) {
+    const { data: existing } = await db
+      .from("org_admins")
+      .select("role")
+      .eq("org_id", org.id)
+      .eq("user_id", account.id)
+      .maybeSingle<{ role: AdminRole }>();
+    if (existing) {
+      return { error: `They're already ${existing.role === "owner" ? "an owner" : "an admin"} here. Change their role in the list above.` };
+    }
+    const { error } = await db.from("org_admins").insert({ org_id: org.id, user_id: account.id, role });
+    if (error) return { error: "Couldn't add them." };
+    await db.from("org_invites").delete().eq("org_id", org.id).eq("email", email);
+    await logOrgAction(org.id, user, "org_admin_added", { detail: { email, role } });
+    const emailError = await sendInviteEmail(email, { org: org.slug });
+    refresh();
+    return emailError
+      ? { message: `Added ${email} as ${label}. (The heads-up email didn't send: ${emailProblem(emailError)}.)` }
+      : { message: `Added ${email} as ${label} and emailed them a link.` };
+  }
+
+  const { error } = await db.from("org_invites").upsert({ org_id: org.id, email, role, invited_by: user.id });
+  if (error) return { error: "Couldn't save the invite." };
+  await logOrgAction(org.id, user, "org_admin_invited", { detail: { email, role } });
+  const emailError = await sendInviteEmail(email, { org: org.slug });
+  refresh();
+  if (emailError) {
+    return {
+      error: `Invite saved, but the email didn't send (${emailProblem(emailError)}). They'll still be added when they sign up or log in with ${email}.`,
+    };
+  }
+  return { message: `Invite sent to ${email}. They'll be ${label} once they sign up.` };
+}
+
+export async function resendOrgInvite(orgId: string, email: string): Promise<{ error?: string; message?: string }> {
+  const owner = await asOwner(orgId);
+  if (!owner) return NOT_OWNER;
+  const clean = cleanEmail(email);
+  if (!clean) return { error: "Enter a valid email." };
+  const { data: invite } = await createAdminClient()
+    .from("org_invites")
+    .select("email")
+    .eq("org_id", owner.org.id)
+    .eq("email", clean)
+    .maybeSingle();
+  if (!invite) return { error: "There's no pending invite for that email." };
+  const emailError = await sendInviteEmail(clean, { org: owner.org.slug });
+  if (!emailError) await logOrgAction(owner.org.id, owner.user, "org_admin_invite_resent", { detail: { email: clean } });
+  return emailError ? { error: emailProblem(emailError) } : { message: "Sent." };
+}
+
+export async function cancelOrgInvite(orgId: string, email: string): Promise<{ error?: string }> {
+  const owner = await asOwner(orgId);
+  if (!owner) return NOT_OWNER;
+  const clean = cleanEmail(email);
+  if (!clean) return { error: "Enter a valid email." };
+  await createAdminClient().from("org_invites").delete().eq("org_id", owner.org.id).eq("email", clean);
+  await logOrgAction(owner.org.id, owner.user, "org_admin_invite_cancelled", { detail: { email: clean } });
+  refresh();
+  return {};
+}
+
+export async function setOrgAdminRole(orgId: string, userId: string, role: AdminRole): Promise<{ error?: string }> {
+  const owner = await asOwner(orgId);
+  if (!owner) return NOT_OWNER;
+  if (role !== "owner" && role !== "admin") return { error: "Unknown role." };
+  if (!isUuid(userId)) return { error: "They're not an admin of this organization." };
+  const db = createAdminClient();
+  if (role === "admin" && (await ownerCount(owner.org.id)) <= 1) {
+    const { data } = await db
+      .from("org_admins")
+      .select("role")
+      .eq("org_id", owner.org.id)
+      .eq("user_id", userId)
+      .maybeSingle<{ role: AdminRole }>();
+    if (data?.role === "owner") return { error: "An organization needs at least one owner. Make someone else an owner first." };
+  }
+  const { data: changed, error } = await db
+    .from("org_admins")
+    .update({ role })
+    .eq("org_id", owner.org.id)
+    .eq("user_id", userId)
+    .select("user_id");
+  if (error) return { error: "Couldn't change their role." };
+  if (!changed?.length) return { error: "They're not an admin of this organization." };
+  await logOrgAction(owner.org.id, owner.user, "org_admin_role_changed", { detail: { user_id: userId, role } });
+  refresh();
+  return {};
+}
+
+export async function removeOrgAdmin(orgId: string, userId: string): Promise<{ error?: string }> {
+  const owner = await asOwner(orgId);
+  if (!owner) return NOT_OWNER;
+  if (!isUuid(userId)) return { error: "They're not an admin of this organization." };
+  const db = createAdminClient();
+  const { data: target } = await db
+    .from("org_admins")
+    .select("role")
+    .eq("org_id", owner.org.id)
+    .eq("user_id", userId)
+    .maybeSingle<{ role: AdminRole }>();
+  if (!target) return { error: "They're not an admin of this organization." };
+  if (target.role === "owner" && (await ownerCount(owner.org.id)) <= 1) {
+    return { error: "An organization needs at least one owner. Make someone else an owner first." };
+  }
+  const { error } = await db.from("org_admins").delete().eq("org_id", owner.org.id).eq("user_id", userId);
+  if (error) return { error: "Couldn't remove them." };
+  await logOrgAction(owner.org.id, owner.user, "org_admin_removed", { detail: { user_id: userId } });
+  if (userId === owner.user.id) redirect("/admin"); // removed yourself
+  refresh();
+  return {};
+}

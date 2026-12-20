@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
+import { leagueAdminPath } from "@/lib/organizations";
 import { passwordIsRight, recentEmailLinkLogin } from "@/lib/recent-login";
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
@@ -36,10 +37,14 @@ export async function setPassword(_: FormState, formData: FormData): Promise<For
     await supabase.auth.signOut();
     redirect(`/admin/login?reset=done&email=${encodeURIComponent(email)}`);
   }
-  // Just accepted an admin invite: on to the league's admin home
+  // Just accepted an admin invite: on to the organization's or league's admin home
   const league = String(formData.get("league") ?? "");
   if (league === "admin") redirect("/admin"); // approved to start a league
-  if (/^[a-z0-9-]+$/.test(league)) redirect(`/${league}/admin`);
+  // "org" or "org/league" (from an admin invite email)
+  const [orgSlug, leagueSlug, ...rest] = league.split("/");
+  if (!rest.length && /^[a-z0-9-]+$/.test(orgSlug) && (leagueSlug === undefined || /^[a-z0-9-]+$/.test(leagueSlug))) {
+    redirect(leagueSlug ? leagueAdminPath(orgSlug, leagueSlug) : `/${orgSlug}/admin`);
+  }
   return { message: "Password saved. You can now log in with your email and password." };
 }
 
