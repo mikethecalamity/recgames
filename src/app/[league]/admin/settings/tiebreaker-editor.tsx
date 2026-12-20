@@ -1,16 +1,32 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { TIEBREAKER_LABELS, TIEBREAKERS, type Tiebreaker } from "@/lib/games/standings";
+import { Tip } from "@/components/tip";
+import { sportOf, tiebreakerHelp, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
+import type { Tiebreaker } from "@/lib/games/standings";
 
 const small =
   "rounded-lg px-2 py-1 text-sm text-neutral-500 hover:bg-neutral-100 disabled:opacity-30 dark:hover:bg-neutral-800 disabled:hover:bg-transparent";
+
+function Info({ t, sport }: { t: Tiebreaker; sport: ReturnType<typeof sportOf> }) {
+  return (
+    <Tip lines={[tiebreakerHelp(t, sport)]} align="left">
+      <span
+        aria-label={`What ${tiebreakerLabel(t, sport)} means`}
+        className="flex h-5 w-5 items-center justify-center rounded-full border border-neutral-400 text-[11px] font-semibold leading-none text-neutral-500 dark:border-neutral-600"
+      >
+        i
+      </span>
+    </Tip>
+  );
+}
 
 /**
  * Tiebreakers in the order they apply. Posts one `tiebreakers` value per row; changes save at once
  * because the form is an autosave form (hidden inputs don't fire change events, so submit it ourselves).
  */
-export function TiebreakerEditor({ defaultValue }: { defaultValue: Tiebreaker[] }) {
+export function TiebreakerEditor({ defaultValue, sport: key }: { defaultValue: Tiebreaker[]; sport: string }) {
+  const sport = sportOf(key);
   const [order, setOrder] = useState<Tiebreaker[]>(defaultValue);
   const root = useRef<HTMLDivElement>(null);
   const change = (next: Tiebreaker[]) => {
@@ -22,7 +38,7 @@ export function TiebreakerEditor({ defaultValue }: { defaultValue: Tiebreaker[] 
     [next[i], next[i + d]] = [next[i + d], next[i]];
     change(next);
   };
-  const left = TIEBREAKERS.filter((t) => !order.includes(t));
+  const left = tiebreakersFor(sport).filter((t) => !order.includes(t));
   return (
     <div ref={root} className="space-y-2">
       <p className="text-sm font-medium">Tiebreaker order</p>
@@ -34,13 +50,14 @@ export function TiebreakerEditor({ defaultValue }: { defaultValue: Tiebreaker[] 
         {order.map((t, i) => (
           <li key={t} className="flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-1.5 dark:border-neutral-800">
             <span className="w-5 text-sm text-neutral-500">{i + 1}</span>
-            <span className="min-w-0 flex-1 text-sm">{TIEBREAKER_LABELS[t]}</span>
+            <span className="min-w-0 flex-1 text-sm">{tiebreakerLabel(t, sport)}</span>
+            <Info t={t} sport={sport} />
             <button
               type="button"
               className={small}
               disabled={i === 0}
               onClick={() => move(i, -1)}
-              aria-label={`Move ${TIEBREAKER_LABELS[t]} up`}
+              aria-label={`Move ${tiebreakerLabel(t, sport)} up`}
             >
               ↑
             </button>
@@ -49,7 +66,7 @@ export function TiebreakerEditor({ defaultValue }: { defaultValue: Tiebreaker[] 
               className={small}
               disabled={i === order.length - 1}
               onClick={() => move(i, 1)}
-              aria-label={`Move ${TIEBREAKER_LABELS[t]} down`}
+              aria-label={`Move ${tiebreakerLabel(t, sport)} down`}
             >
               ↓
             </button>
@@ -58,7 +75,7 @@ export function TiebreakerEditor({ defaultValue }: { defaultValue: Tiebreaker[] 
               className={`${small} hover:text-red-600 dark:hover:text-red-400`}
               disabled={order.length === 1}
               onClick={() => change(order.filter((x) => x !== t))}
-              aria-label={`Remove ${TIEBREAKER_LABELS[t]}`}
+              aria-label={`Remove ${tiebreakerLabel(t, sport)}`}
             >
               ✕
             </button>
@@ -68,14 +85,16 @@ export function TiebreakerEditor({ defaultValue }: { defaultValue: Tiebreaker[] 
       {left.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {left.map((t) => (
-            <button
-              key={t}
-              type="button"
-              onClick={() => change([...order, t])}
-              className="rounded-full border border-neutral-300 px-3 py-1 text-sm hover:border-emerald-500 hover:bg-emerald-50 dark:border-neutral-700 dark:hover:bg-emerald-950/40"
-            >
-              + {TIEBREAKER_LABELS[t]}
-            </button>
+            <span key={t} className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => change([...order, t])}
+                className="rounded-full border border-neutral-300 px-3 py-1 text-sm hover:border-emerald-500 hover:bg-emerald-50 dark:border-neutral-700 dark:hover:bg-emerald-950/40"
+              >
+                + {tiebreakerLabel(t, sport)}
+              </button>
+              <Info t={t} sport={sport} />
+            </span>
           ))}
         </div>
       )}
