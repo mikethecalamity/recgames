@@ -20,8 +20,5 @@ export interface League {
   tiebreakers: string[];
   set_format: "fixed" | "best_of";
   sets_per_match: number;
-  set_to: number;
-  last_set_to: number | null;
-  win_by: number;
   created_at: string;
 }

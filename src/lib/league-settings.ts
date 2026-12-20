@@ -1,4 +1,4 @@
-import { TIEBREAKERS } from "./games/standings";
+import { SPORTS, sportOf, tiebreakersFor } from "./games/sports";
 import { cleanUrl } from "./url";
 import type { ScorecardMode } from "./types";
 
@@ -12,9 +12,6 @@ export interface LeagueSettingsInput {
   tiebreakers: string[];
   set_format: "fixed" | "best_of";
   sets_per_match: number;
-  set_to: number;
-  last_set_to: number | null;
-  win_by: number;
 }
 
 const int = (v: unknown, min: number, max: number): number | null => {
@@ -33,57 +30,66 @@ const validTimezone = (tz: string) => {
 
 /**
  * Reads and checks the league settings form. Tiebreakers come as a comma-separated list in priority order
- * (field "tiebreakers", or repeated fields).
+ * (field "tiebreakers", or repeated fields). `currentSport` is the league's saved sport: picking a different one
+ * resets the tiebreakers and match format to that sport's defaults, so switching always works.
  */
-export function parseLeagueSettings(form: FormData): { settings: LeagueSettingsInput } | { error: string } {
+export function parseLeagueSettings(form: FormData, currentSport?: string): { settings: LeagueSettingsInput } | { error: string } {
   const name = String(form.get("name") ?? "").trim();
   if (!name) return { error: "The league needs a name." };
   if (name.length > 100) return { error: "That name is too long (100 characters max)." };
   const homepage = cleanUrl(form.get("homepage_url"));
   if ("error" in homepage) return { error: homepage.error };
 
-  const sport = String(form.get("sport") ?? "").trim();
-  if (!sport || sport.length > 40) return { error: "Enter a sport (40 characters max)." };
+  const sportKey = String(form.get("sport") ?? "").trim();
+  if (!SPORTS.some((x) => x.key === sportKey)) return { error: "Pick a sport." };
+  const sport = sportOf(sportKey);
   const timezone = String(form.get("timezone") ?? "").trim();
   if (!timezone || !validTimezone(timezone)) return { error: "Pick a valid time zone." };
 
   const mode = String(form.get("scorecard_mode") ?? "");
   if (mode !== "ref" && mode !== "captains" && mode !== "players") return { error: "Pick who can enter scores." };
 
-  const raw = form.getAll("tiebreakers").flatMap((v) => String(v).split(","));
-  const tiebreakers = raw.map((t) => t.trim()).filter(Boolean);
-  const allowed = TIEBREAKERS as readonly string[];
-  if (!tiebreakers.length) return { error: "Pick at least one tiebreaker." };
-  if (tiebreakers.some((t) => !allowed.includes(t)) || new Set(tiebreakers).size !== tiebreakers.length) {
-    return { error: "Those tiebreakers aren't valid." };
+  let tiebreakers: string[];
+  let format: string;
+  let sets: number | null;
+  if (sportKey !== currentSport) {
+    tiebreakers = sport.tiebreakers;
+    format = sport.format.kind;
+    sets = sport.format.sets;
+  } else {
+    tiebreakers = form
+      .getAll("tiebreakers")
+      .flatMap((v) => String(v).split(","))
+      .map((t) => t.trim())
+      .filter(Boolean);
+    const allowed: string[] = tiebreakersFor(sport);
+    if (!tiebreakers.length) return { error: "Pick at least one tiebreaker." };
+    if (tiebreakers.some((t) => !allowed.includes(t)) || new Set(tiebreakers).size !== tiebreakers.length) {
+      return { error: "Those tiebreakers aren't valid." };
+    }
+    if (sport.scoring === "score") {
+      format = "fixed";
+      sets = 1;
+    } else {
+      format = String(form.get("set_format") ?? "");
+      if (format !== "fixed" && format !== "best_of") return { error: "Pick a set format." };
+      sets = int(form.get("sets_per_match"), 1, 9);
+      if (sets === null) return { error: "Sets per match must be between 1 and 9." };
+      if (format === "best_of" && sets % 2 === 0) return { error: "Best of needs an odd number." };
+    }
   }
-
-  const format = String(form.get("set_format") ?? "");
-  if (format !== "fixed" && format !== "best_of") return { error: "Pick a set format." };
-  const sets = int(form.get("sets_per_match"), 1, 9);
-  if (sets === null) return { error: "Sets per match must be between 1 and 9." };
-  const setTo = int(form.get("set_to"), 1, 100);
-  if (setTo === null) return { error: "Sets go to a number between 1 and 100." };
-  const lastRaw = form.get("last_set_to");
-  const lastSetTo = lastRaw === "" || lastRaw == null ? null : int(lastRaw, 1, 100);
-  if (lastRaw !== "" && lastRaw != null && lastSetTo === null) return { error: "The last set goes to a number between 1 and 100." };
-  const winBy = int(form.get("win_by"), 1, 10);
-  if (winBy === null) return { error: "Win by must be between 1 and 10." };
 
   return {
     settings: {
       name,
       homepage_url: homepage.url,
       is_private: form.get("is_private") === "on",
-      sport,
+      sport: sportKey,
       timezone,
       scorecard_mode: mode,
       tiebreakers,
-      set_format: format,
+      set_format: format as "fixed" | "best_of",
       sets_per_match: sets,
-      set_to: setTo,
-      last_set_to: lastSetTo,
-      win_by: winBy,
     },
   };
 }

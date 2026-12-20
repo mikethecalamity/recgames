@@ -10,7 +10,7 @@ import type { FormState } from "@/lib/types";
 
 export async function saveLeagueSettings(slug: string, _: FormState, formData: FormData): Promise<FormState> {
   const { league, supabase, user } = await requireLeagueAdmin(slug);
-  const parsed = parseLeagueSettings(formData);
+  const parsed = parseLeagueSettings(formData, league.sport);
   if ("error" in parsed) return { error: parsed.error };
 
   const { error } = await supabase.from("leagues").update(parsed.settings).eq("id", league.id);

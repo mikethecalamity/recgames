@@ -11,9 +11,6 @@ const form = (o: Record<string, string | undefined>) => {
     tiebreakers: "set_pct,head_to_head",
     set_format: "fixed",
     sets_per_match: "3",
-    set_to: "25",
-    last_set_to: "",
-    win_by: "2",
     ...o,
   };
   for (const [k, v] of Object.entries(base)) if (v !== undefined) f.set(k, v);
@@ -22,10 +19,9 @@ const form = (o: Record<string, string | undefined>) => {
 
 describe("parseLeagueSettings", () => {
   it("accepts a normal form", () => {
-    const r = parseLeagueSettings(form({ homepage_url: "sandbar.example.com" }));
+    const r = parseLeagueSettings(form({ homepage_url: "sandbar.example.com" }), "volleyball");
     expect("settings" in r && r.settings.tiebreakers).toEqual(["set_pct", "head_to_head"]);
     expect("settings" in r && r.settings.homepage_url).toBe("https://sandbar.example.com/");
-    expect("settings" in r && r.settings.last_set_to).toBeNull();
   });
   it("rejects bad input", () => {
     for (const bad of [
@@ -37,13 +33,32 @@ describe("parseLeagueSettings", () => {
       { tiebreakers: "" },
       { set_format: "x" },
       { sets_per_match: "10" },
-      { set_to: "0" },
-      { last_set_to: "abc" },
-      { win_by: "11" },
+      { sport: "curling" },
+      { tiebreakers: "standings_points" },
+      { set_format: "best_of", sets_per_match: "4" },
       { homepage_url: "nodots" },
     ]) {
-      expect("error" in parseLeagueSettings(form(bad)), JSON.stringify(bad)).toBe(true);
+      expect("error" in parseLeagueSettings(form(bad), "volleyball"), JSON.stringify(bad)).toBe(true);
     }
+  });
+});
+
+describe("sports", () => {
+  const ok = (r: ReturnType<typeof parseLeagueSettings>) => ("settings" in r ? r.settings : null);
+  it("keeps a set sport's format", () => {
+    const s = ok(parseLeagueSettings(form({ set_format: "best_of", sets_per_match: "5" }), "volleyball"));
+    expect([s?.set_format, s?.sets_per_match]).toEqual(["best_of", 5]);
+  });
+  it("forces one set for a score sport", () => {
+    const s = ok(
+      parseLeagueSettings(form({ sport: "soccer", set_format: "best_of", sets_per_match: "5", tiebreakers: "standings_points" }), "soccer"),
+    );
+    expect([s?.set_format, s?.sets_per_match]).toEqual(["fixed", 1]);
+  });
+  it("resets tiebreakers and format when the sport changes", () => {
+    const s = ok(parseLeagueSettings(form({ sport: "basketball", tiebreakers: "set_pct" }), "volleyball"));
+    expect(s?.tiebreakers).toEqual(["match_pct", "head_to_head", "point_diff"]);
+    expect([s?.set_format, s?.sets_per_match]).toEqual(["fixed", 1]);
   });
 });
 
