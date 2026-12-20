@@ -4,8 +4,8 @@ import { soleOwnerOf } from "./accounts";
 import { isSiteAdmin } from "./site-admin";
 import { createAdminClient } from "./supabase/server";
 
-/** What stops this account from being deleted: leagues it's the only owner of, or being a site admin. */
-export async function deleteAccountStatus(user: User): Promise<{ siteAdmin: boolean; soleOwner: { name: string; slug: string }[] }> {
+/** What stops this account from being deleted: organizations and leagues it's the only owner of, or being a site admin. */
+export async function deleteAccountStatus(user: User): Promise<{ siteAdmin: boolean; soleOwner: { name: string; href: string }[] }> {
   const db = createAdminClient();
   const { data: mine } = await db
     .from("league_admins")
@@ -23,20 +23,27 @@ export async function deleteAccountStatus(user: User): Promise<{ siteAdmin: bool
       .eq("role", "owner")
       .in("league_id", leagueIds)
       .returns<{ league_id: string; user_id: string }[]>(),
-    db.from("leagues").select("id, name, slug").in("id", leagueIds).returns<{ id: string; name: string; slug: string }[]>(),
+    db
+      .from("leagues")
+      .select("id, name, slug, org:organizations(slug)")
+      .in("id", leagueIds)
+      .returns<{ id: string; name: string; slug: string; org: { slug: string } | null }[]>(),
     isSiteAdmin(user),
   ]);
   const only = new Set(soleOwnerOf(user.id, owners ?? []));
   return {
     siteAdmin,
-    soleOwner: [...(leagues ?? []).filter((l) => only.has(l.id)).map((l) => ({ name: l.name, slug: l.slug })), ...orgOnly].sort((a, b) =>
-      a.name.localeCompare(b.name),
-    ),
+    soleOwner: [
+      ...(leagues ?? [])
+        .filter((l) => only.has(l.id))
+        .map((l) => ({ name: l.name, href: `/${l.org?.slug}/admin/leagues/${l.slug}/admins` })),
+      ...orgOnly,
+    ].sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
 /** Organizations this account is the only owner of. */
-async function soleOrgOwnerships(userId: string): Promise<{ name: string; slug: string }[]> {
+async function soleOrgOwnerships(userId: string): Promise<{ name: string; href: string }[]> {
   const db = createAdminClient();
   const { data: mine } = await db
     .from("org_admins")
@@ -56,5 +63,5 @@ async function soleOrgOwnerships(userId: string): Promise<{ name: string; slug: 
       (owners ?? []).map((o) => ({ league_id: o.org_id, user_id: o.user_id })),
     ),
   );
-  return (orgs ?? []).filter((o) => only.has(o.id)).map((o) => ({ name: o.name, slug: o.slug }));
+  return (orgs ?? []).filter((o) => only.has(o.id)).map((o) => ({ name: o.name, href: `/${o.slug}/admin/admins` }));
 }

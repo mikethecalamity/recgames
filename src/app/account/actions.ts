@@ -71,7 +71,7 @@ export async function deleteMyAccount(typed: string, current = ""): Promise<{ er
   }
   const status = await deleteAccountStatus(user);
   if (status.siteAdmin) return { error: "Site admin accounts can't be deleted here." };
-  if (status.soleOwner.length) return { error: "Make someone else an owner of your leagues first." };
+  if (status.soleOwner.length) return { error: "Make someone else an owner of your organizations and leagues first." };
 
   const supabase = await createClient();
   await supabase.auth.signOut({ scope: "local" });

@@ -15,7 +15,7 @@ export function DeleteAccount({
   name: string;
   /** No recent login link: ask for the password before deleting */
   needsPassword: boolean;
-  soleOwner: { name: string; slug: string }[];
+  soleOwner: { name: string; href: string }[];
   siteAdmin: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -66,12 +66,12 @@ export function DeleteAccount({
       <div className="space-y-3 rounded-xl border border-red-200 p-4 dark:border-red-900">
         <p className="text-sm">
           You can&apos;t delete your account until you transfer ownership. You&apos;re the only owner of{" "}
-          {soleOwner.length === 1 ? "this organization" : "these organizations"}:
+          {soleOwner.length === 1 ? "this one" : "these"}:
         </p>
         <ul className="list-disc space-y-1 pl-6 text-sm">
           {soleOwner.map((l) => (
-            <li key={l.slug}>
-              <Link href={`/${l.slug}/admin/admins`} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            <li key={l.href}>
+              <Link href={l.href} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
                 {l.name}
               </Link>
             </li>
