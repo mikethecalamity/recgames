@@ -1,0 +1,51 @@
+import { sportOf, tiebreakersFor } from "./games/sports";
+import type { ScorecardMode } from "./types";
+
+/** A season's own rules. A key left out stays as it is; null means "same as the league". */
+export interface SeasonOverrides {
+  scorecard_mode?: ScorecardMode | null;
+  tiebreakers?: string[] | null;
+  set_format?: "fixed" | "best_of" | null;
+  sets_per_match?: number | null;
+}
+type Rules = { set_format: "fixed" | "best_of" | null; sets_per_match: number | null };
+
+const KEYS = ["scorecard_mode", "tiebreakers", "set_format", "sets_per_match"] as const;
+
+/**
+ * Checks an overrides patch from the browser and returns only the known keys, ready for `events.update`.
+ * `league` supplies the sport (which tiebreakers exist) and the league's match format; `current` is what the season
+ * has now, so a change to one of "best of" / sets is checked against the other.
+ */
+export function checkSeasonOverrides(
+  input: unknown,
+  league: Rules & { sport: string },
+  current: Rules,
+): { patch: SeasonOverrides } | { error: string } {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return { error: "Couldn't save that." };
+  const raw = input as Record<string, unknown>;
+  const patch: Record<string, unknown> = {};
+  for (const k of KEYS) if (k in raw) patch[k] = raw[k] === undefined ? null : raw[k];
+
+  if (patch.scorecard_mode != null && !["ref", "captains", "players"].includes(patch.scorecard_mode as string)) {
+    return { error: "Pick who can enter scores." };
+  }
+  if (patch.tiebreakers != null) {
+    const t = patch.tiebreakers;
+    const allowed: string[] = tiebreakersFor(sportOf(league.sport));
+    if (!Array.isArray(t) || !t.length || t.some((x) => typeof x !== "string" || !allowed.includes(x)) || new Set(t).size !== t.length) {
+      return { error: "Those tiebreakers aren't valid." };
+    }
+  }
+  if (patch.set_format != null && patch.set_format !== "fixed" && patch.set_format !== "best_of") return { error: "Pick a set format." };
+  if (patch.sets_per_match != null) {
+    const n = patch.sets_per_match;
+    if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 9) return { error: "Sets per match must be between 1 and 9." };
+  }
+  const format = ("set_format" in patch ? patch.set_format : current.set_format) ?? league.set_format;
+  const sets = ("sets_per_match" in patch ? patch.sets_per_match : current.sets_per_match) ?? league.sets_per_match;
+  if ((patch.set_format != null || patch.sets_per_match != null) && format === "best_of" && (sets as number) % 2 === 0) {
+    return { error: "Best of needs an odd number." };
+  }
+  return { patch: patch as SeasonOverrides };
+}

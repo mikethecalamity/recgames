@@ -1,0 +1,119 @@
+"use server";
+
+import { notFound } from "next/navigation";
+import { refresh } from "next/cache";
+import { logAdminAction } from "@/lib/activity";
+import { isUuid } from "@/lib/accounts";
+import { requireLeagueAdmin } from "@/lib/auth";
+import { isDate } from "@/lib/games/dates";
+import { seasonNights } from "@/lib/games/season-nights";
+import { checkSeasonOverrides } from "@/lib/season-overrides";
+import { createClient } from "@/lib/supabase/server";
+
+// A season's own settings. League admins only: the season is looked up by id, then its league is checked with
+// requireLeagueAdmin; row-level security and the database functions check it again.
+type Result = { error?: string };
+
+async function adminOfSeason(seasonId: string) {
+  if (!isUuid(seasonId)) notFound();
+  const { data: season } = await (await createClient())
+    .from("seasons")
+    .select("id, league_id")
+    .eq("id", seasonId)
+    .maybeSingle<{ id: string; league_id: string }>();
+  if (!season) notFound();
+  const admin = await requireLeagueAdmin(season.league_id);
+  const { data: event } = await admin.supabase
+    .from("events")
+    .select("id, set_format, sets_per_match")
+    .eq("season_id", season.id)
+    .eq("league_id", admin.league.id)
+    .maybeSingle<{ id: string; set_format: "fixed" | "best_of" | null; sets_per_match: number | null }>();
+  if (!event) notFound();
+  return { ...admin, season, event };
+}
+
+const fail = (e: { code?: string; message: string }, fallback: string): Result => ({ error: e.code === "22023" ? e.message : fallback });
+const uuids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 200 && v.every(isUuid) && new Set(v).size === v.length;
+
+/** Scorecards, tiebreakers and match format for this season. A field set to null goes back to "same as the league". */
+export async function saveSeasonOverrides(seasonId: string, overrides: unknown): Promise<Result> {
+  const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
+  const checked = checkSeasonOverrides(overrides, league, event);
+  if ("error" in checked) return checked;
+  if (!Object.keys(checked.patch).length) return {};
+  const { error } = await supabase.from("events").update(checked.patch).eq("id", event.id);
+  if (error) return { error: "Couldn't save settings." };
+  refresh();
+  await logAdminAction(league, user, "season_overrides_saved", { detail: { season: season.id, changed: Object.keys(checked.patch) } });
+  return {};
+}
+
+/** The season's venues and the courts it uses (courts must belong to the chosen venues; a court with games stays). */
+export async function setSeasonVenues(seasonId: string, input: { venueIds: string[]; courtIds: string[] }): Promise<Result> {
+  const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
+  if (!uuids(input?.venueIds) || !uuids(input?.courtIds)) return { error: "Couldn't save that." };
+  const { error } = await supabase.rpc("set_event_venues", { p_event: event.id, p_venues: input.venueIds, p_courts: input.courtIds });
+  if (error) return fail(error, "Couldn't save the venues.");
+  refresh();
+  await logAdminAction(league, user, "season_venues_saved", {
+    detail: { season: season.id, venues: input.venueIds.length, courts: input.courtIds.length },
+  });
+  return {};
+}
+
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** The season's time slots, in order: [{ starts_at: "19:00", label? }]. A slot with games can't be removed. */
+export async function saveSeasonSlots(seasonId: string, slots: { starts_at: string; label?: string | null }[]): Promise<Result> {
+  const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
+  if (!Array.isArray(slots) || slots.length > 20) return { error: "A season can have up to 20 time slots." };
+  const clean: { starts_at: string; label: string | null }[] = [];
+  for (const s of slots) {
+    const at = typeof s?.starts_at === "string" ? s.starts_at.slice(0, 5) : "";
+    const label = typeof s.label === "string" ? s.label.trim() : "";
+    if (!TIME.test(at) || label.length > 40) return { error: "Enter times like 19:00, and labels under 40 characters." };
+    clean.push({ starts_at: at, label: label || null });
+  }
+  if (new Set(clean.map((s) => s.starts_at)).size !== clean.length) return { error: "Two time slots start at the same time." };
+  const { error } = await supabase.rpc("save_event_slots", { p_event: event.id, p_slots: clean });
+  if (error) return fail(error, "Couldn't save the time slots.");
+  refresh();
+  await logAdminAction(league, user, "season_slots_saved", { detail: { season: season.id, slots: clean.length } });
+  return {};
+}
+
+/**
+ * Start, end, how often it plays and the dates it doesn't. Rebuilds the regular-season nights (blackouts stay listed,
+ * with no games). A night that already has games can't be dropped; playoff nights are never touched.
+ */
+export async function saveSeasonDates(
+  seasonId: string,
+  input: { starts_on: string; ends_on: string; every_days: number; blackouts: string[] },
+): Promise<Result> {
+  const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
+  if (
+    !Array.isArray(input?.blackouts) ||
+    input.blackouts.length > 400 ||
+    !input.blackouts.every((b) => typeof b === "string" && isDate(b))
+  ) {
+    return { error: "A day off isn't a date." };
+  }
+  let nights;
+  try {
+    nights = seasonNights(input.starts_on, input.ends_on, input.every_days, input.blackouts);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const { error } = await supabase.rpc("save_event_nights", {
+    p_event: event.id,
+    p_starts: input.starts_on,
+    p_ends: input.ends_on,
+    p_every: input.every_days,
+    p_nights: nights,
+  });
+  if (error) return fail(error, "Couldn't save the dates.");
+  refresh();
+  await logAdminAction(league, user, "season_dates_saved", { detail: { season: season.id, nights: nights.length } });
+  return {};
+}

@@ -56,6 +56,13 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   league_visibility: "Changed who can see the league",
   season_visibility: "Changed who can see a season",
   season_archived: "Archived or restored a season",
+  venue_saved: "Saved a venue",
+  venue_deleted: "Deleted a venue",
+  league_venues_saved: "Changed the league's default venues",
+  season_overrides_saved: "Changed a season's own settings",
+  season_venues_saved: "Changed a season's venues and courts",
+  season_slots_saved: "Changed a season's time slots",
+  season_dates_saved: "Changed a season's dates",
   site_admin_visit: "A site admin opened or changed the league",
 };
 
