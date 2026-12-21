@@ -83,7 +83,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 5. [x] Logos (organization → league → season) and sponsors, copied from RecDraft.
 6. [x] Players: RecDraft's table, CSV import/export (RecDraft's columns), merge duplicates, photos, extra fields,
        history and season tags.
-7. [ ] Teams: name and division only; rosters from the organization's players with Captain/Player tags; divisions
+7. [x] Teams: name and division only; rosters from the organization's players with Captain/Player tags; divisions
        switch; team import of names and divisions.
 8. [ ] Coaches: accounts added like admins, a league setting (off by default), a Coaches section on the team page,
        coaches see their team's contacts.
@@ -101,7 +101,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
         captains see their team and the other captains; coaches see their team and the other coaches; phone and
         email; public pages show last initials. Contacts show as soon as a player is on a roster, not when the season
         starts. Admins (org and league) see every contact in the organization: they'll add those players anyway.
-13. [ ] Adding a player to a roster by hand: ask "same person?" when a new name looks like an existing player, as the
+13. [x] Adding a player to a roster by hand: ask "same person?" when a new name looks like an existing player, as the
         team import now does (`linkPlayer` in `src/lib/player-match.ts`).
 14. [ ] Settings parity: match RecDraft screen by screen, from docs/recdraft-parity.md.
 15. [ ] Import a season (next, after Dec 25; Mike, Dec 22). Like RecDraft (`/home/user/mikethecalamity/recdraft`
