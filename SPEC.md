@@ -10,7 +10,7 @@ This describes RecGames as it is. Open work is in `TODO.md`; the original plan a
 
 The stack, the season engine (pure functions with tests, including the schedule generator), the database, accounts,
 the site admin console, organizations and league admin, seasons, divisions, teams and rosters. No schedule
-builder or personal score pages yet. RecGames is plain pages: no live
+builder yet. RecGames is plain pages: no live
 updates.
 
 ## Accounts and admin (ported from RecDraft)
@@ -37,6 +37,13 @@ updates.
   always. Owners manage admins. Changes go to the activity log.
 - **Public pages** (`/<org>`, `/<org>/<x>`, `/<org>/<league>/<season>`): private organizations and leagues show as
   not found to anyone but their admins.
+- **Scores** (design in `docs/scores.md`):
+  - A season's Scores page for admins: enter, clear, forfeit, cancel or postpone any game, approve or deny disputes,
+    and copy, email or turn off captains' and players' links.
+  - Personal link pages (`/s/<token>`) for captains, players and refs: check and confirm a score, enter their games,
+    "That's not right". No sign-in; never cached or indexed; a turned-off link stays off.
+  - "Not right?" on finished games on a public, unarchived season's schedule (not on the bracket drawing): name, note
+    and the right score, sent to admins. Limited per visitor and per game.
 
 ## Hierarchy
 
@@ -111,8 +118,8 @@ All pure, all tested (`npx vitest run`).
   whole night, overridden for one night (on a court or all courts) or one match (match → night on a court → night →
   season on a court → season; "no ref" can override); who may enter, confirm or dispute a score, and who is asked to
   check one. `src/lib/scores.ts` applies these to saves, disputes, personal links and emails. Admins have a Scores
-  page per season.
-- **Links** (`links.ts`): 24-character tokens; ref links expire at midnight in the league's time zone.
+  page per season. The link page's states and order are in `link-page.ts`.
+- **Links** (`links.ts`): 24-character tokens. Personal links last until the season is archived or they're turned off.
 - **Team import** (`team-import.ts`): one row per player (Team, First name, Last name, Email, Phone, Captain,
   Division); explains every problem by line.
 

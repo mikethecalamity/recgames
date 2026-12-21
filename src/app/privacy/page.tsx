@@ -45,6 +45,11 @@ export default function PrivacyPage() {
               <span className="font-medium">Messages</span> you send us through the contact or request-access forms
             </li>
             <li>
+              <span className="font-medium">Score disputes:</span> if you say a game&apos;s score isn&apos;t right, the name and note you
+              give, the score you say it was, and a scrambled version of your IP address to stop spam. From a personal link we know who you
+              are
+            </li>
+            <li>
               <span className="font-medium">Technical information</span> needed to run and protect the site: login cookies, a scrambled
               version of your IP address saved with contact messages to stop spam, and standard server logs (like IP address, browser and
               time) kept by our providers for security
@@ -70,6 +75,16 @@ export default function PrivacyPage() {
             <li>
               <span className="font-medium">Anyone</span> can see a public season: player names, teams, captains, schedules and playoff
               brackets. Private organizations, leagues and seasons are only visible to their admins.
+            </li>
+            <li>
+              <span className="font-medium">A score dispute</span> (name, note and scores) is seen only by that league&apos;s and
+              organization&apos;s admins, who get it by email, and our staff. It&apos;s never shown publicly. No one sees the scrambled
+              address.
+            </li>
+            <li>
+              <span className="font-medium">Personal score links:</span> captains, players and refs may get their own link. Whoever has that
+              link can see that person&apos;s games and enter or dispute scores as them, without signing in, so don&apos;t share it. An
+              admin can turn it off.
             </li>
             <li>
               <span className="font-medium">Photos, logos and sponsor images</span> are stored at web addresses that anyone who has the

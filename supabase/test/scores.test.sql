@@ -130,7 +130,7 @@ select pg_temp.act('anon');
 select pg_temp.err('select * from score_disputes', '%permission denied%');
 select pg_temp.err($q$insert into score_disputes (match_id, sets, name) values ('70000000-0000-0000-0000-0000000000e3', '[]', 'x')$q$, '%permission denied%');
 select pg_temp.err($q$select decide_dispute('a0000000-0000-0000-0000-000000000001', true)$q$, '%permission denied%');
-select pg_temp.check((select count(*) from access_links) = 0, 'anon reads no links');
+select pg_temp.err('select id from access_links', '%permission denied%');
 select pg_temp.err($q$update access_links set revoked_at = now()$q$, '%permission denied%');
 reset role;
 
@@ -141,8 +141,11 @@ begin
   foreach who in array array['00000000-0000-0000-0000-0000000000a2', '00000000-0000-0000-0000-0000000000a3',
                              '00000000-0000-0000-0000-0000000000a4']::uuid[] loop
     perform pg_temp.act('authenticated', who);
-    perform pg_temp.check((select count(*) from score_disputes) = 0, 'no disputes for ' || who);
-    perform pg_temp.check((select count(*) from access_links) = 0, 'no links for ' || who);
+    perform pg_temp.check((select count(id) from score_disputes) = 0, 'no disputes for ' || who);
+    perform pg_temp.check((select count(id) from access_links) = 0, 'no links for ' || who);
+    perform pg_temp.err($q$select open_score_dispute('70000000-0000-0000-0000-0000000000e3', '[]', null, 'x', null, null, null, 'k')$q$,
+      '%permission denied%');
+    perform pg_temp.err($q$select claim_check_notice('70000000-0000-0000-0000-0000000000e3')$q$, '%permission denied%');
     update access_links set revoked_at = now();
     perform pg_temp.err($q$select decide_dispute('a0000000-0000-0000-0000-000000000001', true)$q$, '%Only league admins%');
     perform pg_temp.err($q$select decide_dispute('a0000000-0000-0000-0000-000000000001', false)$q$, '%Only league admins%');
@@ -155,7 +158,11 @@ select pg_temp.check((select count(*) from access_links where revoked_at is not 
 
 -- A league admin reads, but can't write disputes or make or repoint links
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a5');
-select pg_temp.check((select count(*) from score_disputes) = 1 and (select count(*) from access_links) = 3, 'the league admin reads both');
+select pg_temp.check((select count(id) from score_disputes) = 1 and (select count(id) from access_links) = 3, 'the league admin reads both');
+select pg_temp.err('select sender_key from score_disputes', '%permission denied%');
+select pg_temp.err('select * from score_disputes', '%permission denied%');
+select pg_temp.err('select token from access_links', '%permission denied%');
+select pg_temp.err('select * from access_links', '%permission denied%');
 select pg_temp.err($q$insert into score_disputes (match_id, sets, name) values ('70000000-0000-0000-0000-0000000000e3', '[]', 'x')$q$, '%permission denied%');
 select pg_temp.err($q$update score_disputes set status = 'denied'$q$, '%permission denied%');
 select pg_temp.err($q$update access_links set token = 'repointed-token-0000000000'$q$, '%permission denied%');
@@ -181,10 +188,47 @@ select pg_temp.err($q$select decide_dispute('a0000000-0000-0000-0000-00000000000
 select pg_temp.check((select status = 'open' from score_disputes where id = 'a0000000-0000-0000-0000-000000000002'), 'it stays open');
 select pg_temp.check((select home_points = 25 from matches where id = '70000000-0000-0000-0000-0000000000e4'), 'the score is unchanged');
 update access_links set revoked_at = now() where id = '90000000-0000-0000-0000-000000000002';
+-- Turning a link off is final
+select pg_temp.err($q$update access_links set revoked_at = null where id = '90000000-0000-0000-0000-000000000002'$q$, '%stays off%');
 select set_season_archived((select season from ids), true);
 select pg_temp.err($q$select decide_dispute('a0000000-0000-0000-0000-000000000002', true)$q$, '%Unarchive%');
 select decide_dispute('a0000000-0000-0000-0000-000000000002', false);
 reset role;
+
+-- A dispute whose score (or teams) changed since it was sent can't be approved over the newer one
+select pg_temp.act('service_role');
+select pg_temp.err($q$update access_links set revoked_at = null where id = '90000000-0000-0000-0000-000000000002'$q$, '%stays off%');
+reset role;
+update seasons set archived_at = null;
+select pg_temp.act('service_role');
+insert into score_disputes (id, match_id, sets, name) values
+  ('a0000000-0000-0000-0000-000000000003', '70000000-0000-0000-0000-0000000000e2', '[{"home":1,"away":25}]', 'A fan'),
+  ('a0000000-0000-0000-0000-000000000004', '70000000-0000-0000-0000-0000000000e3', '[{"home":1,"away":25}]', 'A fan');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
+select save_match_result('70000000-0000-0000-0000-0000000000e2', '[{"home":25,"away":9}]');
+select pg_temp.err($q$select decide_dispute('a0000000-0000-0000-0000-000000000003', true)$q$, '%score changed since%');
+select pg_temp.check((select away_points = 9 from matches where id = '70000000-0000-0000-0000-0000000000e2'), 'the newer score stays');
+reset role;
+update matches set home_team_id = away_team_id, away_team_id = home_team_id where id = '70000000-0000-0000-0000-0000000000e3';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
+select pg_temp.err($q$select decide_dispute('a0000000-0000-0000-0000-000000000004', true)$q$, '%teams in this game changed%');
+select decide_dispute('a0000000-0000-0000-0000-000000000004', false);
+reset role;
+update seasons set archived_at = now();
+
+-- One "check this score" notice per match until it stops waiting
+select pg_temp.act('service_role');
+select pg_temp.check(claim_check_notice('70000000-0000-0000-0000-0000000000e2'), 'the first is sent');
+select pg_temp.check(not claim_check_notice('70000000-0000-0000-0000-0000000000e2'), 'not again right away');
+reset role;
+update score_check_notices set sent_at = now() - interval '4 hours';
+select pg_temp.act('service_role');
+select pg_temp.check(claim_check_notice('70000000-0000-0000-0000-0000000000e2'), 'again hours later');
+reset role;
+update matches set result_status = 'entered' where id = '70000000-0000-0000-0000-0000000000e2';
+update matches set result_status = 'confirmed' where id = '70000000-0000-0000-0000-0000000000e2';
+select pg_temp.check((select count(*) from score_check_notices) = 0, 'confirmed: the next wait starts over');
 
 -- Turned off and archived links can't save
 select pg_temp.act('service_role');

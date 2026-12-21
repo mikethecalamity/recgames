@@ -2,8 +2,8 @@
 
 import { logActivity } from "@/lib/activity";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { NO_SITE_URL, outboundOrigin } from "@/lib/site-url";
 import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { claimInvites } from "@/lib/invites";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
@@ -51,7 +51,8 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
   if (!email) return { error: "Enter your email." };
   if (password.length < 8) return { error: "Use a password with at least 8 characters." };
 
-  const origin = (await headers()).get("origin") ?? "";
+  const origin = await outboundOrigin();
+  if (!origin) return { error: NO_SITE_URL };
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
     email,
@@ -73,7 +74,8 @@ export async function signUp(_: FormState, formData: FormData): Promise<FormStat
 export async function sendLoginLink(_: FormState, formData: FormData): Promise<FormState> {
   const email = String(formData.get("email") ?? "").trim();
   if (!email) return { error: "Enter your email." };
-  const origin = (await headers()).get("origin") ?? "";
+  const origin = await outboundOrigin();
+  if (!origin) return { error: NO_SITE_URL };
   // A cookie-less client: the link is verified by token hash in /auth/confirm,
   // so it works even when opened on another device.
   const { error } = await createStatelessClient(supabaseUrl(), supabasePublishableKey(), {
@@ -97,7 +99,8 @@ export async function signOut() {
 export async function sendPasswordReset(_: FormState, formData: FormData): Promise<FormState> {
   const email = String(formData.get("email") ?? "").trim();
   if (!email) return { error: "Enter your email." };
-  const origin = (await headers()).get("origin") ?? "";
+  const origin = await outboundOrigin();
+  if (!origin) return { error: NO_SITE_URL };
   const { error } = await createStatelessClient(supabaseUrl(), supabasePublishableKey(), {
     auth: { persistSession: false },
   }).auth.resetPasswordForEmail(email, { redirectTo: `${origin}/account?reset=1` });

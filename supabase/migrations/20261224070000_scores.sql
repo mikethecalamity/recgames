@@ -41,8 +41,24 @@ $$;
 create trigger access_link_moved before update of player_id on access_links
   for each row execute function private.access_link_moved();
 
--- Admins read links (existing policy) and turn them off. The server makes them.
-revoke insert, update, delete on access_links from anon, authenticated;
+-- Turning a link off is final, for everyone including the server: make a new one instead
+create function private.access_link_revoked_stays() returns trigger
+language plpgsql set search_path = public, private as $$
+begin
+  if old.revoked_at is not null then
+    if new.revoked_at is null then raise exception 'A turned-off link stays off' using errcode = '55000'; end if;
+    new.revoked_at := old.revoked_at;
+  end if;
+  return new;
+end;
+$$;
+create trigger access_link_revoked_stays before update of revoked_at on access_links
+  for each row execute function private.access_link_revoked_stays();
+
+-- Admins see who has a link (existing policy) and turn it off. Only the server reads tokens or makes links.
+revoke all on access_links from anon, authenticated;
+grant select (id, kind, event_id, team_id, player_id, official_id, plays_on, expires_at, revoked_at, created_at)
+  on access_links to authenticated;
 grant update (revoked_at) on access_links to authenticated;
 
 -- ---------------------------------------------------------------------------
@@ -59,8 +75,10 @@ create table score_disputes (
   player_id uuid references players on delete set null,
   -- Set when it came from a personal link: the score is then frozen for links until an admin decides
   link_id uuid references access_links on delete set null,
-  -- Hashed IP of a public dispute, for limits
+  -- Keyed hash of a public sender's address, for limits. Server only (not granted to anyone below)
   sender_key text,
+  -- The score and teams as they were when this was sent: approving is refused if they've changed
+  was jsonb not null,
   status text not null default 'open' check (status in ('open', 'approved', 'denied')),
   created_at timestamptz not null default now(),
   decided_at timestamptz,
@@ -74,9 +92,106 @@ create index on score_disputes (decided_by);
 create index on score_disputes (sender_key, created_at);
 alter table score_disputes enable row level security;
 revoke all on score_disputes from anon, authenticated;
-grant select on score_disputes to authenticated;
+grant select (id, match_id, sets, forfeit_winner, name, note, player_id, link_id, was, status, created_at, decided_at, decided_by)
+  on score_disputes to authenticated;
 create policy "admin read" on score_disputes for select
   using (private.is_league_admin(private.event_league(private.match_event(match_id))));
+
+-- The teams and score of a match as one value, to tell whether either changed
+create function private.score_snapshot(p_match uuid) returns jsonb
+language sql stable security definer set search_path = public, private as $$
+  select jsonb_build_object(
+    'teams', jsonb_build_array(m.home_team_id, m.away_team_id),
+    'score', jsonb_build_array(m.status, case when m.status = 'forfeit' then m.winner_team_id end,
+      (select coalesce(jsonb_agg(jsonb_build_array(home_points, away_points) order by set_number), '[]')
+       from match_sets where match_id = m.id)))
+  from matches m where m.id = p_match;
+$$;
+
+create function private.score_dispute_snapshot() returns trigger
+language plpgsql security definer set search_path = public, private as $$
+begin
+  new.was := private.score_snapshot(new.match_id);
+  return new;
+end;
+$$;
+create trigger score_dispute_snapshot before insert on score_disputes
+  for each row execute function private.score_dispute_snapshot();
+
+-- The only way the server opens a dispute: the limits are checked and the row added under locks on the match and on
+-- the sender, so requests sent at once can't get past them. 54000 = over a limit.
+create function public.open_score_dispute(
+  p_match uuid,
+  p_sets jsonb,
+  p_forfeit_winner match_side,
+  p_name text,
+  p_note text,
+  p_player uuid,
+  p_link uuid,
+  p_sender text
+) returns uuid
+language plpgsql security definer set search_path = public, private as $$
+declare
+  did uuid;
+begin
+  if not private.is_service_role() then raise exception 'Disputes are sent through the server' using errcode = '42501'; end if;
+  if p_link is null and p_sender is null then raise exception 'No sender' using errcode = '22023'; end if;
+  perform 1 from matches where id = p_match for update;
+  if not found then raise exception 'No such match' using errcode = 'P0002'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(coalesce('link:' || p_link::text, p_sender), 0));
+  if p_link is not null then
+    if exists (select 1 from score_disputes where match_id = p_match and status = 'open' and link_id = p_link) then
+      raise exception 'An admin already has yours' using errcode = '55000';
+    end if;
+    if (select count(*) from score_disputes where status = 'open' and link_id = p_link) >= 3 then
+      raise exception 'Too many waiting' using errcode = '54000';
+    end if;
+  elsif (select count(*) from score_disputes where match_id = p_match and status = 'open' and link_id is null) >= 3
+    or (select count(*) from score_disputes where sender_key = p_sender and created_at > now() - interval '1 hour') >= 5 then
+    raise exception 'Too many' using errcode = '54000';
+  end if;
+  insert into score_disputes (match_id, sets, forfeit_winner, name, note, player_id, link_id, sender_key)
+    values (p_match, p_sets, p_forfeit_winner, p_name, p_note, p_player, p_link, p_sender)
+    returning id into did;
+  return did;
+end;
+$$;
+revoke all on function public.open_score_dispute(uuid, jsonb, match_side, text, text, uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.open_score_dispute(uuid, jsonb, match_side, text, text, uuid, uuid, text) to service_role;
+
+-- ---------------------------------------------------------------------------
+-- "Check this score" emails: one when a score starts waiting, then at most one per match every 3 hours.
+-- ---------------------------------------------------------------------------
+create table score_check_notices (
+  match_id uuid primary key references matches on delete cascade,
+  sent_at timestamptz not null default now()
+);
+alter table score_check_notices enable row level security;
+revoke all on score_check_notices from anon, authenticated;
+
+create function public.claim_check_notice(p_match uuid) returns boolean
+language plpgsql security definer set search_path = public, private as $$
+begin
+  if not private.is_service_role() then raise exception 'Server only' using errcode = '42501'; end if;
+  insert into score_check_notices (match_id) values (p_match)
+    on conflict (match_id) do update set sent_at = now() where score_check_notices.sent_at < now() - interval '3 hours';
+  return found;
+end;
+$$;
+revoke all on function public.claim_check_notice(uuid) from public, anon, authenticated;
+grant execute on function public.claim_check_notice(uuid) to service_role;
+
+-- A score that stops waiting starts over the next time one does
+create function private.score_check_over() returns trigger
+language plpgsql security definer set search_path = public, private as $$
+begin
+  delete from score_check_notices where match_id = new.id;
+  return null;
+end;
+$$;
+create trigger score_check_over after update of result_status on matches
+  for each row when (old.result_status = 'entered' and new.result_status <> 'entered')
+  execute function private.score_check_over();
 
 -- ---------------------------------------------------------------------------
 -- save_match_result: same signature. A save through a personal link (secret key + p_link) is checked here, under
@@ -170,7 +285,7 @@ grant execute on function public.save_match_result(uuid, jsonb, match_status, ma
 
 -- Approve or deny a dispute. Approving saves the proposed score as confirmed in the same transaction; if that's
 -- refused (a later playoff game has a score) nothing changes and the dispute stays open.
-create function public.decide_dispute(p_dispute uuid, p_approve boolean) returns score_disputes
+create function public.decide_dispute(p_dispute uuid, p_approve boolean) returns void
 language plpgsql security definer set search_path = public, private as $$
 declare
   d score_disputes;
@@ -192,13 +307,18 @@ begin
   if d.status <> 'open' then raise exception 'That dispute was already decided' using errcode = '55000'; end if;
   if p_approve then
     if archived then raise exception 'Unarchive the season to change its scores' using errcode = '55000'; end if;
+    if private.score_snapshot(d.match_id) -> 'teams' is distinct from d.was -> 'teams' then
+      raise exception 'The teams in this game changed since this was sent. Deny it and enter the score yourself.' using errcode = '55000';
+    end if;
+    if private.score_snapshot(d.match_id) -> 'score' is distinct from d.was -> 'score' then
+      raise exception 'The score changed since this was sent. Deny it, or enter the right score yourself.' using errcode = '55000';
+    end if;
     perform public.save_match_result(
       d.match_id, d.sets, case when d.forfeit_winner is null then 'final' else 'forfeit' end::match_status, d.forfeit_winner);
   end if;
   update score_disputes set status = case when p_approve then 'approved' else 'denied' end,
     decided_at = now(), decided_by = (select auth.uid())
-  where id = p_dispute returning * into d;
-  return d;
+  where id = p_dispute;
 end;
 $$;
 revoke all on function public.decide_dispute(uuid, boolean) from public, anon;

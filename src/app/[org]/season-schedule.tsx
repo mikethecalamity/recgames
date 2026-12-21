@@ -4,6 +4,7 @@ import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
 import { standingsMatches, type PlayedMatch } from "@/lib/games/season-playoffs";
 import { columnValue, standings, type StandingsMatch, type Tiebreaker } from "@/lib/games/standings";
 import { ScrollRow } from "@/components/scroll-row";
+import { disputableSeason, GameDispute } from "./game-dispute";
 import { BracketDiagram, type DiagramGame, type DiagramSide } from "./bracket-diagram";
 import { createClient } from "@/lib/supabase/server";
 import type { League } from "@/lib/types";
@@ -166,6 +167,7 @@ export async function SeasonSchedule({
   children?: ReactNode;
 }) {
   const supabase = await createClient();
+  const disputable = await disputableSeason(seasonId);
   const { data: event } = await supabase
     .from("events")
     .select("*") // tolerates columns that haven't landed yet
@@ -373,6 +375,14 @@ export async function SeasonSchedule({
                             {score && <span className="shrink-0 font-semibold tabular-nums">{score}</span>}
                           </p>
                           {(note || sets) && <p className="text-xs text-neutral-500">{[note, sets].filter(Boolean).join(" · ")}</p>}
+                          {disputable && (
+                            <GameDispute
+                              game={g}
+                              home={side(g.home_team_id, g.home_source)}
+                              away={side(g.away_team_id, g.away_source)}
+                              sport={league.sport}
+                            />
+                          )}
                         </li>
                       );
                     })}

@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
+import { dayLabel, scoreText } from "@/lib/games/link-page";
 import { effectiveEntry, orderNights, setRulesFor } from "@/lib/games/scorecard";
 import { sportOf } from "@/lib/games/sports";
 import { normalizeName } from "@/lib/name-match";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
-import { formatOf, scoreOf, scoreText, todayIn, type MatchRow } from "@/lib/scores";
+import { formatOf, scoreOf, todayIn, type MatchRow } from "@/lib/scores";
 import { loadSeason } from "../../load";
 import { DisputeButtons } from "./dispute-buttons";
 import { GameCard } from "./game-card";
@@ -116,10 +117,6 @@ async function Scores({ params }: { params: Params }) {
   const sides = (m: Game) => ({ home: team.get(m.home_team_id!) ?? "Team", away: team.get(m.away_team_id!) ?? "Team" });
   const dateOf = (m: Game) =>
     m.event_days?.plays_on ?? (m.starts_at ? new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(m.starts_at)) : null);
-  const dayLabel = (d: string | null) =>
-    d
-      ? new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" })
-      : "No date yet";
   const when = (m: Game) =>
     [
       m.bracket_id ? "Playoffs" : null,
@@ -147,6 +144,12 @@ async function Scores({ params }: { params: Params }) {
     <Page title="Scores" back={back}>
       {season.archived_at && (
         <p className="text-sm text-amber-700 dark:text-amber-400">This season is archived. Unarchive it to change scores.</p>
+      )}
+
+      {process.env.NODE_ENV === "production" && !process.env.SITE_URL?.trim() && (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          Score emails aren&apos;t being sent: this site&apos;s address (SITE_URL) isn&apos;t set up.
+        </p>
       )}
 
       {disputes.length > 0 && (
