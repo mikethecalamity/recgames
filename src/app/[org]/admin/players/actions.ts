@@ -299,10 +299,12 @@ export async function deletePlayer(orgId: string, id: string): Promise<{ error?:
     }
   };
 
-  const [{ count: teams }, { count: officials }] = await Promise.all([
+  const [{ count: teams, error: teamsError }, { count: officials, error: officialsError }] = await Promise.all([
     supabase.from("team_players").select("player_id", { count: "exact", head: true }).eq("player_id", id),
     supabase.from("officials").select("id", { count: "exact", head: true }).eq("player_id", id),
   ]);
+  // Not knowing whether they're on a roster must never fall through to deleting them outright
+  if (teamsError || officialsError) return { error: "Couldn't delete." };
   if (!teams && !officials) {
     const { error } = await supabase.from("players").delete().eq("id", id).eq("org_id", org.id);
     if (error) return { error: "Couldn't delete." };
@@ -319,8 +321,11 @@ export async function deletePlayer(orgId: string, id: string): Promise<{ error?:
     .eq("id", id)
     .eq("org_id", org.id);
   if (clearError) return { error: "Couldn't remove their info." };
-  await supabase.from("player_contacts").delete().eq("player_id", id);
-  await supabase.from("player_field_values").delete().eq("player_id", id);
+  const [{ error: contactsError }, { error: valuesError }] = await Promise.all([
+    supabase.from("player_contacts").delete().eq("player_id", id),
+    supabase.from("player_field_values").delete().eq("player_id", id),
+  ]);
+  if (contactsError || valuesError) return { error: "Couldn't remove their info." };
   await removePhoto();
   await logOrgAction(org.id, user, "player_removed", { detail: { name, kept: true } });
   refresh();
@@ -700,7 +705,7 @@ export async function dismissDuplicate(orgId: string, idA: string, idB: string):
   if (!isUuid(idA) || !isUuid(idB) || idA === idB) return { error: "Player not found." };
   const { data: pair } = await supabase.from("players").select("id").eq("org_id", org.id).in("id", [idA, idB]);
   if (pair?.length !== 2) return { error: "Player not found." };
-  const [a, b] = [idA, idB].sort();
+  const [a, b] = [idA.toLowerCase(), idB.toLowerCase()].sort();
   const { error } = await supabase
     .from("player_merge_dismissals")
     .upsert({ org_id: org.id, player_a: a, player_b: b }, { ignoreDuplicates: true });

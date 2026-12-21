@@ -13,3 +13,15 @@ describe("toCsv formula guard", () => {
     expect(parseCsv(toCsv([cells]))[0]).toEqual(cells);
   });
 });
+
+describe("formula guard round trip", () => {
+  it("gives back values that already start with a quote and a formula character", () => {
+    for (const v of ["'=x", "''=x", "'-foo", "=SUM(A1)", "-2-3", "+1 (555) 123-4567", "-5", "plain"]) {
+      expect(parseCsv(toCsv([[v]]))[0][0]).toBe(v);
+    }
+  });
+  it("guards arithmetic that only looks like a number", () => {
+    expect(toCsv([["-2-3"]])).toBe("'-2-3");
+    expect(toCsv([["-5"]])).toBe("-5");
+  });
+});

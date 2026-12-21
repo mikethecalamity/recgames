@@ -1,5 +1,5 @@
 /**
- * Holds files (photos) across a reload in this browser, for when RecDraft is updated
+ * Holds files (photos) across a reload in this browser, for when RecGames is updated
  * while a page full of unsaved photos is open. Uses IndexedDB because photos are too
  * big for sessionStorage. Everything here fails quietly: it's a convenience.
  */

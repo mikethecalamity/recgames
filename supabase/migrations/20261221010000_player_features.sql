@@ -42,7 +42,7 @@ begin
   return new;
 end;
 $$;
-create trigger field_values_org before insert or update of player_id on player_field_values
+create trigger field_values_org before insert or update on player_field_values
   for each row execute function private.field_values_org();
 
 -- ---------------------------------------------------------------------------

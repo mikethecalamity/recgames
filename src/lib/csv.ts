@@ -46,8 +46,8 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((cell) => cell.trim() !== "")).map((r) => r.map(unguardCell));
 }
 
-/** Undo toCsv's formula guard: one leading quote before =, +, -, @, tab or CR. */
-export const unguardCell = (s: string) => (/^'[=+\-@\t\r]/.test(s) ? s.slice(1) : s);
+/** Undo toCsv's formula guard: one leading quote before =, +, -, @, tab or CR (or before another such quote). */
+export const unguardCell = (s: string) => (/^''*[=+\-@\t\r]/.test(s) && s.startsWith("'") ? s.slice(1) : s);
 
 export function toCsv(rows: (string | number | null | undefined)[][]): string {
   return rows
@@ -56,7 +56,8 @@ export function toCsv(rows: (string | number | null | undefined)[][]): string {
         .map((cell) => {
           let s = cell == null ? "" : String(cell);
           // Spreadsheet formula injection: a leading quote makes Excel/Sheets read it as text (numbers and phones are left alone)
-          if (/^[=+\-@\t\r]/.test(s) && !/^[+-]?[\d\s().-]+$/.test(s)) s = `'${s}`;
+          // A value that already starts with that quote gets one more, so the import's unguardCell gives it back unchanged
+          if ((/^[=+\-@\t\r]/.test(s) && !/^(\+[\d\s().-]+|-\d+(\.\d+)?)$/.test(s)) || /^'+[=+\-@\t\r]/.test(s)) s = `'${s}`;
           return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
         })
         .join(","),
