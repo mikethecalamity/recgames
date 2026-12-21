@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { dateRange } from "@/app/[org]/admin/leagues/[league]/seasons/format";
-import { publicLeaguePath } from "@/app/paths";
+import { publicLeaguePath, publicSeasonPath } from "@/app/paths";
 import { Logo } from "@/components/logo";
 import { SponsorStrip } from "@/components/sponsor-strip";
 import { photoUrl } from "@/lib/photos";
@@ -114,6 +114,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
     { key: "none", name: divs.length ? "No division" : "", teams: all.filter((t) => !divs.some((d) => d.id === t.division_id)) },
   ].filter((g) => g.teams.length);
   const range = dateRange(season.starts_on, season.ends_on);
+  const teamBase = `${publicSeasonPath(org.slug, league, season.slug)}/teams`;
 
   return (
     <>
@@ -135,7 +136,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
         </div>
         {range && <p className="text-sm text-neutral-500">{range}</p>}
       </header>
-      <SeasonSchedule seasonId={season.id} league={league} teams={all} divisions={divs}>
+      <SeasonSchedule seasonId={season.id} league={league} teams={all} divisions={divs} teamBase={teamBase}>
         {groups.length === 0 && <p className="text-neutral-500">No teams yet.</p>}
         {groups.map((g) => (
           <section key={g.key} className="space-y-3">
@@ -154,7 +155,9 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
                         className="h-3 w-3 shrink-0 rounded-full bg-neutral-300 dark:bg-neutral-600"
                         style={t.color ? { backgroundColor: t.color } : undefined}
                       />
-                      <span className="truncate">{t.name}</span>
+                      <Link href={`${teamBase}/${t.id}`} className="truncate hover:underline">
+                        {t.name}
+                      </Link>
                     </h3>
                     <ul className="mt-2 space-y-0.5 text-sm text-neutral-600 dark:text-neutral-300">
                       {roster.map((p, i) => (
