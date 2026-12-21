@@ -12,6 +12,9 @@ describe("checkSeasonOverrides", () => {
   it("refuses bad values", () => {
     expect("error" in checkSeasonOverrides({ scorecard_mode: "anyone" }, league, none)).toBe(true);
     expect("error" in checkSeasonOverrides({ tiebreakers: ["lucky"] }, league, none)).toBe(true);
+    expect("error" in checkSeasonOverrides({ standings_columns: ["ties"] }, league, none)).toBe(true);
+    expect("error" in checkSeasonOverrides({ standings_columns: [] }, league, none)).toBe(true);
+    expect("error" in checkSeasonOverrides({ standings_columns: null }, league, none)).toBe(false);
     expect("error" in checkSeasonOverrides({ sets_per_match: 12 }, league, none)).toBe(true);
     expect("error" in checkSeasonOverrides("x", league, none)).toBe(true);
   });

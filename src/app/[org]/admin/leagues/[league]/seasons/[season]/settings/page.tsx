@@ -30,7 +30,7 @@ async function SeasonSettings({ params }: { params: Params }) {
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
   const { data: event } = await supabase
     .from("events")
-    .select("id, weekdays, regular_weeks, scorecard_mode, tiebreakers, set_format, sets_per_match")
+    .select("*") // tolerates columns that haven't landed yet
     .eq("season_id", season.id)
     .maybeSingle<{
       id: string;
@@ -38,6 +38,7 @@ async function SeasonSettings({ params }: { params: Params }) {
       regular_weeks: number | null;
       scorecard_mode: League["scorecard_mode"] | null;
       tiebreakers: string[] | null;
+      standings_columns?: string[] | null;
       set_format: "fixed" | "best_of" | null;
       sets_per_match: number | null;
     }>();
@@ -83,6 +84,7 @@ async function SeasonSettings({ params }: { params: Params }) {
           season={{
             scorecard_mode: event.scorecard_mode,
             tiebreakers: event.tiebreakers,
+            standings_columns: event.standings_columns ?? null,
             set_format: event.set_format,
             sets_per_match: event.sets_per_match,
           }}

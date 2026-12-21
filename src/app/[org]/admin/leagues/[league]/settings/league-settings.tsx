@@ -2,12 +2,12 @@ import { AutoSaveForm } from "@/components/form";
 import { Segmented } from "@/components/segmented";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { SCORECARD_MODES } from "@/lib/games/scorecard";
-import { SPORTS, sportOf, tiebreakersFor } from "@/lib/games/sports";
+import { SPORTS, sportOf, standingsColumns, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import type { League } from "@/lib/types";
 import { saveLeagueSettings } from "../actions";
 import { MatchFormat } from "./match-format";
-import { TiebreakerEditor } from "./tiebreaker-editor";
+import { ColumnEditor, TiebreakerEditor } from "./tiebreaker-editor";
 
 const TIME_ZONES = [
   ["America/New_York", "Eastern"],
@@ -39,7 +39,7 @@ export function LeagueSettings({ league }: { league: League }) {
             placeholder="https://yourleague.com"
           />
         </Field>
-        <Field label="Sport" hint="Changing it resets the tiebreakers and match format to that sport's.">
+        <Field label="Sport" hint="Changing it resets the tiebreakers, standings columns and match format to that sport's.">
           <Select name="sport" defaultValue={sport.key}>
             {SPORTS.map((s) => (
               <option key={s.key} value={s.key}>
@@ -68,6 +68,7 @@ export function LeagueSettings({ league }: { league: League }) {
 
       <Card title="Standings">
         <TiebreakerEditor key={sport.key} sport={sport.key} defaultValue={picked.length ? picked : sport.tiebreakers} />
+        <ColumnEditor key={`c-${sport.key}`} sport={sport.key} defaultValue={standingsColumns(sport, null, league.standings_columns)} />
       </Card>
 
       {sport.scoring === "sets" ? (

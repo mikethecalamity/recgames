@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
+import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
+import { standingsMatches, type PlayedMatch } from "@/lib/games/season-playoffs";
+import { columnValue, standings, type StandingsMatch, type Tiebreaker } from "@/lib/games/standings";
 import { ScrollRow } from "@/components/scroll-row";
 import { BracketDiagram, type DiagramGame, type DiagramSide } from "./bracket-diagram";
 import { createClient } from "@/lib/supabase/server";
@@ -28,6 +31,11 @@ interface MatchRow {
   sets: number;
   match_sets: { set_number: number; home_points: number; away_points: number }[];
 }
+interface Team {
+  id: string;
+  name: string;
+  division_id: string | null;
+}
 interface DayRow {
   id: string;
   plays_on: string;
@@ -51,24 +59,135 @@ const STATUS: Partial<Record<MatchRow["status"], string>> = {
 };
 const PART: Record<BracketMatch["part"], number> = { winners: 0, losers: 1, final: 2 };
 
+/** One table per division (teams without one last), each ranked as playoff seeds are: on the games among its own teams. */
+function Standings({
+  league,
+  teams,
+  divisions,
+  matches,
+  tiebreakers,
+  columns,
+}: {
+  league: League;
+  teams: Team[];
+  divisions: { id: string; name: string }[];
+  matches: StandingsMatch[];
+  tiebreakers: Tiebreaker[] | null;
+  columns: string[] | null;
+}) {
+  if (!teams.length) return null;
+  const sport = sportOf(league.sport);
+  const shown = standingsColumns(sport, columns, league.standings_columns);
+  const teamName = new Map(teams.map((t) => [t.id, t.name]));
+  const groups = [
+    ...divisions.map((d) => ({ key: d.id, name: d.name, teams: teams.filter((t) => t.division_id === d.id) })),
+    {
+      key: "none",
+      name: divisions.length ? "No division" : "",
+      teams: teams.filter((t) => !divisions.some((d) => d.id === t.division_id)),
+    },
+  ].filter((g) => g.teams.length);
+  // Solid, so the columns scroll underneath the rank and name
+  const stuck = "sticky bg-background";
+  return (
+    <section className="space-y-4">
+      <h2 className="text-lg font-semibold">Standings</h2>
+      {groups.map((g) => (
+        <div key={g.key} className="space-y-2">
+          {g.name && <h3 className="font-semibold">{g.name}</h3>}
+          <div className="overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-800">
+            <table className="w-full text-sm whitespace-nowrap">
+              <caption className="sr-only">{g.name ? `${g.name} standings` : "Standings"}</caption>
+              <thead className="text-xs text-neutral-500">
+                <tr>
+                  <th scope="col" className={`${stuck} left-0 w-10 min-w-10 py-2 pl-3 text-left font-medium`}>
+                    <abbr title="Rank" className="no-underline">
+                      #
+                    </abbr>
+                  </th>
+                  <th scope="col" className={`${stuck} left-10 px-2 py-2 text-left font-medium`}>
+                    Team
+                  </th>
+                  {shown.map((c) => {
+                    const { label, short } = columnLabel(c, sport);
+                    return (
+                      <th key={c} scope="col" className="px-2 py-2 text-right font-medium last:pr-3">
+                        <abbr title={label} className="no-underline">
+                          {short}
+                        </abbr>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200 border-t border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+                {standings(
+                  g.teams.map((t) => t.id),
+                  matches,
+                  tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
+                  sport.scoring === "sets" ? "sets" : "wins",
+                ).map((r) => (
+                  <tr key={r.team}>
+                    <td className={`${stuck} left-0 py-2 pl-3 text-neutral-500 tabular-nums`}>{r.rank}</td>
+                    <th scope="row" className={`${stuck} left-10 max-w-40 truncate px-2 py-2 text-left font-medium`}>
+                      {teamName.get(r.team)}
+                    </th>
+                    {shown.map((c) => (
+                      <td key={c} className="px-2 py-2 text-right tabular-nums last:pr-3">
+                        {columnValue(c, r)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /**
- * The public schedule: each night's games, then (after `children`) the brackets. Plain reads through the
+ * The public schedule: the standings, each night's games, then (after `children`) the brackets. Plain reads through the
  * session client, so row-level security hides private seasons; no contact info is read.
  */
 export async function SeasonSchedule({
   seasonId,
   league,
   teams,
+  divisions,
   children,
 }: {
   seasonId: string;
   league: League;
-  teams: { id: string; name: string }[];
+  teams: Team[];
+  divisions: { id: string; name: string }[];
   children?: ReactNode;
 }) {
   const supabase = await createClient();
-  const { data: event } = await supabase.from("events").select("id").eq("season_id", seasonId).maybeSingle<{ id: string }>();
-  if (!event) return <>{children}</>;
+  const { data: event } = await supabase
+    .from("events")
+    .select("*") // tolerates columns that haven't landed yet
+    .eq("season_id", seasonId)
+    .maybeSingle<{ id: string; tiebreakers: Tiebreaker[] | null; standings_columns?: string[] | null }>();
+  const table = (matches: StandingsMatch[]) => (
+    <Standings
+      league={league}
+      teams={teams}
+      divisions={divisions}
+      matches={matches}
+      tiebreakers={event?.tiebreakers ?? null}
+      columns={event?.standings_columns ?? null}
+    />
+  );
+  if (!event)
+    return (
+      <>
+        {table([])}
+        {children}
+      </>
+    );
   const [{ data: courts }, { data: days }, { data: matches }, { data: brackets }] = await Promise.all([
     supabase
       .from("event_courts")
@@ -197,9 +316,14 @@ export async function SeasonSchedule({
     (r) => r.day_id!,
   );
   const hasGames = nights.some((d) => !d.is_blackout && byDay.get(d.id)?.length);
+  // Regular season only: bracket games don't move the standings
+  const played = rows.filter(
+    (r) => !r.bracket_id && !r.bracket_key && (r.status === "final" || r.status === "forfeit") && r.home_team_id && r.away_team_id,
+  ) as PlayedMatch[];
 
   return (
     <>
+      {table(standingsMatches(played, sportOf(league.sport).ties))}
       <section className="space-y-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-semibold">Schedule</h2>

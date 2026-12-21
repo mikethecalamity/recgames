@@ -32,6 +32,24 @@ export const TIEBREAKER_LABELS: Record<Tiebreaker, string> = {
   points_for: "Points scored",
 };
 
+/** Columns a standings table can show; a league picks which, and their order */
+export const STANDINGS_COLUMNS = [
+  "played",
+  "match_wins",
+  "match_losses",
+  "ties",
+  "match_pct",
+  "set_wins",
+  "set_losses",
+  "set_pct",
+  "points_for",
+  "points_against",
+  "point_diff",
+  "point_pct",
+  "standings_points",
+] as const;
+export type StandingsColumn = (typeof STANDINGS_COLUMNS)[number];
+
 export const DEFAULT_TIEBREAKERS: Tiebreaker[] = ["set_pct", "head_to_head", "point_pct"];
 
 export interface StandingsMatch {
@@ -131,7 +149,7 @@ function value(c: Tiebreaker, t: Totals, headToHead: HeadToHead): number {
     case "sets_won":
       return t.setsWon;
     case "standings_points":
-      return 3 * t.wins + t.ties;
+      return standingsPoints(t);
     case "points_for":
       return t.pointsFor;
   }
@@ -198,6 +216,42 @@ export function standings(
     });
   });
   return rows;
+}
+
+/** 3 for a win, 1 for a tie */
+const standingsPoints = (t: Totals) => 3 * t.wins + t.ties;
+
+/** What one cell of the table shows */
+export function columnValue(column: StandingsColumn, r: StandingRow): string {
+  const diff = r.pointsFor - r.pointsAgainst;
+  switch (column) {
+    case "played":
+      return String(r.played);
+    case "match_wins":
+      return String(r.wins);
+    case "match_losses":
+      return String(r.losses);
+    case "ties":
+      return String(r.ties);
+    case "match_pct":
+      return formatPct(r.matchPct);
+    case "set_wins":
+      return String(r.setsWon);
+    case "set_losses":
+      return String(r.setsLost);
+    case "set_pct":
+      return formatPct(r.setPct);
+    case "points_for":
+      return String(r.pointsFor);
+    case "points_against":
+      return String(r.pointsAgainst);
+    case "point_diff":
+      return diff > 0 ? `+${diff}` : String(diff);
+    case "point_pct":
+      return formatPct(r.pointPct);
+    case "standings_points":
+      return String(standingsPoints(r));
+  }
 }
 
 /** "Set %" style: three decimals without the leading zero, like a batting average (.667, 1.000). */

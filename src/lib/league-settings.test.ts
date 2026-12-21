@@ -9,6 +9,7 @@ const form = (o: Record<string, string | undefined>) => {
     timezone: "America/New_York",
     scorecard_mode: "captains",
     tiebreakers: "set_pct,head_to_head",
+    standings_columns: "match_wins,set_pct",
     set_format: "fixed",
     sets_per_match: "3",
     ...o,
@@ -38,6 +39,9 @@ describe("parseLeagueSettings", () => {
       { tiebreakers: "set_pct,nonsense" },
       { tiebreakers: "set_pct,set_pct" },
       { tiebreakers: "" },
+      { standings_columns: "" },
+      { standings_columns: "ties" },
+      { standings_columns: "set_pct,set_pct" },
       { set_format: "x" },
       { sets_per_match: "10" },
       { sport: "curling" },
@@ -58,7 +62,10 @@ describe("sports", () => {
   });
   it("forces one set for a score sport", () => {
     const s = ok(
-      parseLeagueSettings(form({ sport: "soccer", set_format: "best_of", sets_per_match: "5", tiebreakers: "standings_points" }), "soccer"),
+      parseLeagueSettings(
+        form({ sport: "soccer", set_format: "best_of", sets_per_match: "5", tiebreakers: "standings_points", standings_columns: "ties" }),
+        "soccer",
+      ),
     );
     expect([s?.set_format, s?.sets_per_match]).toEqual(["fixed", 1]);
   });
@@ -66,6 +73,7 @@ describe("sports", () => {
     const s = ok(parseLeagueSettings(form({ sport: "basketball", tiebreakers: "set_pct" }), "volleyball"));
     expect(s?.tiebreakers).toEqual(["match_pct", "head_to_head", "point_diff"]);
     expect([s?.set_format, s?.sets_per_match]).toEqual(["fixed", 1]);
+    expect(s?.standings_columns).not.toContain("set_pct");
   });
 });
 
