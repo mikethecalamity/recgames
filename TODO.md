@@ -84,8 +84,14 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
         created with empty contact info, and the season warns who's missing contact info. Fuzzy matching like RecDraft:
         when an import or "add to roster" isn't sure it's the same player, prompt to link them.
 14. [ ] Settings parity: match RecDraft screen by screen, from docs/recdraft-parity.md.
-15. [ ] Import a season (after 13): dates, times, venues and teams in one CSV, then scores, whose columns depend on
-        the sport. Ask Mike for a sample CSV first.
+15. [ ] Import a season (next, after Dec 25; Mike, Dec 22). Like RecDraft (`/home/user/mikethecalamity/recdraft`
+        `src/lib/season-import.ts` and `src/app/[league]/admin/seasons/import/`): read as much as possible from the CSVs,
+        then ask only for what's missing (e.g. the season's name). Two files: a teams CSV (teams, divisions, rosters)
+        and a schedule CSV (dates, times, venues/courts, teams, then scores, whose columns depend on the sport). Works
+        for current seasons too (to try the app mid-season): an imported season whose end date has passed goes to
+        Past seasons automatically (it can be unarchived).
+    - [ ] Seasons card like RecDraft's: "+ New season" and "+ Import" next to "Active seasons"; the import button can
+          also sit by "Past seasons".
 16. [ ] Season setup, next (Dec 22, see docs/season-setup.md): Playoffs editor and Fill playoff seeds are done; the
         **public schedule page** (nights, times, courts, teams, scores, playoff games, brackets with placeholders at the bottom).
     - [ ] Two brackets on the same night are placed separately and can overlap on courts.
