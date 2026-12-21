@@ -5,11 +5,12 @@ import { inputClass } from "@/components/autosave";
 import { CopyIcon } from "@/components/copy-icon";
 import { getScoreLink, sendScoreLink, turnOffScoreLink } from "./actions";
 
-/** One captain's or player's personal link: show and copy it, email it, or turn it off. */
+/** One captain's, player's or ref's personal link: show and copy it, email it, or turn it off. */
 export function LinkRow({
   leagueId,
   seasonId,
   playerId,
+  officialId,
   name,
   captain,
   linkId,
@@ -17,12 +18,15 @@ export function LinkRow({
 }: {
   leagueId: string;
   seasonId: string;
-  playerId: string;
+  /** A captain or player, or (with officialId) a ref */
+  playerId?: string;
+  officialId?: string;
   name: string;
-  captain: boolean;
+  captain?: boolean;
   linkId: string | null;
   hasEmail: boolean;
 }) {
+  const who = officialId ? { officialId } : { playerId: playerId! };
   const [url, setUrl] = useState("");
   const [note, setNote] = useState<{ error?: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -51,7 +55,7 @@ export function LinkRow({
             className={link}
             onClick={() =>
               run(async () => {
-                const r = await getScoreLink(leagueId, seasonId, { playerId });
+                const r = await getScoreLink(leagueId, seasonId, who);
                 if ("error" in r) setNote({ error: true, text: r.error });
                 else setUrl(r.url);
               })
@@ -66,7 +70,7 @@ export function LinkRow({
               className={link}
               onClick={() =>
                 run(async () => {
-                  const r = await sendScoreLink(leagueId, seasonId, { playerId });
+                  const r = await sendScoreLink(leagueId, seasonId, who);
                   setNote(r.error ? { error: true, text: r.error } : { text: "Emailed." });
                 })
               }

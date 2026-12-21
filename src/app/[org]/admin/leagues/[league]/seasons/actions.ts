@@ -6,10 +6,10 @@ import { logAdminAction } from "@/lib/activity";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { parseTeamCsv } from "@/lib/games/team-import";
-import { linkPlayer, samePersonCheck, type Candidate, type KnownPlayer } from "@/lib/player-match";
+import { linkPlayer, samePersonCheck, type Candidate } from "@/lib/player-match";
 import { addressClash, leagueAdminPath } from "@/lib/organizations";
 import { RESERVED_SEASON_SLUGS } from "@/lib/reserved";
-import { cleanDate, createPlayer, playerInOrg, readContact, seasonInLeague, teamInLeague, text } from "@/lib/roster";
+import { allPlayers, cleanDate, createPlayer, playerInOrg, readContact, seasonInLeague, teamInLeague, text } from "@/lib/roster";
 import type { ImportAnswers, TeamImportPreview } from "@/lib/season-types";
 import { slugify } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/server";
@@ -283,7 +283,7 @@ export async function addToRoster(
   } else {
     const parsed = readContact(fd, org.contact_rule);
     if ("error" in parsed) return parsed;
-    const ask = samePersonCheck(parsed.contact, await allPlayers(admin), text(fd, "new_person"));
+    const ask = samePersonCheck(parsed.contact, await allPlayers(admin.supabase, admin.org.id), text(fd, "new_person"));
     if (ask) return ask;
     const made = await createPlayer(supabase, org.id, parsed.contact);
     if ("error" in made) return made;
@@ -346,23 +346,6 @@ export async function setCaptain(leagueId: string, teamId: string, playerId: str
 
 const MAX_CSV = 500_000;
 
-/** Every player in the organization, a page at a time (one read returns 1,000 at most). Null if any page fails. */
-async function allPlayers({ supabase, org }: Admin): Promise<KnownPlayer[] | null> {
-  const out: KnownPlayer[] = [];
-  for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase
-      .from("players")
-      .select("id, slug, first_name, last_name")
-      .eq("org_id", org.id)
-      .order("id")
-      .range(from, from + 999)
-      .returns<KnownPlayer[]>();
-    if (error) return null;
-    out.push(...data);
-    if (data.length < 1000) return out;
-  }
-}
-
 /**
  * Parses the CSV and links each row to an organization player: by exact name, else by the admin's answer. Used by both
  * the preview and the import itself.
@@ -377,7 +360,7 @@ async function readImport(
   if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
   if (typeof csv !== "string" || csv.length > MAX_CSV) return { error: "That file is too big." };
   const parsed = parseTeamCsv(csv);
-  const known = await allPlayers(admin);
+  const known = await allPlayers(admin.supabase, admin.org.id);
   // Going on without them would make everyone in the file a new player
   if (!known) return { error: "Couldn't load your players. Try again." };
 
