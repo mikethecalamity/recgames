@@ -74,6 +74,12 @@ async function OrgDashboard({
             ? `${plural(venues.length, "venue")} · ${plural(courtCount, "court")}`
             : "Parks and gyms, their courts and addresses"}
         </Tile>
+        {/* One league: this dashboard is its home, so its playoffs are here too (last, like the season dashboard) */}
+        {!org.multiple_leagues && main && (
+          <Tile href={`${leagueAdminPath(org.slug, main.slug)}/playoffs`} title="Playoffs" icon="🏆">
+            Brackets each season starts with
+          </Tile>
+        )}
       </div>
       {org.multiple_leagues ? (
         <section className="space-y-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">

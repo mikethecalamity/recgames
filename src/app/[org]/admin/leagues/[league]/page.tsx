@@ -53,6 +53,12 @@ async function LeagueDashboard({
         <Tile href={`${base}/admins`} title="Admins" icon="🔑">
           {adminCount ?? 1} admin{adminCount === 1 ? "" : "s"} · you&apos;re {role === "owner" ? "an owner" : "an admin"}
         </Tile>
+        <Tile href={`${base}/venues`} title="Venues" icon="📍">
+          Where new seasons play
+        </Tile>
+        <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
+          Brackets each season starts with
+        </Tile>
       </div>
       <SeasonsCard org={org} league={league} past={Number(past) || 1} />
     </Page>

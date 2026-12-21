@@ -20,11 +20,13 @@ export function LeagueVenues({
   venues,
   picked,
   venuesHref,
+  title = "Venues",
 }: {
   leagueId: string;
   venues: OrgVenue[];
   picked: string[];
   venuesHref: string;
+  title?: string;
 }) {
   const [on, setOn] = useState(picked);
   const [status, setStatus] = useState<RowStatus>({ state: "idle" });
@@ -46,7 +48,7 @@ export function LeagueVenues({
   }
 
   return (
-    <Card title="Venues">
+    <Card title={title}>
       <p className="-mt-2 text-sm text-neutral-500">Where this league usually plays. Each season starts with these and can change them.</p>
       {venues.length === 0 ? (
         <p className="text-sm text-neutral-500">
