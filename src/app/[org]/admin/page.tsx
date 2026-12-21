@@ -6,20 +6,28 @@ import { requireOrgStaff } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import type { League } from "@/lib/types";
+import { OrgPrivacyButton } from "./privacy-buttons";
 import { SeasonsCard, Tile } from "./seasons-card";
 
 export const metadata: Metadata = { title: "Admin" };
 
-export default function OrgDashboardPage({ params }: PageProps<"/[org]/admin">) {
+export default function OrgDashboardPage({ params, searchParams }: PageProps<"/[org]/admin">) {
   return (
     <Suspense fallback={<Page title="Organization">Loading…</Page>}>
-      <OrgDashboard params={params} />
+      <OrgDashboard params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function OrgDashboard({ params }: { params: PageProps<"/[org]/admin">["params"] }) {
+async function OrgDashboard({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/[org]/admin">["params"];
+  searchParams: PageProps<"/[org]/admin">["searchParams"];
+}) {
   const { org: slug } = await params;
+  const { past } = await searchParams;
   const { org: found } = await loadOrg(slug);
   const { org, supabase, role } = await requireOrgStaff(found.id);
   const { data } = await supabase
@@ -39,6 +47,7 @@ async function OrgDashboard({ params }: { params: PageProps<"/[org]/admin">["par
         <Link href={`/${org.slug}`} className="text-emerald-700 hover:underline dark:text-emerald-400">
           Public page
         </Link>
+        {role === "owner" || role === "admin" ? <OrgPrivacyButton orgId={org.id} isPrivate={org.is_private} /> : null}
         {org.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only admins can see this organization</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -77,7 +86,7 @@ async function OrgDashboard({ params }: { params: PageProps<"/[org]/admin">["par
           </Link>
         </section>
       ) : (
-        main && <SeasonsCard org={org} league={main} />
+        main && <SeasonsCard org={org} league={main} past={Number(past) || 1} />
       )}
     </Page>
   );

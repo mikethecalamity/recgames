@@ -32,15 +32,17 @@ export async function SeasonList({ org, league }: { org: Organization; league: L
   const supabase = await createClient();
   const { data } = await supabase
     .from("seasons")
-    .select("slug, name, starts_on, ends_on")
+    .select("slug, name, starts_on, ends_on, archived_at")
     .eq("league_id", league.id)
     .order("starts_on", { ascending: false, nullsFirst: true })
     .order("created_at", { ascending: false })
-    .returns<Omit<SeasonRow, "id">[]>();
+    .returns<(Omit<SeasonRow, "id"> & { archived_at: string | null })[]>();
   if (!data?.length) return <p className="text-neutral-500">No seasons yet.</p>;
-  return (
+  const active = data.filter((s) => !s.archived_at);
+  const past = data.filter((s) => s.archived_at);
+  const list = (items: typeof data) => (
     <ul className="space-y-2">
-      {data.map((s) => (
+      {items.map((s) => (
         <li key={s.slug}>
           <Link
             href={league.is_main ? `/${org.slug}/${s.slug}` : `/${org.slug}/${league.slug}/${s.slug}`}
@@ -54,6 +56,17 @@ export async function SeasonList({ org, league }: { org: Organization; league: L
         </li>
       ))}
     </ul>
+  );
+  return (
+    <div className="space-y-6">
+      {active.length > 0 && list(active)}
+      {past.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">Past seasons</h2>
+          {list(past)}
+        </section>
+      )}
+    </div>
   );
 }
 

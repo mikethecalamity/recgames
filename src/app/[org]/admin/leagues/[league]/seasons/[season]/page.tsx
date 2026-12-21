@@ -3,11 +3,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ActionForm, AutoSaveForm, SubmitButton } from "@/components/form";
 import { HideWhilePending } from "@/components/undo-later";
-import { Card, Field, Input, Page, Select, Switch } from "@/components/ui";
+import { Card, Field, Input, Page, Select } from "@/components/ui";
 import { saveSeason, addTeam } from "../actions";
 import { publicSeasonPath } from "@/app/paths";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
+import { SeasonPrivacyButton } from "../../../../privacy-buttons";
 import { loadSeason } from "../load";
 import { DeleteSeason, Divisions } from "./season-controls";
 
@@ -58,11 +59,13 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   ].filter((g) => g.teams.length);
 
   return (
-    <Page title={season.name} back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons`, label: "Seasons" }}>
-      <div className="-mt-4 text-sm">
+    <Page title={season.name} back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}>
+      <div className="-mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         <Link href={publicSeasonPath(org.slug, league, season.slug)} className="text-emerald-700 hover:underline dark:text-emerald-400">
           Public page
         </Link>
+        <SeasonPrivacyButton seasonId={season.id} isPrivate={season.is_private} />
+        {season.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only league admins can see this season</span>}
       </div>
 
       <Card title="Season">
@@ -78,12 +81,6 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
               <Input name="ends_on" type="date" defaultValue={season.ends_on ?? ""} />
             </Field>
           </div>
-          <Switch
-            name="is_private"
-            label="Private season"
-            hint="Only league admins can see it until you turn this off"
-            defaultChecked={season.is_private}
-          />
         </AutoSaveForm>
       </Card>
 

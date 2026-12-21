@@ -5,20 +5,28 @@ import { Page } from "@/components/ui";
 import { leagueAdminPath } from "@/lib/organizations";
 import { publicLeaguePath } from "@/app/paths";
 import { adminLeague } from "../../admin-league";
+import { LeaguePrivacyButton } from "../../privacy-buttons";
 import { SeasonsCard, Tile } from "../../seasons-card";
 
 export const metadata: Metadata = { title: "League" };
 
-export default function LeagueDashboardPage({ params }: PageProps<"/[org]/admin/leagues/[league]">) {
+export default function LeagueDashboardPage({ params, searchParams }: PageProps<"/[org]/admin/leagues/[league]">) {
   return (
     <Suspense fallback={<Page title="League">Loading…</Page>}>
-      <LeagueDashboard params={params} />
+      <LeagueDashboard params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function LeagueDashboard({ params }: { params: PageProps<"/[org]/admin/leagues/[league]">["params"] }) {
+async function LeagueDashboard({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/[org]/admin/leagues/[league]">["params"];
+  searchParams: PageProps<"/[org]/admin/leagues/[league]">["searchParams"];
+}) {
   const { org: orgSlug, league: leagueSlug } = await params;
+  const { past } = await searchParams;
   const { league, org, supabase, role } = await adminLeague(orgSlug, leagueSlug);
   const { count: adminCount } = await supabase
     .from("league_admins")
@@ -32,6 +40,8 @@ async function LeagueDashboard({ params }: { params: PageProps<"/[org]/admin/lea
         <Link href={publicLeaguePath(org.slug, league)} className="text-emerald-700 hover:underline dark:text-emerald-400">
           Public page
         </Link>
+        {/* A single-league organization's privacy is the organization's: its button is on the organization home */}
+        {(org.multiple_leagues || !league.is_main) && <LeaguePrivacyButton leagueId={league.id} isPrivate={league.is_private} />}
         {league.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only admins can see this league</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -42,7 +52,7 @@ async function LeagueDashboard({ params }: { params: PageProps<"/[org]/admin/lea
           {adminCount ?? 1} admin{adminCount === 1 ? "" : "s"} · you&apos;re {role === "owner" ? "an owner" : "an admin"}
         </Tile>
       </div>
-      <SeasonsCard org={org} league={league} />
+      <SeasonsCard org={org} league={league} past={Number(past) || 1} />
     </Page>
   );
 }

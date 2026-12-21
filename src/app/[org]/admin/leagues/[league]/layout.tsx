@@ -26,9 +26,6 @@ async function LeagueNav({ params }: { params: LayoutProps<"/[org]/admin/leagues
       <Link href={base} className={link}>
         League
       </Link>
-      <Link href={`${base}/seasons`} className={link}>
-        Seasons
-      </Link>
       <Link href={`${base}/settings`} className={link}>
         Settings
       </Link>

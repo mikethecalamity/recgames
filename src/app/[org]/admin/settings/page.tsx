@@ -47,12 +47,6 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
             defaultChecked={org.multiple_leagues}
           />
           <Segmented name="contact_rule" label="Player contact info" defaultValue={org.contact_rule} options={CONTACT_OPTIONS} />
-          <Switch
-            name="is_private"
-            label="Private organization"
-            hint="Only its admins can see it. Turn off to let anyone with the link see it."
-            defaultChecked={org.is_private}
-          />
         </Card>
       </AutoSaveForm>
       {main && (

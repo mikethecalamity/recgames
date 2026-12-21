@@ -1,6 +1,6 @@
 import { AutoSaveForm } from "@/components/form";
 import { Segmented } from "@/components/segmented";
-import { Card, Field, Input, Select, Switch } from "@/components/ui";
+import { Card, Field, Input, Select } from "@/components/ui";
 import { SCORECARD_MODES } from "@/lib/games/scorecard";
 import { SPORTS, sportOf, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
@@ -39,12 +39,6 @@ export function LeagueSettings({ league }: { league: League }) {
             placeholder="https://yourleague.com"
           />
         </Field>
-        <Switch
-          name="is_private"
-          label="Private league"
-          hint="Only the league's admins can see it. Turn off to let anyone with the link see it."
-          defaultChecked={league.is_private}
-        />
         <Field label="Sport" hint="Changing it resets the tiebreakers and match format to that sport's.">
           <Select name="sport" defaultValue={sport.key}>
             {SPORTS.map((s) => (

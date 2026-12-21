@@ -1,47 +1,107 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Card } from "@/components/ui";
+import { publicSeasonPath } from "@/app/paths";
+import { ActionForm, SubmitButton } from "@/components/form";
+import { Card, Field, Input } from "@/components/ui";
+import { splitSeasons } from "@/lib/season-archive";
+import { createSeason } from "./leagues/[league]/seasons/actions";
+import { dateRange } from "./leagues/[league]/seasons/format";
+import { ArchiveButton, VisibilityToggle } from "./privacy-buttons";
 import { leagueAdminPath } from "@/lib/organizations";
 import { createClient } from "@/lib/supabase/server";
 import type { League, Organization } from "@/lib/types";
 
-/** A league's latest seasons with "New season" and "All seasons" links (league dashboard and the organization home). */
-export async function SeasonsCard({ org, league }: { org: Organization; league: League }) {
+/** A league's seasons: active ones, then past (archived) ones 5 a page (`?past=`), with the "New season" form. */
+export async function SeasonsCard({ org, league, past = 1 }: { org: Organization; league: League; past?: number }) {
   const supabase = await createClient();
-  const { data: seasons } = await supabase
+  // Archives seasons that ended over a month ago; it checks admin itself
+  await supabase.rpc("auto_archive_seasons", { p_league: league.id });
+  const { data } = await supabase
     .from("seasons")
-    .select("slug, name, is_private")
+    .select("id, slug, name, is_private, starts_on, ends_on, archived_at")
     .eq("league_id", league.id)
-    .order("created_at", { ascending: false })
-    .limit(3)
-    .returns<{ slug: string; name: string; is_private: boolean }[]>();
+    .returns<SeasonItem[]>();
+  const { active, past: pastPage, page, pages } = splitSeasons(data ?? [], past);
   const base = leagueAdminPath(org.slug, league.slug);
-  return (
-    <Card title="Seasons">
-      {seasons?.length ? (
-        <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-          {seasons.map((s) => (
-            <li key={s.slug} className="py-2 first:pt-0 last:pb-0">
-              <Link href={`${base}/seasons/${s.slug}`} className="flex items-center justify-between gap-3 font-medium">
-                <span className="truncate">{s.name}</span>
-                {s.is_private && <span className="text-xs text-amber-700 dark:text-amber-400">Private</span>}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-sm text-neutral-500">No seasons yet.</p>
-      )}
-      <div className="flex flex-wrap gap-4 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-        <Link href={`${base}/seasons#new`} className="hover:underline">
-          New season
-        </Link>
-        <Link href={`${base}/seasons`} className="hover:underline">
-          All seasons
-        </Link>
-      </div>
-    </Card>
+  const row = (s: SeasonItem, archived: boolean) => (
+    <li key={s.id} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+      <Link href={`${base}/seasons/${s.slug}`} className="min-w-0 flex-1">
+        <span className="block truncate font-medium">{s.name}</span>
+        {dateRange(s.starts_on, s.ends_on) && <span className="block text-sm text-neutral-500">{dateRange(s.starts_on, s.ends_on)}</span>}
+      </Link>
+      <span className="flex shrink-0 items-center">
+        <VisibilityToggle seasonId={s.id} isPrivate={s.is_private} />
+        <ArchiveButton seasonId={s.id} archived={archived} />
+      </span>
+    </li>
   );
+  const pageLink = (n: number, label: string) => (
+    <Link href={n === 1 ? base : `${base}?past=${n}`} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">
+      {label}
+    </Link>
+  );
+  return (
+    <>
+      <Card title={`Active seasons (${active.length})`}>
+        {active.length ? (
+          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">{active.map((s) => row(s, false))}</ul>
+        ) : (
+          <p className="text-sm text-neutral-500">No active seasons.</p>
+        )}
+        <details id="new" className="group">
+          <summary className="cursor-pointer text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            New season
+          </summary>
+          <ActionForm action={createSeason.bind(null, league.id)} className="mt-3 space-y-4">
+            <Field label="Name">
+              <Input name="name" required placeholder="Fall 2026" autoComplete="off" />
+            </Field>
+            <Field
+              label="Address (optional)"
+              hint={`Where it lives on the web: ${publicSeasonPath(org.slug, league, "fall-2026")}. Left blank, it comes from the name.`}
+            >
+              <Input name="season_slug" placeholder="fall-2026" autoCapitalize="none" autoComplete="off" spellCheck={false} />
+            </Field>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Starts">
+                <Input name="starts_on" type="date" />
+              </Field>
+              <Field label="Ends">
+                <Input name="ends_on" type="date" />
+              </Field>
+            </div>
+            <div className="flex justify-end">
+              <SubmitButton>Create season</SubmitButton>
+            </div>
+          </ActionForm>
+        </details>
+      </Card>
+      {(pastPage.length > 0 || pages > 1) && (
+        <Card title="Past seasons">
+          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">{pastPage.map((s) => row(s, true))}</ul>
+          {pages > 1 && (
+            <div className="flex items-center justify-between text-sm text-neutral-500">
+              {page > 1 ? pageLink(page - 1, "‹ Newer") : <span />}
+              <span>
+                Page {page} of {pages}
+              </span>
+              {page < pages ? pageLink(page + 1, "Older ›") : <span />}
+            </div>
+          )}
+        </Card>
+      )}
+    </>
+  );
+}
+
+interface SeasonItem {
+  id: string;
+  slug: string;
+  name: string;
+  is_private: boolean;
+  starts_on: string | null;
+  ends_on: string | null;
+  archived_at: string | null;
 }
 
 export function Tile({ href, title, children }: { href: string; title: string; children: ReactNode }) {
