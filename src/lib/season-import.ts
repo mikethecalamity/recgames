@@ -44,7 +44,11 @@ export interface Answers {
   dayFirst?: boolean;
   /** Headerless schedule: column index → what it holds */
   columns?: Record<number, string>;
-  /** "name:<bracket in the file>" and "fit:<bracket key>" answers */
+  /** A Type that's nearly "Match" (lowercase) → "match" or "bracket" */
+  types?: Record<string, string>;
+  /** Count the sets played in matches that ran out of time: "yes" or "no" */
+  short?: string;
+  /** "name:<bracket in the file>", "fit:<bracket key>" and "tie:<seed>" answers */
   brackets?: Record<string, string>;
 }
 
@@ -92,7 +96,14 @@ export interface Plan {
   /** Venues and courts this import would add, for the organization-admin check and the review */
   newPlaces: string[];
   format: MatchFormat;
-  games: (ImportedGame & { courtKey: string | null; venueKey: string | null })[];
+  /** format: only on a match that ran out of time and counts the sets it played */
+  games: (ImportedGame & { courtKey: string | null; venueKey: string | null; format?: MatchFormat })[];
+  /** Questions about the file itself: odd Type words and short matches */
+  fileQuestions: Question[];
+  /** The file's format isn't the league's */
+  formatDiffers: boolean;
+  /** Playoff games where only the winner is known */
+  winnerOnly: number;
   suggestedName: string;
   startsOn: string;
   endsOn: string;
@@ -132,12 +143,56 @@ const courtKeyOf = (name: string) => {
   return /^\d+$/.test(key) ? `court${key}` : key || name.toLowerCase();
 };
 
+/** Words that say what kind of place it is: "Field 1" is never "Court 1" without being asked */
+const PLACE_KINDS = /^(court|field|rink|lane|table|pitch|diamond)$/;
+const placeWords = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .replace(/(\p{L})(?=\p{N})|(\p{N})(?=\p{L})/gu, "$1$2 ")
+    .trim();
+
+/** A court's name without its venue's name or nickname in front of or behind it */
+function bareCourt(name: string, venue: KnownVenue): string {
+  let s = placeWords(name);
+  for (const part of [venue.name, venue.nickname ?? ""].map(placeWords).filter(Boolean)) {
+    if (s.startsWith(`${part} `)) s = s.slice(part.length + 1);
+    if (s.endsWith(` ${part}`)) s = s.slice(0, -part.length - 1);
+  }
+  return courtKeyOf(s);
+}
+
+/**
+ * Which of a venue's saved courts a court in the file means. court null = nothing fits, or two do, so ask.
+ * exact = same name, so nothing to show.
+ */
+export function matchCourt(fileCourt: string, venue: KnownVenue): { court: KnownVenue["courts"][number] | null; exact: boolean } {
+  const same = venue.courts.find((c) => courtKeyOf(c.name) === courtKeyOf(fileCourt));
+  if (same) return { court: same, exact: true };
+  const bare = bareCourt(fileCourt, venue);
+  let fits = venue.courts.filter((c) => bareCourt(c.name, venue) === bare);
+  if (!fits.length) {
+    const numbers = (name: string) => (name.match(/\d+/g) ?? []).map(Number).join();
+    const kind = (name: string) =>
+      placeWords(name)
+        .split(" ")
+        .find((w) => PLACE_KINDS.test(w));
+    const wanted = numbers(bare);
+    if (wanted)
+      fits = venue.courts.filter((c) => {
+        const other = bareCourt(c.name, venue);
+        return numbers(other) === wanted && (!kind(fileCourt) || !kind(c.name) || kind(fileCourt) === kind(c.name));
+      });
+  }
+  return { court: fits.length === 1 ? fits[0] : null, exact: false };
+}
+
 const sorted = <T extends string | number>(set: Iterable<T>) => [...new Set(set)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
+/** "2027 Spring" (January to May), Summer (June to August), Fall (September to December) */
 function seasonName(start: string): string {
   const [y, m] = start.split("-").map(Number);
-  const season = m >= 3 && m <= 5 ? "Spring" : m >= 6 && m <= 8 ? "Summer" : m >= 9 && m <= 11 ? "Fall" : "Winter";
-  return `${season} ${y}`;
+  return `${y} ${m <= 5 ? "Spring" : m <= 8 ? "Summer" : "Fall"}`;
 }
 
 /** The match format the scores fit: the league's if it does, else what the file shows. */
@@ -153,7 +208,10 @@ export function inferFormat(games: ImportedGame[], sport: Sport, league: MatchFo
     ...played.map((g) => Math.max(g.sets.filter((s) => s.home > s.away).length, g.sets.filter((s) => s.away > s.home).length)),
   );
   const bestOf: MatchFormat = { kind: "best_of", sets: need * 2 - 1 };
-  return fits(bestOf) ? bestOf : league;
+  if (fits(bestOf)) return bestOf;
+  // Mostly full matches and a few cut short: the full length is the format, and the short ones are asked about
+  const full = played.filter((g) => g.sets.length === longest);
+  return validFormat(fixed) && full.length * 2 > played.length ? fixed : league;
 }
 
 export function planImport(input: {
@@ -171,12 +229,15 @@ export function planImport(input: {
   today?: string;
   /** Organization admins may add venues */
   canAddPlaces?: boolean;
+  /** The league's default venues */
+  defaultVenues?: string[];
 }): Plan {
   const { answers, sport, venues: known, today } = input;
   const schedule = parseScheduleCsv(input.scheduleCsv, sport, {
     year: answers.year,
     dayFirst: answers.dayFirst,
     columns: answers.columns,
+    types: answers.types,
     today,
   });
   const hasTeams = input.teamsCsv.trim() !== "";
@@ -353,7 +414,19 @@ export function planImport(input: {
     const close = key && !exact ? known.filter((v) => closeName(v.name, label)) : [];
     const answer = answers.venues?.[key];
     const valid = answer === "new" || known.some((v) => v.id === answer);
-    const choice = valid ? answer! : (exact?.id ?? (close.length || (!key && known.length) ? null : "new"));
+    // No venue in the file: the one place that has these courts, among the league's venues or else the organization's
+    let guess: string | undefined;
+    if (!key) {
+      const wanted = [...new Set(allGames.flatMap((g) => (!g.venue && g.court ? [g.court] : [])))];
+      const has = (v: KnownVenue) => wanted.every((w) => matchCourt(w, v).court);
+      for (const list of [known.filter((v) => input.defaultVenues?.includes(v.id)), known]) {
+        const fits = list.filter(has);
+        if (fits.length !== 1) continue;
+        guess = fits[0].id;
+        break;
+      }
+    }
+    const choice = valid ? answer! : (exact?.id ?? guess ?? (close.length || (!key && known.length) ? null : "new"));
     const ordered = [...close, ...known.filter((v) => !close.includes(v))];
     venueQuestions.push({
       key,
@@ -384,32 +457,40 @@ export function planImport(input: {
   const courtQuestions: Question[] = [];
   const courts: Plan["courts"] = [];
   const courtOf = new Map<string, string>(); // "file venue|file court" → plan court key
+  const fileCourts = new Map<string, { court: string; vk: string }>();
   for (const g of allGames) {
-    if (!g.court) continue;
-    const fileKey = `${g.venue.toLowerCase()}|${g.court.toLowerCase()}`;
     const vk = venueKey.get(g.venue.toLowerCase());
-    if (!vk || courtOf.has(fileKey) || courtQuestions.some((q) => q.key === fileKey)) continue;
+    const fileKey = `${g.venue.toLowerCase()}|${g.court.toLowerCase()}`;
+    if (g.court && vk && !fileCourts.has(fileKey)) fileCourts.set(fileKey, { court: g.court, vk });
+  }
+  const picks = [...fileCourts].map(([fileKey, { court, vk }]) => {
     const venue = known.find((v) => v.id === vk);
-    const exact = venue?.courts.find((c) => courtKeyOf(c.name) === courtKeyOf(g.court));
-    let choice: string | null = exact?.id ?? "new";
-    if (venue?.courts.length) {
-      const answer = answers.courts?.[fileKey];
-      const valid = answer === "new" || venue.courts.some((c) => c.id === answer);
-      choice = valid ? answer! : (exact?.id ?? null);
-      if (!exact)
-        courtQuestions.push({
-          key: fileKey,
-          label: `${g.court} at ${venue.name}`,
-          choice,
-          options: [...venue.courts.map((c) => ({ value: c.id, label: c.name })), { value: "new", label: "New court" }],
-        });
-    }
+    const match = venue ? matchCourt(court, venue) : { court: null, exact: false };
+    const answer = answers.courts?.[fileKey];
+    const answered = answer === "new" || venue?.courts.some((c) => c.id === answer) ? answer! : null;
+    const choice = !venue?.courts.length ? "new" : (answered ?? match.court?.id ?? null);
+    return { fileKey, court, vk, venue, choice, guessed: !!venue?.courts.length && !answered && !match.exact };
+  });
+  // Two different courts in the file never share a saved one unless the admin says so
+  const shared = picks.filter(
+    (p) =>
+      p.guessed && p.choice && picks.some((o) => o.vk === p.vk && o.choice === p.choice && courtKeyOf(o.court) !== courtKeyOf(p.court)),
+  );
+  for (const p of shared) p.choice = null;
+  for (const { fileKey, court: written, vk, venue, choice } of picks) {
+    if (venue?.courts.length && !venue.courts.some((c) => courtKeyOf(c.name) === courtKeyOf(written)))
+      courtQuestions.push({
+        key: fileKey,
+        label: `${written} in your file${venues.length > 1 ? ` at ${venue.name}` : ""} is`,
+        choice,
+        options: [...venue.courts.map((c) => ({ value: c.id, label: c.name })), { value: "new", label: "New court" }],
+      });
     if (!choice) continue;
     const court = venue?.courts.find((c) => c.id === choice);
-    const planKey = court?.id ?? `new:${vk}|${courtKeyOf(g.court)}`;
+    const planKey = court?.id ?? `new:${vk}|${courtKeyOf(written)}`;
     courtOf.set(fileKey, planKey);
     if (!courts.some((c) => c.key === planKey))
-      courts.push({ key: planKey, venue: vk, id: court?.id ?? null, name: court?.name ?? g.court });
+      courts.push({ key: planKey, venue: vk, id: court?.id ?? null, name: court?.name ?? written });
   }
   const newPlaces = [
     ...venues.filter((v) => !v.id).map((v) => v.name),
@@ -430,8 +511,32 @@ export function planImport(input: {
   const inferred = inferFormat(games, sport, input.leagueFormat);
   const asked = answers.format;
   const format: MatchFormat = sport.scoring === "sets" && asked && validFormat(asked) ? { kind: asked.kind, sets: asked.sets } : inferred;
+  // Matches that ran out of time, counted as the sets they played once the admin says so
+  const short = new Set(
+    sport.scoring === "sets" && format.kind === "fixed" ? games.filter((g) => g.sets.length && g.sets.length < format.sets) : [],
+  );
+  const counted = answers.short === "yes";
+  const fileQuestions: Question[] = schedule.unsureTypes.map((type) => ({
+    key: `type:${type.toLowerCase()}`,
+    label: `Is "${type}" a regular-season match?`,
+    choice: null,
+    options: [
+      { value: "match", label: "Yes, a match" },
+      { value: "bracket", label: "No, a playoff bracket" },
+    ],
+  }));
+  if (short.size)
+    fileQuestions.push({
+      key: "short",
+      label: `${short.size} match${short.size === 1 ? " has" : "es have"} fewer than ${format.sets} sets. Count the sets that were played?`,
+      choice: answers.short === "yes" || answers.short === "no" ? answers.short : null,
+      options: [
+        { value: "yes", label: "Yes, count them" },
+        { value: "no", label: "No, I'll fix the file" },
+      ],
+    });
   for (const g of games) {
-    if (!g.sets.length) continue;
+    if (!g.sets.length || (short.has(g) && answers.short !== "no")) continue;
     const s = summarizeSets(g.sets, format);
     const message =
       s.errors[0] ??
@@ -486,6 +591,7 @@ export function planImport(input: {
 
   const withCourt = (g: ImportedGame) => ({
     ...g,
+    ...(counted && short.has(g) && { format: { kind: "fixed" as const, sets: g.sets.length } }),
     home: rename.get(g.home.toLowerCase()) ?? g.home,
     away: rename.get(g.away.toLowerCase()) ?? g.away,
     courtKey: courtOf.get(`${g.venue.toLowerCase()}|${g.court.toLowerCase()}`) ?? null,
@@ -504,13 +610,15 @@ export function planImport(input: {
       tiebreakers: input.tiebreakers ?? sport.tiebreakers,
       answers: answers.brackets ?? {},
       courtKeys: courts.map((c) => c.key),
+      short: short.size > 0 && !counted,
     },
     closeName,
   );
   warnings.push(...playoffs.warnings.map((e) => ({ ...e, file: "schedule" as const })));
   const unscored = today ? allGames.filter((g) => g.date < today && g.status === "scheduled").length : 0;
 
-  const questions = [...teamQuestions, ...venueQuestions, ...courtQuestions];
+  const questions = [...fileQuestions, ...teamQuestions, ...venueQuestions, ...courtQuestions];
+  const league = input.leagueFormat;
   return {
     errors,
     warnings,
@@ -528,6 +636,10 @@ export function planImport(input: {
     newPlaces,
     format,
     games: season,
+    fileQuestions,
+    formatDiffers:
+      sport.scoring === "sets" && games.some((g) => g.sets.length) && (format.kind !== league.kind || format.sets !== league.sets),
+    winnerOnly: playoffGames.filter((g) => g.winnerOnly).length,
     suggestedName: startsOn ? seasonName(startsOn) : "",
     startsOn,
     endsOn,
@@ -546,6 +658,13 @@ export function planImport(input: {
       teams.every((t) => t.players.every((p) => p.choice)) &&
       (!needsVenueName || !!answers.venueName?.trim()),
   };
+}
+
+/** The address itself, or the first "-2", "-3"… that's free. */
+export function freeSlug(slug: string, taken: string[]): string {
+  let free = slug;
+  for (let n = 2; taken.includes(free); n++) free = `${slug}-${n}`;
+  return free;
 }
 
 /** What import_season takes. Only call it on a ready plan. */
@@ -584,6 +703,7 @@ export function importPayload(plan: Plan, name: string, slug: string) {
       status: g.status,
       sets: g.sets,
       forfeit_winner: g.forfeitWinner,
+      ...(g.format && { sets_played: g.format.sets }),
     })),
     playoffs: plan.playoffs.save,
   };

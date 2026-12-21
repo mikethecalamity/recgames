@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exampleScheduleCsv, EXAMPLE_TEAMS_CSV, parseScheduleCsv, readTime } from "./games/schedule-import";
 import { sportOf } from "./games/sports";
-import { closeName, importPayload, planImport, type Answers, type KnownVenue } from "./season-import";
+import { closeName, freeSlug, importPayload, matchCourt, planImport, type Answers, type KnownVenue } from "./season-import";
 
 const volleyball = sportOf("volleyball");
 const plan = (scheduleCsv: string, over: { teamsCsv?: string; answers?: Answers; venues?: KnownVenue[] } = {}) =>
@@ -145,7 +145,7 @@ describe("planImport", () => {
     const p = plan(exampleScheduleCsv("sets"), { teamsCsv: EXAMPLE_TEAMS_CSV });
     expect(p.ready).toBe(true);
     expect(p).toMatchObject({
-      suggestedName: "Winter 2027",
+      suggestedName: "2027 Spring",
       startsOn: "2027-01-05",
       endsOn: "2027-01-12",
       weekdays: [2],
@@ -178,8 +178,13 @@ describe("planImport", () => {
     const best = plan(HEAD + '2027-01-05,7 PM,,,A,B,,"25-1, 25-2"\n2027-01-07,8 PM,,,A,B,,"25-1, 1-25, 25-3"\n');
     expect(best.format).toEqual({ kind: "best_of", sets: 3 });
     expect(best.slots.map((s) => s.weekday)).toEqual([null, 2, 4]);
-    const short = plan(HEAD + '2027-01-05,7 PM,,,A,B,,"25-1, 1-25, 25-3"\n2027-01-12,7 PM,,,A,B,,25-1\n');
-    expect(short.errors.map((e) => e.line)).toEqual([3]);
+    const csv = HEAD + '2027-01-05,7 PM,,,A,B,,"25-1, 1-25, 25-3"\n2027-01-12,7 PM,,,A,B,,25-1\n';
+    expect(plan(csv).fileQuestions).toMatchObject([{ key: "short", choice: null }]);
+    expect(plan(csv).ready).toBe(false);
+    expect(plan(csv, { answers: { short: "no" } }).errors.map((e) => e.line)).toEqual([3]);
+    const counted = plan(csv, { answers: { short: "yes" } });
+    expect(counted.ready).toBe(true);
+    expect(importPayload(counted, "S", "s").games[1]).toMatchObject({ sets_played: 1 });
   });
 
   it("marks a skipped week", () => {
@@ -190,5 +195,99 @@ describe("planImport", () => {
       { plays_on: "2027-01-12", blackout: true },
       { plays_on: "2027-01-19", blackout: false },
     ]);
+  });
+});
+
+describe("matchCourt", () => {
+  const venue = (...names: string[]): KnownVenue => ({
+    id: "v",
+    name: "Riverside Park",
+    nickname: "RP",
+    courts: names.map((name) => ({ id: name, name })),
+  });
+  const match = (file: string, ...names: string[]) => matchCourt(file, venue(...names)).court?.name ?? null;
+
+  it("drops the venue's name or nickname, and falls back on the number", () => {
+    expect(match("Court 1", "RP Court 1", "RP Court 2")).toBe("RP Court 1");
+    expect(match("Court 2", "Riverside Park Court 1", "Riverside Park Court 2")).toBe("Riverside Park Court 2");
+    expect(match("Court 1", "Court 1 - Riverside Park")).toBe("Court 1 - Riverside Park");
+    expect(match("RP Court 1", "Court 1")).toBe("Court 1");
+    expect(match("Court 1", "RP1", "RP2")).toBe("RP1");
+    expect(match("Court 1", "Sand 1", "Sand 2")).toBe("Sand 1");
+    expect(matchCourt("court-1", venue("Court 1")).exact).toBe(true);
+    expect(matchCourt("Court 1", venue("RP Court 1")).exact).toBe(false);
+  });
+
+  it("asks rather than guess", () => {
+    expect(match("Court 1", "RP Court 1", "Court 1 - Riverside Park")).toBeNull();
+    expect(match("Court 1", "Court 11")).toBeNull();
+    expect(match("Field 1", "Court 1")).toBeNull();
+    expect(match("Court 3", "Court 1", "Court 2")).toBeNull();
+  });
+
+  const csv = "Date,Time,Court,Team 1,Team 2\n2027-01-05,7 PM,Court 1,A,B\n2027-01-05,7 PM,Court 2,C,D\n";
+
+  it("preselects the venue and courts, shows them, and follows a change of venue", () => {
+    const rp = venue("RP Court 1", "RP Court 2");
+    const other: KnownVenue = { id: "o", name: "Gym", courts: [{ id: "g", name: "Main" }] };
+    const p = plan(csv, { venues: [rp, other] });
+    expect(p.venueQuestions[0].choice).toBe("v");
+    expect(p.courtQuestions.map((q) => [q.label, q.choice])).toEqual([
+      ["Court 1 in your file is", "RP Court 1"],
+      ["Court 2 in your file is", "RP Court 2"],
+    ]);
+    expect(p.ready).toBe(true);
+    const moved = plan(csv, { venues: [rp, other], answers: { venues: { "": "o" } } });
+    expect(moved.courtQuestions.map((q) => q.choice)).toEqual([null, null]);
+  });
+
+  it("asks when two courts in the file would share one saved court", () => {
+    const two = csv.replace("Court 2", "Gym Court 1");
+    const p = plan(two, { venues: [venue("RP Court 1")], answers: { venues: { "": "v" } } });
+    expect(p.courtQuestions.map((q) => q.choice)).toEqual([null, null]);
+  });
+
+  it("suggests a free address", () => {
+    expect(freeSlug("2027-spring", [])).toBe("2027-spring");
+    expect(freeSlug("2027-spring", ["2027-spring", "2027-spring-2"])).toBe("2027-spring-3");
+  });
+});
+
+describe("files from real spreadsheets", () => {
+  const head = "Date,Time,Court,Type,Team 1,Team 2,Set 1,Set 2,Set 3,Set 4,Set 5\n";
+  const read = (rows: string) => parseScheduleCsv(head + rows, volleyball);
+
+  it("keeps a short last set, and takes a winner-only playoff row", () => {
+    const r = read(
+      "2027-01-05,18:30,1,Match,A,B,23-25,22-25,25-22,25-19,6-7\n2027-02-02,18:30,1,Semifinals,A,B,1-0,,,,\n2027-02-02,19:30,1,Match,A,B,1-0,,,,\n",
+    );
+    expect(r.errors.map((e) => e.line)).toEqual([4]);
+    expect(r.games[0].sets).toHaveLength(5);
+    expect(r.playoffs[0].winnerOnly).toBe(true);
+  });
+
+  it("never takes a spreadsheet's date for nothing, or drops a column quietly", () => {
+    expect(read("2027-01-05,18:30,1,Match,A,B,25-20,20-25,15-Nov,,\n").errors[0].message).toContain('"15-Nov"');
+    expect(read("2027-01-05,18:30,1,Match,A,B,21:15,,,,\n").errors).toHaveLength(1);
+    expect(parseScheduleCsv(head.replace("Set 2", "Set 1"), volleyball).errors).toHaveLength(1);
+    const soccer = parseScheduleCsv("2027-01-05,7 PM,Ants,Bees,3,1\n2027-01-12,7 PM,Ants,Bees,2,2\n", sportOf("soccer"));
+    expect(soccer.games.map((g) => g.court)).toEqual(["", ""]);
+    expect(soccer.games[0].sets).toEqual([{ home: 3, away: 1 }]);
+    const courted = parseScheduleCsv("2027-01-05,7 PM,Court 1,Ants,Bees,3,1\n2027-01-12,7 PM,Court 2,Ants,Bees,2,2\n", sportOf("soccer"));
+    expect(courted.errors).toEqual([]);
+    expect(courted.games[0].court).toBe("Court 1");
+  });
+
+  it("asks about a Type that's nearly Match, and warns when it's all mornings", () => {
+    const rows = "2027-01-05,06:30,1,Mtach,A,B,,,,,\n";
+    expect(read(rows).unsureTypes).toEqual(["Mtach"]);
+    expect(read(rows).games).toHaveLength(1);
+    expect(parseScheduleCsv(head + rows, volleyball, { types: { mtach: "bracket" } }).playoffs).toHaveLength(1);
+    expect(
+      read(rows)
+        .warnings.map((w) => w.message)
+        .join(),
+    ).toContain("morning");
+    expect(plan(head + rows).ready).toBe(false);
   });
 });
