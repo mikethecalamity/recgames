@@ -33,8 +33,13 @@ begin
                 where d.id is not null and not exists (select 1 from divisions x where x.id = d.id::uuid and x.season_id = ev.season_id))
      or exists (select 1 from jsonb_array_elements(p_matches) m
                 where m ->> 'court_id' is not null
-                  and not exists (select 1 from event_courts c where c.event_id = p_event and c.court_id = (m ->> 'court_id')::uuid)) then
-    raise exception 'A playoff game names a team, division or court that isn''t in this season' using errcode = '22023';
+                  and not exists (select 1 from event_courts c where c.event_id = p_event and c.court_id = (m ->> 'court_id')::uuid))
+     or exists (select 1 from jsonb_array_elements(p_matches) m
+                where (m ->> 'day_id' is not null
+                       and not exists (select 1 from event_days d where d.event_id = p_event and d.id = (m ->> 'day_id')::uuid))
+                   or (m ->> 'slot_id' is not null
+                       and not exists (select 1 from event_slots s where s.event_id = p_event and s.id = (m ->> 'slot_id')::uuid))) then
+    raise exception 'A playoff game names a team, division, court, night or time slot that isn''t in this season' using errcode = '22023';
   end if;
   select timezone into tz from leagues where id = ev.league_id;
 
@@ -252,7 +257,12 @@ begin
 
   insert into event_days (event_id, plays_on, is_playoffs)
     select distinct p_event, (m ->> 'plays_on')::date, true from jsonb_array_elements(p_matches) m where m ->> 'plays_on' is not null
-    on conflict (event_id, plays_on) do update set is_playoffs = true;
+    on conflict (event_id, plays_on) do nothing;
+  -- A regular night with games stays a regular night: playoff games can't share it (it would lose the "has games" guard)
+  if exists (select 1 from jsonb_array_elements(p_matches) m join event_days d on d.event_id = p_event and d.plays_on = (m ->> 'plays_on')::date
+             where not d.is_playoffs) then
+    raise exception 'A playoff date is already a regular-season night. Pick another date or skip that week first.' using errcode = '22023';
+  end if;
   n := save_brackets(p_event, p_brackets, p_matches);
   delete from event_days d where d.event_id = p_event and d.is_playoffs and not d.is_blackout
     and not exists (select 1 from matches m where m.day_id = d.id);
