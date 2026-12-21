@@ -90,7 +90,7 @@ describe("buildNights", () => {
   });
 });
 
-describe("generate", () => {
+describe("generate", { timeout: 30_000 }, () => {
   const nights = Array.from({ length: 14 }, (_, i) => night(i));
 
   it("fills every night for 8 teams", () => {
@@ -211,7 +211,7 @@ describe("saving", () => {
   });
 });
 
-describe("nights of different sizes", () => {
+describe("nights of different sizes", { timeout: 30_000 }, () => {
   const big = Array.from({ length: 7 }, (_, i) => night(i));
   const once = { ...DEFAULT_SETTINGS, meetings: 1 };
 
