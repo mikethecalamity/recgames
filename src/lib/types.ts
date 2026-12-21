@@ -16,6 +16,8 @@ export interface Organization {
   is_private: boolean;
   multiple_leagues: boolean;
   contact_rule: ContactRule;
+  /** The Players table's default sort */
+  name_sort?: "first" | "last";
   logo_path?: string | null;
   sms_consent_at: string | null;
   sms_consent_by: string | null;
@@ -37,6 +39,8 @@ export interface League {
   timezone: string;
   scorecard_mode: ScorecardMode;
   tiebreakers: string[];
+  /** Null (or not there yet) = the sport's default columns */
+  standings_columns?: string[] | null;
   set_format: "fixed" | "best_of";
   sets_per_match: number;
   team_count: number | null;

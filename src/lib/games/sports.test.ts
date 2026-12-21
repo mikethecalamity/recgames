@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { SPORTS, sportOf, tiebreakerHelp, tiebreakerLabel, tiebreakersFor } from "./sports";
-import { standings, TIEBREAKERS, type StandingsMatch } from "./standings";
+import { columnLabel, columnsFor, SPORTS, sportOf, standingsColumns, tiebreakerHelp, tiebreakerLabel, tiebreakersFor } from "./sports";
+import { columnValue, standings, STANDINGS_COLUMNS, TIEBREAKERS, type StandingsMatch } from "./standings";
 
 describe("sports", () => {
   it("has unique keys, and every default tiebreaker is one the sport offers", () => {
@@ -83,5 +83,41 @@ describe("standings for one-score sports", () => {
       ["Herons", "points_for"],
       ["Otters", null],
     ]);
+  });
+});
+
+describe("standings columns", () => {
+  it("fits every sport: defaults and labels", () => {
+    for (const s of SPORTS) {
+      for (const c of s.columns) expect(columnsFor(s)).toContain(c);
+      for (const c of columnsFor(s)) expect(STANDINGS_COLUMNS).toContain(c);
+      const shorts = columnsFor(s).map((c) => columnLabel(c, s).short);
+      expect(new Set(shorts).size).toBe(shorts.length);
+    }
+    expect(columnsFor(sportOf("basketball"))).not.toContain("set_pct");
+    expect(columnsFor(sportOf("basketball"))).not.toContain("ties");
+    expect(columnsFor(sportOf("soccer"))).toContain("ties");
+  });
+
+  it("takes the season's, else the league's, else the sport's, dropping what doesn't fit", () => {
+    const hoops = sportOf("basketball");
+    expect(standingsColumns(hoops, ["point_diff"], ["match_wins"])).toEqual(["point_diff"]);
+    expect(standingsColumns(hoops, null, ["set_pct", "match_wins"])).toEqual(["match_wins"]);
+    expect(standingsColumns(hoops, ["set_pct"], null)).toEqual(hoops.columns);
+  });
+
+  it("fills the cells", () => {
+    const game: StandingsMatch = {
+      home: "otters",
+      away: "herons",
+      status: "final",
+      format: { kind: "fixed", sets: 1 },
+      sets: [{ home: 30, away: 20 }],
+    };
+    const [top, bottom] = standings(["otters", "herons"], [game], ["match_pct"], "wins");
+    const cells = (r: typeof top) =>
+      (["match_wins", "match_losses", "points_for", "point_diff", "point_pct"] as const).map((c) => columnValue(c, r));
+    expect(cells(top)).toEqual(["1", "0", "30", "+10", ".600"]);
+    expect(cells(bottom)).toEqual(["0", "1", "20", "-10", ".400"]);
   });
 });

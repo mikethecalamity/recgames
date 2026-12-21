@@ -13,6 +13,13 @@ export function contactRuleError(rule: ContactRule, c: { email: string | null; p
   return email && phone ? null : "Enter both their email and their phone number.";
 }
 
+/** The short flag beside a player on a roster, or null when the organization has what it asks for. */
+export function contactNeed(rule: ContactRule, c: { email: string | null; phone: string | null }): string | null {
+  if (!contactRuleError(rule, c)) return null;
+  if (rule === "both" && !c.email && !c.phone) return "Needs email and phone";
+  return rule === "email" || (rule === "both" && !c.email) ? "Needs an email" : "Needs a phone number";
+}
+
 /**
  * /<org>/<x> is the main league's season x or the league x, so under one organization a main league season
  * can't take another league's address (and a new league can't take a main league season's). Returns what's wrong, or null.

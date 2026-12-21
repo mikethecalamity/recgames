@@ -5,19 +5,32 @@ import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { inputClass, StatusText, TrashButton, type RowStatus } from "@/components/autosave";
 import { HideWhilePending, useUndoLater } from "@/components/undo-later";
-import { Input } from "@/components/ui";
+import { Card, Input, Switch } from "@/components/ui";
 import { addDivision, deleteSeason, removeDivision, renameDivision } from "../actions";
 
+/**
+ * The Divisions switch and, when on, the divisions. Nothing is stored for "on": a season with divisions is on (so an
+ * import that makes some turns it on), and can't be turned off until they're removed.
+ */
+export function DivisionsCard(props: { leagueId: string; seasonId: string; divisions: { id: string; name: string }[] }) {
+  const has = props.divisions.length > 0;
+  const [on, setOn] = useState(has);
+  return (
+    <Card>
+      <Switch
+        label="Divisions"
+        hint={has ? "Remove the divisions first to turn this off." : "Split teams into groups, like Coed A and Coed B."}
+        checked={has || on}
+        disabled={has}
+        onChange={(e) => setOn(e.target.checked)}
+      />
+      {(has || on) && <Divisions {...props} />}
+    </Card>
+  );
+}
+
 /** Divisions: rename by typing (saves when you leave the box), remove with an Undo bar. */
-export function Divisions({
-  leagueId,
-  seasonId,
-  divisions,
-}: {
-  leagueId: string;
-  seasonId: string;
-  divisions: { id: string; name: string }[];
-}) {
+function Divisions({ leagueId, seasonId, divisions }: { leagueId: string; seasonId: string; divisions: { id: string; name: string }[] }) {
   const router = useRouter();
   const { later } = useUndoLater();
   const [status, setStatus] = useState<Record<string, RowStatus>>({});

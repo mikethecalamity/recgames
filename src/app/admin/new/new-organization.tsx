@@ -1,13 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { createOrganization } from "@/app/org-actions";
 import { ActionForm, SubmitButton } from "@/components/form";
+import { legalLink, SMS_CONSENT_TEXT } from "@/components/legal";
 import { Card, Checkbox, Field, Input } from "@/components/ui";
 import { slugify } from "@/lib/slug";
 
 /** Name, address (from the name until edited, with a live preview) and the texting acknowledgement. */
-export function NewOrganization() {
+export function NewOrganization({ onCancel }: { onCancel?: () => void }) {
   const [name, setName] = useState("");
   const [address, setAddress] = useState<string | null>(null);
   const slug = slugify(address ?? name);
@@ -33,12 +35,22 @@ export function NewOrganization() {
           Your page will live at{" "}
           <span className="font-medium text-neutral-800 dark:text-neutral-200">recgames.app/{slug || "your-address"}</span>
         </p>
-        <Checkbox
-          name="sms_ack"
-          required
-          label="I understand RecGames will text this organization's players, coaches and refs about their games"
-        />
-        <div className="flex justify-end">
+        <div>
+          <Checkbox name="sms_ack" required label={SMS_CONSENT_TEXT} />
+          <Link href="/sms" target="_blank" className={`ml-7 text-sm ${legalLink}`}>
+            How texts work
+          </Link>
+        </div>
+        <div className="flex justify-end gap-2">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            >
+              Cancel
+            </button>
+          )}
           <SubmitButton>Create organization</SubmitButton>
         </div>
       </ActionForm>
