@@ -36,6 +36,13 @@ interface DayRow {
   note: string | null;
 }
 
+interface Venue {
+  name: string;
+  nickname: string | null;
+}
+/** "CFS Court 1": the venue's nickname (else its name) and the court; a court-less venue is just the nickname/name. */
+const place = (v: Venue | null | undefined, court?: string) => [v?.nickname || v?.name, court].filter(Boolean).join(" ");
+
 const STATUS: Partial<Record<MatchRow["status"], string>> = {
   forfeit: "Forfeit",
   postponed: "Postponed",
@@ -62,12 +69,12 @@ export async function SeasonSchedule({
   const { data: event } = await supabase.from("events").select("id").eq("season_id", seasonId).maybeSingle<{ id: string }>();
   if (!event) return <>{children}</>;
   const [{ data: venues }, { data: courts }, { data: days }, { data: matches }, { data: brackets }] = await Promise.all([
-    supabase.from("event_venues").select("venue:venues(name)").eq("event_id", event.id).returns<{ venue: { name: string } | null }[]>(),
+    supabase.from("event_venues").select("venue:venues(name, nickname)").eq("event_id", event.id).returns<{ venue: Venue | null }[]>(),
     supabase
       .from("event_courts")
-      .select("court:courts(id, name)")
+      .select("court:courts(id, name, venue:venues(name, nickname))")
       .eq("event_id", event.id)
-      .returns<{ court: { id: string; name: string } | null }[]>(),
+      .returns<{ court: { id: string; name: string; venue: Venue | null } | null }[]>(),
     supabase
       .from("event_days")
       .select("id, plays_on, label, is_playoffs, is_blackout, note")
@@ -92,7 +99,7 @@ export async function SeasonSchedule({
 
   const tz = league.timezone;
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
-  const courtName = new Map((courts ?? []).flatMap(({ court }) => (court ? [[court.id, court.name] as const] : [])));
+  const courtName = new Map((courts ?? []).flatMap(({ court }) => (court ? [[court.id, place(court.venue, court.name)] as const] : [])));
   const bracketName = new Map((brackets ?? []).map((b) => [b.key, b.name]));
   const rows = matches ?? [];
   const asMatch = (r: MatchRow): BracketMatch => ({
@@ -136,7 +143,7 @@ export async function SeasonSchedule({
     (r) => r.day_id!,
   );
   const hasGames = nights.some((d) => !d.is_blackout && byDay.get(d.id)?.length);
-  const venueNames = (venues ?? []).flatMap((v) => (v.venue ? [v.venue.name] : []));
+  const venueNames = (venues ?? []).flatMap((v) => (v.venue ? [place(v.venue)] : []));
 
   return (
     <>
