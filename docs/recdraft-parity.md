@@ -8,8 +8,9 @@ picks, mock drafts, trades, captain drafts) don't apply.
 
 - Sections, in RecDraft's order: Logo, League settings, Contact info, Privacy, Positions (skip), Player info fields,
   Sponsors. RecGames has only League settings (with Scorecards, Standings, Match format, which stay).
-- Contact info: RecDraft uses per-requirement switches (require player phone / email, captain phone / email), per
-  league. RecGames has one "Player contact info" segmented control on the organization. Move to RecDraft's switches.
+- Contact info: RecDraft uses per-requirement switches (require player phone / email, captain phone / email). Use
+  the same switches, but on the organization's settings, since contact info belongs to the organization (Mike, Dec
+  20); they replace the "Player contact info" segmented control.
 - "Default sort" (First name / Last name) is missing.
 - Intro text: "These are the league's defaults. Each new season starts with them and can change them for that season."
 - Sport and time zone are RecGames-only; keep them at the top of League settings.
