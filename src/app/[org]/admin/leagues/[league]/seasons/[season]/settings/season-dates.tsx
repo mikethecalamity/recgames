@@ -1,120 +1,161 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { StatusText, TrashButton, type RowStatus } from "@/components/autosave";
+import { focusLeft, StatusText, TrashButton, type RowStatus } from "@/components/autosave";
 import { Card, Field, Input } from "@/components/ui";
 import { isDate } from "@/lib/games/dates";
 import { seasonNights } from "@/lib/games/season-nights";
 import { chipClass } from "../../../settings/league-venues";
 import { saveSeasonDates } from "./actions";
 
-const OFTEN = [
-  [7, "Every week"],
-  [14, "Every 2 weeks"],
-  [1, "Every day"],
-] as const;
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const show = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
-/** Start, end, how often it plays and the days off. Shows the resulting nights; Save rebuilds them. */
+type Dates = { starts: string; weeks: number; days: number[]; off: string[] };
+
+/** Start date, game days, number of weeks and skipped dates; saves as you go and shows the resulting nights. */
 export function SeasonDates({
   seasonId,
   startsOn,
-  endsOn,
-  everyDays,
-  blackouts: initial,
+  weeks: initialWeeks,
+  weekdays,
+  blackouts,
 }: {
   seasonId: string;
   startsOn: string;
-  endsOn: string;
-  everyDays: number;
+  weeks: number;
+  weekdays: number[];
   blackouts: string[];
 }) {
-  const [starts, setStarts] = useState(startsOn);
-  const [ends, setEnds] = useState(endsOn);
-  const [every, setEvery] = useState(everyDays);
-  const [off, setOff] = useState(initial);
+  const [d, setD] = useState<Dates>({ starts: startsOn, weeks: initialWeeks, days: weekdays, off: blackouts });
+  const [dirty, setDirty] = useState(false);
   const [adding, setAdding] = useState("");
   const [status, setStatus] = useState<RowStatus>({ state: "idle" });
 
   const preview = useMemo(() => {
     try {
-      return { nights: seasonNights(starts, ends, every, off) };
+      return { nights: seasonNights(d.starts, d.weeks, d.days, d.off) };
     } catch (e) {
-      return { error: starts || ends ? (e as Error).message : null };
+      return { error: (e as Error).message };
     }
-  }, [starts, ends, every, off]);
+  }, [d]);
 
-  const edit =
-    <T,>(set: (v: T) => void) =>
-    (v: T) => {
-      set(v);
-      setStatus({ state: "idle" });
-    };
-
-  async function save() {
+  async function save(next: Dates) {
+    try {
+      seasonNights(next.starts, next.weeks, next.days, next.off);
+    } catch {
+      return; // not complete yet: the preview says what's missing
+    }
     setStatus({ state: "saving" });
     try {
-      const r = await saveSeasonDates(seasonId, { starts_on: starts, ends_on: ends, every_days: every, blackouts: off });
+      const r = await saveSeasonDates(seasonId, { starts_on: next.starts, weeks: next.weeks, weekdays: next.days, blackouts: next.off });
       setStatus(r.error ? { state: "error", error: r.error } : { state: "saved" });
+      if (!r.error) setDirty(false);
     } catch {
       setStatus({ state: "error", error: "Couldn't save. Check your connection." });
     }
   }
+  /** Typing waits for you to leave the box; taps save at once. */
+  const type = (patch: Partial<Dates>) => {
+    setD({ ...d, ...patch });
+    setDirty(true);
+  };
+  const tap = (patch: Partial<Dates>) => {
+    const next = { ...d, ...patch };
+    setD(next);
+    void save(next);
+  };
 
-  const often = OFTEN.some(([n]) => n === every) ? OFTEN : [...OFTEN, [every, `Every ${every} days`] as const];
   const nights = preview.nights ?? [];
+  const last = nights.at(-1)?.plays_on;
+  const skippedCount = nights.filter((n) => n.blackout).length;
   return (
     <Card title="Dates">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="First night">
-          <Input type="date" value={starts} onChange={(e) => edit(setStarts)(e.target.value)} />
-        </Field>
-        <Field label="Last night">
-          <Input type="date" value={ends} onChange={(e) => edit(setEnds)(e.target.value)} />
-        </Field>
-      </div>
-      <div className="space-y-1.5">
-        <p className="text-sm font-medium">How often it plays</p>
-        <div className="flex flex-wrap gap-2">
-          {often.map(([n, label]) => (
-            <button key={n} type="button" aria-pressed={every === n} onClick={() => edit(setEvery)(n)} className={chipClass(every === n)}>
-              {label}
+      <div
+        className="space-y-4"
+        onBlur={(e) => {
+          if (focusLeft(e) && dirty) void save(d);
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="First night">
+            <Input type="date" value={d.starts} onChange={(e) => type({ starts: e.target.value })} />
+          </Field>
+          <Field label="Regular-season weeks">
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={52}
+              value={d.weeks || ""}
+              onChange={(e) => type({ weeks: Number(e.target.value) })}
+            />
+            {last && (
+              <span className="mt-1 block text-xs text-neutral-500">
+                Ends {show(last)}
+                {skippedCount > 0 && `, counting ${skippedCount} skipped ${skippedCount === 1 ? "date" : "dates"}`}
+              </span>
+            )}
+          </Field>
+        </div>
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium">Game days</p>
+          <div className="flex flex-wrap gap-2">
+            {WEEKDAYS.map((label, i) => {
+              const on = d.days.includes(i);
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => tap({ days: on ? d.days.filter((x) => x !== i) : [...d.days, i].sort() })}
+                  className={chipClass(on)}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Skipped dates</p>
+          <p className="text-xs text-neutral-500">
+            Holidays and nights you don&apos;t play. They stay on the schedule with no games, and a skipped week doesn&apos;t count toward
+            the weeks above.
+          </p>
+          {d.off.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {[...d.off].sort().map((x) => (
+                <li key={x} className="flex items-center rounded-full border border-neutral-300 pl-3 text-sm dark:border-neutral-700">
+                  {show(x)}
+                  <TrashButton label={`Remove ${show(x)}`} onClick={() => tap({ off: d.off.filter((y) => y !== x) })} />
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-center gap-2">
+            <Input type="date" value={adding} onChange={(e) => setAdding(e.target.value)} aria-label="Add a skipped date" />
+            <button
+              type="button"
+              disabled={!isDate(adding) || d.off.includes(adding)}
+              onClick={() => {
+                tap({ off: [...d.off, adding] });
+                setAdding("");
+              }}
+              className="shrink-0 rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-100 disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800"
+            >
+              Skip
             </button>
-          ))}
+          </div>
         </div>
       </div>
       <div className="space-y-2">
-        <p className="text-sm font-medium">Days off</p>
-        <p className="text-xs text-neutral-500">Holidays and weeks you don&apos;t play. They stay on the list with no games.</p>
-        {off.length > 0 && (
-          <ul className="flex flex-wrap gap-2">
-            {[...off].sort().map((d) => (
-              <li key={d} className="flex items-center rounded-full border border-neutral-300 pl-3 text-sm dark:border-neutral-700">
-                {show(d)}
-                <TrashButton label={`Remove ${show(d)}`} onClick={() => edit(setOff)(off.filter((x) => x !== d))} />
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="flex items-center gap-2">
-          <Input type="date" value={adding} onChange={(e) => setAdding(e.target.value)} aria-label="Add a day off" />
-          <button
-            type="button"
-            disabled={!isDate(adding) || off.includes(adding)}
-            onClick={() => {
-              edit(setOff)([...off, adding]);
-              setAdding("");
-            }}
-            className="shrink-0 rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-100 disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800"
-          >
-            Add
-          </button>
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="text-sm font-medium">Play dates{nights.length ? ` (${nights.filter((n) => !n.blackout).length})` : ""}</p>
+          <StatusText status={status} />
         </div>
-      </div>
-      <div className="space-y-2">
-        <p className="text-sm font-medium">Play dates{nights.length ? ` (${nights.filter((n) => !n.blackout).length})` : ""}</p>
         {preview.error ? (
           <p className="text-sm text-neutral-500">{preview.error}</p>
         ) : (
@@ -133,17 +174,6 @@ export function SeasonDates({
             ))}
           </ol>
         )}
-      </div>
-      <div className="flex items-center justify-end gap-3 border-t border-neutral-200 pt-3 dark:border-neutral-800">
-        <StatusText status={status} />
-        <button
-          type="button"
-          onClick={save}
-          disabled={status.state === "saving" || !nights.length}
-          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-        >
-          {status.state === "saving" ? "Saving…" : "Save dates"}
-        </button>
       </div>
     </Card>
   );

@@ -89,6 +89,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 16. [ ] Season setup, next (Dec 22, see docs/season-setup.md): Playoffs editor and Fill playoff seeds are done; the
         **public schedule page** (nights, times, courts, teams, scores, playoff games, brackets with placeholders at the bottom).
     - [ ] Two brackets on the same night are placed separately and can overlap on courts.
+    - [ ] When the schedule builder is wired up, take dates from the season's saved nights (event_days: chosen weekdays,
+          weeks and skipped dates), not `playDates`' start + every N days in `src/lib/games/schedule.ts`.
     - [ ] `saveSeason` can't change the season's address; `saveVenue` doesn't return new court ids (the page reloads).
     - [ ] A playoff config saved straight through the database isn't shape-checked there; read it leniently.
 

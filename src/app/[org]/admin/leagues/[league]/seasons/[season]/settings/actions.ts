@@ -89,7 +89,7 @@ export async function saveSeasonSlots(seasonId: string, slots: { starts_at: stri
  */
 export async function saveSeasonDates(
   seasonId: string,
-  input: { starts_on: string; ends_on: string; every_days: number; blackouts: string[] },
+  input: { starts_on: string; weeks: number; weekdays: number[]; blackouts: string[] },
 ): Promise<Result> {
   const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
   if (
@@ -101,18 +101,24 @@ export async function saveSeasonDates(
   }
   let nights;
   try {
-    nights = seasonNights(input.starts_on, input.ends_on, input.every_days, input.blackouts);
+    nights = seasonNights(input.starts_on, input.weeks, input.weekdays, input.blackouts);
   } catch (e) {
     return { error: (e as Error).message };
   }
   const { error } = await supabase.rpc("save_event_nights", {
     p_event: event.id,
     p_starts: input.starts_on,
-    p_ends: input.ends_on,
-    p_every: input.every_days,
+    p_ends: nights[nights.length - 1].plays_on, // the season ends on its last night
+    p_every: 7, // shortcut: every_days is unused now that weekdays drive the nights; drop it with the old column later
     p_nights: nights,
   });
   if (error) return fail(error, "Couldn't save the dates.");
+  // What the admin picked, so the page shows it again (the nights above are what the schedule uses)
+  const { error: pickError } = await supabase
+    .from("events")
+    .update({ weekdays: [...new Set(input.weekdays)].sort(), regular_weeks: input.weeks })
+    .eq("id", event.id);
+  if (pickError) return fail(pickError, "Couldn't save the dates.");
   refresh();
   await logAdminAction(league, user, "season_dates_saved", { detail: { season: season.id, nights: nights.length } });
   return {};

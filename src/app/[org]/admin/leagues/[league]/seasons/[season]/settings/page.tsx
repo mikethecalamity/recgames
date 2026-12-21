@@ -27,11 +27,12 @@ async function SeasonSettings({ params }: { params: Params }) {
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
   const { data: event } = await supabase
     .from("events")
-    .select("id, every_days, scorecard_mode, tiebreakers, set_format, sets_per_match")
+    .select("id, weekdays, regular_weeks, scorecard_mode, tiebreakers, set_format, sets_per_match")
     .eq("season_id", season.id)
     .maybeSingle<{
       id: string;
-      every_days: number;
+      weekdays: number[];
+      regular_weeks: number | null;
       scorecard_mode: League["scorecard_mode"] | null;
       tiebreakers: string[] | null;
       set_format: "fixed" | "best_of" | null;
@@ -60,8 +61,8 @@ async function SeasonSettings({ params }: { params: Params }) {
       <SeasonDates
         seasonId={season.id}
         startsOn={season.starts_on ?? ""}
-        endsOn={season.ends_on ?? ""}
-        everyDays={event?.every_days ?? 7}
+        weeks={event?.regular_weeks ?? 14}
+        weekdays={event?.weekdays ?? []}
         blackouts={(days ?? []).map((d: { plays_on: string }) => d.plays_on)}
       />
       {event && (
