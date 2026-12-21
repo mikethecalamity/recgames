@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressClash, contactRuleError, isContactRule, leagueAdminPath } from "./organizations";
+import { addressClash, contactNeed, contactRuleError, isContactRule, leagueAdminPath } from "./organizations";
 
 const both = { email: "a@example.com", phone: "5550100100" };
 const none = { email: null, phone: null };
@@ -38,5 +38,16 @@ describe("addressClash", () => {
   });
   it("builds a league's admin address", () => {
     expect(leagueAdminPath("harbor", "kids")).toBe("/harbor/admin/leagues/kids");
+  });
+});
+
+describe("contactNeed", () => {
+  it("names only what's missing under the rule", () => {
+    expect(contactNeed("both", none)).toBe("Needs email and phone");
+    expect(contactNeed("both", { email: "a@example.com", phone: null })).toBe("Needs a phone number");
+    expect(contactNeed("both", { email: null, phone: "5550100100" })).toBe("Needs an email");
+    expect(contactNeed("email", none)).toBe("Needs an email");
+    expect(contactNeed("phone", none)).toBe("Needs a phone number");
+    expect(contactNeed("both", both)).toBeNull();
   });
 });

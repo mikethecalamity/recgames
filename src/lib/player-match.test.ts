@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { linkPlayer, uniquePlayerSlug } from "./player-match";
+import { linkPlayer, samePersonCheck, uniquePlayerSlug } from "./player-match";
 
 const known = [
   { id: "1", slug: "michael-stone", first_name: "Michael", last_name: "Stone" },
@@ -40,5 +40,20 @@ describe("uniquePlayerSlug", () => {
     expect(uniquePlayerSlug("Ada", "Lovelace", new Set(["ada-lovelace", "ada-lovelace-2"]))).toBe("ada-lovelace-3");
     expect(uniquePlayerSlug("Ada", "Lovelace", new Set())).toBe("ada-lovelace");
     expect(uniquePlayerSlug("", "", new Set())).toBe("player");
+  });
+});
+
+describe("samePersonCheck", () => {
+  const typed = { first_name: "Grace", last_name: "Hopper" };
+  it("stops when the players couldn't be loaded", () => {
+    expect(samePersonCheck(typed, null, "Grace Hopper")).toHaveProperty("error");
+  });
+  it("asks about a name already here until the admin says it's someone new", () => {
+    expect(samePersonCheck(typed, known, "")).toMatchObject({ name: "Grace Hopper", candidates: [{ player_id: "2" }] });
+    expect(samePersonCheck(typed, known, "Grace Hopper")).toBeNull();
+    expect(samePersonCheck(typed, known, "Grace Hoper")).toHaveProperty("candidates");
+  });
+  it("lets a new name through", () => {
+    expect(samePersonCheck({ first_name: "Priya", last_name: "Nair" }, known, "")).toBeNull();
   });
 });

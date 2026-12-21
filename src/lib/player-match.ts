@@ -39,6 +39,23 @@ export function linkPlayer(
   };
 }
 
+/**
+ * Before a typed-in player is created: null to go ahead, else what to tell the admin. `known` is null when the players
+ * couldn't be loaded, which stops the add rather than risking a duplicate. `newPerson` is the name the admin has
+ * already said is someone new, so an edited name is asked about again.
+ */
+export function samePersonCheck(
+  typed: { first_name: string; last_name: string },
+  known: KnownPlayer[] | null,
+  newPerson: string,
+): { error: string } | { name: string; candidates: Candidate[] } | null {
+  if (!known) return { error: "Couldn't load your players. Try again." };
+  const name = `${typed.first_name} ${typed.last_name}`.trim();
+  if (newPerson === name) return null;
+  const { candidates } = linkPlayer({ firstName: typed.first_name, lastName: typed.last_name }, known);
+  return candidates.length ? { name, candidates } : null;
+}
+
 /** A player slug for this name that isn't in `taken`: ada-lovelace, ada-lovelace-2, ... */
 export function uniquePlayerSlug(first: string, last: string, taken: Set<string>): string {
   const base = slugify(first, last) || "player";

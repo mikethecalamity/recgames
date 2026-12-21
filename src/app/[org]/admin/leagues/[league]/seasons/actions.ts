@@ -6,7 +6,7 @@ import { logAdminAction } from "@/lib/activity";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { parseTeamCsv } from "@/lib/games/team-import";
-import { linkPlayer, type KnownPlayer } from "@/lib/player-match";
+import { linkPlayer, samePersonCheck, type Candidate, type KnownPlayer } from "@/lib/player-match";
 import { addressClash, leagueAdminPath } from "@/lib/organizations";
 import { RESERVED_SEASON_SLUGS } from "@/lib/reserved";
 import { cleanDate, createPlayer, playerInOrg, readContact, seasonInLeague, teamInLeague, text } from "@/lib/roster";
@@ -265,8 +265,14 @@ export async function deleteTeam(leagueId: string, teamId: string): Promise<Resu
 
 // ---------------------------------------------------------------------------------------------- rosters
 
-export async function addToRoster(leagueId: string, teamId: string, _: FormState, fd: FormData): Promise<FormState> {
-  const { league, org, supabase, user } = await requireLeagueAdmin(leagueId);
+export async function addToRoster(
+  leagueId: string,
+  teamId: string,
+  _: FormState,
+  fd: FormData,
+): Promise<FormState | { name: string; candidates: Candidate[] }> {
+  const admin = await requireLeagueAdmin(leagueId);
+  const { league, org, supabase, user } = admin;
   const team = await teamInLeague(supabase, league.id, teamId);
   if (!team) return { error: "That team isn't in this league." };
 
@@ -277,6 +283,8 @@ export async function addToRoster(leagueId: string, teamId: string, _: FormState
   } else {
     const parsed = readContact(fd, org.contact_rule);
     if ("error" in parsed) return parsed;
+    const ask = samePersonCheck(parsed.contact, await allPlayers(admin), text(fd, "new_person"));
+    if (ask) return ask;
     const made = await createPlayer(supabase, org.id, parsed.contact);
     if ("error" in made) return made;
     playerId = made.id;

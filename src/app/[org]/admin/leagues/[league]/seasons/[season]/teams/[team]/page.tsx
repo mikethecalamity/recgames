@@ -5,7 +5,7 @@ import { AutoSaveForm } from "@/components/form";
 import { Card, Field, Input, Page, Select } from "@/components/ui";
 import { saveTeam } from "../../../actions";
 import { loadLeagueBySlugs } from "@/lib/org-load";
-import { leagueAdminPath } from "@/lib/organizations";
+import { contactNeed, leagueAdminPath } from "@/lib/organizations";
 import { loadSeason } from "../../../load";
 import { AddPlayer, DeleteTeam, Roster } from "./roster";
 
@@ -44,9 +44,15 @@ async function Team({ params }: { params: PageProps<"/[org]/admin/leagues/[leagu
       .returns<{ id: string; name: string }[]>(),
     supabase
       .from("team_players")
-      .select("player_id, is_captain, players(first_name, last_name)")
+      .select("player_id, is_captain, players(first_name, last_name, player_contacts(email, phone))")
       .eq("team_id", teamId)
-      .returns<{ player_id: string; is_captain: boolean; players: { first_name: string; last_name: string } | null }[]>(),
+      .returns<
+        {
+          player_id: string;
+          is_captain: boolean;
+          players: { first_name: string; last_name: string; player_contacts: { email: string | null; phone: string | null } | null } | null;
+        }[]
+      >(),
     supabase
       .from("players")
       .select("id, first_name, last_name")
@@ -62,7 +68,14 @@ async function Team({ params }: { params: PageProps<"/[org]/admin/leagues/[leagu
 
   const takenIds = new Set((taken ?? []).map((t) => t.player_id));
   const players = (roster ?? [])
-    .map((r) => ({ id: r.player_id, name: r.players ? personName(r.players) : "Unknown", captain: r.is_captain }))
+    .map((r) => ({
+      id: r.player_id,
+      name: r.players ? personName(r.players) : "Unknown",
+      captain: r.is_captain,
+      // Only what's missing goes to the browser, never the contact info itself
+      needs: r.players ? contactNeed(org.contact_rule, r.players.player_contacts ?? { email: null, phone: null }) : null,
+      href: `/${org.slug}/admin/players/${r.player_id}`,
+    }))
     .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
   const available = (everyone ?? []).filter((p) => !takenIds.has(p.id)).map((p) => ({ id: p.id, name: personName(p) }));
   const swatches = team.color && !SWATCHES.includes(team.color) ? [team.color, ...SWATCHES] : SWATCHES;
