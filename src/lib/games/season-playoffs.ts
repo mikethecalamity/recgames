@@ -115,15 +115,9 @@ export interface PlayedMatch {
   match_sets: { home_points: number; away_points: number }[];
 }
 
-/** Final regular-season standings, as team ids best first: all teams together and each division on its own. */
-export function seedStandings(
-  teams: { id: string; division_id: string | null }[],
-  played: PlayedMatch[],
-  tiebreakers: Tiebreaker[],
-  headToHead: HeadToHead,
-  ties: boolean,
-): { all: string[]; byDivision: Record<string, string[]> } {
-  const games = played.map(
+/** Match rows as standings() reads them. */
+export function standingsMatches(played: PlayedMatch[], ties: boolean): StandingsMatch[] {
+  return played.map(
     (m): StandingsMatch => ({
       home: m.home_team_id,
       away: m.away_team_id,
@@ -133,6 +127,17 @@ export function seedStandings(
       ...(m.status === "forfeit" && { forfeitWinner: m.winner_team_id === m.home_team_id ? "home" : "away" }),
     }),
   );
+}
+
+/** Final regular-season standings, as team ids best first: all teams together and each division on its own. */
+export function seedStandings(
+  teams: { id: string; division_id: string | null }[],
+  played: PlayedMatch[],
+  tiebreakers: Tiebreaker[],
+  headToHead: HeadToHead,
+  ties: boolean,
+): { all: string[]; byDivision: Record<string, string[]> } {
+  const games = standingsMatches(played, ties);
   const order = (ids: string[]) => standings(ids, games, tiebreakers, headToHead).map((r) => r.team);
   const byDivision: Record<string, string[]> = {};
   for (const d of new Set(teams.map((t) => t.division_id).filter((d): d is string => !!d))) {

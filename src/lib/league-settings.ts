@@ -1,4 +1,4 @@
-import { SPORTS, sportOf, tiebreakersFor } from "./games/sports";
+import { columnsFor, SPORTS, sportOf, tiebreakersFor } from "./games/sports";
 import { cleanUrl } from "./url";
 import type { ScorecardMode } from "./types";
 
@@ -9,6 +9,7 @@ export interface LeagueSettingsInput {
   timezone: string;
   scorecard_mode: ScorecardMode;
   tiebreakers: string[];
+  standings_columns: string[];
   set_format: "fixed" | "best_of";
   sets_per_match: number;
   team_count: number | null;
@@ -30,8 +31,8 @@ const validTimezone = (tz: string) => {
 
 /**
  * Reads and checks the league settings form. Tiebreakers come as a comma-separated list in priority order
- * (field "tiebreakers", or repeated fields). `currentSport` is the league's saved sport: picking a different one
- * resets the tiebreakers and match format to that sport's defaults, so switching always works.
+ * (field "tiebreakers", or repeated fields); standings columns the same way. `currentSport` is the league's saved sport: picking a different one
+ * resets the tiebreakers, columns and match format to that sport's defaults, so switching always works.
  */
 export function parseLeagueSettings(form: FormData, currentSport?: string): { settings: LeagueSettingsInput } | { error: string } {
   const name = String(form.get("name") ?? "").trim();
@@ -49,23 +50,33 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
   const mode = String(form.get("scorecard_mode") ?? "");
   if (mode !== "ref" && mode !== "captains" && mode !== "players") return { error: "Pick who can enter scores." };
 
+  const list = (name: string) =>
+    form
+      .getAll(name)
+      .flatMap((v) => String(v).split(","))
+      .map((t) => t.trim())
+      .filter(Boolean);
   let tiebreakers: string[];
+  let columns: string[];
   let format: string;
   let sets: number | null;
   if (sportKey !== currentSport) {
     tiebreakers = sport.tiebreakers;
+    columns = sport.columns;
     format = sport.format.kind;
     sets = sport.format.sets;
   } else {
-    tiebreakers = form
-      .getAll("tiebreakers")
-      .flatMap((v) => String(v).split(","))
-      .map((t) => t.trim())
-      .filter(Boolean);
+    tiebreakers = list("tiebreakers");
     const allowed: string[] = tiebreakersFor(sport);
     if (!tiebreakers.length) return { error: "Pick at least one tiebreaker." };
     if (tiebreakers.some((t) => !allowed.includes(t)) || new Set(tiebreakers).size !== tiebreakers.length) {
       return { error: "Those tiebreakers aren't valid." };
+    }
+    columns = list("standings_columns");
+    const shown: string[] = columnsFor(sport);
+    if (!columns.length) return { error: "Pick at least one standings column." };
+    if (columns.some((c) => !shown.includes(c)) || new Set(columns).size !== columns.length) {
+      return { error: "Those standings columns aren't valid." };
     }
     if (sport.scoring === "score") {
       format = "fixed";
@@ -91,6 +102,7 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
       timezone,
       scorecard_mode: mode,
       tiebreakers,
+      standings_columns: columns,
       set_format: format as "fixed" | "best_of",
       sets_per_match: sets,
       team_count: teamCount,

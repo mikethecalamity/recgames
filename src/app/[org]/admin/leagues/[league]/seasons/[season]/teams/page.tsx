@@ -9,7 +9,7 @@ import { loadLeagueBySlugs } from "@/lib/org-load";
 import { missingContacts } from "@/lib/missing-contacts";
 import { leagueAdminPath } from "@/lib/organizations";
 import { loadSeason } from "../../load";
-import { Divisions } from "../season-controls";
+import { DivisionsCard } from "../season-controls";
 
 export const metadata: Metadata = { title: "Teams" };
 
@@ -77,9 +77,7 @@ async function Teams({ params }: { params: PageProps<"/[org]/admin/leagues/[leag
         </section>
       )}
 
-      <Card title="Divisions">
-        <Divisions leagueId={league.id} seasonId={season.id} divisions={divs} />
-      </Card>
+      <DivisionsCard leagueId={league.id} seasonId={season.id} divisions={divs} />
 
       <Card title={`Teams (${all.length})`}>
         {groups.length === 0 && <p className="text-sm text-neutral-500">No teams yet.</p>}

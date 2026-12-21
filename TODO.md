@@ -65,7 +65,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
    - [ ] The schedule builder must read these per weekday when it's wired up. Playoff nights use the season's.
 10. [x] Team CSV: no phone or email columns. Players link to the organization's players (fuzzy match, ask when unsure);
         players not found are added and flagged for updating (missing contact info warning on the season).
-11. [ ] Standings at the very top of the public schedule page. A standings setting (league default, season override)
+11. [x] Standings at the very top of the public schedule page. A standings setting (league default, season override)
         picks which columns show and their order (turn each on or off, drag or move to reorder): match wins, match
         losses, set wins, set losses, points for, points against, point differential, point %… Standings are already
         computed in `src/lib/games/standings.ts`.
@@ -83,11 +83,12 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 5. [x] Logos (organization → league → season) and sponsors, copied from RecDraft.
 6. [x] Players: RecDraft's table, CSV import/export (RecDraft's columns), merge duplicates, photos, extra fields,
        history and season tags.
-7. [ ] Teams: name and division only; rosters from the organization's players with Captain/Player tags; divisions
+7. [x] Teams: name and division only; rosters from the organization's players with Captain/Player tags; divisions
        switch; team import of names and divisions.
 8. [ ] Coaches: accounts added like admins, a league setting (off by default), a Coaches section on the team page,
        coaches see their team's contacts.
-9. [ ] Privacy, terms and texting pages from RecDraft.
+9. [x] Privacy, terms and texting pages from RecDraft. Before registering texting with the carriers: say on /sms that
+       admins get dispute texts too (and how they agree), and set the STOP/START/HELP replies in Twilio.
 10. [ ] Scores (with the schedule pages): who enters is a multi-select (Refs, Coaches, Captains, All players); counts
         right away; the same role on the other team gets a review text; public disputes (name + corrected scores) go
         to admins by email and text to approve or deny. Scores can be entered or changed any time after the game, not
@@ -101,9 +102,9 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
         captains see their team and the other captains; coaches see their team and the other coaches; phone and
         email; public pages show last initials. Contacts show as soon as a player is on a roster, not when the season
         starts. Admins (org and league) see every contact in the organization: they'll add those players anyway.
-13. [ ] Adding a player to a roster by hand: ask "same person?" when a new name looks like an existing player, as the
+13. [x] Adding a player to a roster by hand: ask "same person?" when a new name looks like an existing player, as the
         team import now does (`linkPlayer` in `src/lib/player-match.ts`).
-14. [ ] Settings parity: match RecDraft screen by screen, from docs/recdraft-parity.md.
+14. [x] Settings parity: match RecDraft screen by screen. What's left is in docs/recdraft-parity.md.
 15. [ ] Import a season (next, after Dec 25; Mike, Dec 22). Like RecDraft (`/home/user/mikethecalamity/recdraft`
         `src/lib/season-import.ts` and `src/app/[league]/admin/seasons/import/`): read as much as possible from the CSVs,
         then ask only for what's missing (e.g. the season's name). Two files: a teams CSV (teams, divisions, rosters)
@@ -114,6 +115,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
           also sit by "Past seasons".
 16. [ ] Season setup, next (Dec 22, see docs/season-setup.md): Playoffs editor and Fill playoff seeds are done; the
         **public schedule page** (nights, times, courts, teams, scores, playoff games, brackets with placeholders at the bottom).
+    - [ ] A game at a park with no courts doesn't record which park (`matches` has `court_id` only): add the venue to
+          the game, for the schedule builder, the import and the public page.
     - [ ] Two brackets on the same night are placed separately and can overlap on courts.
     - [ ] When the schedule builder is wired up, take dates from the season's saved nights (event_days: chosen weekdays,
           weeks and skipped dates), not `playDates`' start + every N days in `src/lib/games/schedule.ts`.
@@ -145,7 +148,7 @@ Organization follow-ups:
 - [ ] Captain and player links and score entry (`decideEntry`).
 - [ ] Standings, team pages, schedule, brackets, TV view, calendar feed per team.
 - [ ] Playoffs: build brackets from standings (`buildBrackets` → `save_brackets`), seeds into the first round.
-- [ ] Activity log page.
+- [x] Activity log page.
 - [ ] League logo, About page (site_content table is ready), "Also a player" for admins who play.
 - [ ] From security review (low): make the site admin code's attempt count atomic; HMAC the code hash with a server
       secret; a site-wide cap on contact messages; sync `SITE_ADMIN_EMAILS` at login instead of on every check; send

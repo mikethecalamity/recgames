@@ -19,6 +19,11 @@ const CONTACT_OPTIONS: { value: ContactRule; label: string; hint: string }[] = [
   { value: "both", label: "Both", hint: "Players need a phone number and an email." },
 ];
 
+const SORT_OPTIONS = [
+  { value: "first", label: "First name", hint: "The Players page lists people by first name." },
+  { value: "last", label: "Last name", hint: "The Players page lists people by last name." },
+];
+
 export default function OrgSettingsPage({ params }: PageProps<"/[org]/admin/settings">) {
   return (
     <Suspense fallback={<Page title="Settings">Loading…</Page>}>
@@ -42,7 +47,13 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
 
   return (
     <Page title="Settings" back={{ href: `/${org.slug}/admin`, label: org.name }}>
+      {main && (
+        <p className="text-sm text-neutral-500">
+          These are the league&apos;s defaults. Each new season starts with them and can change them for that season.
+        </p>
+      )}
       <LogoCard level="org" id={org.id} logoPath={org.logo_path ?? null} />
+      {main && <LeagueSettings league={main} />}
       <AutoSaveForm action={saveOrgSettings.bind(null, org.id)} className="space-y-6">
         <Card title="Organization">
           <Field label="Organization name">
@@ -55,19 +66,13 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
             defaultChecked={org.multiple_leagues}
           />
           <Segmented name="contact_rule" label="Player contact info" defaultValue={org.contact_rule} options={CONTACT_OPTIONS} />
+          <Segmented name="name_sort" label="Default sort" defaultValue={org.name_sort ?? "first"} options={SORT_OPTIONS} />
         </Card>
       </AutoSaveForm>
       <Card title="Player info fields">
         <p className="text-sm text-neutral-500">Extra info for every player, shown on their card and usable as filters.</p>
         <FieldsEditor orgId={org.id} initial={fields ?? []} />
       </Card>
-      {main && (
-        <>
-          <h2 className="text-lg font-semibold">League</h2>
-          <p className="-mt-4 text-sm text-neutral-500">Defaults for every season. Each season starts with them and can change them.</p>
-          <LeagueSettings league={main} />
-        </>
-      )}
       <SponsorsCard orgId={org.id} leagueId={null} />
     </Page>
   );

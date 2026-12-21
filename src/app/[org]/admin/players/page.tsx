@@ -120,7 +120,7 @@ async function Players({
         </div>
       </Card>
       <Card>
-        <PlayersTable key={version} slug={org.slug} orgId={org.id} fields={fields ?? []} initial={players ?? []} />
+        <PlayersTable key={version} slug={org.slug} orgId={org.id} fields={fields ?? []} initial={players ?? []} nameSort={org.name_sort} />
       </Card>
     </>
   );

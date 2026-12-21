@@ -8,11 +8,21 @@ import { claimInvites } from "@/lib/invites";
 import { isListedSiteAdmin, openMessageCount } from "@/lib/site-admin";
 import { createClient } from "@/lib/supabase/server";
 import type { AdminRole, League, Organization } from "@/lib/types";
+import { Tile } from "../[org]/admin/seasons-card";
+import { CreateOrganization } from "./create-organization";
 import { signOut } from "./actions";
 import { canCreateOrganization } from "@/lib/league-creators";
 import { leagueAdminPath } from "@/lib/organizations";
 
 export const metadata = { title: "Organizations" };
+
+type Seasons = { archived_at: string | null }[];
+
+/** "No active seasons", "2 active seasons" */
+function seasonSummary(seasons: Seasons): string {
+  const active = seasons.filter((s) => !s.archived_at).length;
+  return active ? `${active} active season${active === 1 ? "" : "s"}` : "No active seasons";
+}
 
 export default function AdminHome() {
   return (
@@ -34,27 +44,27 @@ async function Leagues() {
   const [{ data: orgRows }, { data: leagueRows }] = await Promise.all([
     supabase
       .from("org_admins")
-      .select("role, organizations(*)")
+      .select("role, organizations(*, leagues(seasons(archived_at)))")
       .eq("user_id", user.id)
-      .returns<{ role: AdminRole; organizations: Organization }[]>(),
+      .returns<{ role: AdminRole; organizations: Organization & { leagues: { seasons: Seasons }[] } }[]>(),
     supabase
       .from("league_admins")
-      .select("role, leagues(*, org:organizations(slug, name))")
+      .select("leagues(*, org:organizations(slug, name), seasons(archived_at))")
       .eq("user_id", user.id)
-      .returns<{ role: AdminRole; leagues: (League & { org: { slug: string; name: string } }) | null }[]>(),
+      .returns<{ leagues: (League & { org: { slug: string; name: string }; seasons: Seasons }) | null }[]>(),
   ]);
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
   const orgs = (orgRows ?? [])
     .filter((r) => r.organizations)
-    .map((r) => ({ ...r.organizations, role: r.role }))
+    .map((r) => r.organizations)
     .sort(byName);
   // Leagues they admin in organizations they don't admin, grouped by organization
   const orgIds = new Set(orgs.map((o) => o.id));
-  const leagueGroups = new Map<string, { name: string; leagues: (League & { role: AdminRole; orgSlug: string })[] }>();
+  const leagueGroups = new Map<string, { name: string; leagues: (League & { orgSlug: string; seasons: Seasons })[] }>();
   for (const r of leagueRows ?? []) {
     if (!r.leagues || orgIds.has(r.leagues.org_id)) continue;
     const g = leagueGroups.get(r.leagues.org_id) ?? { name: r.leagues.org.name, leagues: [] };
-    g.leagues.push({ ...r.leagues, role: r.role, orgSlug: r.leagues.org.slug });
+    g.leagues.push({ ...r.leagues, orgSlug: r.leagues.org.slug });
     leagueGroups.set(r.leagues.org_id, g);
   }
   const groups = [...leagueGroups.values()].sort(byName);
@@ -72,10 +82,7 @@ async function Leagues() {
               <Link href={`/${org.slug}/admin`} className={card}>
                 <span className="min-w-0">
                   <span className="block font-semibold">{org.name}</span>
-                  <span className="block text-sm text-neutral-500">
-                    {org.role === "owner" ? "Owner" : "Admin"}
-                    {org.is_private ? " · Private" : ""}
-                  </span>
+                  <span className="block text-sm text-neutral-500">{seasonSummary(org.leagues.flatMap((l) => l.seasons))}</span>
                 </span>
               </Link>
             </li>
@@ -91,10 +98,7 @@ async function Leagues() {
                 <Link href={leagueAdminPath(l.orgSlug, l.slug)} className={card}>
                   <span className="min-w-0">
                     <span className="block font-semibold">{l.name}</span>
-                    <span className="block text-sm text-neutral-500">
-                      {l.role === "owner" ? "Owner" : "Admin"}
-                      {l.is_private ? " · Private" : ""}
-                    </span>
+                    <span className="block text-sm text-neutral-500">{seasonSummary(l.seasons)}</span>
                   </span>
                 </Link>
               </li>
@@ -105,12 +109,7 @@ async function Leagues() {
 
       {orgs.length === 0 && groups.length === 0 && <p className="text-neutral-500">You don&apos;t have any organizations yet.</p>}
       {canCreate ? (
-        <Link
-          href="/admin/new"
-          className="block rounded-xl border border-dashed border-neutral-300 p-4 text-center text-sm font-medium text-emerald-700 hover:border-emerald-500 dark:border-neutral-700 dark:text-emerald-400"
-        >
-          New organization
-        </Link>
+        <CreateOrganization />
       ) : (
         <p className="text-sm text-neutral-500">
           Want to run your own league?{" "}
@@ -119,15 +118,9 @@ async function Leagues() {
           </Link>
         </p>
       )}
-      <div
-        aria-disabled
-        className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-neutral-200 p-4 text-sm text-neutral-400 dark:border-neutral-800 dark:text-neutral-600"
-      >
-        <span>New tournament</span>
-        <span className="rounded-full bg-neutral-200 px-2 py-0.5 text-xs font-medium text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300">
-          Coming soon
-        </span>
-      </div>
+      <Tile title="New tournament" icon="🏆" soon>
+        A one-off event with its own bracket
+      </Tile>
 
       <form action={signOut} className="flex flex-wrap items-center justify-between gap-2 text-sm text-neutral-500">
         <span>Signed in as {user.email}</span>

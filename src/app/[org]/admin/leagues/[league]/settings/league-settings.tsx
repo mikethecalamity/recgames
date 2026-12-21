@@ -2,14 +2,14 @@ import { AutoSaveForm } from "@/components/form";
 import { Segmented } from "@/components/segmented";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { SCORECARD_MODES } from "@/lib/games/scorecard";
-import { SPORTS, sportOf, tiebreakersFor } from "@/lib/games/sports";
+import { SPORTS, sportOf, standingsColumns, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import type { League } from "@/lib/types";
 import { saveLeagueSettings } from "../actions";
 import { MatchFormat } from "./match-format";
-import { TiebreakerEditor } from "./tiebreaker-editor";
+import { ColumnEditor, TiebreakerEditor } from "./tiebreaker-editor";
 
-const TIME_ZONES = [
+export const TIME_ZONES = [
   ["America/New_York", "Eastern"],
   ["America/Chicago", "Central"],
   ["America/Denver", "Mountain"],
@@ -26,7 +26,25 @@ export function LeagueSettings({ league }: { league: League }) {
   const zone = TIME_ZONES.some(([v]) => v === league.timezone) ? league.timezone : "America/New_York";
   return (
     <AutoSaveForm action={saveLeagueSettings.bind(null, league.id)} className="space-y-6">
-      <Card title="League">
+      <Card title="League settings">
+        <Field label="Sport" hint="Changing it resets the tiebreakers, standings columns and match format to that sport's.">
+          <Select name="sport" defaultValue={sport.key}>
+            {SPORTS.map((s) => (
+              <option key={s.key} value={s.key}>
+                {s.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Time zone" hint="Start times and link expiry (midnight) use it.">
+          <Select name="timezone" defaultValue={zone}>
+            {TIME_ZONES.map(([v, label]) => (
+              <option key={v} value={v}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label="League name">
           <Input name="name" defaultValue={league.name} required />
         </Field>
@@ -39,26 +57,8 @@ export function LeagueSettings({ league }: { league: League }) {
             placeholder="https://yourleague.com"
           />
         </Field>
-        <Field label="Sport" hint="Changing it resets the tiebreakers and match format to that sport's.">
-          <Select name="sport" defaultValue={sport.key}>
-            {SPORTS.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
         <Field label="Number of teams" hint="Playoff brackets offer this many seeds. Leave empty if it changes each season.">
           <Input name="team_count" type="number" inputMode="numeric" min={2} max={64} defaultValue={league.team_count ?? ""} />
-        </Field>
-        <Field label="Time zone" hint="Start times and link expiry (midnight) use it.">
-          <Select name="timezone" defaultValue={zone}>
-            {TIME_ZONES.map(([v, label]) => (
-              <option key={v} value={v}>
-                {label}
-              </option>
-            ))}
-          </Select>
         </Field>
       </Card>
 
@@ -68,6 +68,7 @@ export function LeagueSettings({ league }: { league: League }) {
 
       <Card title="Standings">
         <TiebreakerEditor key={sport.key} sport={sport.key} defaultValue={picked.length ? picked : sport.tiebreakers} />
+        <ColumnEditor key={`c-${sport.key}`} sport={sport.key} defaultValue={standingsColumns(sport, null, league.standings_columns)} />
       </Card>
 
       {sport.scoring === "sets" ? (

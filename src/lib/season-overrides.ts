@@ -1,16 +1,21 @@
-import { sportOf, tiebreakersFor } from "./games/sports";
+import { columnsFor, sportOf, tiebreakersFor } from "./games/sports";
 import type { ScorecardMode } from "./types";
 
 /** A season's own rules. A key left out stays as it is; null means "same as the league". */
 export interface SeasonOverrides {
   scorecard_mode?: ScorecardMode | null;
   tiebreakers?: string[] | null;
+  standings_columns?: string[] | null;
   set_format?: "fixed" | "best_of" | null;
   sets_per_match?: number | null;
 }
 type Rules = { set_format: "fixed" | "best_of" | null; sets_per_match: number | null };
 
-const KEYS = ["scorecard_mode", "tiebreakers", "set_format", "sets_per_match"] as const;
+const KEYS = ["scorecard_mode", "tiebreakers", "standings_columns", "set_format", "sets_per_match"] as const;
+
+/** At least one, each from `allowed`, none twice. */
+const isPickList = (v: unknown, allowed: string[]) =>
+  Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === "string" && allowed.includes(x)) && new Set(v).size === v.length;
 
 /**
  * Checks an overrides patch from the browser and returns only the known keys, ready for `events.update`.
@@ -30,12 +35,12 @@ export function checkSeasonOverrides(
   if (patch.scorecard_mode != null && !["ref", "captains", "players"].includes(patch.scorecard_mode as string)) {
     return { error: "Pick who can enter scores." };
   }
-  if (patch.tiebreakers != null) {
-    const t = patch.tiebreakers;
-    const allowed: string[] = tiebreakersFor(sportOf(league.sport));
-    if (!Array.isArray(t) || !t.length || t.some((x) => typeof x !== "string" || !allowed.includes(x)) || new Set(t).size !== t.length) {
-      return { error: "Those tiebreakers aren't valid." };
-    }
+  const sport = sportOf(league.sport);
+  if (patch.tiebreakers != null && !isPickList(patch.tiebreakers, tiebreakersFor(sport))) {
+    return { error: "Those tiebreakers aren't valid." };
+  }
+  if (patch.standings_columns != null && !isPickList(patch.standings_columns, columnsFor(sport))) {
+    return { error: "Those standings columns aren't valid." };
   }
   if (patch.set_format != null && patch.set_format !== "fixed" && patch.set_format !== "best_of") return { error: "Pick a set format." };
   if (patch.sets_per_match != null) {
