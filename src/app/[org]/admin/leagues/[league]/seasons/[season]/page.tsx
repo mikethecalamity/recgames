@@ -2,14 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Page } from "@/components/ui";
-import { AutoSaveForm } from "@/components/form";
-import { Field, Input } from "@/components/ui";
 import { publicSeasonPath } from "@/app/paths";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { Tile } from "../../../../seasons-card";
 import { SeasonPrivacyButton } from "../../../../privacy-buttons";
-import { saveSeason } from "../actions";
 import { dateRange } from "../format";
 import { loadSeason } from "../load";
 import { DeleteSeason } from "./season-controls";
@@ -29,61 +26,65 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
 
-  const [{ count: teamCount }, { count: divisionCount }] = await Promise.all([
+  const { data: event } = await supabase.from("events").select("id").eq("season_id", season.id).maybeSingle<{ id: string }>();
+  const eid = event?.id ?? "";
+  const [
+    { count: teamCount },
+    { count: divisionCount },
+    { count: venueCount },
+    { count: courtCount },
+    { count: slotCount },
+    { data: days },
+  ] = await Promise.all([
     supabase.from("teams").select("id", { count: "exact", head: true }).eq("season_id", season.id),
     supabase.from("divisions").select("id", { count: "exact", head: true }).eq("season_id", season.id),
+    supabase.from("event_venues").select("venue_id", { count: "exact", head: true }).eq("event_id", eid),
+    supabase.from("event_courts").select("court_id", { count: "exact", head: true }).eq("event_id", eid),
+    supabase.from("event_slots").select("id", { count: "exact", head: true }).eq("event_id", eid),
+    supabase.from("event_days").select("is_blackout").eq("event_id", eid).eq("is_playoffs", false).returns<{ is_blackout: boolean }[]>(),
   ]);
+  const nights = (days ?? []).filter((d) => !d.is_blackout).length;
+  const off = (days ?? []).length - nights;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const teamsSummary = [plural(teamCount ?? 0, "team"), divisionCount ? plural(divisionCount, "division") : null]
     .filter(Boolean)
     .join(" · ");
-  const link = "text-emerald-700 hover:underline dark:text-emerald-400";
 
   return (
-    <Page title={season.name} back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}>
-      <div className="-mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-neutral-500">
-        {dateRange(season.starts_on, season.ends_on) && <span>{dateRange(season.starts_on, season.ends_on)}</span>}
-        <Link href={publicSeasonPath(org.slug, league, season.slug)} className={link}>
+    <Page
+      title={season.name}
+      back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}
+      actions={
+        <Link
+          href={publicSeasonPath(org.slug, league, season.slug)}
+          className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-700"
+        >
           View schedule
         </Link>
+      }
+    >
+      <div className="-mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-neutral-500">
+        {dateRange(season.starts_on, season.ends_on) && <span>{dateRange(season.starts_on, season.ends_on)}</span>}
         <SeasonPrivacyButton seasonId={season.id} isPrivate={season.is_private} />
         {season.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only league admins can see this season</span>}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Tile title="Settings" soon>
-          Dates, match format, scorecards and tiebreakers
+        <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
+          {nights ? `${plural(nights, "night")}${off ? `, ${off} off` : ""} · ` : ""}dates, match format, scorecards and tiebreakers
         </Tile>
-        <Tile title="Venues" soon>
-          Where and when you play
+        <Tile href={`${base}/venues`} title="Venues" icon="📍">
+          {venueCount
+            ? `${plural(venueCount, "venue")} · ${plural(courtCount ?? 0, "court")} · ${plural(slotCount ?? 0, "time slot")}`
+            : "Where and when you play"}
         </Tile>
-        <Tile href={`${base}/teams`} title="Teams">
+        <Tile href={`${base}/teams`} title="Teams" icon="👥">
           {teamsSummary}
         </Tile>
-        <Tile title="Playoffs" soon>
+        <Tile title="Playoffs" icon="🏆" soon>
           Brackets, seeds and dates
         </Tile>
       </div>
-
-      {/* Until the Settings tile has a page */}
-      <details className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
-        <summary className="cursor-pointer text-sm font-medium">Edit name and dates</summary>
-        <div className="mt-4">
-          <AutoSaveForm action={saveSeason.bind(null, league.id, season.id)}>
-            <Field label="Name">
-              <Input name="name" defaultValue={season.name} required autoComplete="off" />
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Starts">
-                <Input name="starts_on" type="date" defaultValue={season.starts_on ?? ""} />
-              </Field>
-              <Field label="Ends">
-                <Input name="ends_on" type="date" defaultValue={season.ends_on ?? ""} />
-              </Field>
-            </div>
-          </AutoSaveForm>
-        </div>
-      </details>
 
       <section className="space-y-3 rounded-xl border border-red-200 p-4 sm:p-6 dark:border-red-900">
         <h2 className="text-lg font-semibold text-red-700 dark:text-red-400">Delete season</h2>

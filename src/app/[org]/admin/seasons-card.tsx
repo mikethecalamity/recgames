@@ -104,11 +104,28 @@ interface SeasonItem {
   archived_at: string | null;
 }
 
-export function Tile({ href, title, soon, children }: { href?: string; title: string; soon?: boolean; children: ReactNode }) {
+export function Tile({
+  href,
+  title,
+  icon,
+  soon,
+  children,
+}: {
+  href?: string;
+  title: string;
+  icon: string;
+  soon?: boolean;
+  children: ReactNode;
+}) {
   const body = (
     <>
       <span className="flex items-center justify-between">
-        <span className="text-lg font-semibold">{title}</span>
+        <span className="text-lg font-semibold">
+          <span aria-hidden className="mr-2">
+            {icon}
+          </span>
+          {title}
+        </span>
         {soon && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500 dark:bg-neutral-800">Next up</span>}
       </span>
       <span className="mt-2 block text-sm text-neutral-500">{children}</span>

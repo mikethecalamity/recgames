@@ -1,0 +1,156 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { AutoSaveForm } from "@/components/form";
+import { Segmented } from "@/components/segmented";
+import { Card } from "@/components/ui";
+import { SCORECARD_MODES } from "@/lib/games/scorecard";
+import { sportOf, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
+import type { Tiebreaker } from "@/lib/games/standings";
+import type { FormState, League } from "@/lib/types";
+import { MatchFormat } from "../../../settings/match-format";
+import { TiebreakerEditor } from "../../../settings/tiebreaker-editor";
+import { saveSeasonOverrides } from "./actions";
+
+type Season = {
+  scorecard_mode: League["scorecard_mode"] | null;
+  tiebreakers: string[] | null;
+  set_format: "fixed" | "best_of" | null;
+  sets_per_match: number | null;
+};
+
+/** One league setting this season can change: shows the league's value until changed, with a way back. */
+function Override({
+  name,
+  title,
+  leagueValue,
+  on,
+  setOn,
+  children,
+}: {
+  name: string;
+  title: string;
+  leagueValue: string;
+  on: boolean;
+  setOn: (on: boolean) => void;
+  children: ReactNode;
+}) {
+  // Changing either way submits the form (a hidden input says whether this one is overridden)
+  const submit = (e: { currentTarget: HTMLElement }) => {
+    const form = e.currentTarget.closest("form");
+    setTimeout(() => form?.requestSubmit(), 50);
+  };
+  const link = "text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400";
+  return (
+    <Card title={title}>
+      <input type="hidden" name={`o_${name}`} value={on ? "1" : ""} />
+      {on ? (
+        <>
+          {children}
+          <button
+            type="button"
+            className={link}
+            onClick={(e) => {
+              setOn(false);
+              submit(e);
+            }}
+          >
+            Same as the league
+          </button>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="min-w-0 text-sm">
+            <span className="font-medium">Same as the league</span>
+            <span className="text-neutral-500"> · {leagueValue}</span>
+          </p>
+          <button
+            type="button"
+            className={link}
+            onClick={(e) => {
+              setOn(true);
+              submit(e);
+            }}
+          >
+            Change for this season
+          </button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Scorecards, tiebreakers and match format for one season, each overriding the league's until set back. */
+export function SeasonOverrides({ seasonId, league, season }: { seasonId: string; league: League; season: Season }) {
+  const sport = sportOf(league.sport);
+  const allowed = tiebreakersFor(sport) as string[];
+  const clean = (t: string[] | null) => (t ?? []).filter((x): x is Tiebreaker => allowed.includes(x));
+  const leagueTies = clean(league.tiebreakers).length ? clean(league.tiebreakers) : sport.tiebreakers;
+  const [on, setOn] = useState({
+    scorecard: season.scorecard_mode !== null,
+    ties: season.tiebreakers !== null,
+    format: season.set_format !== null || season.sets_per_match !== null,
+  });
+  const set = (k: keyof typeof on) => (v: boolean) => setOn((o) => ({ ...o, [k]: v }));
+  const isSets = sport.scoring === "sets";
+  const word = sport.set.toLowerCase();
+  const formatText = (kind: string, n: number) => (kind === "best_of" ? `Best of ${n}` : `${n} ${word}${n === 1 ? "" : "s"}, all count`);
+
+  async function action(_: FormState, fd: FormData): Promise<FormState> {
+    const patch: Record<string, unknown> = {
+      scorecard_mode: fd.get("o_scorecard") ? fd.get("scorecard_mode") : null,
+      tiebreakers: fd.get("o_ties") ? fd.getAll("tiebreakers") : null,
+    };
+    if (isSets) {
+      patch.set_format = fd.get("o_format") ? fd.get("set_format") : null;
+      patch.sets_per_match = fd.get("o_format") ? Number(fd.get("sets_per_match")) : null;
+    }
+    const r = await saveSeasonOverrides(seasonId, patch);
+    return r.error ? { error: r.error } : { message: "Saved." };
+  }
+
+  const mode = SCORECARD_MODES.find((m) => m.value === league.scorecard_mode);
+  const season_mode = season.scorecard_mode ?? league.scorecard_mode;
+  const kind = season.set_format ?? league.set_format;
+  const sets = season.sets_per_match ?? league.sets_per_match;
+  return (
+    <AutoSaveForm action={action} className="space-y-6">
+      <p className="text-sm text-neutral-500">
+        Each setting follows the league until you change it here. &ldquo;Same as the league&rdquo; goes back.
+      </p>
+      <Override
+        name="scorecard"
+        title="Scorecards"
+        leagueValue={mode?.label ?? league.scorecard_mode}
+        on={on.scorecard}
+        setOn={set("scorecard")}
+      >
+        <Segmented name="scorecard_mode" label="Who enters scores" defaultValue={season_mode} options={SCORECARD_MODES} />
+      </Override>
+      <Override
+        name="ties"
+        title="Standings"
+        leagueValue={leagueTies.map((t) => tiebreakerLabel(t, sport)).join(", ")}
+        on={on.ties}
+        setOn={set("ties")}
+      >
+        <TiebreakerEditor
+          key={sport.key}
+          sport={sport.key}
+          defaultValue={clean(season.tiebreakers).length ? clean(season.tiebreakers) : leagueTies}
+        />
+      </Override>
+      {isSets && (
+        <Override
+          name="format"
+          title="Regular season match format"
+          leagueValue={formatText(league.set_format, league.sets_per_match)}
+          on={on.format}
+          setOn={set("format")}
+        >
+          <MatchFormat key={sport.key} set={sport.set} kind={kind === "best_of" ? "best_of" : "fixed"} sets={sets} />
+        </Override>
+      )}
+    </AutoSaveForm>
+  );
+}

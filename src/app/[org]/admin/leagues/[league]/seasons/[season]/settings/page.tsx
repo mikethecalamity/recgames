@@ -1,0 +1,81 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AutoSaveForm } from "@/components/form";
+import { Card, Field, Input, Page } from "@/components/ui";
+import { loadLeagueBySlugs } from "@/lib/org-load";
+import { leagueAdminPath } from "@/lib/organizations";
+import type { League } from "@/lib/types";
+import { saveSeason } from "../../actions";
+import { loadSeason } from "../../load";
+import { SeasonDates } from "./season-dates";
+import { SeasonOverrides } from "./season-overrides";
+
+export const metadata: Metadata = { title: "Season settings" };
+
+type Params = PageProps<"/[org]/admin/leagues/[league]/seasons/[season]/settings">["params"];
+
+export default function SeasonSettingsPage({ params }: { params: Params }) {
+  return (
+    <Suspense fallback={<Page title="Settings">Loading…</Page>}>
+      <SeasonSettings params={params} />
+    </Suspense>
+  );
+}
+
+async function SeasonSettings({ params }: { params: Params }) {
+  const { org: orgSlug, league: leagueSlug, season: seasonSlug } = await params;
+  const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
+  const { data: event } = await supabase
+    .from("events")
+    .select("id, every_days, scorecard_mode, tiebreakers, set_format, sets_per_match")
+    .eq("season_id", season.id)
+    .maybeSingle<{
+      id: string;
+      every_days: number;
+      scorecard_mode: League["scorecard_mode"] | null;
+      tiebreakers: string[] | null;
+      set_format: "fixed" | "best_of" | null;
+      sets_per_match: number | null;
+    }>();
+  const { data: days } = event
+    ? await supabase.from("event_days").select("plays_on").eq("event_id", event.id).eq("is_blackout", true).eq("is_playoffs", false)
+    : { data: [] };
+  const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
+
+  return (
+    <Page title="Settings" back={{ href: base, label: season.name }}>
+      <Card title="Season">
+        {/* saveSeason also writes the dates, so it carries the current ones along */}
+        <AutoSaveForm key={`${season.starts_on}-${season.ends_on}`} action={saveSeason.bind(null, league.id, season.id)}>
+          <Field label="Name">
+            <Input name="name" defaultValue={season.name} required autoComplete="off" />
+          </Field>
+          <input type="hidden" name="starts_on" value={season.starts_on ?? ""} />
+          <input type="hidden" name="ends_on" value={season.ends_on ?? ""} />
+        </AutoSaveForm>
+        <p className="text-xs text-neutral-500">
+          Web address: <span className="font-mono">/{season.slug}</span>
+        </p>
+      </Card>
+      <SeasonDates
+        seasonId={season.id}
+        startsOn={season.starts_on ?? ""}
+        endsOn={season.ends_on ?? ""}
+        everyDays={event?.every_days ?? 7}
+        blackouts={(days ?? []).map((d: { plays_on: string }) => d.plays_on)}
+      />
+      {event && (
+        <SeasonOverrides
+          seasonId={season.id}
+          league={league}
+          season={{
+            scorecard_mode: event.scorecard_mode,
+            tiebreakers: event.tiebreakers,
+            set_format: event.set_format,
+            sets_per_match: event.sets_per_match,
+          }}
+        />
+      )}
+    </Page>
+  );
+}

@@ -47,10 +47,10 @@ async function LeagueDashboard({
         {league.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only admins can see this league</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Tile href={`${base}/settings`} title="Settings">
+        <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
           Time zone, scorecards, tiebreakers and scoring
         </Tile>
-        <Tile href={`${base}/admins`} title="Admins">
+        <Tile href={`${base}/admins`} title="Admins" icon="🔑">
           {adminCount ?? 1} admin{adminCount === 1 ? "" : "s"} · you&apos;re {role === "owner" ? "an owner" : "an admin"}
         </Tile>
       </div>

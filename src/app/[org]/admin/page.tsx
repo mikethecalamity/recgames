@@ -38,6 +38,14 @@ async function OrgDashboard({
     .order("name")
     .returns<League[]>();
   const leagues = data ?? [];
+  const { data: venueRows } = await supabase
+    .from("venues")
+    .select("id, courts(id)")
+    .eq("org_id", org.id)
+    .returns<{ id: string; courts: { id: string }[] }[]>();
+  const venues = venueRows ?? [];
+  const courtCount = venues.reduce((n, v) => n + v.courts.length, 0);
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
   const main = leagues.find((l) => l.is_main) ?? leagues[0];
   const base = `/${org.slug}/admin`;
 
@@ -51,19 +59,20 @@ async function OrgDashboard({
         {org.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only admins can see this organization</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Tile href={`${base}/players`} title="Players">
+        <Tile href={`${base}/players`} title="Players" icon="👥">
           Everyone who plays with {org.name}
         </Tile>
-        <Tile href={`${base}/settings`} title="Settings">
+        <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
           Name, contact info
           {org.multiple_leagues ? " and leagues" : ", time zone, scorecards and scoring"}
         </Tile>
-        <Tile href={`${base}/admins`} title="Admins">
+        <Tile href={`${base}/admins`} title="Admins" icon="🔑">
           You&apos;re {role === "owner" ? "an owner" : "an admin"}
         </Tile>
-        {/* shortcut: no page yet, so a Next up tile; link it when /venues exists */}
-        <Tile title="Venues" soon>
-          Parks and gyms, their courts and addresses
+        <Tile href={`${base}/venues`} title="Venues" icon="📍">
+          {venues.length
+            ? `${plural(venues.length, "venue")} · ${plural(courtCount, "court")}`
+            : "Parks and gyms, their courts and addresses"}
         </Tile>
       </div>
       {org.multiple_leagues ? (

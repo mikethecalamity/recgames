@@ -1,0 +1,221 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AddButton, focusLeft, inputClass, StatusText, TrashButton, type RowStatus } from "@/components/autosave";
+import { HideWhilePending, useUndoLater } from "@/components/undo-later";
+import { uid } from "@/lib/uid";
+import { deleteVenue, reorderVenues, saveVenue } from "./actions";
+import type { OrgVenue } from "./load";
+
+const small =
+  "rounded-lg px-2 py-1 text-sm text-neutral-500 hover:bg-neutral-100 disabled:opacity-30 dark:hover:bg-neutral-800 disabled:hover:bg-transparent";
+
+/** The organization's venues: each card saves when you leave it; delete has an Undo bar. */
+export function VenuesEditor({ orgId, initial }: { orgId: string; initial: OrgVenue[] }) {
+  const router = useRouter();
+  const { later } = useUndoLater();
+  const [drafts, setDrafts] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  async function move(i: number, d: -1 | 1) {
+    const ids = initial.map((v) => v.id);
+    [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
+    setError(null);
+    try {
+      const r = await reorderVenues(orgId, ids);
+      if (r.error) setError(r.error);
+      else router.refresh();
+    } catch {
+      setError("Couldn't save the order. Check your connection.");
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      {initial.length === 0 && drafts.length === 0 && <p className="text-sm text-neutral-500">No venues yet.</p>}
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {initial.map((v, i) => (
+        <HideWhilePending key={v.id} id={v.id}>
+          <VenueCard
+            key={`${v.id}:${v.courts.map((c) => c.id).join(",")}`}
+            orgId={orgId}
+            venue={v}
+            onSaved={() => router.refresh()}
+            onDelete={() =>
+              later(v.id, `Deleted ${v.name}`, async () => {
+                const r = await deleteVenue(orgId, v.id);
+                router.refresh();
+                return r;
+              })
+            }
+            onUp={i > 0 ? () => move(i, -1) : undefined}
+            onDown={i < initial.length - 1 ? () => move(i, 1) : undefined}
+          />
+        </HideWhilePending>
+      ))}
+      {drafts.map((k) => (
+        <VenueCard
+          key={k}
+          orgId={orgId}
+          onSaved={() => {
+            setDrafts((d) => d.filter((x) => x !== k));
+            router.refresh();
+          }}
+          onDelete={() => setDrafts((d) => d.filter((x) => x !== k))}
+        />
+      ))}
+      <AddButton onClick={() => setDrafts((d) => [...d, uid()])}>Add venue</AddButton>
+    </div>
+  );
+}
+
+type Court = { key: string; id?: string; name: string };
+
+function VenueCard({
+  orgId,
+  venue,
+  onSaved,
+  onDelete,
+  onUp,
+  onDown,
+}: {
+  orgId: string;
+  venue?: OrgVenue;
+  onSaved: () => void;
+  onDelete: () => void;
+  onUp?: () => void;
+  onDown?: () => void;
+}) {
+  const [name, setName] = useState(venue?.name ?? "");
+  const [address, setAddress] = useState(venue?.address ?? "");
+  const [notes, setNotes] = useState(venue?.notes ?? "");
+  const [courts, setCourts] = useState<Court[]>((venue?.courts ?? []).map((c) => ({ key: c.id, id: c.id, name: c.name })));
+  const [dirty, setDirty] = useState(false);
+  const [status, setStatus] = useState<RowStatus>({ state: "idle" });
+  const [id, setId] = useState(venue?.id);
+  const [focus, setFocus] = useState<string | null>(null);
+
+  async function save(next: { name: string; address: string; notes: string; courts: Court[] }) {
+    if (!next.name.trim()) {
+      if (id || next.courts.length) setStatus({ state: "error", error: "Name the venue." });
+      return;
+    }
+    if (next.courts.some((c) => !c.name.trim())) {
+      setStatus({ state: "error", error: "Name every court or remove it." });
+      return;
+    }
+    setStatus({ state: "saving" });
+    try {
+      const r = await saveVenue(orgId, {
+        id,
+        name: next.name,
+        address: next.address,
+        notes: next.notes,
+        courts: next.courts.map((c) => ({ id: c.id, name: c.name })),
+      });
+      if (r.error) {
+        setStatus({ state: "error", error: r.error });
+        return;
+      }
+      setId(r.id);
+      setDirty(false);
+      setStatus({ state: "saved" });
+      onSaved();
+    } catch {
+      setStatus({ state: "error", error: "Couldn't save. Check your connection." });
+    }
+  }
+
+  const edit = (patch: Partial<{ name: string; address: string; notes: string }>) => {
+    if (patch.name !== undefined) setName(patch.name);
+    if (patch.address !== undefined) setAddress(patch.address);
+    if (patch.notes !== undefined) setNotes(patch.notes);
+    setDirty(true);
+  };
+  const removeCourt = (key: string) => {
+    const next = courts.filter((c) => c.key !== key);
+    setCourts(next);
+    if (id) void save({ name, address, notes, courts: next });
+    else setDirty(true);
+  };
+
+  return (
+    <section
+      onBlur={(e) => focusLeft(e) && dirty && void save({ name, address, notes, courts })}
+      className="space-y-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800"
+    >
+      <div className="flex items-center gap-1">
+        <input
+          value={name}
+          onChange={(e) => edit({ name: e.target.value })}
+          placeholder="Venue name, like Riverside Park"
+          aria-label="Venue name"
+          autoComplete="off"
+          autoFocus={!venue}
+          className={`${inputClass} min-w-0 flex-1 font-semibold`}
+        />
+        {onUp && (
+          <button type="button" className={small} onClick={onUp} aria-label={`Move ${name} up`}>
+            ↑
+          </button>
+        )}
+        {onDown && (
+          <button type="button" className={small} onClick={onDown} aria-label={`Move ${name} down`}>
+            ↓
+          </button>
+        )}
+        <TrashButton label={`Delete ${name || "venue"}`} onClick={onDelete} />
+      </div>
+      <input
+        value={address}
+        onChange={(e) => edit({ address: e.target.value })}
+        placeholder="Address (optional)"
+        aria-label="Address"
+        autoComplete="off"
+        className={`${inputClass} w-full`}
+      />
+      <input
+        value={notes}
+        onChange={(e) => edit({ notes: e.target.value })}
+        placeholder="Notes, like parking or gate code (optional)"
+        aria-label="Notes"
+        autoComplete="off"
+        className={`${inputClass} w-full`}
+      />
+      <div className="space-y-2">
+        <p className="text-sm font-medium">Courts</p>
+        {courts.length === 0 && <p className="text-xs text-neutral-500">No courts. Fine for a park with one field.</p>}
+        {courts.map((c) => (
+          <div key={c.key} className="flex items-center gap-2">
+            <input
+              value={c.name}
+              onChange={(e) => {
+                setCourts(courts.map((x) => (x.key === c.key ? { ...x, name: e.target.value } : x)));
+                setDirty(true);
+              }}
+              placeholder="Court name, like Court 1"
+              aria-label="Court name"
+              autoComplete="off"
+              autoFocus={focus === c.key}
+              className={`${inputClass} min-w-0 flex-1`}
+            />
+            <TrashButton label={`Remove ${c.name || "court"}`} onClick={() => removeCourt(c.key)} />
+          </div>
+        ))}
+        <div className="flex items-center justify-between gap-2">
+          <AddButton
+            onClick={() => {
+              const key = `new-${uid()}`;
+              setCourts([...courts, { key, name: "" }]);
+              setFocus(key);
+            }}
+          >
+            Add court
+          </AddButton>
+          <StatusText status={status} />
+        </div>
+      </div>
+    </section>
+  );
+}
