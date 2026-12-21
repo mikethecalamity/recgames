@@ -75,8 +75,7 @@ export function parsePlayoffs(json: unknown): PlayoffConfig {
     const seeds = (raw.seeds as unknown[]).map((s, n) => parseSeed(s, `${at} seed ${n + 1}`));
     const ids = seeds.map((s) => (s.kind === "seed" ? `s${s.seed}` : s.kind === "team" ? `t${s.team}` : `${s.kind}${s.bracket}`));
     if (new Set(ids).size !== ids.length) fail(`${at}: the same seed or team is used twice.`);
-    const perDivision = raw.perDivision === true;
-    if (perDivision && seeds.some((s) => s.kind === "team")) fail(`${at}: a bracket per division can't name teams.`);
+    const perDivision = false; // stored data may still say true: brackets are all teams now (the engine keeps its support)
 
     const s = raw.schedule;
     if (!isObj(s) || !Array.isArray(s.dates) || !s.dates.every(isDate) || new Set(s.dates).size !== s.dates.length || s.dates.length > 31)
@@ -120,8 +119,6 @@ export function parsePlayoffs(json: unknown): PlayoffConfig {
       if (r === b.key) fail(`"${b.name}" can't take a seed from itself.`);
       const target = byKey.get(r);
       if (!target) fail(`"${b.name}" takes a seed from "${r}", which isn't in the list.`);
-      if (target!.perDivision && !b.perDivision)
-        fail(`"${b.name}" takes a seed from "${target!.name}", which is per division. Make both per division.`);
     }
   }
   topoSort(out); // throws on a cycle
@@ -166,7 +163,7 @@ export function roundsOf(kind: "single" | "double", size: number, reset: boolean
       continue;
     }
     let name = roundName(m, last(m.part));
-    if (key === "F2") name = "Reset game";
+    if (key === "F2") name = "Final (if needed)";
     else if (kind === "double" && key === "F1") name = "Grand final";
     else if (kind === "double" && m.part === "winners") name = m.round === last("winners") ? "Winners final" : `Winners round ${m.round}`;
     rounds.set(key, { name, count: 1 });

@@ -23,6 +23,13 @@ describe("parseLeagueSettings", () => {
     expect("settings" in r && r.settings.tiebreakers).toEqual(["set_pct", "head_to_head"]);
     expect("settings" in r && r.settings.homepage_url).toBe("https://sandbar.example.com/");
   });
+  it("reads the number of teams (empty = unset, 2 to 64)", () => {
+    const n = (v: string | undefined) => {
+      const r = parseLeagueSettings(form({ team_count: v }), "volleyball");
+      return "settings" in r ? r.settings.team_count : "error";
+    };
+    expect([n("12"), n(""), n(undefined), n("1"), n("65")]).toEqual([12, null, null, "error", "error"]);
+  });
   it("rejects bad input", () => {
     for (const bad of [
       { name: " " },

@@ -48,6 +48,9 @@ export function LeagueSettings({ league }: { league: League }) {
             ))}
           </Select>
         </Field>
+        <Field label="Number of teams" hint="Playoff brackets offer this many seeds. Leave empty if it changes each season.">
+          <Input name="team_count" type="number" inputMode="numeric" min={2} max={64} defaultValue={league.team_count ?? ""} />
+        </Field>
         <Field label="Time zone" hint="Start times and link expiry (midnight) use it.">
           <Select name="timezone" defaultValue={zone}>
             {TIME_ZONES.map(([v, label]) => (
