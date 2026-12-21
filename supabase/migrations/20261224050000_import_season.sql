@@ -130,6 +130,7 @@ begin
       (x ->> 'weekday')::smallint);
   end loop;
 
+  if jsonb_array_length(p_season -> 'weekdays') > 7 then raise exception 'Too many game days' using errcode = '22023'; end if;
   perform public.save_event_nights(eid, (p_season ->> 'starts_on')::date, (p_season ->> 'ends_on')::date, 7, p_season -> 'nights');
   update events set
     weekdays = array(select v::smallint from jsonb_array_elements_text(p_season -> 'weekdays') v),
@@ -212,9 +213,13 @@ begin
       select 1 from jsonb_array_elements(po -> 'expected') e
       left join matches m on m.event_id = eid and m.bracket_key = e ->> 'key'
       where m.id is null
+        -- a name that isn't a team would read as an empty seat
+        or (e ->> 'home' is not null and team_ids ->> lower(e ->> 'home') is null)
+        or (e ->> 'away' is not null and team_ids ->> lower(e ->> 'away') is null)
         or m.home_team_id is distinct from (team_ids ->> lower(e ->> 'home'))::uuid
         or m.away_team_id is distinct from (team_ids ->> lower(e ->> 'away'))::uuid
-    ) then
+    ) or (select count(distinct e ->> 'key') from jsonb_array_elements(po -> 'expected') e)
+         <> (select count(*) from matches where event_id = eid and bracket_id is not null) then
       raise exception 'The brackets didn''t come out as the file has them' using errcode = '22023';
     end if;
   end if;
