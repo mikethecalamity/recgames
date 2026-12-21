@@ -51,8 +51,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 
 ## Friday Dec 25 list (Mike, Dec 22) — do these first, then items 7–16 below
 
-1. [ ] Season Venues: remove "A park can have just one" from the time slots text.
-2. [ ] Season Playoffs page: make setting the playoff dates obvious (one or more dates per bracket) — check it shows
+1. [x] Season Venues: remove "A park can have just one" from the time slots text.
+2. [x] Season Playoffs page: make setting the playoff dates obvious (one or more dates per bracket) — check it shows
        and saves on the season page, not only the league template.
 3. [ ] Game days: Saturday wraps off the end; use short labels (S M T W T F S or Su Mo Tu We Th Fr Sa).
 4. [ ] Season dates: rename "First night" to "Start date".
