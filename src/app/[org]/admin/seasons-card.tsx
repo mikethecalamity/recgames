@@ -104,14 +104,26 @@ interface SeasonItem {
   archived_at: string | null;
 }
 
-export function Tile({ href, title, children }: { href: string; title: string; children: ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="block rounded-xl border border-neutral-200 p-4 transition hover:border-emerald-500 dark:border-neutral-800"
-    >
-      <span className="text-lg font-semibold">{title}</span>
+export function Tile({ href, title, soon, children }: { href?: string; title: string; soon?: boolean; children: ReactNode }) {
+  const body = (
+    <>
+      <span className="flex items-center justify-between">
+        <span className="text-lg font-semibold">{title}</span>
+        {soon && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500 dark:bg-neutral-800">Next up</span>}
+      </span>
       <span className="mt-2 block text-sm text-neutral-500">{children}</span>
+    </>
+  );
+  const base = "block rounded-xl border p-4 transition";
+  return href && !soon ? (
+    <Link href={href} className={`${base} border-neutral-200 hover:border-emerald-500 dark:border-neutral-800`}>
+      {body}
     </Link>
+  ) : (
+    <div
+      className={`${base} ${soon ? "border-dashed border-neutral-300 opacity-70 dark:border-neutral-700" : "border-neutral-200 dark:border-neutral-800"}`}
+    >
+      {body}
+    </div>
   );
 }

@@ -68,7 +68,7 @@ async function Team({ params }: { params: PageProps<"/[org]/admin/leagues/[leagu
   const swatches = team.color && !SWATCHES.includes(team.color) ? [team.color, ...SWATCHES] : SWATCHES;
 
   return (
-    <Page title={team.name} back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`, label: season.name }}>
+    <Page title={team.name} back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}/teams`, label: "Teams" }}>
       <Card title="Team">
         <AutoSaveForm action={saveTeam.bind(null, league.id, team.id)}>
           <Field label="Name">

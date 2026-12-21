@@ -61,6 +61,10 @@ async function OrgDashboard({
         <Tile href={`${base}/admins`} title="Admins">
           You&apos;re {role === "owner" ? "an owner" : "an admin"}
         </Tile>
+        {/* shortcut: no page yet, so a Next up tile; link it when /venues exists */}
+        <Tile title="Venues" soon>
+          Parks and gyms, their courts and addresses
+        </Tile>
       </div>
       {org.multiple_leagues ? (
         <section className="space-y-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">

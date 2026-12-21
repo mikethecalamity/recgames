@@ -20,7 +20,7 @@ async function Import({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   const { org: orgSlug, league: leagueSlug, season: seasonSlug } = await params;
   const { league, org, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
   return (
-    <Page title="Import teams" back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`, label: season.name }}>
+    <Page title="Import teams" back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}/teams`, label: "Teams" }}>
       <ImportForm leagueId={league.id} seasonId={season.id} />
     </Page>
   );
