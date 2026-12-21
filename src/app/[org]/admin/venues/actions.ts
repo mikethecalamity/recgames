@@ -27,7 +27,7 @@ export async function saveVenue(orgId: string, input: VenueInput): Promise<Resul
   const notes = input?.notes == null ? "" : short(input.notes, 1000);
   if (!name) return { error: "Give the venue a name (100 characters at most)." };
   const nickname = input?.nickname == null ? "" : short(input.nickname, 20);
-  if (nickname === null) return { error: "Keep the nickname to 20 characters, like CFS." };
+  if (nickname === null) return { error: "Keep the nickname to 20 characters, like RP." };
   if (address === null) return { error: "That address is too long." };
   if (notes === null) return { error: "Those notes are too long." };
   if (input.id !== undefined && !isUuid(input.id)) return { error: "Couldn't save that." };

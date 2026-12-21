@@ -175,7 +175,7 @@ function VenueCard({
       <input
         value={nickname}
         onChange={(e) => edit({ nickname: e.target.value })}
-        placeholder="Nickname for schedules, like CFS (optional)"
+        placeholder="Nickname for schedules, like RP (optional)"
         aria-label="Nickname"
         maxLength={20}
         autoComplete="off"
@@ -186,7 +186,7 @@ function VenueCard({
         onChange={(v) => edit({ address: v })}
         // Picking a place fills the address, and the name too while it's blank
         onPick={(p) => edit(name.trim() ? { address: p.address } : { address: p.address, name: p.name })}
-        placeholder="Address or place, like Church Farm School (optional)"
+        placeholder="Address or place, like Riverside Park (optional)"
         className={`${inputClass} w-full`}
       />
       <input

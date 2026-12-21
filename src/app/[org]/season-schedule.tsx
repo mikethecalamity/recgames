@@ -40,7 +40,7 @@ interface Venue {
   name: string;
   nickname: string | null;
 }
-/** "CFS Court 1": the venue's nickname (else its name) and the court; a court-less venue is just the nickname/name. */
+/** "RP Court 1": the venue's nickname (else its name) and the court; a court-less venue is just the nickname/name. */
 const place = (v: Venue | null | undefined, court?: string) => [v?.nickname || v?.name, court].filter(Boolean).join(" ");
 
 const STATUS: Partial<Record<MatchRow["status"], string>> = {
