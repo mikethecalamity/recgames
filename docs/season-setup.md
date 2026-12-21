@@ -29,9 +29,8 @@ saved on its own:
 
 - **Name** (e.g. "Toilet Bowl", "Finals"), **type** (single or double elimination) and **number of teams** (any size;
   byes for the top seeds).
-- Double elimination: a switch for the **reset game** (if the team from the losers' side wins the final, both have one
+- Double elimination: a switch for the **second final** (if the team from the losers' side wins the final, both have one
   loss and they play again). Single elimination: optional third-place game.
-- **Per division or all teams together:** a setting on each bracket.
 - **Seeds:** one row per seed (1…N), each with a dropdown: "1st seed", "2nd seed", … (regular-season standings), the
   league's teams by name, and other brackets' results: "<Bracket name> winner" (and runner-up). BVLA: Toilet Bowl =
   5-team double elimination of seeds 4–8 (the bottom five); Finals = seeds 1–3 plus "Toilet Bowl winner" as the 4th.

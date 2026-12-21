@@ -21,7 +21,11 @@ export default function LeaguePlayoffsPage({ params }: PageProps<"/[org]/admin/l
 async function LeaguePlayoffs({ params }: { params: PageProps<"/[org]/admin/leagues/[league]/playoffs">["params"] }) {
   const { org: orgSlug, league: leagueSlug } = await params;
   const { league, org, supabase } = await adminLeague(orgSlug, leagueSlug);
-  const { data } = await supabase.from("leagues").select("playoffs").eq("id", league.id).maybeSingle<{ playoffs: unknown }>();
+  const { data } = await supabase
+    .from("leagues")
+    .select("playoffs, team_count")
+    .eq("id", league.id)
+    .maybeSingle<{ playoffs: unknown; team_count: number | null }>();
   let playoffs: PlayoffConfig = [];
   try {
     playoffs = parsePlayoffs(data?.playoffs ?? []);
@@ -38,7 +42,7 @@ async function LeaguePlayoffs({ params }: { params: PageProps<"/[org]/admin/leag
       </p>
       <PlayoffsEditor
         initial={playoffs}
-        teamCount={16}
+        teamCount={data?.team_count ?? null}
         sport={{ scoring: sport.scoring, set: sport.set }}
         save={savePlayoffs.bind(null, league.id)}
       />

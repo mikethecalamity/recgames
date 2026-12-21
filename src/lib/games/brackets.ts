@@ -64,7 +64,7 @@ export interface BracketMatch {
   ifNecessary?: boolean;
 }
 
-/** A match's round key, for per-round formats: "W2" winners round 2, "L1", "F1" final, "F2" reset game, "3RD" third place. */
+/** A match's round key, for per-round formats: "W2" winners round 2, "L1", "F1" final, "F2" second final, "3RD" third place. */
 export const roundKeyOf = (m: BracketMatch) =>
   m.key.endsWith(":3RD") ? "3RD" : m.part === "final" ? `F${m.round}` : `${m.part === "winners" ? "W" : "L"}${m.round}`;
 

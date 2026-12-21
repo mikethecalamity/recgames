@@ -11,6 +11,7 @@ export interface LeagueSettingsInput {
   tiebreakers: string[];
   set_format: "fixed" | "best_of";
   sets_per_match: number;
+  team_count: number | null;
 }
 
 const int = (v: unknown, min: number, max: number): number | null => {
@@ -78,6 +79,10 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
     }
   }
 
+  const teamCountRaw = form.get("team_count");
+  const teamCount = teamCountRaw === null || teamCountRaw === "" ? null : int(teamCountRaw, 2, 64);
+  if (teamCountRaw !== null && teamCountRaw !== "" && teamCount === null) return { error: "Number of teams must be between 2 and 64." };
+
   return {
     settings: {
       name,
@@ -88,6 +93,7 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
       tiebreakers,
       set_format: format as "fixed" | "best_of",
       sets_per_match: sets,
+      team_count: teamCount,
     },
   };
 }

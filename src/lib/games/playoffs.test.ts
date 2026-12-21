@@ -92,9 +92,8 @@ describe("parsePlayoffs", () => {
     expect(() => parsePlayoffs([a, b])).toThrow(/circle/);
   });
 
-  it("won't mix an all-teams bracket with a per-division source", () => {
-    const tb = { ...toilet, perDivision: true };
-    expect(() => parsePlayoffs([tb, finals])).toThrow(/per division/);
+  it("reads an old per-division setting as all teams", () => {
+    expect(parsePlayoffs([{ ...toilet, perDivision: true }, finals])[0].perDivision).toBe(false);
   });
 });
 
@@ -114,7 +113,7 @@ describe("roundsOf", () => {
   it("lists a double-elimination bracket with its reset", () => {
     const keys = roundsOf("double", 5, true, false);
     expect(keys.map((r) => r.key)).toEqual(["W1", "W2", "W3", "L1", "L2", "L3", "F1", "F2"]);
-    expect(keys.at(-1)).toEqual({ key: "F2", name: "Reset game" });
+    expect(keys.at(-1)).toEqual({ key: "F2", name: "Final (if needed)" });
     expect(keys.at(-2)?.name).toBe("Grand final");
     expect(keys.find((r) => r.key === "L2")?.name).toBe("Losers round 2");
   });
@@ -143,10 +142,11 @@ describe("toBracketDefs and fillSeeds", () => {
   });
 
   it("splits a per-division bracket and keeps references inside a division", () => {
-    const cfg = parsePlayoffs([
+    // built directly: parsePlayoffs no longer lets a bracket be per division
+    const cfg: PlayoffConfig = [
       { ...toilet, reset: false, perDivision: true },
       { ...finals, perDivision: true, seeds: [...seeds(1, 3), { kind: "championOf", bracket: "toilet-bowl" }] },
-    ]);
+    ];
     const defs = toBracketDefs(cfg, [
       { id: "a", name: "Red", teamIds: [] },
       { id: "b", name: "Blue", teamIds: [] },
@@ -159,9 +159,7 @@ describe("toBracketDefs and fillSeeds", () => {
   });
 
   it("fills seeds from standings and bracket results, per division", () => {
-    const cfg = parsePlayoffs(
-      [{ ...finals, perDivision: true, seeds: [...seeds(1, 3), { kind: "team", team: "x" }] }].map((b) => ({ ...b, seeds: seeds(1, 4) })),
-    );
+    const cfg: PlayoffConfig = [{ ...finals, perDivision: true, seeds: seeds(1, 4) }];
     const defs = toBracketDefs(cfg, [
       { id: "a", teamIds: [] },
       { id: "b", teamIds: [] },
