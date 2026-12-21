@@ -21,5 +21,9 @@ async function Games({ params }: { params: PageProps<"/s/[token]">["params"] }) 
   await connection(); // built for each request: never cached
   const { token } = await params;
   const data = await linkGames(token);
-  return <LinkGames token={data ? token : ""} data={data} />;
+  return (
+    <>
+      <LinkGames token={data ? token : ""} data={data} />
+    </>
+  );
 }

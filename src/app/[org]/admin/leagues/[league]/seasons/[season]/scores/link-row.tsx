@@ -5,11 +5,12 @@ import { inputClass } from "@/components/autosave";
 import { CopyIcon } from "@/components/copy-icon";
 import { getScoreLink, sendScoreLink, turnOffScoreLink } from "./actions";
 
-/** One captain's or player's personal link: show and copy it, email it, or turn it off. */
+/** One captain's or player's link for the picked night: show and copy it, email it, or turn it off. */
 export function LinkRow({
   leagueId,
   seasonId,
   playerId,
+  night,
   name,
   captain,
   linkId,
@@ -18,6 +19,7 @@ export function LinkRow({
   leagueId: string;
   seasonId: string;
   playerId: string;
+  night: string;
   name: string;
   captain: boolean;
   linkId: string | null;
@@ -51,7 +53,7 @@ export function LinkRow({
             className={link}
             onClick={() =>
               run(async () => {
-                const r = await getScoreLink(leagueId, seasonId, { playerId });
+                const r = await getScoreLink(leagueId, seasonId, { playerId }, night);
                 if ("error" in r) setNote({ error: true, text: r.error });
                 else setUrl(r.url);
               })
@@ -66,7 +68,7 @@ export function LinkRow({
               className={link}
               onClick={() =>
                 run(async () => {
-                  const r = await sendScoreLink(leagueId, seasonId, { playerId });
+                  const r = await sendScoreLink(leagueId, seasonId, { playerId }, night);
                   setNote(r.error ? { error: true, text: r.error } : { text: "Emailed." });
                 })
               }

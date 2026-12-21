@@ -19,12 +19,12 @@ export async function decideScoreDispute(leagueId: string, disputeId: string, ap
   return r;
 }
 
-export async function getScoreLink(leagueId: string, seasonId: string, who: LinkFor) {
-  return createLink(leagueId, seasonId, who);
+export async function getScoreLink(leagueId: string, seasonId: string, who: LinkFor, night?: string) {
+  return createLink(leagueId, seasonId, who, night);
 }
 
-export async function sendScoreLink(leagueId: string, seasonId: string, who: LinkFor) {
-  return emailLink(leagueId, seasonId, who);
+export async function sendScoreLink(leagueId: string, seasonId: string, who: LinkFor, night?: string) {
+  return emailLink(leagueId, seasonId, who, night);
 }
 
 export async function turnOffScoreLink(leagueId: string, linkId: string) {

@@ -47,13 +47,57 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 
 ## Personal links
 
-- One link per person per season, `/s/<token>`, for captains, players and refs who may enter scores. It works until
-  the season is archived or the admin turns it off; taking someone off the roster stops it at once (checked on every
-  request). A link never signs anyone in and never opens admin pages. The page isn't indexed and sends no referrer.
-- The page shows their games (team or reffing), next one first, a card per game with a box per set, Save on each card,
-  and what's waiting for them ("Check this score").
-- Admins copy or email links from the season (Scores page). **Texting is off** until carrier registration and opt-in are
-  done: code asks one place (`textingOn()`), which is false unless `LEAGUE_TEXTS_ON=1`.
+- One link per person per **night** (a ref sent one per game: per game), `/s/<token>`, for captains, players and refs
+  who may enter scores. It shows and saves that night's games only (checked in the database too). It works for the
+  league's number of days after the night (1 to 30, default 7; a season can change it), to the end of that day in the
+  league's time zone. One made after its night (a late score, an admin's copy) counts from the day it was made.
+  Changing the days moves every link that hasn't expired. It also stops when the season is archived or an admin turns
+  it off, and taking someone off the roster stops it at once. A link never signs anyone in and never opens admin pages.
+  The page isn't indexed and sends no referrer.
+- A night that's moved: the old link shows no games, and the new date gets its own scorecard and link.
+- "Check this score" messages carry the receiver's link for that game's night, made if needed. A link the admin turned
+  off isn't replaced by anything automatic.
+- Admins copy or email links from the season's Scores page: pick the night, the next one first.
+
+## Scorecards
+
+- Settings (league, season can change them): who gets one (the "who enters scores" chips), when (at their first game,
+  or 15, 30, 60 or 120 minutes before; default 15), what refs get (one for the night, or one per game), and how long the
+  link works. Captains and players always get one a night with all their team's games.
+- **Send scorecards automatically** is a switch on the season, off until an admin turns it on. "Send me a test" goes to
+  the signed-in admin only, with made-up games.
+- By text when texting is ready (`textingStatus()`: Twilio campaign approved) and they have a phone, else by email. An
+  organization that collects only email is never texted. "Check this score" and dispute texts follow the same two
+  gates: approved, and the season's switch.
+- Never sent: more than 2 hours late, for archived seasons, cancelled or postponed games, games without both teams or
+  without a time, or to people off the roster.
+- Each goes once per person per night (claimed in `scorecard_sends` first). A failed send is retried on later runs,
+  three tries in all. One stuck at "Not confirmed" (the run died mid-send) is not retried. The Scores page lists them.
+- Rules: `src/lib/games/scorecard-send.ts`. Sending: `src/lib/scorecards.ts`.
+
+### Scheduler (one-time setup)
+
+Supabase calls `/api/scorecards` every 5 minutes (Vercel's free cron only runs daily).
+
+1. In Vercel, set `SCORECARDS_SECRET` (`openssl rand -hex 32`) and `SITE_URL=https://www.recgames.app`, check
+   `SUPABASE_SECRET_KEY`, `RESEND_API_KEY` and the three `TWILIO_…` settings, then redeploy.
+2. In the Supabase SQL editor (not a migration: it holds the secret), with the same value:
+
+```sql
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+select vault.create_secret('<SCORECARDS_SECRET>', 'scorecards_secret');
+select cron.schedule('scorecards', '*/5 * * * *', $$
+  select net.http_post(
+    url := 'https://www.recgames.app/api/scorecards',
+    headers := jsonb_build_object('Authorization',
+      'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'scorecards_secret'))
+  );
+$$);
+```
+
+Use the address that doesn't redirect (a redirect drops the header). Check it with
+`select status_code from net._http_response order by created desc limit 3;`: 202 is right, 404 means the secrets differ.
 
 ## Refs
 

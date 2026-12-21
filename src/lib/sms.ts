@@ -87,6 +87,7 @@ export async function sendText(to: string, body: string): Promise<{ error?: stri
       headers: { Authorization: auth(s), "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({ MessagingServiceSid: s.service, To: number, Body: body }),
       cache: "no-store",
+      signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return {};
     const err = (await res.json().catch(() => ({}))) as { code?: number; message?: string };
@@ -97,9 +98,3 @@ export async function sendText(to: string, body: string): Promise<{ error?: stri
     return { error: "Couldn't reach Twilio." };
   }
 }
-
-/**
- * League texts to players and admins (score checks, disputes) stay off until carrier registration and opt-in are done.
- * Ask here, nowhere else.
- */
-export const textingOn = () => process.env.LEAGUE_TEXTS_ON === "1";

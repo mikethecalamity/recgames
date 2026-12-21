@@ -36,6 +36,9 @@ export interface League {
   timezone: string;
   /** Who enters scores (admins always can); see src/lib/games/scorecard.ts */
   score_entry: ("refs" | "coaches" | "captains" | "players")[];
+  scorecard_lead?: number;
+  scorecard_refs?: "night" | "game";
+  scorecard_days?: number;
   tiebreakers: string[];
   /** Null (or not there yet) = the sport's default columns */
   standings_columns?: string[] | null;

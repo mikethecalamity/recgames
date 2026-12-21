@@ -6,6 +6,8 @@ import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { loadSponsorList, logoPathFor } from "@/lib/sponsors";
 import type { ScoreRole } from "@/lib/games/scorecard";
+import type { RefCards } from "@/lib/games/scorecard-send";
+import { nextScorecards } from "@/lib/scorecards";
 import { LogoCard } from "../../../../../brand/cards";
 import { SeasonSponsors } from "../../../../../brand/season-sponsors";
 import { saveSeason } from "../../actions";
@@ -37,6 +39,10 @@ async function SeasonSettings({ params }: { params: Params }) {
       weekdays: number[];
       regular_weeks: number | null;
       score_entry?: ScoreRole[] | null;
+      scorecard_lead?: number | null;
+      scorecard_refs?: RefCards | null;
+      scorecard_days?: number | null;
+      scorecards_auto?: boolean;
       tiebreakers: string[] | null;
       standings_columns?: string[] | null;
       set_format: "fixed" | "best_of" | null;
@@ -45,6 +51,7 @@ async function SeasonSettings({ params }: { params: Params }) {
   const { data: days } = event
     ? await supabase.from("event_days").select("plays_on").eq("event_id", event.id).eq("is_blackout", true).eq("is_playoffs", false)
     : { data: [] };
+  const next = event ? await nextScorecards(event.id) : "";
   const ownSponsors = await loadSponsorList(supabase, org.id, league.id, season.id);
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
 
@@ -81,8 +88,14 @@ async function SeasonSettings({ params }: { params: Params }) {
         <SeasonOverrides
           seasonId={season.id}
           league={league}
+          archived={!!season.archived_at}
+          next={next}
           season={{
             score_entry: event.score_entry ?? null,
+            scorecard_lead: event.scorecard_lead ?? null,
+            scorecard_refs: event.scorecard_refs ?? null,
+            scorecard_days: event.scorecard_days ?? null,
+            scorecards_auto: !!event.scorecards_auto,
             tiebreakers: event.tiebreakers,
             standings_columns: event.standings_columns ?? null,
             set_format: event.set_format,
