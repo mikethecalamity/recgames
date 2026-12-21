@@ -80,14 +80,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     season_id: string;
     division_id: string | null;
     color: string | null;
-    team_players: { is_captain: boolean; players: { first_name: string; last_name: string } | null }[];
-  } | null>(
-    await db
-      .from("teams")
-      .select("id, name, season_id, division_id, color, team_players(is_captain, players(first_name, last_name))")
-      .eq("id", teamId)
-      .maybeSingle(),
-  );
+  } | null>(await db.from("teams").select("id, name, season_id, division_id, color").eq("id", teamId).maybeSingle());
   if (!team) return null;
   const season = ok<{ id: string; league_id: string; slug: string; name: string; is_private: boolean } | null>(
     await db.from("seasons").select("*").eq("id", team.season_id).maybeSingle(),
@@ -100,7 +93,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   const org = ok<Organization | null>(await db.from("organizations").select("*").eq("id", league.org_id).maybeSingle());
   if (!org) return null;
 
-  const [teams, divisions, event] = await Promise.all([
+  const [teams, divisions, event, names] = await Promise.all([
     db
       .from("teams")
       .select("id, name, division_id")
@@ -117,6 +110,10 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
       .eq("season_id", season.id)
       .maybeSingle()
       .then(ok<{ id: string; tiebreakers: Tiebreaker[] | null; playoffs?: unknown } | null>),
+    // Names as this visitor may see them: the public can't read players, and last names follow the league's setting
+    db
+      .rpc("public_roster", { p_season: season.id })
+      .then(ok<{ team_id: string; first_name: string; last_name: string; is_captain: boolean }[]>),
   ]);
   const eid = event?.id;
   const [matches, days, slots, brackets] = eid
@@ -260,9 +257,9 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     division: divisions.find((d) => d.id === team.division_id)?.name ?? null,
     standing: table.find((r) => r.team === team.id) ?? null,
     teamsRanked: table.length,
-    roster: team.team_players
-      .filter((p) => p.players)
-      .map((p) => ({ name: publicName(p.players!), captain: p.is_captain }))
+    roster: names
+      .filter((p) => p.team_id === team.id)
+      .map((p) => ({ name: publicName(p), captain: p.is_captain }))
       .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name)),
     games,
   };
