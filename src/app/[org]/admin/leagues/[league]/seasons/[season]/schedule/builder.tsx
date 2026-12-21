@@ -56,7 +56,11 @@ export function ScheduleBuilder({
   /** The schedule's version as loaded, so a save can't overwrite someone else's */
   loadedVersion: number | null;
   links: Record<"teams" | "venues" | "settings", string>;
-  save: (input: { games: Game[]; settings: Settings; version: number | null }) => Promise<{ error?: string; version?: number | null }>;
+  save: (input: {
+    games: Game[];
+    settings: Settings;
+    version: number | null;
+  }) => Promise<{ error?: string; version?: number | null; games?: Game[] }>;
 }) {
   const [games, setGames] = useState(savedGames);
   const [settings, setSettings] = useState(savedSettings);
@@ -174,8 +178,10 @@ export function ScheduleBuilder({
     try {
       const r = await save({ ...sent, version: version.current });
       if (r.version !== undefined) version.current = r.version;
+      // Editing is off while saving, so the saved games (now with ids) can replace what's shown
+      if (r.games) setGames(r.games);
       if (r.error) return setStatus({ state: "error", error: r.error });
-      setSaved(sent);
+      setSaved({ ...sent, games: r.games ?? sent.games });
       setNote(null);
       setStatus({ state: "saved" });
     } catch {

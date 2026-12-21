@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { refresh } from "next/cache";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
-import { checkGames, gameKey, readSettings, saveRows } from "@/lib/games/season-build";
+import { checkGames, dropChangedIds, gameKey, type Game, readSettings, saveRows } from "@/lib/games/season-build";
 import { createClient } from "@/lib/supabase/server";
 import { loadSchedule } from "./load";
 
@@ -16,7 +16,7 @@ import { loadSchedule } from "./load";
 export async function saveSchedule(
   seasonId: string,
   input: { games: unknown; settings: unknown; version: unknown },
-): Promise<{ error?: string; version?: number | null }> {
+): Promise<{ error?: string; version?: number | null; games?: Game[] }> {
   if (!isUuid(seasonId)) notFound();
   const { data: season } = await (await createClient())
     .from("seasons")
@@ -37,26 +37,33 @@ export async function saveSchedule(
   }
   let games;
   try {
-    games = checkGames(data.setup, input?.games);
+    games = dropChangedIds(data.games, checkGames(data.setup, input?.games));
   } catch (e) {
     return { error: (e as Error).message };
   }
   if (!games.length) return { error: "There are no games to save." };
 
   const version = Number.isInteger(input.version) ? (input.version as number) : null;
-  const args = { p_event: data.eventId, p_matches: saveRows(data.setup, games, league.timezone) };
-  let { error } = await supabase.rpc("save_schedule", { ...args, p_version: version });
-  // The version check hasn't landed yet
-  if (error?.code === "PGRST202") ({ error } = await supabase.rpc("save_schedule", args));
+  const { error } = await supabase.rpc("save_schedule", {
+    p_event: data.eventId,
+    p_matches: saveRows(data.setup, games, league.timezone),
+    p_version: version,
+  });
   // 55000: a result came in, or someone else saved first; nothing changed
   if (error?.code === "55000") return { error: `${error.message}. Reload to see it.` };
   if (error) return { error: error.code === "22023" ? error.message : "Couldn't save the schedule." };
-  const saved = { version: version === null ? null : version + 1 };
+  const locked = new Set(games.filter((g) => g.locked).map(gameKey));
 
   const { error: rulesError } = await supabase
     .from("events")
-    .update({ schedule_rules: { ...data.stored, ...readSettings(input.settings), locked: games.filter((g) => g.locked).map(gameKey) } })
+    .update({ schedule_rules: { ...data.stored, ...readSettings(input.settings), locked: [...locked] } })
     .eq("id", data.eventId);
+  // Read back so the page has the new games' ids for its next save
+  const fresh = await loadSchedule(supabase, league.org_id, season.id).catch(() => null);
+  const saved = {
+    version: version === null ? null : version + 1,
+    games: fresh?.games.map((g) => ({ ...g, locked: locked.has(gameKey(g)) })),
+  };
   refresh();
   if (rulesError) return { ...saved, error: "The games are saved, but the settings and locks aren't. Save again." };
   return saved;
