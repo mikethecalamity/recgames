@@ -69,3 +69,11 @@ export interface Player {
   active: boolean;
   created_at: string;
 }
+
+export interface PlayerContact {
+  player_id: string;
+  phone: string | null;
+  email: string | null;
+}
+
+export type PlayerWithContact = Player & { player_contacts: PlayerContact | null };

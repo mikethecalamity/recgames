@@ -1,62 +1,127 @@
 import type { Metadata } from "next";
+import { createHash } from "node:crypto";
 import { Suspense } from "react";
-import { ActionForm, SubmitButton } from "@/components/form";
-import { Card, Field, Input, Page } from "@/components/ui";
+import { Card } from "@/components/ui";
 import { requireOrgStaff } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
-import { addPlayer } from "./actions";
-import { PlayersList } from "./players-list";
+import type { CustomField, PlayerWithContact } from "@/lib/types";
+import { possibleDuplicates } from "@/lib/duplicates";
+import Link from "next/link";
+import { MergeAndFix, type MergePair } from "./merge-and-fix";
+import { PlayersTable } from "./players-table";
 
 export const metadata: Metadata = { title: "Players" };
 
-export default function PlayersPage({ params }: PageProps<"/[org]/admin/players">) {
+export default function PlayersPage({ params, searchParams }: PageProps<"/[org]/admin/players">) {
   return (
-    <Suspense fallback={<Page title="Players">Loading…</Page>}>
-      <Players params={params} />
-    </Suspense>
+    <main className="mx-auto w-full max-w-7xl space-y-6 px-4 py-8">
+      <Suspense fallback={<p className="text-neutral-500">Loading players…</p>}>
+        <Players params={params} searchParams={searchParams} />
+      </Suspense>
+    </main>
   );
 }
 
-async function Players({ params }: { params: PageProps<"/[org]/admin/players">["params"] }) {
+async function Players({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/[org]/admin/players">["params"];
+  searchParams: PageProps<"/[org]/admin/players">["searchParams"];
+}) {
   const { org: slug } = await params;
+  // Just imported (from the Import players page)
+  const { added, updated } = await searchParams;
+  const count = (v: unknown) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : null);
+  const imported = count(added) !== null || count(updated) !== null ? { added: count(added) ?? 0, updated: count(updated) ?? 0 } : null;
   const { org: found } = await loadOrg(slug);
   const { org, supabase } = await requireOrgStaff(found.id);
-  const { data } = await supabase
-    .from("players")
-    .select("id, first_name, last_name, active")
-    .eq("org_id", org.id)
-    .order("first_name")
-    .order("last_name")
-    .returns<{ id: string; first_name: string; last_name: string; active: boolean }[]>();
-  const players = (data ?? []).map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}`.trim(), active: p.active }));
+  const [{ data: fields }, { data: players }, { data: memberships }] = await Promise.all([
+    supabase.from("custom_fields").select("*").eq("org_id", org.id).order("sort_order").returns<CustomField[]>(),
+    supabase
+      .from("players")
+      .select("*, player_contacts(*)")
+      .eq("org_id", org.id)
+      .order("first_name")
+      .order("last_name")
+      .returns<PlayerWithContact[]>(),
+    supabase
+      .from("team_players")
+      .select("player_id, players!inner(org_id)")
+      .eq("players.org_id", org.id)
+      .returns<{ player_id: string }[]>(),
+  ]);
+
+  // Possible duplicates for Merge & fix, minus pairs marked "not the same"
+  const seasonCount = new Map<string, number>();
+  for (const m of memberships ?? []) seasonCount.set(m.player_id, (seasonCount.get(m.player_id) ?? 0) + 1);
+  const side = (p: PlayerWithContact) => ({
+    id: p.id,
+    slug: p.slug,
+    name: `${p.first_name} ${p.last_name}`.trim(),
+    email: p.player_contacts?.email ?? "",
+    seasons: seasonCount.get(p.id) ?? 0,
+  });
+  const pairs: MergePair[] = (
+    await possibleDuplicates(
+      supabase,
+      org.id,
+      // Same email or phone counts too, not just similar names
+      (players ?? []).map((p) => ({ ...p, email: p.player_contacts?.email ?? null, phone: p.player_contacts?.phone ?? null })),
+    )
+  ).map(({ a, b, reason }) => ({
+    a: side(a),
+    b: side(b),
+    reason,
+  }));
+
+  // Remount the table when the data changes underneath it (e.g. after an import)
+  const version = createHash("md5")
+    .update(JSON.stringify([players, fields]))
+    .digest("hex");
 
   return (
-    <Page title="Players" back={{ href: `/${org.slug}/admin`, label: org.name }}>
-      <p className="-mt-2 text-sm text-neutral-500">Everyone who plays in the organization. Rosters pick from this list.</p>
+    <>
+      <div className="space-y-1">
+        <a href={`/${org.slug}/admin`} className="text-sm text-neutral-500 hover:underline">
+          ← {org.name}
+        </a>
+        <h1 className="text-2xl font-bold">Players</h1>
+      </div>
+      {imported && (
+        <p className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-100">
+          Imported: {imported.added} added, {imported.updated} updated.
+        </p>
+      )}
       <Card>
-        <PlayersList base={`/${org.slug}/admin/players`} players={players} />
-      </Card>
-      <Card title="Add a player">
-        <ActionForm action={addPlayer.bind(null, org.id)} resetOnSuccess>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="First name">
-              <Input name="first_name" required autoComplete="off" placeholder="Maya" />
-            </Field>
-            <Field label="Last name">
-              <Input name="last_name" autoComplete="off" placeholder="Okafor" />
-            </Field>
-            <Field label="Email">
-              <Input name="email" type="email" autoComplete="off" placeholder="maya@example.com" />
-            </Field>
-            <Field label="Phone">
-              <Input name="phone" type="tel" autoComplete="off" placeholder="555 010 0123" />
-            </Field>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <Link
+              href={`/${org.slug}/admin/players/import`}
+              className="rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700"
+            >
+              Import players
+            </Link>
+            <Link
+              href={`/${org.slug}/admin/players/photos`}
+              className="rounded-lg px-3 py-2 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
+            >
+              Import photos
+            </Link>
+            {/* Export always comes last */}
+            <a
+              href={`/${org.slug}/admin/players/csv?file=export`}
+              className="rounded-lg px-3 py-2 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
+            >
+              Export players
+            </a>
           </div>
-          <div className="flex justify-end">
-            <SubmitButton>Add player</SubmitButton>
-          </div>
-        </ActionForm>
+          <MergeAndFix key={version} slug={org.slug} orgId={org.id} pairs={pairs} />
+        </div>
       </Card>
-    </Page>
+      <Card>
+        <PlayersTable key={version} slug={org.slug} orgId={org.id} fields={fields ?? []} initial={players ?? []} />
+      </Card>
+    </>
   );
 }
