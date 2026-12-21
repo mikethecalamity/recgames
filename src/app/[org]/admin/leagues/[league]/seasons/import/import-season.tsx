@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Card, Field, Input, Select } from "@/components/ui";
+import { ROLES, type Role } from "@/lib/games/schedule-import";
 import type { Scoring } from "@/lib/games/sports";
 import type { Answers, Question } from "@/lib/season-import";
 import { slugify } from "@/lib/slug";
@@ -25,12 +26,14 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export function ImportSeason({
   leagueId,
   scoring,
+  playoffsHref,
   addressBase,
   scheduleExample,
   teamsExample,
 }: {
   leagueId: string;
   scoring: Scoring;
+  playoffsHref: string;
   addressBase: string;
   scheduleExample: string;
   teamsExample: string;
@@ -66,8 +69,11 @@ export function ImportSeason({
       }
     });
 
+  // The action's own limit, checked here too: a bigger request is refused before the action can say why
+  const tooBig = () => [files.schedule, files.teams].some((f) => new TextEncoder().encode(f).length > 250_000);
   const read = (given: Answers) =>
     call(async () => {
+      if (tooBig()) return setError("That file is too big: 250 KB at most. Split the season, or drop columns you don't need.");
       const r = await previewImport(leagueId, files, given);
       if ("error" in r) return setError(r.error);
       setPreview(r);
@@ -92,9 +98,10 @@ export function ImportSeason({
           label="Schedule and scores (CSV)"
           hint={
             <>
-              One row per game: Date, Time, Venue, Court, Home, Away, Division, Status, then{" "}
-              {scoring === "sets" ? '"Set 1 home, Set 1 away, …" or one Score column like "25-20, 18-25"' : "Home score, Away score"}. Games
-              without scores are still to play. A forfeit needs Status &quot;Forfeit&quot; and a &quot;Forfeited by&quot; column.
+              One row per game: Date, Time, Venue, Court, Type, Home, Away, Division, Status, then{" "}
+              {scoring === "sets" ? 'one column per set holding "17-25" (home first)' : "Home score, Away score"}. A file without a header
+              row works too. Type &quot;Match&quot; is the regular season; a bracket&apos;s name is a playoff game. Games without scores are
+              still to play. A forfeit is Status &quot;Home forfeit&quot; or &quot;Away forfeit&quot; (the side that forfeited).
             </>
           }
           example={scheduleExample}
@@ -120,6 +127,52 @@ export function ImportSeason({
           <Issues list={preview.errors} tone="text-red-600 dark:text-red-400" />
           <Issues list={preview.warnings} tone="text-amber-700 dark:text-amber-400" />
         </>
+      )}
+
+      {preview?.columns && !review && (
+        <Card title="Your columns">
+          <p className="text-sm text-neutral-500">The file has no header row, so check what each column was taken to be.</p>
+          {preview.columns.map((c) => (
+            <label key={c.index} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="min-w-0">
+                Column {c.index + 1} <span className="text-neutral-500">{c.sample}</span>
+              </span>
+              <Select
+                value={c.role}
+                disabled={pending}
+                className="!w-auto max-w-full !py-1 !text-sm"
+                onChange={(e) => answer({ ...answers, columns: { ...answers.columns, [c.index]: e.target.value } })}
+              >
+                {(Object.keys(ROLES) as Role[]).map((r) => (
+                  <option key={r} value={r}>
+                    {ROLES[r]}
+                  </option>
+                ))}
+              </Select>
+            </label>
+          ))}
+        </Card>
+      )}
+
+      {preview?.needsOrder && (
+        <Card title="Which way are the dates?">
+          <p className="text-sm">
+            Is {preview.needsOrder} {orderChoices(preview.needsOrder)[0]} or {orderChoices(preview.needsOrder)[1]}?
+          </p>
+          <div className="flex flex-wrap gap-3">
+            {orderChoices(preview.needsOrder).map((label, i) => (
+              <button
+                key={label}
+                type="button"
+                disabled={pending}
+                onClick={() => answer({ ...answers, dayFirst: i === 1 })}
+                className={secondary}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </Card>
       )}
 
       {preview?.needsYear && (
@@ -182,6 +235,12 @@ export function ImportSeason({
             </Field>
           )}
 
+          <Questions
+            title="Playoffs"
+            list={preview.playoffs.questions}
+            disabled={pending}
+            onAnswer={(k, v) => answer({ ...answers, brackets: { ...answers.brackets, [k]: v } })}
+          />
           <Questions
             title="Same team?"
             list={preview.teamQuestions}
@@ -259,6 +318,7 @@ export function ImportSeason({
             </div>
           )}
 
+          <Missing names={preview.playoffs.missing} href={playoffsHref} />
           {preview.blocked && <p className="text-sm text-red-600 dark:text-red-400">{preview.blocked}</p>}
           <button
             type="button"
@@ -293,6 +353,7 @@ export function ImportSeason({
                 `${preview.teams.length}${preview.counts.players ? `, ${plural(preview.counts.players, "player")} (${preview.counts.newPlayers} new)` : ""}`,
               ],
               ["Games", `${preview.counts.games} on ${plural(preview.counts.nights, "night")}, ${preview.counts.results} with results`],
+              ["Playoff results", String(preview.counts.playoffResults)],
             ].map(([term, value]) => (
               <div key={term} className="contents">
                 <dt className="text-neutral-500">{term}</dt>
@@ -300,6 +361,47 @@ export function ImportSeason({
               </div>
             ))}
           </dl>
+          {preview.ended && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              This season has ended, so it goes to Past seasons.
+              {preview.unscored > 0 && ` ${plural(preview.unscored, "game")} ${preview.unscored === 1 ? "has" : "have"} no score.`}
+            </p>
+          )}
+          {!preview.ended && preview.unscored > 0 && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              {plural(preview.unscored, "past game")} {preview.unscored === 1 ? "has" : "have"} no score.
+            </p>
+          )}
+          {preview.columns && (
+            <p className="text-sm">
+              <span className="text-neutral-500">Columns: </span>
+              {preview.columns.map((c) => `${c.index + 1} ${ROLES[c.role]}`).join(" · ")}. Back to change one.
+            </p>
+          )}
+          <Missing names={preview.playoffs.missing} href={playoffsHref} />
+          {preview.playoffs.summary.map((b) => (
+            <div key={b.name} className="text-sm">
+              <h3 className="font-semibold">
+                {b.name}
+                {b.champion && <span className="ml-2 font-normal">Winner: {b.champion}</span>}
+              </h3>
+              <ul>
+                {b.games.map((g, i) => (
+                  <li key={i}>
+                    {g.round}: {g.home} vs {g.away}
+                    {g.result && <span className="text-neutral-500"> ({g.result})</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          {preview.playoffs.summary.length > 0 && (
+            <p className="text-sm text-neutral-500">
+              {preview.playoffs.seeding === "games"
+                ? "Seeds were worked out from the games, not the standings."
+                : "Seeds come from the standings of these games."}
+            </p>
+          )}
           <p className="text-sm">
             <span className="text-neutral-500">Teams: </span>
             {preview.teams.map((t) => (t.division ? `${t.name} (${t.division})` : t.name)).join(", ")}
@@ -338,6 +440,27 @@ export function ImportSeason({
         </p>
       )}
     </div>
+  );
+}
+
+/** "05/01/2027" → ["May 1", "January 5"]: month first, then day first */
+function orderChoices(raw: string): string[] {
+  const [a, b] = raw.match(/\d+/g)!.map(Number);
+  const name = (month: number, date: number) =>
+    `${new Date(Date.UTC(2000, month - 1, 1)).toLocaleDateString("en-US", { month: "long", timeZone: "UTC" })} ${date}`;
+  return [name(a, b), name(b, a)];
+}
+
+function Missing({ names, href }: { names: string[]; href: string }) {
+  if (!names.length) return null;
+  return (
+    <p className="text-sm text-amber-700 dark:text-amber-400">
+      The league has no playoff bracket called {names.join(" or ")}, so those games are left out. Set it up in{" "}
+      <a href={href} className="font-medium underline">
+        Playoffs
+      </a>{" "}
+      and import again to fill it in.
+    </p>
   );
 }
 

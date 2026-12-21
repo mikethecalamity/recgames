@@ -1,9 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { logAdminAction } from "@/lib/activity";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { sportOf } from "@/lib/games/sports";
+import type { Tiebreaker } from "@/lib/games/standings";
 import { leagueAdminPath } from "@/lib/organizations";
 import type { KnownPlayer } from "@/lib/player-match";
 import { RESERVED_SEASON_SLUGS } from "@/lib/reserved";
@@ -11,17 +11,18 @@ import { importPayload, planImport, type Answers, type KnownVenue, type Plan } f
 import { isSiteAdmin } from "@/lib/site-admin";
 import { slugify } from "@/lib/slug";
 
-const MAX_CSV = 250_000; // two files plus the answers stay under a server action's 1 MB
+const MAX_BYTES = 250_000; // two files plus the answers stay under a server action's 1 MB
 
 export interface Files {
   schedule: string;
   teams: string;
 }
 
-export interface Preview extends Omit<Plan, "games" | "nights" | "slots" | "venues" | "courts"> {
+export interface Preview extends Omit<Plan, "games" | "nights" | "slots" | "venues" | "courts" | "playoffs"> {
+  playoffs: Omit<Plan["playoffs"], "save">;
   /** Why it can't be saved by this admin, if it can't */
   blocked: string | null;
-  counts: { games: number; results: number; players: number; newPlayers: number; nights: number };
+  counts: { games: number; results: number; playoffResults: number; players: number; newPlayers: number; nights: number };
   times: string[];
   placeNames: string[];
   /** The first few nights, to check the reading */
@@ -47,12 +48,23 @@ async function allPlayers({ supabase, org }: Admin): Promise<KnownPlayer[] | nul
   }
 }
 
+/** Today's date in the league's time zone (UTC if it isn't one the server knows). */
+function todayIn(timeZone: string): string {
+  const format = (tz: string) => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+  try {
+    return format(timeZone);
+  } catch {
+    return format("UTC");
+  }
+}
+
 /** Reads the files against what the organization already has. Used by both the preview and the save. */
 async function read(admin: Admin, files: Files, answers: Answers) {
   const { league, org, supabase, user } = admin;
   if (typeof files?.schedule !== "string" || typeof files.teams !== "string" || !answers || typeof answers !== "object")
     return { error: "Choose your files again." };
-  if (files.schedule.length > MAX_CSV || files.teams.length > MAX_CSV) return { error: "That file is too big." };
+  if ([files.schedule, files.teams].some((f) => Buffer.byteLength(f) > MAX_BYTES))
+    return { error: "That file is too big: 250 KB at most. Split the season, or drop columns you don't need." };
   const [{ data: venues, error: venueError }, players, { data: orgAdmin }] = await Promise.all([
     supabase.from("venues").select("*, courts(id, name)").eq("org_id", org.id).order("sort_order").returns<KnownVenue[]>(),
     allPlayers(admin),
@@ -61,6 +73,8 @@ async function read(admin: Admin, files: Files, answers: Answers) {
   // Going on without them would make every venue and player in the files a new one
   if (venueError || !players) return { error: "Couldn't load your venues and players. Try again." };
   const year = Number(answers.year);
+  const canAddPlaces = !!orgAdmin || (await isSiteAdmin(user));
+  const extra = league as unknown as { playoffs?: unknown; tiebreakers?: Tiebreaker[] };
   const plan = planImport({
     scheduleCsv: files.schedule,
     teamsCsv: files.teams,
@@ -69,32 +83,39 @@ async function read(admin: Admin, files: Files, answers: Answers) {
     leagueFormat: { kind: league.set_format, sets: league.sets_per_match },
     venues: venues ?? [],
     players,
+    playoffs: extra.playoffs,
+    tiebreakers: extra.tiebreakers,
+    today: todayIn(league.timezone),
+    canAddPlaces,
   });
   const blocked =
-    plan.newPlaces.length && !orgAdmin && !(await isSiteAdmin(user))
+    plan.newPlaces.length && !canAddPlaces
       ? `Only an organization admin can add venues and courts (${plan.newPlaces.slice(0, 5).join(", ")}). Pick existing ones above, or ask an organization admin to add them first.`
       : null;
-  return { plan, blocked, venues: venues ?? [] };
+  return { plan, blocked };
 }
 
 export async function previewImport(leagueId: string, files: Files, answers: Answers): Promise<Preview | { error: string }> {
   const r = await read(await requireLeagueAdmin(leagueId), files, answers);
   if ("error" in r) return { error: r.error! };
-  const { games, nights, slots, venues, courts, ...rest } = r.plan;
+  const { games, nights, slots, venues, courts, playoffs, ...rest } = r.plan;
   const placeOf = (courtKey: string | null) => {
     const court = courts.find((c) => c.key === courtKey);
     return court ? `${venues.find((v) => v.key === court.venue)!.name}, ${court.name}` : "";
   };
   const dates = [...new Set(games.map((g) => g.date))].sort();
   const people = rest.teams.flatMap((t) => t.players);
+  const { save, ...shown } = playoffs;
   return {
     ...rest,
+    playoffs: shown,
     errors: rest.errors.slice(0, 50),
     warnings: rest.warnings.slice(0, 50),
     blocked: r.blocked,
     counts: {
       games: games.length,
       results: games.filter((g) => g.status === "final" || g.status === "forfeit").length,
+      playoffResults: save?.results.length ?? 0,
       players: people.length,
       newPlayers: people.filter((p) => p.choice === "new").length,
       nights: nights.filter((n) => !n.blackout).length,
@@ -126,7 +147,7 @@ export async function importSeason(
   details: { name: string; slug: string },
 ): Promise<{ error: string }> {
   const admin = await requireLeagueAdmin(leagueId);
-  const { league, org, supabase, user } = admin;
+  const { league, org, supabase } = admin;
   const name = String(details?.name ?? "")
     .replace(/\s+/g, " ")
     .trim();
@@ -141,7 +162,7 @@ export async function importSeason(
   if (!r.plan.ready) return { error: "Answer the questions and fix the file's problems first." };
 
   // create_season checks the address against the other leagues and seasons
-  const { data, error } = await supabase.rpc("import_season", { p_league: league.id, p_season: importPayload(r.plan, name, slug) });
+  const { error } = await supabase.rpc("import_season", { p_league: league.id, p_season: importPayload(r.plan, name, slug) });
   if (error) {
     if (error.code === "PGRST202") return { error: "Season import isn't set up on the database yet." };
     if (error.code === "23505") return { error: "That address (or a name in the files) is already taken. Nothing was saved." };
@@ -151,6 +172,5 @@ export async function importSeason(
         : "Couldn't import the season. Nothing was saved.",
     };
   }
-  await logAdminAction(league, user, "season_created", { detail: { season_id: data, name, imported: true } });
   redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${slug}`);
 }

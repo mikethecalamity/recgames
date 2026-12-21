@@ -83,6 +83,19 @@ reset role;
 select pg_temp.check((select count(*) = 0 from seasons) and (select count(*) = 0 from teams) and (select count(*) = 0 from players)
   and (select count(*) = 0 from courts) and (select count(*) = 1 from venues), 'a failed import leaves nothing');
 
+-- Caps the app never sends past
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select import_season(pg_temp.lg(), jsonb_set(pg_temp.season('x', 2020), '{slots}',
+  '[{"weekday":1,"times":["19:00"]},{"weekday":1,"times":["20:00"]}]'))$$, '%listed twice%');
+select pg_temp.expect_error($$select import_season(pg_temp.lg(), jsonb_set(pg_temp.season('x', 2020), '{slots,0,times}',
+  (select jsonb_agg('19:00'::text) from generate_series(1, 49))))$$, '%too big%');
+select pg_temp.expect_error($$select import_season(pg_temp.lg(), jsonb_set(pg_temp.season('x', 2020), '{teams,0,players,0,first_name}',
+  to_jsonb(repeat('x', 81))))$$, '%too big%');
+reset role;
+-- The league's sponsors, which a season keeps once it's in Past seasons
+insert into sponsors (org_id, season_id, name, logo_path)
+  values ('a0000000-0000-0000-0000-000000000001', null, 'Corner Cafe', 'a0000000-0000-0000-0000-000000000001/sponsor-0123abcd.png');
+
 -- A finished season: private, archived, results confirmed with their totals
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
 select import_season(pg_temp.lg(), pg_temp.season('winter-2020', 2020));
@@ -96,6 +109,9 @@ select pg_temp.check((select home_sets = 3 and away_sets = 0 and home_points = 0
   from matches where status = 'forfeit'), 'the forfeit');
 select pg_temp.check((select count(*) = 1 from matches where status = 'scheduled' and result_status = 'none' and round = 2), 'the future game');
 select pg_temp.check((select count(*) = 3 from match_sets), 'sets saved');
+select pg_temp.check((select sponsors_mode = 'own' from seasons where slug = 'winter-2020')
+  and (select count(*) = 1 from sponsors s join seasons y on y.id = s.season_id where y.slug = 'winter-2020' and s.name = 'Corner Cafe'),
+  'the past season keeps its sponsors');
 select pg_temp.check((select count(*) = 1 from activity_log), 'one log line');
 
 -- A league admin imports a current one using the venue that's there now
@@ -107,6 +123,6 @@ select pg_temp.expect_error($$select import_season(pg_temp.lg(), jsonb_set(jsonb
   '{venues,0,id}', to_jsonb((select id from venues where name = 'Northside Gym'))),
   '{courts,0,id}', to_jsonb((select id from courts where name = 'Court 1'))))$$, '%already%');
 reset role;
-select pg_temp.check((select archived_at is null from seasons where slug = 'winter-2090'), 'a current season stays active');
+select pg_temp.check((select archived_at is null and sponsors_mode = 'league' from seasons where slug = 'winter-2090'), 'a current season stays active');
 
 rollback;

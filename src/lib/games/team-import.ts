@@ -7,7 +7,7 @@
  * is yes/y/x/1/true. Players are linked to the organization's by name; contact info lives on the player, not here.
  * Pure: the import page shows the result for review, then saves it.
  */
-import { parseCsv } from "../csv";
+import { parseCsvLines } from "../csv";
 
 export interface ImportedPlayer {
   firstName: string;
@@ -53,12 +53,12 @@ export function normalizePhone(raw: string): string | null {
 
 export function parseTeamCsv(text: string): TeamImport {
   const out: TeamImport = { teams: [], errors: [], warnings: [] };
-  const rows = parseCsv(text);
+  const rows = parseCsvLines(text);
   if (!rows.length) {
     out.errors.push({ line: 1, message: "The file is empty." });
     return out;
   }
-  const header = rows[0].map((h) => clean(h).toLowerCase());
+  const header = rows[0].cells.map((h) => clean(h).toLowerCase());
   const col = Object.fromEntries(
     Object.entries(COLUMNS).map(([k, names]) => [k, header.findIndex((h) => (names as readonly string[]).includes(h))]),
   ) as Record<keyof typeof COLUMNS, number>;
@@ -72,8 +72,7 @@ export function parseTeamCsv(text: string): TeamImport {
 
   const byName = new Map<string, ImportedTeam>();
   const seenPlayer = new Map<string, number>();
-  rows.slice(1).forEach((row, i) => {
-    const line = i + 2;
+  rows.slice(1).forEach(({ line, cells: row }) => {
     const get = (k: keyof typeof COLUMNS) => (col[k] >= 0 ? clean(row[col[k]]) : "");
     const teamName = get("team");
     let first = get("first");
@@ -93,7 +92,7 @@ export function parseTeamCsv(text: string): TeamImport {
       team = { name: teamName, division, players: [] };
       byName.set(key, team);
       out.teams.push(team);
-    } else if (division && team.division && division !== team.division) {
+    } else if (division && team.division && division.toLowerCase() !== team.division.toLowerCase()) {
       out.errors.push({ line, message: `${teamName} is listed in two divisions (${team.division} and ${division}).` });
     } else if (division && !team.division) team.division = division;
 

@@ -3,7 +3,9 @@
 --   { name, slug, starts_on, ends_on, weekdays, weeks, format, sets, nights: [{plays_on, blackout}],
 --     slots: [{weekday, times}], venues: [{key, id?, name, address}], courts: [{key, venue, id?, name}],
 --     places: [{weekday, venues: [key], courts: [key]}], teams: (as import_teams),
---     games: [{date, time, court?, home, away, status, sets: [{home, away}], forfeit_winner?}] }
+--     games: [{date, time, court?, home, away, status, sets: [{home, away}], forfeit_winner?}],
+--     playoffs?: { brackets, matches (as save_brackets takes them, with team names and court keys in the id fields),
+--                  results: [{key, status, sets, forfeit_winner?}] in playing order, expected: [{key, home, away}] } }
 create function public.import_season(p_league uuid, p_season jsonb) returns uuid
 language plpgsql security definer set search_path = public, private as $$
 declare
@@ -27,6 +29,8 @@ declare
   at timestamptz;
   home uuid;
   away uuid;
+  po jsonb := p_season -> 'playoffs';
+  bracket_games jsonb := '[]';
 begin
   if not private.is_league_admin(p_league) then
     raise exception 'Only league admins can import a season' using errcode = '42501';
@@ -49,8 +53,28 @@ begin
     or (select coalesce(sum(jsonb_array_length(coalesce(t -> 'players', '[]'))), 0) from jsonb_array_elements(p_season -> 'teams') t) > 1500
     or length(p_season ->> 'name') > 100 or length(p_season ->> 'slug') > 100
     or exists (select 1 from jsonb_array_elements(p_season -> 'teams') t
-               where length(t ->> 'name') > 100 or length(t ->> 'division') > 100) then
+               where length(t ->> 'name') > 100 or length(t ->> 'division') > 100)
+    or exists (select 1 from jsonb_array_elements(p_season -> 'teams') t, jsonb_array_elements(coalesce(t -> 'players', '[]')) p
+               where length(p ->> 'first_name') > 80 or length(p ->> 'last_name') > 80)
+    or exists (select 1 from jsonb_array_elements(p_season -> 'slots') s where jsonb_array_length(s -> 'times') > 48)
+    or exists (select 1 from jsonb_array_elements(p_season -> 'places') s
+               where jsonb_array_length(s -> 'venues') > 20 or jsonb_array_length(s -> 'courts') > 60) then
     raise exception 'That import is too big' using errcode = '22023';
+  end if;
+  if exists (select 1 from jsonb_array_elements(p_season -> 'slots') s group by s ->> 'weekday' having count(*) > 1)
+    or exists (select 1 from jsonb_array_elements(p_season -> 'places') s group by s ->> 'weekday' having count(*) > 1) then
+    raise exception 'A day of the week is listed twice' using errcode = '22023';
+  end if;
+  if jsonb_typeof(po) = 'object' then
+    if jsonb_typeof(po -> 'brackets') is distinct from 'array' or jsonb_typeof(po -> 'matches') is distinct from 'array'
+      or jsonb_typeof(po -> 'results') is distinct from 'array' or jsonb_typeof(po -> 'expected') is distinct from 'array' then
+      raise exception 'That import is incomplete' using errcode = '22023';
+    end if;
+    if jsonb_array_length(po -> 'brackets') > 12 or jsonb_array_length(po -> 'matches') > 800
+      or jsonb_array_length(po -> 'results') > jsonb_array_length(po -> 'matches')
+      or jsonb_array_length(po -> 'expected') <> jsonb_array_length(po -> 'matches') then
+      raise exception 'That import is too big' using errcode = '22023';
+    end if;
   end if;
   if p_season ->> 'slug' = 'import' then raise exception 'That address is kept for the site' using errcode = '22023'; end if;
 
@@ -157,6 +181,43 @@ begin
       raise exception 'A final score doesn''t finish its match' using errcode = '22023';
     end if;
   end loop;
+
+  -- The playoffs: the league's brackets with their seeds, dates and courts, then the scores in the order played
+  if jsonb_typeof(po) = 'object' then
+    for x in select * from jsonb_array_elements(po -> 'matches') loop
+      home := (team_ids ->> lower(x ->> 'home_team_id'))::uuid;
+      away := (team_ids ->> lower(x ->> 'away_team_id'))::uuid;
+      cid := (court_ids ->> (x ->> 'court_id'))::uuid;
+      if (x ->> 'home_team_id' is not null and home is null) or (x ->> 'away_team_id' is not null and away is null)
+        or (x ->> 'court_id' is not null and cid is null) then
+        raise exception 'A playoff game names a team or court that isn''t in the season' using errcode = '23503';
+      end if;
+      bracket_games := bracket_games || jsonb_build_array(x
+        || jsonb_build_object('home_team_id', home, 'away_team_id', away, 'court_id', cid, 'day_id', null, 'slot_id', null,
+                              'division_id', null, 'starts_at', null));
+      if x ->> 'plays_on' is not null then
+        insert into event_days (event_id, plays_on, is_playoffs) values (eid, (x ->> 'plays_on')::date, true)
+          on conflict (event_id, plays_on) do nothing;
+      end if;
+    end loop;
+    perform public.save_brackets(eid, po -> 'brackets', bracket_games);
+    for x in select * from jsonb_array_elements(po -> 'results') loop
+      select id into strict mid from matches where event_id = eid and bracket_key = x ->> 'key';
+      perform public.save_match_result(mid, x -> 'sets', (x ->> 'status')::match_status, (x ->> 'forfeit_winner')::match_side);
+      if not exists (select 1 from matches where id = mid and winner_team_id is not null) then
+        raise exception 'A playoff score doesn''t finish its match' using errcode = '22023';
+      end if;
+    end loop;
+    if exists (
+      select 1 from jsonb_array_elements(po -> 'expected') e
+      left join matches m on m.event_id = eid and m.bracket_key = e ->> 'key'
+      where m.id is null
+        or m.home_team_id is distinct from (team_ids ->> lower(e ->> 'home'))::uuid
+        or m.away_team_id is distinct from (team_ids ->> lower(e ->> 'away'))::uuid
+    ) then
+      raise exception 'The brackets didn''t come out as the file has them' using errcode = '22023';
+    end if;
+  end if;
 
   -- One line in the activity log, not one per game
   delete from activity_log where event_id = eid;

@@ -32,6 +32,7 @@ async function Import({ params }: { params: Props["params"] }) {
       <ImportSeason
         leagueId={league.id}
         scoring={sport.scoring}
+        playoffsHref={`${leagueAdminPath(org.slug, league.slug)}/playoffs`}
         addressBase={publicSeasonPath(org.slug, league, "")}
         scheduleExample={exampleScheduleCsv(sport.scoring)}
         teamsExample={EXAMPLE_TEAMS_CSV}
