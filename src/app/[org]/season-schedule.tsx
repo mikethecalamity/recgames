@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
 import { ScrollRow } from "@/components/scroll-row";
+import { BracketDiagram, type DiagramGame, type DiagramSide } from "./bracket-diagram";
 import { createClient } from "@/lib/supabase/server";
 import type { League } from "@/lib/types";
 
@@ -135,6 +136,61 @@ export async function SeasonSchedule({
       .map((s) => `${s.home_points}–${s.away_points}`)
       .join(", ");
 
+  /** One bracket's games for the drawing: numbered in play order; a line stands for "winner of" inside the bracket. */
+  const diagram = (own: MatchRow[]): DiagramGame[] => {
+    const sorted = [...own].sort(
+      (a, c) =>
+        (a.starts_at ?? "~").localeCompare(c.starts_at ?? "~") ||
+        PART[a.part!] - PART[c.part!] ||
+        a.bracket_round! - c.bracket_round! ||
+        a.position! - c.position!,
+    );
+    const number = new Map(sorted.map((r, i) => [r.bracket_key!, i + 1]));
+    // The bracket's winner: the last decided final (a second final when it was needed), else the last winners' round
+    const finals = own.filter((r) => r.part === "final" && !r.bracket_key!.endsWith(":3RD"));
+    const lastWinners = Math.max(0, ...own.filter((r) => r.part === "winners").map((r) => r.bracket_round!));
+    const deciding = finals.length ? finals : own.filter((r) => r.part === "winners" && r.bracket_round === lastWinners);
+    const champion =
+      [...deciding].sort((a, c) => c.bracket_round! - a.bracket_round!).find((r) => r.winner_team_id)?.winner_team_id ?? null;
+    return sorted.map((g) => {
+      const sideOf = (s: "home" | "away"): DiagramSide => {
+        const id = g[`${s}_team_id`];
+        const src = g[`${s}_source`];
+        const inside = src && (src.kind === "winner" || src.kind === "loser") && number.has(src.match) ? src : null;
+        const played = g.status === "final" || g.status === "forfeit";
+        return {
+          label: id
+            ? (teamName.get(id) ?? "Team")
+            : inside
+              ? inside.kind === "winner"
+                ? ""
+                : `Loser of ${number.get(inside.match)}`
+              : src
+                ? describeSource(src, everything, bracketName)
+                : "To be set",
+          pending: !id,
+          score: played ? g[`${s}_sets`] : null,
+          won: !!id && g.winner_team_id === id,
+          lost: played && !!id && !!g.winner_team_id && g.winner_team_id !== id,
+          champion: !!id && id === champion,
+          from: inside?.kind === "winner" ? inside.match : null,
+        };
+      };
+      return {
+        key: g.bracket_key!,
+        part: g.part!,
+        round: g.bracket_round!,
+        number: number.get(g.bracket_key!)!,
+        ifNecessary: g.if_necessary,
+        when: g.starts_at
+          ? `${new Date(g.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}, ${time(g.starts_at)}`
+          : null,
+        home: sideOf("home"),
+        away: sideOf("away"),
+      };
+    });
+  };
+
   const nights = days ?? [];
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
   const nextId = nights.find((d) => d.plays_on >= today)?.id;
@@ -212,49 +268,14 @@ export async function SeasonSchedule({
           <h2 className="text-lg font-semibold">Brackets</h2>
           {(brackets ?? []).map((b) => {
             const own = bracketRows.filter((r) => r.bracket_key!.split(":")[0] === b.key);
-            const cols = Map.groupBy(
-              [...own].sort((a, c) => PART[a.part!] - PART[c.part!] || a.bracket_round! - c.bracket_round! || a.position! - c.position!),
-              (r) => `${r.part}-${r.bracket_round}`,
-            );
             return (
               <div key={b.id} className="space-y-2">
                 <h3 className="font-semibold">{b.name}</h3>
                 {own.length === 0 ? (
                   <p className="text-sm text-neutral-500">Not set yet.</p>
                 ) : (
-                  <ScrollRow className="flex gap-4 overflow-x-auto pb-2">
-                    {[...cols.values()].map((col) => {
-                      const m = asMatchOf.get(col[0].id)!;
-                      return (
-                        <div key={col[0].id} className="flex w-52 shrink-0 flex-col justify-around gap-3">
-                          <p className="text-xs font-semibold text-neutral-500">{roundName(m, roundsIn(m))}</p>
-                          {col.map((g) => (
-                            <div key={g.id} className="rounded-lg border border-neutral-200 text-sm dark:border-neutral-800">
-                              {(["home", "away"] as const).map((s) => {
-                                const id = g[`${s}_team_id`];
-                                const won = !!id && g.winner_team_id === id;
-                                const score = scoreOf(g);
-                                return (
-                                  <p
-                                    key={s}
-                                    className={`flex justify-between gap-2 px-2 py-1 ${s === "away" ? "border-t border-neutral-200 dark:border-neutral-800" : ""} ${won ? "font-semibold" : ""}`}
-                                  >
-                                    <span className={`truncate ${id ? "" : "text-neutral-500"}`}>{side(id, g[`${s}_source`])}</span>
-                                    {score && <span className="tabular-nums">{g[`${s}_sets`]}</span>}
-                                  </p>
-                                );
-                              })}
-                              <p className="border-t border-neutral-200 px-2 py-1 text-xs text-neutral-500 dark:border-neutral-800">
-                                {g.if_necessary && "If needed · "}
-                                {g.starts_at
-                                  ? `${new Date(g.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}, ${time(g.starts_at)}`
-                                  : "Time to be set"}
-                              </p>
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    })}
+                  <ScrollRow className="overflow-x-auto pb-2">
+                    <BracketDiagram games={diagram(own)} />
                   </ScrollRow>
                 )}
               </div>
