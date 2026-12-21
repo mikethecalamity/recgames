@@ -37,6 +37,8 @@ export interface League {
   timezone: string;
   scorecard_mode: ScorecardMode;
   tiebreakers: string[];
+  /** Null (or not there yet) = the sport's default columns */
+  standings_columns?: string[] | null;
   set_format: "fixed" | "best_of";
   sets_per_match: number;
   team_count: number | null;

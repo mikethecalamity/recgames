@@ -2,17 +2,17 @@
 
 import { useRef, useState } from "react";
 import { Tip } from "@/components/tip";
-import { sportOf, tiebreakerHelp, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
-import type { Tiebreaker } from "@/lib/games/standings";
+import { columnLabel, columnsFor, sportOf, tiebreakerHelp, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
+import type { StandingsColumn, Tiebreaker } from "@/lib/games/standings";
 
 const small =
   "rounded-lg px-2 py-1 text-sm text-neutral-500 hover:bg-neutral-100 disabled:opacity-30 dark:hover:bg-neutral-800 disabled:hover:bg-transparent";
 
-function Info({ t, sport }: { t: Tiebreaker; sport: ReturnType<typeof sportOf> }) {
+function Info({ label, help }: { label: string; help: string }) {
   return (
-    <Tip lines={[tiebreakerHelp(t, sport)]} align="left">
+    <Tip lines={[help]} align="left">
       <span
-        aria-label={`What ${tiebreakerLabel(t, sport)} means`}
+        aria-label={`What ${label} means`}
         className="flex h-5 w-5 items-center justify-center rounded-full border border-neutral-400 text-[11px] font-semibold leading-none text-neutral-500 dark:border-neutral-600"
       >
         i
@@ -22,14 +22,29 @@ function Info({ t, sport }: { t: Tiebreaker; sport: ReturnType<typeof sportOf> }
 }
 
 /**
- * Tiebreakers in the order they apply. Posts one `tiebreakers` value per row; changes save at once
- * because the form is an autosave form (hidden inputs don't fire change events, so submit it ourselves).
+ * An ordered pick from a list: rows to reorder or remove, chips to add. Posts one `name` value per row; changes save
+ * at once because the form is an autosave form (hidden inputs don't fire change events, so submit it ourselves).
  */
-export function TiebreakerEditor({ defaultValue, sport: key }: { defaultValue: Tiebreaker[]; sport: string }) {
-  const sport = sportOf(key);
-  const [order, setOrder] = useState<Tiebreaker[]>(defaultValue);
+function OrderEditor<T extends string>({
+  name,
+  title,
+  hint,
+  defaultValue,
+  all,
+  label,
+  help,
+}: {
+  name: string;
+  title: string;
+  hint: string;
+  defaultValue: T[];
+  all: T[];
+  label: (v: T) => string;
+  help?: (v: T) => string;
+}) {
+  const [order, setOrder] = useState<T[]>(defaultValue);
   const root = useRef<HTMLDivElement>(null);
-  const change = (next: Tiebreaker[]) => {
+  const change = (next: T[]) => {
     setOrder(next);
     setTimeout(() => root.current?.closest("form")?.requestSubmit(), 50);
   };
@@ -38,27 +53,21 @@ export function TiebreakerEditor({ defaultValue, sport: key }: { defaultValue: T
     [next[i], next[i + d]] = [next[i + d], next[i]];
     change(next);
   };
-  const left = tiebreakersFor(sport).filter((t) => !order.includes(t));
+  const left = all.filter((t) => !order.includes(t));
   return (
     <div ref={root} className="space-y-2">
-      <p className="text-sm font-medium">Tiebreaker order</p>
-      <p className="text-xs text-neutral-500">Teams level on wins are split by the first rule, then the next, and so on.</p>
+      <p className="text-sm font-medium">{title}</p>
+      <p className="text-xs text-neutral-500">{hint}</p>
       {order.map((t) => (
-        <input key={t} type="hidden" name="tiebreakers" value={t} />
+        <input key={t} type="hidden" name={name} value={t} />
       ))}
       <ol className="space-y-1">
         {order.map((t, i) => (
           <li key={t} className="flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-1.5 dark:border-neutral-800">
             <span className="w-5 text-sm text-neutral-500">{i + 1}</span>
-            <span className="min-w-0 flex-1 text-sm">{tiebreakerLabel(t, sport)}</span>
-            <Info t={t} sport={sport} />
-            <button
-              type="button"
-              className={small}
-              disabled={i === 0}
-              onClick={() => move(i, -1)}
-              aria-label={`Move ${tiebreakerLabel(t, sport)} up`}
-            >
+            <span className="min-w-0 flex-1 text-sm">{label(t)}</span>
+            {help && <Info label={label(t)} help={help(t)} />}
+            <button type="button" className={small} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${label(t)} up`}>
               ↑
             </button>
             <button
@@ -66,7 +75,7 @@ export function TiebreakerEditor({ defaultValue, sport: key }: { defaultValue: T
               className={small}
               disabled={i === order.length - 1}
               onClick={() => move(i, 1)}
-              aria-label={`Move ${tiebreakerLabel(t, sport)} down`}
+              aria-label={`Move ${label(t)} down`}
             >
               ↓
             </button>
@@ -75,7 +84,7 @@ export function TiebreakerEditor({ defaultValue, sport: key }: { defaultValue: T
               className={`${small} hover:text-red-600 dark:hover:text-red-400`}
               disabled={order.length === 1}
               onClick={() => change(order.filter((x) => x !== t))}
-              aria-label={`Remove ${tiebreakerLabel(t, sport)}`}
+              aria-label={`Remove ${label(t)}`}
             >
               ✕
             </button>
@@ -95,13 +104,43 @@ export function TiebreakerEditor({ defaultValue, sport: key }: { defaultValue: T
                 onClick={() => change([...order, t])}
                 className="py-0.5 hover:text-emerald-700 dark:hover:text-emerald-400"
               >
-                + {tiebreakerLabel(t, sport)}
+                + {label(t)}
               </button>
-              <Info t={t} sport={sport} />
+              {help && <Info label={label(t)} help={help(t)} />}
             </span>
           ))}
         </div>
       )}
     </div>
+  );
+}
+
+export function TiebreakerEditor({ defaultValue, sport: key }: { defaultValue: Tiebreaker[]; sport: string }) {
+  const sport = sportOf(key);
+  return (
+    <OrderEditor
+      name="tiebreakers"
+      title="Tiebreaker order"
+      hint="Teams level on wins are split by the first rule, then the next, and so on."
+      defaultValue={defaultValue}
+      all={tiebreakersFor(sport)}
+      label={(t) => tiebreakerLabel(t, sport)}
+      help={(t) => tiebreakerHelp(t, sport)}
+    />
+  );
+}
+
+/** Which columns the public standings show, left to right. */
+export function ColumnEditor({ defaultValue, sport: key }: { defaultValue: StandingsColumn[]; sport: string }) {
+  const sport = sportOf(key);
+  return (
+    <OrderEditor
+      name="standings_columns"
+      title="Standings columns"
+      hint="The public standings show these, left to right, after the team name."
+      defaultValue={defaultValue}
+      all={columnsFor(sport)}
+      label={(c) => columnLabel(c, sport).label}
+    />
   );
 }

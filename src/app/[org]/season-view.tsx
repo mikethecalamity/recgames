@@ -135,7 +135,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
         </div>
         {range && <p className="text-sm text-neutral-500">{range}</p>}
       </header>
-      <SeasonSchedule seasonId={season.id} league={league} teams={all}>
+      <SeasonSchedule seasonId={season.id} league={league} teams={all} divisions={divs}>
         {groups.length === 0 && <p className="text-neutral-500">No teams yet.</p>}
         {groups.map((g) => (
           <section key={g.key} className="space-y-3">

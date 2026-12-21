@@ -5,16 +5,17 @@ import { AutoSaveForm } from "@/components/form";
 import { Segmented } from "@/components/segmented";
 import { Card } from "@/components/ui";
 import { SCORECARD_MODES } from "@/lib/games/scorecard";
-import { sportOf, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
+import { columnLabel, sportOf, standingsColumns, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import type { FormState, League } from "@/lib/types";
 import { MatchFormat } from "../../../settings/match-format";
-import { TiebreakerEditor } from "../../../settings/tiebreaker-editor";
+import { ColumnEditor, TiebreakerEditor } from "../../../settings/tiebreaker-editor";
 import { saveSeasonOverrides } from "./actions";
 
 type Season = {
   scorecard_mode: League["scorecard_mode"] | null;
   tiebreakers: string[] | null;
+  standings_columns: string[] | null;
   set_format: "fixed" | "best_of" | null;
   sets_per_match: number | null;
 };
@@ -80,7 +81,7 @@ function Override({
   );
 }
 
-/** Scorecards, tiebreakers and match format for one season, each overriding the league's until set back. */
+/** Scorecards, tiebreakers, standings columns and match format for one season, each overriding the league's until set back. */
 export function SeasonOverrides({ seasonId, league, season }: { seasonId: string; league: League; season: Season }) {
   const sport = sportOf(league.sport);
   const allowed = tiebreakersFor(sport) as string[];
@@ -89,9 +90,11 @@ export function SeasonOverrides({ seasonId, league, season }: { seasonId: string
   const [on, setOn] = useState({
     scorecard: season.scorecard_mode !== null,
     ties: season.tiebreakers !== null,
+    columns: season.standings_columns !== null,
     format: season.set_format !== null || season.sets_per_match !== null,
   });
   const set = (k: keyof typeof on) => (v: boolean) => setOn((o) => ({ ...o, [k]: v }));
+  const leagueColumns = standingsColumns(sport, null, league.standings_columns);
   const isSets = sport.scoring === "sets";
   const word = sport.set.toLowerCase();
   const formatText = (kind: string, n: number) => (kind === "best_of" ? `Best of ${n}` : `${n} ${word}${n === 1 ? "" : "s"}, all count`);
@@ -100,6 +103,7 @@ export function SeasonOverrides({ seasonId, league, season }: { seasonId: string
     const patch: Record<string, unknown> = {
       scorecard_mode: fd.get("o_scorecard") ? fd.get("scorecard_mode") : null,
       tiebreakers: fd.get("o_ties") ? fd.getAll("tiebreakers") : null,
+      standings_columns: fd.get("o_columns") ? fd.getAll("standings_columns") : null,
     };
     if (isSets) {
       patch.set_format = fd.get("o_format") ? fd.get("set_format") : null;
@@ -139,6 +143,15 @@ export function SeasonOverrides({ seasonId, league, season }: { seasonId: string
           sport={sport.key}
           defaultValue={clean(season.tiebreakers).length ? clean(season.tiebreakers) : leagueTies}
         />
+      </Override>
+      <Override
+        name="columns"
+        title="Standings columns"
+        leagueValue={leagueColumns.map((c) => columnLabel(c, sport).label).join(", ")}
+        on={on.columns}
+        setOn={set("columns")}
+      >
+        <ColumnEditor key={sport.key} sport={sport.key} defaultValue={standingsColumns(sport, season.standings_columns, leagueColumns)} />
       </Override>
       {isSets && (
         <Override
