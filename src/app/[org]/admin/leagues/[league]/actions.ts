@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { logAdminAction } from "@/lib/activity";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
+import { parsePlayoffs } from "@/lib/games/playoffs";
 import { sportOf } from "@/lib/games/sports";
 import { changedKeys, parseLeagueSettings } from "@/lib/league-settings";
 import type { FormState } from "@/lib/types";
@@ -43,5 +44,23 @@ export async function setLeagueVenues(leagueId: string, venueIds: string[]): Pro
   if (error) return { error: error.code === "22023" ? error.message : "Couldn't save the venues." };
   refresh();
   await logAdminAction(league, user, "league_venues_saved", { detail: { venues: venueIds.length } });
+  return {};
+}
+
+/** The league's default playoffs (new seasons start from them). A template can't name teams, so team picks are refused. */
+export async function savePlayoffs(leagueId: string, config: unknown): Promise<{ error?: string }> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
+  let parsed;
+  try {
+    parsed = parsePlayoffs(config);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  if (parsed.some((b) => b.seeds.some((s) => s.kind === "team")))
+    return { error: "A league's playoffs can't name teams. Pick seeds instead." };
+  const { error } = await supabase.from("leagues").update({ playoffs: parsed }).eq("id", league.id);
+  if (error) return { error: "Couldn't save the playoffs." };
+  refresh();
+  await logAdminAction(league, user, "league_playoffs_saved", { detail: { brackets: parsed.length } });
   return {};
 }

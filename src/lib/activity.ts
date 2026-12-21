@@ -63,6 +63,9 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   season_venues_saved: "Changed a season's venues and courts",
   season_slots_saved: "Changed a season's time slots",
   season_dates_saved: "Changed a season's dates",
+  league_playoffs_saved: "Changed the league's playoffs",
+  season_playoffs_saved: "Changed a season's playoffs",
+  playoff_seeds_filled: "Filled the playoff seeds",
   site_admin_visit: "A site admin opened or changed the league",
 };
 

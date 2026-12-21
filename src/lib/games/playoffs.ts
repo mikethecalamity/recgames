@@ -183,7 +183,7 @@ export interface DivisionTeams {
   teamIds: string[];
 }
 /** A BracketDef that remembers which division it is for (undefined = all teams together). */
-export type PlayoffDef = BracketDef & { division?: string };
+export type PlayoffDef = BracketDef & { division?: string; config: string };
 
 const slug = (s: string) =>
   s
@@ -213,6 +213,7 @@ export function toBracketDefs(config: PlayoffConfig, divisions: DivisionTeams[] 
         thirdPlace: b.thirdPlace,
         grandFinalReset: b.reset,
         ...("all" in b.format ? { format: b.format.all } : { roundFormats: b.format.byRound }),
+        config: b.key,
         ...(d && { division: d.id }),
       };
       return def;
