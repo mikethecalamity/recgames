@@ -64,6 +64,10 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
        day. Design it to stay simple to use; feed it to the scheduler.
 10. [ ] Team CSV: no phone or email columns. Players link to the organization's players (fuzzy match, ask when unsure);
         players not found are added and flagged for updating (missing contact info warning on the season).
+11. [ ] Standings at the very top of the public schedule page. A standings setting (league default, season override)
+        picks which columns show and their order (turn each on or off, drag or move to reorder): match wins, match
+        losses, set wins, set losses, points for, points against, point differential, point %… Standings are already
+        computed in `src/lib/games/standings.ts`.
 
 (decided Dec 20, see docs/handoff.md)
 
