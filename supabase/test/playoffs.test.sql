@@ -1,0 +1,130 @@
+-- Playoff setup: who may save and fill them, the viaReset hand-off and the rule that results freeze the structure.
+-- Rolled back at the end. Made-up names only.
+begin;
+
+create function pg_temp.act(p_role text, p_sub uuid default null) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims',
+    case when p_sub is null then json_build_object('role', p_role)::text
+         else json_build_object('role', p_role, 'sub', p_sub)::text end, true);
+  execute format('set local role %I', p_role);
+end;
+$$;
+create function pg_temp.expect_error(p_sql text, p_like text) returns void language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+  exception when others then
+    if sqlerrm not like p_like then
+      raise exception 'Expected an error like "%" from %, got "%"', p_like, p_sql, sqlerrm;
+    end if;
+    return;
+  end;
+  raise exception 'Expected an error like "%" from %, but it worked', p_like, p_sql;
+end;
+$$;
+create function pg_temp.check(p_ok boolean, p_what text) returns void language plpgsql as $$
+begin
+  if not coalesce(p_ok, false) then raise exception 'FAILED: %', p_what; end if;
+end;
+$$;
+
+insert into auth.users values
+  ('00000000-0000-0000-0000-00000000000a', 'admin@example.com'),
+  ('00000000-0000-0000-0000-00000000000b', 'stranger@example.com');
+insert into organizations (id, slug, name) values ('a0000000-0000-0000-0000-000000000001', 'sandbar', 'Sandbar Volleyball');
+insert into leagues (id, org_id, is_main, slug, name) values ('10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', true, 'sandbar', 'Sandbar Volleyball');
+insert into league_admins values ('10000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'owner');
+insert into seasons (id, league_id, slug, name) values ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '2027-spring', 'Spring 2027');
+insert into events (id, league_id, season_id, name)
+  values ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Spring 2027');
+insert into teams (id, season_id, name) values
+  ('40000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-000000000001', 'Otters'),
+  ('40000000-0000-0000-0000-000000000002', '20000000-0000-0000-0000-000000000001', 'Herons'),
+  ('40000000-0000-0000-0000-000000000003', '20000000-0000-0000-0000-000000000001', 'Badgers');
+-- Another season's team can't be used here
+insert into seasons (id, league_id, slug, name) values ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', '2027-fall', 'Fall 2027');
+insert into teams (id, season_id, name) values ('40000000-0000-0000-0000-000000000009', '20000000-0000-0000-0000-000000000002', 'Foxes');
+
+create function pg_temp.ev() returns uuid language sql as $$ select '30000000-0000-0000-0000-000000000001'::uuid $$;
+-- Toilet Bowl (double, reset on, seeds 2 and 3) feeds the Finals' second seat through its reset game
+create function pg_temp.brackets() returns jsonb language sql as $$ select '[{"key":"toilet-bowl","name":"Toilet Bowl","kind":"double","best_of":1,"grand_final_reset":true},{"key":"finals","name":"Finals","kind":"single","best_of":3}]'::jsonb $$;
+create function pg_temp.matches() returns jsonb language sql as $$ select '[
+  {"key":"toilet-bowl:F1","bracket":"toilet-bowl","part":"final","round":1,"position":1,"format":"best_of","sets":1,
+   "home_source":{"kind":"seed","seed":2},"away_source":{"kind":"seed","seed":3},
+   "winner_to":"toilet-bowl:F2","winner_to_side":"home","loser_to":"toilet-bowl:F2","loser_to_side":"away",
+   "plays_on":"2027-04-20","time":"18:00"},
+  {"key":"toilet-bowl:F2","bracket":"toilet-bowl","part":"final","round":2,"position":1,"if_necessary":true,"format":"best_of","sets":1,
+   "winner_to":"finals:W1-1","winner_to_side":"away","plays_on":"2027-04-20","time":"18:30"},
+  {"key":"finals:W1-1","bracket":"finals","part":"winners","round":1,"position":1,"format":"best_of","sets":3,
+   "home_source":{"kind":"seed","seed":1},"plays_on":"2027-04-27","time":"18:00"}
+]'::jsonb $$;
+
+-- Strangers, the public and other roles can't save or fill
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matches())$$, '%Only league admins%');
+select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":[]}')$$, '%Only league admins%');
+update leagues set playoffs = '[{"x":1}]' where id = '10000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.check((select playoffs = '[]' from leagues), 'a stranger can''t change the league''s playoffs');
+select pg_temp.act('anon');
+select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matches())$$, '%permission denied%');
+reset role;
+
+-- A league admin saves the league's template and the season's structure
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+update leagues set playoffs = '[{"key":"finals"}]' where id = '10000000-0000-0000-0000-000000000001';
+select pg_temp.check((select jsonb_array_length(playoffs) = 1 from leagues), 'a league admin saves the league''s playoffs');
+select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), null, '[{"key":"x","name":"X","kind":"single","best_of":1}]',
+  '[{"key":"x:W1-1","bracket":"x","part":"winners","round":1,"position":1,"home_team_id":"40000000-0000-0000-0000-000000000009"}]')$$,
+  '%isn''t in this season%');
+select pg_temp.check(save_season_playoffs(pg_temp.ev(), null, pg_temp.brackets(), pg_temp.matches()) = 3, 'the structure is saved');
+select pg_temp.check((select count(*) = 2 and bool_and(is_playoffs) from event_days), 'the playoff nights are created');
+select pg_temp.check((select count(*) = 3 and count(day_id) = 3 and count(starts_at) = 3 from matches), 'every game has a night and a time');
+select pg_temp.check((select starts_at = '2027-04-20 22:00+00' from matches where bracket_key = 'toilet-bowl:F1'), 'times are in the league''s time zone');
+select pg_temp.check((select status = 'postponed' from matches where bracket_key = 'toilet-bowl:F2'), 'the reset game waits');
+select pg_temp.check((select status = 'setup' from events), 'setting up brackets doesn''t start the playoffs');
+-- Saving again replaces, and a night nobody uses any more goes away
+select save_season_playoffs(pg_temp.ev(), '[]', '[]', '[]');
+select pg_temp.check((select count(*) = 0 from matches) and (select count(*) = 0 from event_days), 'saving an empty setup clears it');
+select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matches());
+
+-- Fill seeds: only this season's teams
+select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":["40000000-0000-0000-0000-000000000009"]}')$$, '%isn''t in this season%');
+select pg_temp.check(fill_playoff_seeds(pg_temp.ev(), '{"all":["40000000-0000-0000-0000-000000000001","40000000-0000-0000-0000-000000000002","40000000-0000-0000-0000-000000000003"]}') = 2,
+  'two seed slots are filled (the bracket-result slot waits)');
+select pg_temp.check((select home_team_id = '40000000-0000-0000-0000-000000000002' and away_team_id = '40000000-0000-0000-0000-000000000003'
+  from matches where bracket_key = 'toilet-bowl:F1'), 'seeds 2 and 3 go into the toilet bowl');
+select pg_temp.check((select home_team_id = '40000000-0000-0000-0000-000000000001' and away_team_id is null from matches where bracket_key = 'finals:W1-1'),
+  'seed 1 is in the finals; the toilet bowl winner is still open');
+select pg_temp.check((select status = 'playoffs' from events), 'filling seeds starts the playoffs');
+
+-- The first final is won by the winners-side team: the reset isn't needed, so the finals take that champion
+select save_match_result(id, '[{"home":25,"away":20}]') from matches where bracket_key = 'toilet-bowl:F1';
+select pg_temp.check((select away_team_id = '40000000-0000-0000-0000-000000000002' from matches where bracket_key = 'finals:W1-1'),
+  'with no reset needed the toilet bowl winner takes the finals seat');
+-- Corrected so the losers-side team wins: the reset is on and the seat waits
+select save_match_result(id, '[{"home":20,"away":25}]') from matches where bracket_key = 'toilet-bowl:F1';
+select pg_temp.check((select away_team_id is null from matches where bracket_key = 'finals:W1-1')
+  and (select status = 'scheduled' from matches where bracket_key = 'toilet-bowl:F2'), 'a needed reset holds the seat');
+select save_match_result(id, '[{"home":25,"away":20}]') from matches where bracket_key = 'toilet-bowl:F2';
+select pg_temp.check((select away_team_id = '40000000-0000-0000-0000-000000000003' from matches where bracket_key = 'finals:W1-1'),
+  'the reset game''s winner takes the seat');
+
+-- Results freeze the structure
+select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', '[]', '[]')$$, '%already have scores%');
+select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":[]}')$$, '%already have scores%');
+reset role;
+
+-- Brackets follow the season's visibility, and the public sees no contact info through them
+update seasons set is_private = true where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.act('anon');
+select pg_temp.check((select count(*) = 0 from brackets) and (select count(*) = 0 from matches), 'a private season''s brackets are hidden');
+reset role;
+update seasons set is_private = false where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.act('anon');
+select pg_temp.check((select count(*) = 2 from brackets) and (select count(*) = 3 from matches), 'a public season''s brackets are readable');
+reset role;
+
+select 'playoffs tests passed' as result;
+rollback;

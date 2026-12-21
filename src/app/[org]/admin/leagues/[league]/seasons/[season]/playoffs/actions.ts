@@ -1,0 +1,126 @@
+"use server";
+
+import { notFound } from "next/navigation";
+import { refresh } from "next/cache";
+import { logAdminAction } from "@/lib/activity";
+import { isUuid } from "@/lib/accounts";
+import { requireLeagueAdmin } from "@/lib/auth";
+import { parsePlayoffs } from "@/lib/games/playoffs";
+import { buildSeasonPlayoffs, seedStandings, type PlayedMatch } from "@/lib/games/season-playoffs";
+import { sportOf } from "@/lib/games/sports";
+import type { Tiebreaker } from "@/lib/games/standings";
+import { createClient } from "@/lib/supabase/server";
+
+// A season's playoffs. League admins only: the season is looked up by id, then its league is checked with
+// requireLeagueAdmin; the database functions check it again and that every id belongs to this season.
+type Result = { error?: string; message?: string };
+
+async function adminOfSeason(seasonId: string) {
+  if (!isUuid(seasonId)) notFound();
+  const { data: season } = await (await createClient())
+    .from("seasons")
+    .select("id, league_id")
+    .eq("id", seasonId)
+    .maybeSingle<{ id: string; league_id: string }>();
+  if (!season) notFound();
+  const admin = await requireLeagueAdmin(season.league_id);
+  const { data: event } = await admin.supabase
+    .from("events")
+    .select("id, tiebreakers")
+    .eq("season_id", season.id)
+    .eq("league_id", admin.league.id)
+    .maybeSingle<{ id: string; tiebreakers: string[] | null }>();
+  if (!event) notFound();
+  return { ...admin, season, event };
+}
+
+const fail = (e: { code?: string; message: string }, fallback: string): Result => ({
+  error: e.code === "22023" || e.code === "55000" ? e.message : fallback,
+});
+
+/**
+ * Saves the season's playoffs (config = its own, or null for "same as the league") and rebuilds its brackets and
+ * placeholder games, placed on the checked dates, in one database call. Refused once a playoff game has a score.
+ */
+export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Promise<Result> {
+  const { league, supabase, user, season, event } = await adminOfSeason(seasonId);
+  const own = config !== null && config !== undefined;
+  let cfg;
+  try {
+    if (own) cfg = parsePlayoffs(config);
+    else {
+      const { data } = await supabase.from("leagues").select("playoffs").eq("id", league.id).maybeSingle<{ playoffs: unknown }>();
+      cfg = parsePlayoffs(data?.playoffs ?? []);
+    }
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+
+  const [{ data: teams }, { data: divisions }, { data: courts }] = await Promise.all([
+    supabase.from("teams").select("id, division_id").eq("season_id", season.id).limit(1000),
+    supabase.from("divisions").select("id, name").eq("season_id", season.id).order("sort_order").limit(100),
+    supabase.from("event_courts").select("court_id").eq("event_id", event.id).order("sort_order").limit(200),
+  ]);
+  let built;
+  try {
+    built = buildSeasonPlayoffs(
+      cfg,
+      (divisions ?? []).map((d) => ({
+        id: d.id as string,
+        name: d.name as string,
+        teamIds: (teams ?? []).filter((t) => t.division_id === d.id).map((t) => t.id as string),
+      })),
+      (courts ?? []).map((c) => c.court_id as string),
+    );
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const { error } = await supabase.rpc("save_season_playoffs", {
+    p_event: event.id,
+    p_config: own ? cfg : null,
+    p_brackets: built.brackets,
+    p_matches: built.matches,
+  });
+  if (error) return fail(error, "Couldn't save the playoffs.");
+  refresh();
+  await logAdminAction(league, user, "season_playoffs_saved", {
+    detail: { season: season.id, own, brackets: built.brackets.length, games: built.matches.length },
+  });
+  return {};
+}
+
+/**
+ * "Fill playoff seeds": once every regular-season game is played (or forfeited, cancelled or postponed for good), puts
+ * the teams from the final standings into the seed slots, in one database call. Winners of other brackets follow
+ * as those brackets finish.
+ */
+export async function fillPlayoffSeeds(seasonId: string): Promise<Result> {
+  const { league, supabase, user, season, event } = await adminOfSeason(seasonId);
+  const { data: rows } = await supabase
+    .from("matches")
+    .select("home_team_id, away_team_id, status, format, sets, winner_team_id, match_sets(home_points, away_points)")
+    .eq("event_id", event.id)
+    .is("bracket_id", null)
+    .limit(5000);
+  const games = rows ?? [];
+  if (!games.some((m) => m.status === "final" || m.status === "forfeit")) return { error: "No regular-season games have been played yet." };
+  if (games.some((m) => m.status === "scheduled")) return { error: "The regular season isn't finished: some games have no result yet." };
+  const { count } = await supabase.from("brackets").select("id", { count: "exact", head: true }).eq("event_id", event.id);
+  if (!count) return { error: "Set up the playoffs first." };
+
+  const { data: teams } = await supabase.from("teams").select("id, division_id").eq("season_id", season.id).limit(1000);
+  const sport = sportOf(league.sport);
+  const played = games.filter((m) => (m.status === "final" || m.status === "forfeit") && m.home_team_id && m.away_team_id) as PlayedMatch[];
+  const table = seedStandings(
+    teams ?? [],
+    played,
+    (event.tiebreakers ?? league.tiebreakers) as Tiebreaker[],
+    sport.scoring === "sets" ? "sets" : "wins",
+    sport.ties,
+  );
+  const { data, error } = await supabase.rpc("fill_playoff_seeds", { p_event: event.id, p_standings: table });
+  if (error) return fail(error, "Couldn't fill the playoff seeds.");
+  refresh();
+  await logAdminAction(league, user, "playoff_seeds_filled", { detail: { season: season.id, slots: data } });
+  return { message: "Playoff seeds filled." };
+}
