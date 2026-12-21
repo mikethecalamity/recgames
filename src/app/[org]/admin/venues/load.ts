@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 export interface OrgVenue {
   id: string;
   name: string;
+  nickname: string | null;
   address: string | null;
   notes: string | null;
   courts: { id: string; name: string }[];
@@ -12,7 +13,7 @@ export interface OrgVenue {
 export async function loadVenues(supabase: SupabaseClient, orgId: string): Promise<OrgVenue[]> {
   const { data } = await supabase
     .from("venues")
-    .select("id, name, address, notes, courts(id, name, sort_order)")
+    .select("id, name, nickname, address, notes, courts(id, name, sort_order)")
     .eq("org_id", orgId)
     .order("sort_order")
     .order("name")

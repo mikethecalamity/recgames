@@ -11,6 +11,7 @@ type Result = { error?: string; id?: string };
 export interface VenueInput {
   id?: string;
   name: string;
+  nickname?: string | null;
   address?: string | null;
   notes?: string | null;
   courts: { id?: string; name: string }[];
@@ -25,6 +26,8 @@ export async function saveVenue(orgId: string, input: VenueInput): Promise<Resul
   const address = input?.address == null ? "" : short(input.address, 300);
   const notes = input?.notes == null ? "" : short(input.notes, 1000);
   if (!name) return { error: "Give the venue a name (100 characters at most)." };
+  const nickname = input?.nickname == null ? "" : short(input.nickname, 20);
+  if (nickname === null) return { error: "Keep the nickname to 20 characters, like CFS." };
   if (address === null) return { error: "That address is too long." };
   if (notes === null) return { error: "Those notes are too long." };
   if (input.id !== undefined && !isUuid(input.id)) return { error: "Couldn't save that." };
@@ -48,6 +51,13 @@ export async function saveVenue(orgId: string, input: VenueInput): Promise<Resul
     if (error.code === "22023") return { error: error.message };
     return { error: error.code === "23505" ? "Two courts have the same name." : "Couldn't save the venue." };
   }
+  // shortcut: a second write after save_venue, not one transaction; a failure here keeps the old nickname and says so
+  const { error: nickError } = await supabase
+    .from("venues")
+    .update({ nickname: nickname || null })
+    .eq("id", data)
+    .eq("org_id", org.id);
+  if (nickError) return { error: "Saved the venue, but not its nickname. Try again." };
   refresh();
   await logOrgAction(org.id, user, "venue_saved", { detail: { venue: name, courts: cleanCourts.length } });
   return { id: data as string };

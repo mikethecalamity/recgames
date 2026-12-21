@@ -88,6 +88,7 @@ function VenueCard({
   onDown?: () => void;
 }) {
   const [name, setName] = useState(venue?.name ?? "");
+  const [nickname, setNickname] = useState(venue?.nickname ?? "");
   const [address, setAddress] = useState(venue?.address ?? "");
   const [notes, setNotes] = useState(venue?.notes ?? "");
   const [courts, setCourts] = useState<Court[]>((venue?.courts ?? []).map((c) => ({ key: c.id, id: c.id, name: c.name })));
@@ -96,7 +97,7 @@ function VenueCard({
   const [id, setId] = useState(venue?.id);
   const [focus, setFocus] = useState<string | null>(null);
 
-  async function save(next: { name: string; address: string; notes: string; courts: Court[] }) {
+  async function save(next: { name: string; nickname: string; address: string; notes: string; courts: Court[] }) {
     if (!next.name.trim()) {
       if (id || next.courts.length) setStatus({ state: "error", error: "Name the venue." });
       return;
@@ -110,6 +111,7 @@ function VenueCard({
       const r = await saveVenue(orgId, {
         id,
         name: next.name,
+        nickname: next.nickname,
         address: next.address,
         notes: next.notes,
         courts: next.courts.map((c) => ({ id: c.id, name: c.name })),
@@ -127,8 +129,9 @@ function VenueCard({
     }
   }
 
-  const edit = (patch: Partial<{ name: string; address: string; notes: string }>) => {
+  const edit = (patch: Partial<{ name: string; nickname: string; address: string; notes: string }>) => {
     if (patch.name !== undefined) setName(patch.name);
+    if (patch.nickname !== undefined) setNickname(patch.nickname);
     if (patch.address !== undefined) setAddress(patch.address);
     if (patch.notes !== undefined) setNotes(patch.notes);
     setDirty(true);
@@ -136,13 +139,13 @@ function VenueCard({
   const removeCourt = (key: string) => {
     const next = courts.filter((c) => c.key !== key);
     setCourts(next);
-    if (id) void save({ name, address, notes, courts: next });
+    if (id) void save({ name, nickname, address, notes, courts: next });
     else setDirty(true);
   };
 
   return (
     <section
-      onBlur={(e) => focusLeft(e) && dirty && void save({ name, address, notes, courts })}
+      onBlur={(e) => focusLeft(e) && dirty && void save({ name, nickname, address, notes, courts })}
       className="space-y-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800"
     >
       <div className="flex items-center gap-1">
@@ -167,6 +170,15 @@ function VenueCard({
         )}
         <TrashButton label={`Delete ${name || "venue"}`} onClick={onDelete} />
       </div>
+      <input
+        value={nickname}
+        onChange={(e) => edit({ nickname: e.target.value })}
+        placeholder="Nickname for schedules, like CFS (optional)"
+        aria-label="Nickname"
+        maxLength={20}
+        autoComplete="off"
+        className={`${inputClass} w-full`}
+      />
       <input
         value={address}
         onChange={(e) => edit({ address: e.target.value })}
