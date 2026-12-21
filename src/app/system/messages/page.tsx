@@ -56,6 +56,11 @@ async function Messages({ searchParams }: { searchParams: PageProps<"/system/mes
   return (
     <>
       <h1 className="text-2xl font-bold">Messages</h1>
+      {process.env.NODE_ENV === "production" && !process.env.SITE_URL?.trim() && (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          SITE_URL isn&apos;t set up, so nothing is emailed or texted: new messages only show here.
+        </p>
+      )}
       <nav className="flex gap-1 rounded-lg bg-neutral-100 p-1 text-sm dark:bg-neutral-900" aria-label="Filter">
         <Link
           href="/system/messages"

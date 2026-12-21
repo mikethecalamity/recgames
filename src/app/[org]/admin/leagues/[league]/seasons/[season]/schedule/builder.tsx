@@ -1,0 +1,576 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { StatusText, type RowStatus } from "@/components/autosave";
+import { Card, Field, Select, Switch } from "@/components/ui";
+import {
+  DEFAULT_SETTINGS,
+  EFFORT_LABELS,
+  EFFORTS,
+  issuesOf,
+  planSeason,
+  reportOf,
+  unevenLine,
+  type Effort,
+  type Game,
+  type Night,
+  type Settings,
+  type Setup,
+} from "@/lib/games/season-build";
+import { RULE_LABELS } from "@/lib/games/season-solver";
+import type { Job, Reply } from "./solve.worker";
+
+const TIME_CAP = 5 * 60_000;
+const btn = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";
+const primary = `${btn} bg-emerald-600 text-white hover:bg-emerald-700`;
+const secondary = `${btn} border border-neutral-300 hover:border-emerald-500 dark:border-neutral-700`;
+const chip = "rounded-full border px-3 py-1 text-xs font-medium transition disabled:opacity-50";
+const chipOff = `${chip} border-neutral-300 hover:border-emerald-500 dark:border-neutral-700`;
+const chipOn = `${chip} border-emerald-600 bg-emerald-600 text-white`;
+const amber = "text-amber-700 dark:text-amber-400";
+const red = "text-red-600 dark:text-red-400";
+
+const clock = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
+const day = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const pack = (games: Game[], settings: Settings) =>
+  JSON.stringify([games.map((g) => [g.night, g.slot, g.place, g.home, g.away, !!g.locked]).sort(), settings]);
+
+export function ScheduleBuilder({
+  setup,
+  savedSettings,
+  savedGames,
+  hasResults,
+  loadedVersion,
+  links,
+  save,
+}: {
+  setup: Setup;
+  savedSettings: Settings;
+  savedGames: Game[];
+  hasResults: boolean;
+  /** The schedule's version as loaded, so a save can't overwrite someone else's */
+  loadedVersion: number | null;
+  links: Record<"teams" | "venues" | "settings", string>;
+  save: (input: {
+    games: Game[];
+    settings: Settings;
+    version: number | null;
+  }) => Promise<{ error?: string; version?: number | null; games?: Game[] }>;
+}) {
+  const [games, setGames] = useState(savedGames);
+  const [settings, setSettings] = useState(savedSettings);
+  const [saved, setSaved] = useState(() => ({ games: savedGames, settings: savedSettings }));
+  const [effort, setEffort] = useState<Effort>("high");
+  const [run, setRun] = useState<{ step: number; steps: number; got: boolean } | null>(null);
+  const [ask, setAsk] = useState<Job["kind"] | null>(null);
+  const [note, setNote] = useState<{ error?: boolean; text: string } | null>(null);
+  const [status, setStatus] = useState<RowStatus>({ state: "idle" });
+  const [open, setOpen] = useState<number | null>(null);
+  const [swap, setSwap] = useState<number | null>(null);
+  const worker = useRef<Worker | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const seed = useRef(1);
+  const version = useRef(loadedVersion);
+
+  const dirty = pack(games, settings) !== pack(saved.games, saved.settings);
+  const busy = !!run || status.state === "saving";
+  const plan = planSeason(setup, settings);
+  const issues = issuesOf(setup, games);
+  const flagged = new Set(issues.flatMap((i) => i.matchIds.map(Number)));
+  const names = new Map(setup.teams.map((t) => [t.id, t.name]));
+  const name = (id: string) => names.get(id) ?? "To be set";
+  const night = new Map(setup.nights.map((n) => [n.dayId, n]));
+
+  const stop = () => {
+    worker.current?.terminate();
+    worker.current = null;
+    clearTimeout(timer.current);
+    setRun(null);
+  };
+  useEffect(
+    () => () => {
+      worker.current?.terminate();
+      clearTimeout(timer.current);
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
+  function start(kind: Job["kind"]) {
+    stop();
+    setAsk(null);
+    setOpen(null);
+    setSwap(null);
+    setNote(null);
+    setStatus({ state: "idle" });
+    let w: Worker;
+    try {
+      w = new Worker(new URL("./solve.worker.ts", import.meta.url));
+    } catch {
+      setNote({ error: true, text: "This browser couldn't start the generator. Try an up-to-date browser." });
+      return;
+    }
+    worker.current = w;
+    let heard = false;
+    let latest = games;
+    setRun({ step: 0, steps: 0, got: false });
+    w.onmessage = ({ data }: MessageEvent<Reply>) => {
+      heard = true;
+      if ("error" in data) {
+        setNote({ error: true, text: data.error });
+        stop();
+      } else if ("done" in data) {
+        if (issuesOf(setup, latest).some((i) => i.level === "error")) {
+          setNote({ error: true, text: "It still has clashes that need fixing: see the list below." });
+        } else {
+          setNote({ text: `Done. ${data.timesOnly ? "Only times and courts were moved. " : ""}Check it over, then save.` });
+        }
+        stop();
+      } else {
+        if (data.games) setGames((latest = data.games));
+        setRun((r) => ({ step: data.step, steps: data.steps, got: !!r?.got || !!data.games }));
+      }
+    };
+    w.onerror = () => {
+      setNote({
+        error: true,
+        text: heard
+          ? "The generator stopped unexpectedly. Try a lower effort."
+          : "The generator didn't load. Check your connection, reload the page and try again.",
+      });
+      stop();
+    };
+    if (effort !== "max") {
+      timer.current = setTimeout(() => {
+        setNote({ text: "Stopped at 5 minutes. Any schedule shown is the best found by then; Improve can carry on." });
+        stop();
+      }, TIME_CAP);
+    }
+    const job: Job = {
+      kind,
+      setup,
+      settings,
+      games: kind === "generate" ? games.filter((g) => g.locked) : games,
+      effort,
+      seed: seed.current++,
+    };
+    w.postMessage(job);
+  }
+
+  function request(kind: Job["kind"]) {
+    if (effort === "max" || (kind === "generate" && games.length)) setAsk(kind);
+    else start(kind);
+  }
+
+  async function onSave() {
+    setStatus({ state: "saving" });
+    const sent = { games, settings };
+    try {
+      const r = await save({ ...sent, version: version.current });
+      if (r.version !== undefined) version.current = r.version;
+      // Editing is off while saving, so the saved games (now with ids) can replace what's shown
+      if (r.games) setGames(r.games);
+      if (r.error) return setStatus({ state: "error", error: r.error });
+      setSaved({ ...sent, games: r.games ?? sent.games });
+      setNote(null);
+      setStatus({ state: "saved" });
+    } catch {
+      setStatus({ state: "error", error: "Couldn't reach the server. Check your connection and try again." });
+    }
+  }
+
+  const change = (i: number, patch: Partial<Game>) => {
+    setGames((list) => list.map((g, j) => (j === i ? { ...g, ...patch } : g)));
+    setStatus({ state: "idle" });
+  };
+  const swapWith = (i: number) => {
+    const a = games[swap!];
+    const b = games[i];
+    setGames((list) =>
+      list.map((g, j) =>
+        j === swap
+          ? { ...g, night: b.night, slot: b.slot, place: b.place }
+          : j === i
+            ? { ...g, night: a.night, slot: a.slot, place: a.place }
+            : g,
+      ),
+    );
+    setSwap(null);
+    setStatus({ state: "idle" });
+  };
+  const move = (i: number, by: number) => {
+    const rules = [...settings.rules];
+    [rules[i], rules[i + by]] = [rules[i + by], rules[i]];
+    setSettings({ ...settings, rules });
+  };
+
+  const order = (n: Night | undefined, g: Game) =>
+    (n?.slots.findIndex((s) => s.id === g.slot) ?? -1) * 1000 + (n?.places.findIndex((p) => p.key === g.place) ?? -1);
+  const nightsShown = [...setup.nights.map((n) => n.dayId), ""].flatMap((id) => {
+    const n = night.get(id);
+    const list = games
+      .map((g, i) => ({ g, i }))
+      .filter(({ g }) => (night.has(g.night) ? g.night : "") === id)
+      .sort((a, b) => order(n, a.g) - order(n, b.g));
+    return list.length ? [{ id, night: n, list }] : [];
+  });
+
+  const editor = (g: Game, i: number) => {
+    const n = night.get(g.night);
+    const teams = (other: string) => {
+      const division = setup.teams.find((t) => t.id === other)?.division;
+      return setup.teams.filter((t) => !setup.hasDivisions || division === undefined || t.division === division);
+    };
+    const pick = (label: string, value: string, options: [string, string][], set: (v: string) => void) => (
+      <Field label={label}>
+        <Select value={value} disabled={busy} onChange={(e) => set(e.target.value)}>
+          {!options.some(([v]) => v === value) && <option value={value}>Pick one</option>}
+          {options.map(([v, text]) => (
+            <option key={v} value={v}>
+              {text}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    );
+    return (
+      <div className="grid gap-3 pt-2 sm:grid-cols-3">
+        {pick(
+          "Night",
+          g.night,
+          setup.nights.map((x) => [x.dayId, day(x.date)]),
+          (v) => {
+            // Keep the same time and court on the new night where it has them
+            const next = night.get(v)!;
+            const at = n?.slots.findIndex((s) => s.id === g.slot) ?? -1;
+            const on = n?.places.findIndex((p) => p.key === g.place) ?? -1;
+            change(i, { night: v, slot: next.slots[at]?.id ?? "", place: next.places[on]?.key ?? "" });
+          },
+        )}
+        {pick(
+          "Time",
+          g.slot,
+          (n?.slots ?? []).map((s) => [s.id, clock(s.time)]),
+          (v) => change(i, { slot: v }),
+        )}
+        {pick(
+          "Court",
+          g.place,
+          (n?.places ?? []).map((p) => [p.key, p.label]),
+          (v) => change(i, { place: v }),
+        )}
+        {pick(
+          "Home",
+          g.home,
+          setup.teams.map((t) => [t.id, t.name]),
+          (v) => change(i, { home: v }),
+        )}
+        {pick(
+          "Away",
+          g.away,
+          teams(g.home).map((t) => [t.id, t.name]),
+          (v) => change(i, { away: v }),
+        )}
+      </div>
+    );
+  };
+
+  const uneven = unevenLine(setup, games);
+  const report = games.length ? reportOf(setup, games) : [];
+  const slotCount = report[0]?.slots.length ?? 0;
+  const slotName = (i: number) => (slotCount === 2 ? (i ? "Late" : "Early") : `Time ${i + 1}`);
+
+  return (
+    <>
+      {hasResults && (
+        <p className={`text-sm ${amber}`}>
+          Games already have results (or are postponed or cancelled), so this schedule can&apos;t be rebuilt or edited here.
+        </p>
+      )}
+
+      {!hasResults && (
+        <Card title={games.length ? "Make it again" : "Make the schedule"}>
+          {plan.problems.length > 0 && (
+            <ul className={`space-y-1 text-sm ${amber}`}>
+              {plan.problems.map((p) => (
+                <li key={p.text}>
+                  ⚠ {p.text}{" "}
+                  {p.page && (
+                    <a href={links[p.page]} className="font-medium underline">
+                      {p.page === "teams" ? "Teams" : p.page === "venues" ? "Venues" : "Season settings"}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {plan.room > 0 && (
+            <p className="text-sm text-neutral-500">
+              {plural(plan.needed, "game")} needed · room for {plan.room} on {plural(setup.nights.length, "night")}
+            </p>
+          )}
+          <Field label="How many games">
+            <Select
+              value={settings.meetings ?? ""}
+              disabled={busy}
+              onChange={(e) => setSettings({ ...settings, meetings: e.target.value ? Number(e.target.value) : null })}
+            >
+              <option value="">Fill every night</option>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  Each pair plays {n === 1 ? "once" : n === 2 ? "twice" : `${n} times`}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Switch
+            label="Final week repeats week 1"
+            hint="Same matchups, with home and away swapped"
+            checked={settings.mirror}
+            disabled={busy}
+            onChange={(e) => setSettings({ ...settings, mirror: e.target.checked })}
+          />
+          <details>
+            <summary className="cursor-pointer text-sm font-medium">Rule order</summary>
+            <p className="mt-2 text-xs text-neutral-500">A rule never gives way to one below it.</p>
+            <ol className="mt-2 space-y-1">
+              {settings.rules.map((r, i) => (
+                <li key={r} className="flex items-center justify-between gap-2 text-sm">
+                  <span>
+                    {i + 1}. {RULE_LABELS[r]}
+                  </span>
+                  <button
+                    type="button"
+                    className={chipOff}
+                    disabled={busy || i === 0}
+                    onClick={() => move(i, -1)}
+                    aria-label={`Move up: ${RULE_LABELS[r]}`}
+                  >
+                    ↑
+                  </button>
+                </li>
+              ))}
+            </ol>
+            <button
+              type="button"
+              className={`${chipOff} mt-2`}
+              disabled={busy}
+              onClick={() => setSettings({ ...settings, rules: DEFAULT_SETTINGS.rules })}
+            >
+              Usual order
+            </button>
+          </details>
+          <Field label="Effort" hint="More effort gives a fairer schedule and takes longer.">
+            <Select value={effort} disabled={busy} onChange={(e) => setEffort(e.target.value as Effort)}>
+              {EFFORTS.map((e) => (
+                <option key={e} value={e}>
+                  {EFFORT_LABELS[e]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <div className="flex flex-wrap items-center gap-3">
+            {run ? (
+              <>
+                <span className="text-sm" role="status">
+                  Working{run.steps > 1 ? ` · ${run.step} of ${run.steps} done` : ""}…
+                </span>
+                <progress className="h-2 w-32 accent-emerald-600" value={run.steps > 1 ? run.step : undefined} max={run.steps || 1} />
+                <button type="button" onClick={stop} className={run.got ? primary : secondary}>
+                  {run.got ? "This is good" : "Cancel"}
+                </button>
+              </>
+            ) : ask ? (
+              <>
+                <span className="text-sm">
+                  {effort === "max" && "Max can take a very long time; you can stop it any time. "}
+                  {ask === "generate" && games.length > 0 && "This replaces the schedule shown (saved games stay until you save)."}
+                </span>
+                <button type="button" onClick={() => start(ask)} className={primary}>
+                  Start
+                </button>
+                <button type="button" onClick={() => setAsk(null)} className={secondary}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={busy || plan.problems.length > 0}
+                  onClick={() => request("generate")}
+                  className={games.length ? secondary : primary}
+                >
+                  Generate
+                </button>
+                {games.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={busy || plan.problems.length > 0}
+                    onClick={() => request("improve")}
+                    className={secondary}
+                  >
+                    Improve
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+          {games.length > 0 && <p className="text-xs text-neutral-500">Improve keeps locked games where they are.</p>}
+          {note && <p className={`text-sm ${note.error ? red : "text-neutral-500"}`}>{note.text}</p>}
+        </Card>
+      )}
+
+      {issues.length > 0 && (
+        <Card title="Clashes">
+          <ul className="space-y-1 text-sm">
+            {issues.slice(0, 30).map((i, k) => (
+              <li key={k} className={i.level === "error" ? red : amber}>
+                {night.has(games[Number(i.matchIds[0])].night) && `${day(night.get(games[Number(i.matchIds[0])].night)!.date)}: `}
+                {i.text}
+              </li>
+            ))}
+          </ul>
+          {issues.length > 30 && <p className="text-xs text-neutral-500">And {issues.length - 30} more.</p>}
+        </Card>
+      )}
+
+      {uneven && <p className={`text-sm ${amber}`}>{uneven}</p>}
+
+      {nightsShown.map(({ id, night: n, list }) => (
+        <Card key={id} title={n ? day(n.date) : "No night"}>
+          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {list.map(({ g, i }) => (
+              <li key={i} className={`py-2 ${flagged.has(i) ? "border-l-4 border-amber-500 pl-2" : ""}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs text-neutral-500">
+                      {n?.slots.some((s) => s.id === g.slot) ? clock(n.slots.find((s) => s.id === g.slot)!.time) : "No time"} ·{" "}
+                      {n?.places.find((p) => p.key === g.place)?.label ?? "No court"}
+                    </p>
+                    <p className="text-sm">
+                      {name(g.home)} <span className="text-neutral-500">vs</span> {name(g.away)}
+                    </p>
+                  </div>
+                  {!hasResults && (
+                    <div className="flex gap-1">
+                      <button
+                        type="button"
+                        className={g.locked ? chipOn : chipOff}
+                        disabled={busy}
+                        aria-pressed={!!g.locked}
+                        onClick={() => change(i, { locked: !g.locked })}
+                      >
+                        {g.locked ? "🔒 Locked" : "Lock"}
+                      </button>
+                      <button
+                        type="button"
+                        className={swap === i ? chipOn : chipOff}
+                        disabled={busy}
+                        onClick={() => (swap === null ? setSwap(i) : swap === i ? setSwap(null) : swapWith(i))}
+                      >
+                        {swap === null ? "Swap" : swap === i ? "Cancel swap" : "Swap here"}
+                      </button>
+                      <button
+                        type="button"
+                        className={open === i ? chipOn : chipOff}
+                        disabled={busy}
+                        aria-expanded={open === i}
+                        onClick={() => setOpen(open === i ? null : i)}
+                      >
+                        {open === i ? "Done" : "Edit"}
+                      </button>
+                    </div>
+                  )}
+                </div>
+                {open === i && !hasResults && editor(g, i)}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      ))}
+
+      {report.length > 0 && (
+        <Card>
+          <details>
+            <summary className="cursor-pointer text-lg font-semibold">Team by team</summary>
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full whitespace-nowrap text-left text-sm">
+                <thead className="text-xs text-neutral-500">
+                  <tr>
+                    {[
+                      "Team",
+                      "Games",
+                      "Byes",
+                      ...report[0].slots.map((_, i) => slotName(i)),
+                      ...report[0].courts.map((_, i) => `Court ${i + 1}`),
+                      "Home",
+                      "Most weeks running, same time",
+                      "Same court",
+                    ].map((h) => (
+                      <th key={h} className="py-1 pr-3 font-medium">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {report.map((r) => (
+                    <tr key={r.team} className="border-t border-neutral-200 dark:border-neutral-800">
+                      {[name(r.team), r.played, r.byes, ...r.slots, ...r.courts, r.home, r.timeLongest, r.courtLongest].map((v, i) => (
+                        <td key={i} className="py-1 pr-3">
+                          {v}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </details>
+        </Card>
+      )}
+
+      {!hasResults && (dirty || status.state !== "idle") && (
+        <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-white py-3 dark:border-neutral-800 dark:bg-neutral-950">
+          <span className={`text-sm font-medium ${dirty ? amber : ""}`}>{dirty ? "Unsaved changes" : ""}</span>
+          <div className="flex items-center gap-3">
+            <StatusText status={dirty && status.state === "saved" ? { state: "idle" } : status} />
+            {dirty && (
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setGames(saved.games);
+                    setSettings(saved.settings);
+                    setOpen(null);
+                    setSwap(null);
+                    setStatus({ state: "idle" });
+                  }}
+                  className={secondary}
+                >
+                  Discard
+                </button>
+                <button type="button" disabled={busy || !games.length} onClick={onSave} className={primary}>
+                  Save schedule
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

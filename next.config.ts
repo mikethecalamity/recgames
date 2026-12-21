@@ -12,6 +12,20 @@ const nextConfig: NextConfig = {
   // Private network ranges only; this has no effect in production.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*", "*.local"],
   partialPrefetching: true,
+  // Personal score links: the token is in the address, so it must not be cached, indexed, sent as a referrer or logged
+  async headers() {
+    return [
+      {
+        source: "/s/:token",
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+          { key: "Cache-Control", value: "no-store" },
+        ],
+      },
+    ];
+  },
+  logging: { incomingRequests: { ignore: [/^\/s\//] }, serverFunctions: false },
   turbopack: {
     rules: {
       "*.css": {

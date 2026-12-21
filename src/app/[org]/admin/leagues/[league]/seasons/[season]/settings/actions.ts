@@ -36,13 +36,19 @@ async function adminOfSeason(seasonId: string) {
 const fail = (e: { code?: string; message: string }, fallback: string): Result => ({ error: e.code === "22023" ? e.message : fallback });
 const uuids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 200 && v.every(isUuid) && new Set(v).size === v.length;
 
-/** Scorecards, tiebreakers, standings columns and match format for this season. A field set to null goes back to "same as the league". */
+/** Who enters scores, tiebreakers, standings columns and match format for this season. A field set to null goes back to "same as the league". */
 export async function saveSeasonOverrides(seasonId: string, overrides: unknown): Promise<Result> {
   const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
   const checked = checkSeasonOverrides(overrides, league, event);
   if ("error" in checked) return checked;
   if (!Object.keys(checked.patch).length) return {};
-  const { error } = await supabase.from("events").update(checked.patch).eq("id", event.id);
+  let { error } = await supabase.from("events").update(checked.patch).eq("id", event.id);
+  // The score_entry column hasn't landed yet: save the rest
+  if (error?.code === "PGRST204")
+    ({ error } = await supabase
+      .from("events")
+      .update({ ...checked.patch, score_entry: undefined })
+      .eq("id", event.id));
   if (error) return { error: "Couldn't save settings." };
   refresh();
   await logAdminAction(league, user, "season_overrides_saved", { detail: { season: season.id, changed: Object.keys(checked.patch) } });

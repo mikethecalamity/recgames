@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { leagueAdminPath } from "@/lib/organizations";
 import { passwordIsRight, recentEmailLinkLogin } from "@/lib/recent-login";
-import { headers } from "next/headers";
+import { NO_SITE_URL, outboundOrigin } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/lib/types";
 import { accountFullName, parseAccountName } from "@/lib/account-name";
@@ -91,7 +91,8 @@ export async function changeEmail(_: FormState, formData: FormData): Promise<For
   if (!(await recentEmailLinkLogin()) && !(await passwordIsRight(user.email ?? "", String(formData.get("current") ?? "")))) {
     return { error: "Your current password isn't right." };
   }
-  const origin = (await headers()).get("origin") ?? "";
+  const origin = await outboundOrigin();
+  if (!origin) return { error: NO_SITE_URL };
   const supabase = await createClient();
   const { error } = await supabase.auth.updateUser({ email }, { emailRedirectTo: `${origin}/account?email=changed` });
   if (error) {

@@ -1,12 +1,12 @@
 import { AutoSaveForm } from "@/components/form";
-import { Segmented } from "@/components/segmented";
 import { Card, Field, Input, Select } from "@/components/ui";
-import { SCORECARD_MODES } from "@/lib/games/scorecard";
+import { effectiveEntry } from "@/lib/games/scorecard";
 import { SPORTS, sportOf, standingsColumns, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import type { League } from "@/lib/types";
 import { saveLeagueSettings } from "../actions";
 import { MatchFormat } from "./match-format";
+import { ScoreEntry } from "./score-entry";
 import { ColumnEditor, TiebreakerEditor } from "./tiebreaker-editor";
 
 export const TIME_ZONES = [
@@ -62,8 +62,8 @@ export function LeagueSettings({ league }: { league: League }) {
         </Field>
       </Card>
 
-      <Card title="Scorecards">
-        <Segmented name="scorecard_mode" label="Who enters scores" defaultValue={league.scorecard_mode} options={SCORECARD_MODES} />
+      <Card title="Scores">
+        <ScoreEntry defaultValue={effectiveEntry(league.score_entry)} />
       </Card>
 
       <Card title="Standings">

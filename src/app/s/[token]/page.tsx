@@ -1,0 +1,25 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { linkGames } from "@/lib/scores";
+import { LinkGames } from "./link-games";
+
+/** No name or token in the title; never indexed; sends no referrer (next.config.ts also sets the headers). */
+export const metadata: Metadata = { title: "Your games", robots: { index: false, follow: false }, referrer: "no-referrer" };
+
+export default function LinkPage({ params }: PageProps<"/s/[token]">) {
+  return (
+    <main className="mx-auto w-full max-w-md space-y-4 px-4 py-6">
+      <Suspense fallback={<p className="text-neutral-500">Loading…</p>}>
+        <Games params={params} />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Games({ params }: { params: PageProps<"/s/[token]">["params"] }) {
+  await connection(); // built for each request: never cached
+  const { token } = await params;
+  const data = await linkGames(token);
+  return <LinkGames token={data ? token : ""} data={data} />;
+}
