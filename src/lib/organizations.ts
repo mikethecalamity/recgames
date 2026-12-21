@@ -1,6 +1,6 @@
 import type { ContactRule } from "./types";
 
-export const CONTACT_RULES: ContactRule[] = ["either", "email", "phone", "both"];
+export const CONTACT_RULES: ContactRule[] = ["phone", "email", "both"];
 
 export const isContactRule = (v: unknown): v is ContactRule => CONTACT_RULES.includes(v as ContactRule);
 
@@ -10,8 +10,7 @@ export function contactRuleError(rule: ContactRule, c: { email: string | null; p
   const phone = !!c.phone;
   if (rule === "email") return email ? null : "Enter their email.";
   if (rule === "phone") return phone ? null : "Enter their phone number.";
-  if (rule === "both") return email && phone ? null : "Enter both their email and their phone number.";
-  return email || phone ? null : "Enter their phone number or their email.";
+  return email && phone ? null : "Enter both their email and their phone number.";
 }
 
 /**

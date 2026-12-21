@@ -7,7 +7,7 @@ export type AdminRole = "owner" | "admin";
 export type ScorecardMode = "ref" | "captains" | "players";
 
 /** What a player needs on file: a phone or an email, only one of them, or both. */
-export type ContactRule = "either" | "email" | "phone" | "both";
+export type ContactRule = "phone" | "email" | "both";
 
 export interface Organization {
   id: string;

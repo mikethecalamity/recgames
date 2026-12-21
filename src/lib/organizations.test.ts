@@ -5,11 +5,9 @@ const both = { email: "a@example.com", phone: "5550100100" };
 const none = { email: null, phone: null };
 
 describe("contactRuleError", () => {
-  it("either needs one of them", () => {
-    expect(contactRuleError("either", both)).toBeNull();
-    expect(contactRuleError("either", { email: "a@example.com", phone: null })).toBeNull();
-    expect(contactRuleError("either", { email: null, phone: "5550100100" })).toBeNull();
-    expect(contactRuleError("either", none)).not.toBeNull();
+  it("no longer offers either", () => {
+    expect(isContactRule("either")).toBe(false);
+    expect(contactRuleError("phone", none)).not.toBeNull();
   });
   it("email and phone each need theirs", () => {
     expect(contactRuleError("email", { email: null, phone: "5550100100" })).not.toBeNull();

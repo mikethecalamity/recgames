@@ -13,9 +13,8 @@ import { LeagueSettings } from "../leagues/[league]/settings/league-settings";
 export const metadata: Metadata = { title: "Settings" };
 
 const CONTACT_OPTIONS: { value: ContactRule; label: string; hint: string }[] = [
-  { value: "either", label: "Either", hint: "Players need a phone number or an email." },
-  { value: "email", label: "Email", hint: "Players need an email." },
   { value: "phone", label: "Phone", hint: "Players need a phone number, so they can get texts." },
+  { value: "email", label: "Email", hint: "Players need an email." },
   { value: "both", label: "Both", hint: "Players need a phone number and an email." },
 ];
 
