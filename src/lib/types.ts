@@ -40,3 +40,32 @@ export interface League {
   sets_per_match: number;
   created_at: string;
 }
+
+export type FieldType = "number" | "text" | "choice";
+
+/** An organization's own player column (like a DUPR rating); values live in players.field_values by id. */
+export interface CustomField {
+  id: string;
+  org_id: string;
+  name: string;
+  type: FieldType;
+  options: string[];
+  sort_order: number;
+  /** Offered as a sort (value shown under each name) */
+  sortable: boolean;
+}
+
+export interface Player {
+  id: string;
+  org_id: string;
+  slug: string;
+  first_name: string;
+  last_name: string;
+  photo_path: string | null;
+  /** The square cut from the original (kept at sourcePath(photo_path)), for re-cropping. */
+  photo_crop: { x: number; y: number; size: number } | null;
+  /** { [custom_field_id]: number | string } */
+  field_values: Record<string, string | number>;
+  active: boolean;
+  created_at: string;
+}
