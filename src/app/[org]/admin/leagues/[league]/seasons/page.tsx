@@ -11,7 +11,8 @@ export default function SeasonsPage({ params }: PageProps<"/[org]/admin/leagues/
   );
 }
 
-async function Redirect({ params }: { params: PageProps<"/[org]/admin/leagues/[league]/seasons">["params"] }) {
+async function Redirect({ params }: { params: PageProps<"/[org]/admin/leagues/[league]/seasons">["params"] }): Promise<null> {
   const { org, league } = await params;
   redirect(leagueAdminPath(org, league));
+  return null;
 }
