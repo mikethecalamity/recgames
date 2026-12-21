@@ -4,9 +4,16 @@
  * Google Sheets): if the header line has tabs and no commas, tabs separate fields.
  */
 export function parseCsv(text: string): string[][] {
+  return parseCsvLines(text).map((r) => r.cells);
+}
+
+/** Like parseCsv, with the line of the file each row starts on, so messages can point at it. */
+export function parseCsvLines(text: string): { line: number; cells: string[] }[] {
   const firstLine = text.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] ?? "";
   const sep = firstLine.includes("\t") && !firstLine.includes(",") ? "\t" : ",";
-  const rows: string[][] = [];
+  const rows: { line: number; cells: string[] }[] = [];
+  let line = 1;
+  let started = 1;
   let row: string[] = [];
   let field = "";
   let quoted = false;
@@ -21,6 +28,7 @@ export function parseCsv(text: string): string[][] {
       } else if (c === '"') {
         quoted = false;
       } else {
+        if (c === "\n") line++;
         field += c;
       }
     } else if (c === '"' && field === "") {
@@ -31,7 +39,8 @@ export function parseCsv(text: string): string[][] {
     } else if (c === "\n" || c === "\r") {
       if (c === "\r" && src[i + 1] === "\n") i++;
       row.push(field);
-      rows.push(row);
+      rows.push({ line: started, cells: row });
+      started = ++line;
       row = [];
       field = "";
     } else {
@@ -40,10 +49,10 @@ export function parseCsv(text: string): string[][] {
   }
   if (field !== "" || row.length) {
     row.push(field);
-    rows.push(row);
+    rows.push({ line: started, cells: row });
   }
   // Drop fully blank lines
-  return rows.filter((r) => r.some((cell) => cell.trim() !== "")).map((r) => r.map(unguardCell));
+  return rows.filter((r) => r.cells.some((cell) => cell.trim() !== "")).map((r) => ({ line: r.line, cells: r.cells.map(unguardCell) }));
 }
 
 /** Undo toCsv's formula guard: one leading quote before =, +, -, @, tab or CR (or before another such quote). */
