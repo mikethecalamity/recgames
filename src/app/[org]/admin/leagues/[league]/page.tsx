@@ -41,7 +41,9 @@ async function LeagueDashboard({
           Public page
         </Link>
         {/* A single-league organization's privacy is the organization's: its button is on the organization home */}
-        {(org.multiple_leagues || !league.is_main) && <LeaguePrivacyButton leagueId={league.id} isPrivate={league.is_private} />}
+        {(org.multiple_leagues || !league.is_main || league.is_private) && (
+          <LeaguePrivacyButton leagueId={league.id} isPrivate={league.is_private} />
+        )}
         {league.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only admins can see this league</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

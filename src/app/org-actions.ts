@@ -75,6 +75,15 @@ export async function setOrgPrivate(orgId: string, isPrivate: boolean): Promise<
   if (typeof isPrivate !== "boolean") return { error: "Couldn't save that." };
   const { error } = await supabase.from("organizations").update({ is_private: isPrivate }).eq("id", org.id);
   if (error) return { error: "Couldn't save that." };
+  // One league: its privacy is the organization's, so the public sees exactly what this button says
+  if (!org.multiple_leagues) {
+    const { error: leagueError } = await supabase
+      .from("leagues")
+      .update({ is_private: isPrivate })
+      .eq("org_id", org.id)
+      .eq("is_main", true);
+    if (leagueError) return { error: "Couldn't save that." };
+  }
   refresh();
   await logOrgAction(org.id, user, "org_visibility", { detail: { is_private: isPrivate } });
   return {};
