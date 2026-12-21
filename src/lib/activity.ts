@@ -27,6 +27,7 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   admin_role_changed: "Changed an admin's role",
   admin_removed: "Removed an admin",
   season_created: "Created a season",
+  season_imported: "Imported a season",
   season_saved: "Changed a season",
   season_deleted: "Deleted a season",
   division_changed: "Changed a division",
