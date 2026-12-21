@@ -52,7 +52,7 @@ const STATUS: Partial<Record<MatchRow["status"], string>> = {
 const PART: Record<BracketMatch["part"], number> = { winners: 0, losers: 1, final: 2 };
 
 /**
- * The public schedule: venues, each night's games, then (after `children`) the brackets. Plain reads through the
+ * The public schedule: each night's games, then (after `children`) the brackets. Plain reads through the
  * session client, so row-level security hides private seasons; no contact info is read.
  */
 export async function SeasonSchedule({
@@ -69,8 +69,7 @@ export async function SeasonSchedule({
   const supabase = await createClient();
   const { data: event } = await supabase.from("events").select("id").eq("season_id", seasonId).maybeSingle<{ id: string }>();
   if (!event) return <>{children}</>;
-  const [{ data: venues }, { data: courts }, { data: days }, { data: matches }, { data: brackets }] = await Promise.all([
-    supabase.from("event_venues").select("venue:venues(name, nickname)").eq("event_id", event.id).returns<{ venue: Venue | null }[]>(),
+  const [{ data: courts }, { data: days }, { data: matches }, { data: brackets }] = await Promise.all([
     supabase
       .from("event_courts")
       .select("court:courts(id, name, venue:venues(name, nickname))")
@@ -198,12 +197,9 @@ export async function SeasonSchedule({
     (r) => r.day_id!,
   );
   const hasGames = nights.some((d) => !d.is_blackout && byDay.get(d.id)?.length);
-  // A venue can be listed once for the season and again for single days
-  const venueNames = [...new Set((venues ?? []).flatMap((v) => (v.venue ? [place(v.venue)] : [])))];
 
   return (
     <>
-      {venueNames.length > 0 && <p className="text-sm text-neutral-500">{venueNames.join(" · ")}</p>}
       <section className="space-y-4">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-lg font-semibold">Schedule</h2>

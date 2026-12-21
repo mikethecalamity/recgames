@@ -63,7 +63,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 9. [x] Time slots, venues and courts per game day: same as the season unless changed (rows with a `weekday` in
        `event_slots`, `event_venues`, `event_courts`; null = every day; a day with none of its own uses the season's).
    - [ ] The schedule builder must read these per weekday when it's wired up. Playoff nights use the season's.
-10. [ ] Team CSV: no phone or email columns. Players link to the organization's players (fuzzy match, ask when unsure);
+10. [x] Team CSV: no phone or email columns. Players link to the organization's players (fuzzy match, ask when unsure);
         players not found are added and flagged for updating (missing contact info warning on the season).
 11. [ ] Standings at the very top of the public schedule page. A standings setting (league default, season override)
         picks which columns show and their order (turn each on or off, drag or move to reorder): match wins, match
@@ -101,9 +101,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
         captains see their team and the other captains; coaches see their team and the other coaches; phone and
         email; public pages show last initials. Contacts show as soon as a player is on a roster, not when the season
         starts. Admins (org and league) see every contact in the organization: they'll add those players anyway.
-13. [ ] Team import with rosters (Dec 21): the CSV attaches players to teams. A player not on the player board is
-        created with empty contact info, and the season warns who's missing contact info. Fuzzy matching like RecDraft:
-        when an import or "add to roster" isn't sure it's the same player, prompt to link them.
+13. [ ] Adding a player to a roster by hand: ask "same person?" when a new name looks like an existing player, as the
+        team import now does (`linkPlayer` in `src/lib/player-match.ts`).
 14. [ ] Settings parity: match RecDraft screen by screen, from docs/recdraft-parity.md.
 15. [ ] Import a season (next, after Dec 25; Mike, Dec 22). Like RecDraft (`/home/user/mikethecalamity/recdraft`
         `src/lib/season-import.ts` and `src/app/[league]/admin/seasons/import/`): read as much as possible from the CSVs,
@@ -126,7 +125,6 @@ Organization follow-ups:
 - [ ] Last-owner checks (org and league admins) count then write: two owners demoting each other at once can leave
       none. Move the check into one database statement.
 - [ ] Officials rows (ids only) are readable for any public organization, even for a private league's refs.
-- [ ] `import_teams` doesn't enforce the organization's phone/email contact rule.
 - [ ] Organization versions of the console actions (owners, add or remove) in `/system`.
 - [ ] Sign-in activity log: `signIn` logs one `admin_login` per league-admin row only, not for org admins.
 - [ ] Refs who aren't on a roster aren't named publicly yet; decide how refs show on public pages.

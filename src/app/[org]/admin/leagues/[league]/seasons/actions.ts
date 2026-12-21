@@ -6,11 +6,11 @@ import { logAdminAction } from "@/lib/activity";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { parseTeamCsv } from "@/lib/games/team-import";
-import { matchPlayer } from "@/lib/player-match";
+import { linkPlayer, type KnownPlayer } from "@/lib/player-match";
 import { addressClash, leagueAdminPath } from "@/lib/organizations";
 import { RESERVED_SEASON_SLUGS } from "@/lib/reserved";
 import { cleanDate, createPlayer, playerInOrg, readContact, seasonInLeague, teamInLeague, text } from "@/lib/roster";
-import type { TeamImportPreview } from "@/lib/season-types";
+import type { ImportAnswers, TeamImportPreview } from "@/lib/season-types";
 import { slugify } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/lib/types";
@@ -338,40 +338,56 @@ export async function setCaptain(leagueId: string, teamId: string, playerId: str
 
 const MAX_CSV = 500_000;
 
-/** Parses the CSV and matches each row to an organization player. Used by both the preview and the import itself. */
-async function readImport(admin: Admin, seasonId: string, csv: string): Promise<TeamImportPreview | { error: string }> {
-  const { league, org, supabase } = admin;
+/** Every player in the organization, a page at a time (one read returns 1,000 at most). Null if any page fails. */
+async function allPlayers({ supabase, org }: Admin): Promise<KnownPlayer[] | null> {
+  const out: KnownPlayer[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from("players")
+      .select("id, slug, first_name, last_name")
+      .eq("org_id", org.id)
+      .order("id")
+      .range(from, from + 999)
+      .returns<KnownPlayer[]>();
+    if (error) return null;
+    out.push(...data);
+    if (data.length < 1000) return out;
+  }
+}
+
+/**
+ * Parses the CSV and links each row to an organization player: by exact name, else by the admin's answer. Used by both
+ * the preview and the import itself.
+ */
+async function readImport(
+  admin: Admin,
+  seasonId: string,
+  csv: string,
+  answers: ImportAnswers,
+): Promise<TeamImportPreview | { error: string }> {
+  const { league, supabase } = admin;
   if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
   if (typeof csv !== "string" || csv.length > MAX_CSV) return { error: "That file is too big." };
   const parsed = parseTeamCsv(csv);
-
-  const [{ data: players }, { data: contacts }] = await Promise.all([
-    supabase.from("players").select("id, first_name, last_name").eq("org_id", org.id),
-    supabase.from("player_contacts").select("player_id, email").eq("org_id", org.id),
-  ]);
-  const emails = new Map((contacts ?? []).map((c) => [c.player_id as string, (c.email as string | null) ?? null]));
-  const known = (players ?? []).map((p) => ({
-    id: p.id as string,
-    first_name: p.first_name as string,
-    last_name: p.last_name as string,
-    email: emails.get(p.id as string) ?? null,
-  }));
-  const byId = new Map(known.map((k) => [k.id, k]));
+  const known = await allPlayers(admin);
+  // Going on without them would make everyone in the file a new player
+  if (!known) return { error: "Couldn't load your players. Try again." };
 
   const out: TeamImportPreview = {
     teams: parsed.teams.map((t) => ({
       name: t.name,
       division: t.division,
       players: t.players.map((p) => {
-        const m = matchPlayer(p, known);
+        const { sure, candidates } = linkPlayer(p, known);
+        const answer = answers?.[p.line];
+        const answered = answer === "new" || candidates.some((c) => c.player_id === answer) ? answer : null;
         return {
           line: p.line,
           first_name: p.firstName,
           last_name: p.lastName,
-          email: p.email,
-          phone: p.phone,
           captain: p.captain,
-          match: m ? { player_id: m.id, name: `${m.first_name} ${m.last_name}`.trim() } : null,
+          candidates,
+          choice: answered ?? sure ?? (candidates.length ? null : "new"),
         };
       }),
     })),
@@ -387,37 +403,43 @@ async function readImport(admin: Admin, seasonId: string, csv: string): Promise<
   const seen = new Map<string, string>();
   for (const t of out.teams) {
     for (const p of t.players) {
-      if (!p.match) continue;
-      const id = p.match.player_id;
+      const pick = p.candidates.find((c) => c.player_id === p.choice);
+      if (!pick) continue;
+      const id = pick.player_id;
       const there = onTeam.get(id);
       if (there && there.toLowerCase() !== t.name.toLowerCase()) {
-        out.errors.push({ line: p.line, message: `${p.match.name} is already on ${there} this season.` });
+        out.errors.push({ line: p.line, message: `${pick.name} is already on ${there} this season.` });
       }
       const first = seen.get(id);
       if (first && first.toLowerCase() !== t.name.toLowerCase()) {
-        out.errors.push({ line: p.line, message: `${p.match.name} is on both ${first} and ${t.name}.` });
+        out.errors.push({ line: p.line, message: `${pick.name} is on both ${first} and ${t.name}.` });
       }
       seen.set(id, t.name);
-      if (!byId.has(id)) p.match = null;
     }
   }
   return out;
 }
 
-export async function previewTeamImport(leagueId: string, seasonId: string, csv: string): Promise<TeamImportPreview> {
+export async function previewTeamImport(
+  leagueId: string,
+  seasonId: string,
+  csv: string,
+  answers: ImportAnswers,
+): Promise<TeamImportPreview> {
   const admin = await requireLeagueAdmin(leagueId);
-  const r = await readImport(admin, seasonId, csv);
+  const r = await readImport(admin, seasonId, csv, answers);
   return "error" in r ? { teams: [], errors: [{ line: 1, message: r.error }], warnings: [] } : r;
 }
 
-export async function importTeams(leagueId: string, seasonId: string, csv: string): Promise<Result> {
+export async function importTeams(leagueId: string, seasonId: string, csv: string, answers: ImportAnswers): Promise<Result> {
   const admin = await requireLeagueAdmin(leagueId);
   const { league, org, supabase, user } = admin;
   const season = await seasonInLeague(supabase, league.id, seasonId);
-  const r = await readImport(admin, seasonId, csv);
+  const r = await readImport(admin, seasonId, csv, answers);
   if ("error" in r) return r;
   if (r.errors.length) return { error: `Fix ${r.errors.length === 1 ? "the problem" : "the problems"} in the file first.` };
   if (!r.teams.length) return { error: "There are no teams in the file." };
+  if (r.teams.some((t) => t.players.some((p) => !p.choice))) return { error: "Say who each highlighted player is first." };
 
   const { data, error } = await supabase.rpc("import_teams", {
     p_season: seasonId,
@@ -425,16 +447,14 @@ export async function importTeams(leagueId: string, seasonId: string, csv: strin
       name: t.name,
       division: t.division,
       players: t.players.map((p) => ({
-        player_id: p.match?.player_id ?? null,
+        player_id: p.choice === "new" ? null : p.choice,
         first_name: p.first_name,
         last_name: p.last_name,
-        email: p.email,
-        phone: p.phone,
         captain: p.captain,
       })),
     })),
   });
   if (error) return { error: ["23505", "22023", "23503"].includes(error.code) ? error.message : "Couldn't import the teams." };
   await logAdminAction(league, user, "teams_imported", { detail: { season_id: seasonId, teams: r.teams.length, players: data } });
-  redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${season!.slug}`);
+  redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${season!.slug}/teams`); // shows who still needs contact info
 }

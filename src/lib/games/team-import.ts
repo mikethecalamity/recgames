@@ -1,9 +1,10 @@
 /**
  * Teams and rosters from a CSV (or cells pasted from a spreadsheet): one row per player.
  *
- *   Team, First name, Last name, Email, Phone, Captain, Division
+ *   Team, First name, Last name, Captain, Division
  *
- * Only Team and a name are required. "Name" works in place of first and last name. Captain is yes/y/x/1/true.
+ * Only Team is required: a row with no player just adds the team. "Name" works in place of first and last name. Captain
+ * is yes/y/x/1/true. Players are linked to the organization's by name; contact info lives on the player, not here.
  * Pure: the import page shows the result for review, then saves it.
  */
 import { parseCsv } from "../csv";
@@ -11,8 +12,6 @@ import { parseCsv } from "../csv";
 export interface ImportedPlayer {
   firstName: string;
   lastName: string;
-  email: string | null;
-  phone: string | null;
   captain: boolean;
   /** 1-based line in the file, for messages */
   line: number;
@@ -52,8 +51,6 @@ export function normalizePhone(raw: string): string | null {
   return ten.length === 10 ? ten : null;
 }
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
 export function parseTeamCsv(text: string): TeamImport {
   const out: TeamImport = { teams: [], errors: [], warnings: [] };
   const rows = parseCsv(text);
@@ -67,8 +64,11 @@ export function parseTeamCsv(text: string): TeamImport {
   ) as Record<keyof typeof COLUMNS, number>;
 
   if (col.team < 0) out.errors.push({ line: 1, message: "Add a Team column." });
-  if (col.first < 0 && col.name < 0) out.errors.push({ line: 1, message: "Add a First name column (or a Name column)." });
   if (out.errors.length) return out;
+  if (col.first < 0 && col.name < 0)
+    out.warnings.push({ line: 1, message: "There's no First name or Name column, so only the teams are read." });
+  if (col.email >= 0 || col.phone >= 0)
+    out.warnings.push({ line: 1, message: "Email and phone aren't read here. Add them on the Players page." });
 
   const byName = new Map<string, ImportedTeam>();
   const seenPlayer = new Map<string, number>();
@@ -84,19 +84,7 @@ export function parseTeamCsv(text: string): TeamImport {
       last = parts.slice(1).join(" ");
     }
     if (!teamName) return void out.errors.push({ line, message: "Missing a team name." });
-    if (!first) return void out.errors.push({ line, message: "Missing the player's name." });
-
-    const rawEmail = get("email");
-    const email = rawEmail ? rawEmail.toLowerCase() : null;
-    if (email && !EMAIL.test(email)) out.warnings.push({ line, message: `"${rawEmail}" doesn't look like an email, so it was left out.` });
-    const rawPhone = get("phone");
-    const phone = rawPhone ? normalizePhone(rawPhone) : null;
-    if (rawPhone && !phone) out.warnings.push({ line, message: `"${rawPhone}" isn't a 10-digit phone number, so it was left out.` });
-
-    const who = `${first} ${last}`.trim().toLowerCase();
-    if (seenPlayer.has(who)) {
-      out.warnings.push({ line, message: `${first} ${last} is also on line ${seenPlayer.get(who)}. Same person?`.replace("  ", " ") });
-    } else seenPlayer.set(who, line);
+    if (!first && last) return void out.errors.push({ line, message: "Missing the player's first name." });
 
     const key = teamName.toLowerCase();
     let team = byName.get(key);
@@ -109,11 +97,15 @@ export function parseTeamCsv(text: string): TeamImport {
       out.errors.push({ line, message: `${teamName} is listed in two divisions (${team.division} and ${division}).` });
     } else if (division && !team.division) team.division = division;
 
+    if (!first) return; // just the team
+
+    const who = `${first} ${last}`.trim().toLowerCase();
+    if (seenPlayer.has(who)) {
+      out.warnings.push({ line, message: `${first} ${last} is also on line ${seenPlayer.get(who)}. Same person?`.replace("  ", " ") });
+    } else seenPlayer.set(who, line);
     team.players.push({
       firstName: first,
       lastName: last,
-      email: email && EMAIL.test(email) ? email : null,
-      phone,
       captain: YES.has(get("captain").toLowerCase()),
       line,
     });

@@ -5,6 +5,7 @@ import { Card, Page } from "@/components/ui";
 import { publicSeasonPath } from "@/app/paths";
 import { parsePlayoffs } from "@/lib/games/playoffs";
 import { loadLeagueBySlugs } from "@/lib/org-load";
+import { missingContacts } from "@/lib/missing-contacts";
 import { leagueAdminPath } from "@/lib/organizations";
 import { Tile } from "../../../../seasons-card";
 import { SeasonPrivacyButton } from "../../../../privacy-buttons";
@@ -38,6 +39,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     { count: slotCount },
     { data: days },
     { count: bracketCount },
+    missing,
   ] = await Promise.all([
     supabase.from("teams").select("id", { count: "exact", head: true }).eq("season_id", season.id),
     supabase.from("divisions").select("id", { count: "exact", head: true }).eq("season_id", season.id),
@@ -46,6 +48,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     supabase.from("event_slots").select("id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
     supabase.from("event_days").select("is_blackout").eq("event_id", eid).eq("is_playoffs", false).returns<{ is_blackout: boolean }[]>(),
     supabase.from("brackets").select("id", { count: "exact", head: true }).eq("event_id", eid),
+    missingContacts(supabase, season.id, org.contact_rule),
   ]);
   const { data: pe } = await supabase.from("events").select("playoffs").eq("id", eid).maybeSingle<{ playoffs: unknown }>();
   const { data: pl } = pe?.playoffs
@@ -103,6 +106,11 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         </Tile>
         <Tile href={`${base}/teams`} title="Teams" icon="👥">
           {teamsSummary}
+          {missing.length > 0 && (
+            <span className="mt-1 block text-amber-700 dark:text-amber-400">
+              ⚠ {missing.length === 1 ? "1 player needs" : `${missing.length} players need`} contact info
+            </span>
+          )}
         </Tile>
         <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
           {playoffSummary}

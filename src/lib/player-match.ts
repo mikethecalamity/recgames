@@ -1,23 +1,42 @@
+import { findNameMatches, type NameMatch } from "./name-match";
 import { slugify } from "./slug";
 
 export interface KnownPlayer {
   id: string;
+  slug: string;
   first_name: string;
   last_name: string;
-  email: string | null;
 }
 
-/** An existing player for an imported row: same email first, else the one player with exactly that name (any case). */
-export function matchPlayer(row: { firstName: string; lastName: string; email: string | null }, known: KnownPlayer[]): KnownPlayer | null {
-  if (row.email) {
-    const e = row.email.toLowerCase();
-    const byEmail = known.find((k) => k.email?.toLowerCase() === e);
-    if (byEmail) return byEmail;
-  }
-  const f = row.firstName.trim().toLowerCase();
-  const l = row.lastName.trim().toLowerCase();
-  const byName = known.filter((k) => k.first_name.trim().toLowerCase() === f && k.last_name.trim().toLowerCase() === l);
-  return byName.length === 1 ? byName[0] : null;
+export interface Candidate {
+  player_id: string;
+  name: string;
+  reason: NameMatch["reason"];
+}
+
+/**
+ * Existing players an imported name could be, likeliest first. `sure` is the one to link without asking: the only
+ * player with exactly that first and last name. Anything else (a nickname, a typo, no last name, two people with one
+ * name) is a question for the admin.
+ */
+export function linkPlayer(
+  row: { firstName: string; lastName: string },
+  known: KnownPlayer[],
+): { sure: string | null; candidates: Candidate[] } {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  // Compared as written too: name-match keeps only a–z, so names in other alphabets need this
+  const exact = known.filter((k) => same(k.first_name, row.firstName) && same(k.last_name, row.lastName));
+  const bySlug = new Map(known.map((k) => [k.slug, k]));
+  const seen = new Set(exact.map((k) => k.id));
+  return {
+    sure: exact.length === 1 && row.lastName.trim() ? exact[0].id : null,
+    candidates: [
+      ...exact.map((k) => ({ player_id: k.id, name: `${k.first_name} ${k.last_name}`.trim(), reason: "same name" as const })),
+      ...findNameMatches(row.firstName, row.lastName, known)
+        .map((m) => ({ player_id: bySlug.get(m.slug)!.id, name: m.name, reason: m.reason }))
+        .filter((m) => !seen.has(m.player_id)),
+    ],
+  };
 }
 
 /** A player slug for this name that isn't in `taken`: ada-lovelace, ada-lovelace-2, ... */

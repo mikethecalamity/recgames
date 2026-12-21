@@ -1,33 +1,46 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Card } from "@/components/ui";
-import type { TeamImportPreview } from "@/lib/season-types";
+import { Card, Select } from "@/components/ui";
+import type { ImportAnswers, TeamImportPreview } from "@/lib/season-types";
 import { importTeams, previewTeamImport } from "../../actions";
 
-const EXAMPLE = `Team,First name,Last name,Email,Phone,Captain,Division
-Net Gains,Maya,Okafor,maya@example.com,555 010 0123,yes,Coed A
-Net Gains,Leo,Brandt,,,,Coed A
-Spike Lee,Priya,Nair,priya@example.com,,yes,Coed B
+const EXAMPLE = `Team,First name,Last name,Captain,Division
+Net Gains,Maya,Okafor,yes,Coed A
+Net Gains,Leo,Brandt,,Coed A
+Spike Lee,Priya,Nair,yes,Coed B
 `;
 
 const button = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";
 
 export function ImportForm({ leagueId, seasonId }: { leagueId: string; seasonId: string }) {
   const [csv, setCsv] = useState("");
+  const [answers, setAnswers] = useState<ImportAnswers>({});
   const [preview, setPreview] = useState<TeamImportPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [busy, setBusy] = useState<"preview" | "import" | null>(null);
 
-  const run = (kind: "preview" | "import") =>
+  // A changed sheet has different lines, so earlier answers no longer fit
+  const change = (text: string) => {
+    setCsv(text);
+    setPreview(null);
+    setAnswers({});
+  };
+  const answer = (line: number, choice: string) => {
+    const next = { ...answers, [line]: choice };
+    setAnswers(next);
+    run("preview", next); // checks again: the player picked may already be on a team
+  };
+
+  const run = (kind: "preview" | "import", given = answers) =>
     start(async () => {
       setBusy(kind);
       setError(null);
       try {
-        if (kind === "preview") setPreview(await previewTeamImport(leagueId, seasonId, csv));
+        if (kind === "preview") setPreview(await previewTeamImport(leagueId, seasonId, csv, given));
         else {
-          const r = await importTeams(leagueId, seasonId, csv);
+          const r = await importTeams(leagueId, seasonId, csv, given);
           if (r?.error) setError(r.error);
         }
       } catch (e) {
@@ -42,8 +55,8 @@ export function ImportForm({ leagueId, seasonId }: { leagueId: string; seasonId:
     <>
       <Card title="Your sheet">
         <p className="text-sm text-neutral-600 dark:text-neutral-300">
-          One row per player. Columns: <span className="font-medium">Team, First name, Last name, Email, Phone, Captain, Division</span>.
-          Only team and name are needed.{" "}
+          One row per player. Columns: <span className="font-medium">Team, First name, Last name, Captain, Division</span>. Only Team is
+          needed. Players are linked to the ones you already have; anyone new is added without contact info for you to fill in.{" "}
           <a
             href={`data:text/csv;charset=utf-8,${encodeURIComponent(EXAMPLE)}`}
             download="teams-example.csv"
@@ -54,10 +67,7 @@ export function ImportForm({ leagueId, seasonId }: { leagueId: string; seasonId:
         </p>
         <textarea
           value={csv}
-          onChange={(e) => {
-            setCsv(e.target.value);
-            setPreview(null);
-          }}
+          onChange={(e) => change(e.target.value)}
           rows={8}
           spellCheck={false}
           placeholder="Paste cells from your spreadsheet here"
@@ -76,8 +86,7 @@ export function ImportForm({ leagueId, seasonId }: { leagueId: string; seasonId:
               onChange={async (e) => {
                 const f = e.target.files?.[0];
                 if (!f) return;
-                setCsv(await f.text());
-                setPreview(null);
+                change(await f.text());
                 e.target.value = "";
               }}
             />
@@ -98,7 +107,9 @@ export function ImportForm({ leagueId, seasonId }: { leagueId: string; seasonId:
         )}
       </Card>
 
-      {preview && <Preview preview={preview} busy={busy === "import"} disabled={pending} onImport={() => run("import")} />}
+      {preview && (
+        <Preview preview={preview} busy={busy === "import"} disabled={pending} onAnswer={answer} onImport={() => run("import")} />
+      )}
     </>
   );
 }
@@ -107,14 +118,19 @@ function Preview({
   preview,
   busy,
   disabled,
+  onAnswer,
   onImport,
 }: {
   preview: TeamImportPreview;
   busy: boolean;
   disabled: boolean;
+  onAnswer: (line: number, choice: string) => void;
   onImport: () => void;
 }) {
   const hasErrors = preview.errors.length > 0;
+  const people = preview.teams.flatMap((t) => t.players);
+  const open = people.filter((p) => !p.choice).length;
+  const fresh = people.filter((p) => p.choice === "new").length;
   const issues = (list: { line: number; message: string }[], tone: string) =>
     list.length > 0 && (
       <ul className={`space-y-1 text-sm ${tone}`}>
@@ -137,14 +153,34 @@ function Preview({
           </h3>
           <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
             {t.players.map((p) => (
-              <li key={p.line} className="flex items-center justify-between gap-3 py-1.5">
+              <li key={p.line} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5">
                 <span className="min-w-0 truncate">
                   {p.first_name} {p.last_name}
                   {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
                 </span>
-                <span className={`shrink-0 text-xs ${p.match ? "text-neutral-500" : "font-medium text-emerald-700 dark:text-emerald-400"}`}>
-                  {p.match ? `Matches ${p.match.name}` : "New"}
-                </span>
+                {p.candidates.length ? (
+                  <Select
+                    value={p.choice ?? ""}
+                    disabled={disabled}
+                    onChange={(e) => onAnswer(p.line, e.target.value)}
+                    aria-label={`Who is ${p.first_name} ${p.last_name}?`}
+                    className={`max-w-full !py-1 !text-sm ${p.choice ? "" : "!border-amber-500"}`}
+                  >
+                    {!p.choice && (
+                      <option value="" disabled>
+                        Same person?
+                      </option>
+                    )}
+                    {p.candidates.map((c) => (
+                      <option key={c.player_id} value={c.player_id}>
+                        {c.name} ({c.reason})
+                      </option>
+                    ))}
+                    <option value="new">New player</option>
+                  </Select>
+                ) : (
+                  <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400">New player</span>
+                )}
               </li>
             ))}
           </ul>
@@ -154,11 +190,13 @@ function Preview({
         <p className="text-sm text-neutral-500">
           {hasErrors
             ? "Fix the lines above, then preview again."
-            : `${preview.teams.length} team${preview.teams.length === 1 ? "" : "s"} ready.`}
+            : open
+              ? `Say who ${open === 1 ? "1 player is" : `${open} players are`} first.`
+              : `${preview.teams.length} team${preview.teams.length === 1 ? "" : "s"} ready${fresh ? `, adding ${fresh} new player${fresh === 1 ? "" : "s"}` : ""}.`}
         </p>
         <button
           type="button"
-          disabled={hasErrors || disabled || preview.teams.length === 0}
+          disabled={hasErrors || open > 0 || disabled || preview.teams.length === 0}
           onClick={onImport}
           className={`${button} bg-emerald-600 text-white hover:bg-emerald-700`}
         >

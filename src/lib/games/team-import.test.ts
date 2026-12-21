@@ -5,10 +5,10 @@ describe("parseTeamCsv", () => {
   it("groups players into teams", () => {
     const r = parseTeamCsv(
       [
-        "Team,First name,Last name,Email,Phone,Captain,Division",
-        "Spike Lee-ves,Ava,Stone,AVA@example.com,(555) 010-0101,yes,Upper",
-        "Spike Lee-ves,Ben,Okafor,,,,Upper",
-        "Net Results,Cal,Rivers,cal@example.com,1-555-010-0103,x,Lower",
+        "Team,First name,Last name,Captain,Division",
+        "Spike Lee-ves,Ava,Stone,yes,Upper",
+        "Spike Lee-ves,Ben,Okafor,,Upper",
+        "Net Results,Cal,Rivers,x,Lower",
       ].join("\n"),
     );
     expect(r.errors).toEqual([]);
@@ -19,12 +19,10 @@ describe("parseTeamCsv", () => {
     ]);
     expect(r.teams[0].players[0]).toMatchObject({
       firstName: "Ava",
-      email: "ava@example.com",
-      phone: "5550100101",
       captain: true,
       line: 2,
     });
-    expect(r.teams[0].players[1]).toMatchObject({ email: null, phone: null, captain: false });
+    expect(r.teams[0].players[1]).toMatchObject({ firstName: "Ben", captain: false });
   });
 
   it("reads a Name column, pasted cells, and any letter case in team names", () => {
@@ -40,24 +38,34 @@ describe("parseTeamCsv", () => {
     expect(parseTeamCsv("First name\nAva").errors).toEqual([{ line: 1, message: "Add a Team column." }]);
     const r = parseTeamCsv(
       [
-        "Team,First name,Email,Phone,Captain,Division",
+        "Team,First name,Last name,Email,Captain,Division",
         ",Ava,,,,",
-        "Kill Shots,,,,,",
-        "Kill Shots,Gus,not-an-email,123,y,A",
+        "Kill Shots,,Moss,,,",
+        "Kill Shots,Gus,,gus@example.com,y,A",
         "Kill Shots,Gus,,,y,B",
       ].join("\n"),
     );
     expect(r.errors).toEqual([
       { line: 2, message: "Missing a team name." },
-      { line: 3, message: "Missing the player's name." },
+      { line: 3, message: "Missing the player's first name." },
       { line: 5, message: "Kill Shots is listed in two divisions (A and B)." },
     ]);
     expect(r.warnings.map((w) => w.message)).toEqual([
-      '"not-an-email" doesn\'t look like an email, so it was left out.',
-      '"123" isn\'t a 10-digit phone number, so it was left out.',
+      "Email and phone aren't read here. Add them on the Players page.",
       "Gus is also on line 4. Same person?",
       "Kill Shots has 2 captains.",
     ]);
+  });
+
+  it("reads a sheet of just teams, and rows with only a team", () => {
+    const teams = parseTeamCsv("Team,Division\nDig Deep,A\nNet Results,B");
+    expect(teams.errors).toEqual([]);
+    expect(teams.teams.map((t) => [t.name, t.division, t.players.length])).toEqual([
+      ["Dig Deep", "A", 0],
+      ["Net Results", "B", 0],
+    ]);
+    expect(teams.warnings).toHaveLength(1);
+    expect(parseTeamCsv("Team,Name\nDig Deep,\nDig Deep,Dee Moss").teams[0].players).toHaveLength(1);
   });
 
   it("normalizes US phone numbers", () => {

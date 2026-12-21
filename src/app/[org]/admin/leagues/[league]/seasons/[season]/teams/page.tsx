@@ -6,6 +6,7 @@ import { HideWhilePending } from "@/components/undo-later";
 import { Card, Input, Page, Select } from "@/components/ui";
 import { addTeam } from "../../actions";
 import { loadLeagueBySlugs } from "@/lib/org-load";
+import { missingContacts } from "@/lib/missing-contacts";
 import { leagueAdminPath } from "@/lib/organizations";
 import { loadSeason } from "../../load";
 import { Divisions } from "../season-controls";
@@ -33,7 +34,7 @@ async function Teams({ params }: { params: PageProps<"/[org]/admin/leagues/[leag
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}/teams`;
 
-  const [{ data: divisions }, { data: teams }] = await Promise.all([
+  const [{ data: divisions }, { data: teams }, missing] = await Promise.all([
     supabase
       .from("divisions")
       .select("id, name")
@@ -48,6 +49,7 @@ async function Teams({ params }: { params: PageProps<"/[org]/admin/leagues/[leag
       .order("sort_order")
       .order("name")
       .returns<TeamRow[]>(),
+    missingContacts(supabase, season.id, org.contact_rule),
   ]);
   const divs = divisions ?? [];
   const all = teams ?? [];
@@ -58,6 +60,23 @@ async function Teams({ params }: { params: PageProps<"/[org]/admin/leagues/[leag
 
   return (
     <Page title="Teams" back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`, label: season.name }}>
+      {missing.length > 0 && (
+        <section className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950">
+          <h2 className="font-semibold text-amber-800 dark:text-amber-300">
+            {missing.length === 1 ? "1 player needs" : `${missing.length} players need`} contact info
+          </h2>
+          <ul className="flex flex-wrap gap-x-4 gap-y-1">
+            {missing.map((p) => (
+              <li key={p.id}>
+                <Link href={`/${org.slug}/admin/players/${p.id}`} className="underline hover:no-underline">
+                  {p.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <Card title="Divisions">
         <Divisions leagueId={league.id} seasonId={season.id} divisions={divs} />
       </Card>
