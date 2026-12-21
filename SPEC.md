@@ -22,8 +22,8 @@ updates.
   enter an emailed code after each login (good for 24 hours). Site admins act as owners of every league, and opening
   a league that isn't theirs is logged.
 - **Site admin console** (`/system`): league and account counts, email and texting status, the contact inbox, leagues
-  (owners, add or remove owners), accounts, site admins and their log. Who may create leagues: site admins, league
-  owners, and anyone approved from a request.
+  (owners, add or remove owners), accounts, site admins and their log. Who may create organizations: site admins
+  and anyone approved from a request; each approval is good for one organization.
 - **Organizations** (`docs/organizations.md`): every league belongs to an organization. Org admins run all its
   leagues and its players; league admins run only their league. "Multiple leagues" off means one main league whose
   seasons live at `/<org>/<season>`; on, leagues live at `/<org>/<league>/<season>`. Players and contacts belong to

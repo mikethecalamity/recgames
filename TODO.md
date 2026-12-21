@@ -74,16 +74,17 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 11. [ ] Venues: name, address, notes and zero or more courts. A game is at a court, or at a venue with no courts (a
         park). Parks need no special times: a park season just has one time slot. The scheduler plans by "places"
         (a court, or a court-less venue).
-12. [ ] Contact visibility (waiting on Mike's answers): per role (captain, coach, player) pick who they see (nobody,
-        their team, their team plus other captains, everyone in the season) and which fields (phone, email, both).
-        League default with a season override. Public last names: full, initial or first name only.
+12. [ ] Contact visibility: per role (captain, coach, player) pick who they see (nobody, their team, their team plus
+        the others in that role, everyone in the season) and which fields (phone, email, both). League default with a
+        season override. Public last names: full, initial or first name only. Starting settings: players see nobody;
+        captains see their team and the other captains; coaches see their team and the other coaches; phone and
+        email; public pages show last initials. Contacts show as soon as a player is on a roster, not when the season
+        starts. Admins (org and league) see every contact in the organization: they'll add those players anyway.
 
 Organization follow-ups:
 
 - [ ] Last-owner checks (org and league admins) count then write: two owners demoting each other at once can leave
       none. Move the check into one database statement.
-- [ ] League admins can read every contact in their organization (they build rosters from its players). Revisit with
-      contact visibility.
 - [ ] Officials rows (ids only) are readable for any public organization, even for a private league's refs.
 - [ ] `import_teams` doesn't enforce the organization's phone/email contact rule.
 - [ ] Organization versions of the console actions (owners, add or remove) in `/system`.
@@ -120,7 +121,9 @@ Organization follow-ups:
 - [ ] An "Other" sport (pick sets or one score).
 - [ ] Games across divisions.
 - [ ] How many games a park can hold at once (a court count for court-less venues).
-- [ ] Should a changed score send a fresh review text after it was already confirmed? (Default: yes.)
+- [ ] Should a changed score send a fresh review text after it was already confirmed? (Default: yes, unless Mike says no.)
+- [ ] Tournaments in a one-league organization: the admin home stays the league's dashboard and gains a Tournaments
+      card, rather than becoming a list.
 - [ ] Tournaments (shown as "coming soon" when creating under an organization).
 - [ ] Import straight from RecDraft (Mike will add a player export to RecDraft; columns already match).
 - [ ] Rethink who reviews a score when the other team has no one in the matching role.

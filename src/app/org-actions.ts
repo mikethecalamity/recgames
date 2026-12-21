@@ -43,6 +43,8 @@ export async function createOrganization(_: FormState, fd: FormData): Promise<Fo
   if (error || !id) {
     return { error: error?.code === "23505" ? `recgames/${slug} is already taken.` : "Couldn't create the organization." };
   }
+  // An approval is good for one organization: the next one is requested and approved again
+  if (user.email) await db.from("league_creators").delete().eq("email", user.email.toLowerCase());
   await logOrgAction(String(id), user, "org_created", { detail: { slug } });
   redirect(`/${slug}/admin`);
 }
