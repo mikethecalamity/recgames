@@ -9,6 +9,17 @@ import type { FormState } from "@/lib/types";
 
 // Every action re-checks that the caller admins this league; row-level security enforces the same thing again in the database.
 
+/** The lock button: a private league is hidden from everyone but its admins. */
+export async function setLeaguePrivate(leagueId: string, isPrivate: boolean): Promise<{ error?: string }> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
+  if (typeof isPrivate !== "boolean") return { error: "Couldn't save that." };
+  const { error } = await supabase.from("leagues").update({ is_private: isPrivate }).eq("id", league.id);
+  if (error) return { error: "Couldn't save that." };
+  refresh();
+  await logAdminAction(league, user, "league_visibility", { detail: { is_private: isPrivate } });
+  return {};
+}
+
 export async function saveLeagueSettings(leagueId: string, _: FormState, formData: FormData): Promise<FormState> {
   const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   const parsed = parseLeagueSettings(formData, sportOf(league.sport).key);

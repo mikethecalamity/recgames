@@ -44,6 +44,10 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   org_admin_invite_cancelled: "Cancelled an organization admin invite",
   org_admin_role_changed: "Changed an organization admin's role",
   org_admin_removed: "Removed an organization admin",
+  org_visibility: "Changed who can see the organization",
+  league_visibility: "Changed who can see the league",
+  season_visibility: "Changed who can see a season",
+  season_archived: "Archived or restored a season",
   site_admin_visit: "A site admin opened or changed the league",
 };
 

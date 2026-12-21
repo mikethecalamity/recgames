@@ -5,7 +5,6 @@ import type { ScorecardMode } from "./types";
 export interface LeagueSettingsInput {
   name: string;
   homepage_url: string | null;
-  is_private: boolean;
   sport: string;
   timezone: string;
   scorecard_mode: ScorecardMode;
@@ -83,7 +82,6 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
     settings: {
       name,
       homepage_url: homepage.url,
-      is_private: form.get("is_private") === "on",
       sport: sportKey,
       timezone,
       scorecard_mode: mode,

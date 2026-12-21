@@ -91,4 +91,28 @@ select pg_temp.check((select count(*) from team_players) = 3, 'a public season''
 select pg_temp.check((select count(*) from player_contacts) = 0, 'contacts are never public');
 reset role;
 
+-- Archive: ended over a month ago archives itself; recent, undated and unarchived-by-hand ones don't
+reset role;
+insert into seasons (league_id, slug, name, ends_on) values
+  ('10000000-0000-0000-0000-000000000001', 'old', 'Old', current_date - 60),
+  ('10000000-0000-0000-0000-000000000001', 'recent', 'Recent', current_date - 5),
+  ('10000000-0000-0000-0000-000000000001', 'undated', 'Undated', null),
+  ('10000000-0000-0000-0000-000000000001', 'kept', 'Kept', current_date - 60);
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b', 'stranger@example.com');
+select pg_temp.check(pg_temp.fails($q$select auto_archive_seasons('10000000-0000-0000-0000-000000000001')$q$), 'a stranger can''t auto-archive');
+select pg_temp.check(pg_temp.fails($q$select set_season_archived((select id from seasons where slug = 'old'), true)$q$), 'a stranger can''t archive');
+select pg_temp.check(pg_temp.fails($q$update seasons set archived_at = now()$q$), 'archived_at isn''t updatable directly');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
+select pg_temp.check(pg_temp.fails($q$update seasons set archived_at = now()$q$), 'not even an admin updates archived_at directly');
+select set_season_archived((select id from seasons where slug = 'kept'), true);
+select set_season_archived((select id from seasons where slug = 'kept'), false);
+select pg_temp.check(auto_archive_seasons('10000000-0000-0000-0000-000000000001') = 1, 'one season archived');
+select pg_temp.check(auto_archive_seasons('10000000-0000-0000-0000-000000000001') = 0, 'running it again changes nothing');
+select pg_temp.check((select archived_at is not null from seasons where slug = 'old'), 'the old season is archived');
+select pg_temp.check((select bool_and(archived_at is null) from seasons where slug in ('recent', 'undated', 'kept', 'fall-2026')), 'the others stay active');
+select set_season_archived((select id from seasons where slug = 'kept'), true);
+select pg_temp.check((select archived_at is not null and not keep_active from seasons where slug = 'kept'), 'an admin can archive by hand');
+reset role;
+
 rollback;

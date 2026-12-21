@@ -49,7 +49,7 @@ export async function createOrganization(_: FormState, fd: FormData): Promise<Fo
   redirect(`/${slug}/admin`);
 }
 
-/** Name, address visibility, multiple leagues and the contact rule. Fields: name, is_private, multiple_leagues ("on"), contact_rule. */
+/** Name, multiple leagues and the contact rule. Fields: name, multiple_leagues ("on"), contact_rule. */
 export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { org, supabase, user } = await requireOrgAdmin(orgId);
   const name = text(fd, "name");
@@ -62,14 +62,22 @@ export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData)
     const { count } = await supabase.from("leagues").select("id", { count: "exact", head: true }).eq("org_id", org.id);
     if ((count ?? 0) > 1) return { error: "This organization has more than one league. Remove the extra leagues before turning this off." };
   }
-  const { error } = await supabase
-    .from("organizations")
-    .update({ name, multiple_leagues: multiple, contact_rule: rule, is_private: fd.get("is_private") === "on" })
-    .eq("id", org.id);
+  const { error } = await supabase.from("organizations").update({ name, multiple_leagues: multiple, contact_rule: rule }).eq("id", org.id);
   if (error) return { error: "Couldn't save settings." };
   refresh();
   await logOrgAction(org.id, user, "org_settings_saved", { detail: { multiple_leagues: multiple, contact_rule: rule } });
   return { message: "Saved." };
+}
+
+/** The lock button: a private organization is hidden from everyone but its admins. */
+export async function setOrgPrivate(orgId: string, isPrivate: boolean): Promise<{ error?: string }> {
+  const { org, supabase, user } = await requireOrgAdmin(orgId);
+  if (typeof isPrivate !== "boolean") return { error: "Couldn't save that." };
+  const { error } = await supabase.from("organizations").update({ is_private: isPrivate }).eq("id", org.id);
+  if (error) return { error: "Couldn't save that." };
+  refresh();
+  await logOrgAction(org.id, user, "org_visibility", { detail: { is_private: isPrivate } });
+  return {};
 }
 
 /** Another league in an organization that allows several. Fields: name, slug (optional, from the name). Goes to the league's dashboard. */

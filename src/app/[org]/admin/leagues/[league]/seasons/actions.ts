@@ -12,6 +12,7 @@ import { RESERVED_SEASON_SLUGS } from "@/lib/reserved";
 import { cleanDate, createPlayer, playerInOrg, readContact, seasonInLeague, teamInLeague, text } from "@/lib/roster";
 import type { TeamImportPreview } from "@/lib/season-types";
 import { slugify } from "@/lib/slug";
+import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/lib/types";
 
 type Admin = Awaited<ReturnType<typeof requireLeagueAdmin>>;
@@ -73,7 +74,7 @@ export async function saveSeason(leagueId: string, seasonId: string, _: FormStat
   if ("error" in d) return d;
   const { error } = await supabase
     .from("seasons")
-    .update({ name, starts_on: d.starts_on, ends_on: d.ends_on, is_private: fd.get("is_private") === "on" })
+    .update({ name, starts_on: d.starts_on, ends_on: d.ends_on })
     .eq("id", seasonId)
     .eq("league_id", league.id);
   if (error) return { error: "Couldn't save the season." };
@@ -81,6 +82,39 @@ export async function saveSeason(leagueId: string, seasonId: string, _: FormStat
   await logAdminAction(league, user, "season_saved", { detail: { season_id: seasonId } });
   refresh();
   return { message: "Saved." };
+}
+
+/** The season's league, read through row-level security (a stranger sees nothing), then the usual admin check on that league. */
+async function adminOfSeason(seasonId: string) {
+  if (!isUuid(seasonId)) return null;
+  const { data } = await (await createClient()).from("seasons").select("league_id").eq("id", seasonId).maybeSingle<{ league_id: string }>();
+  return data ? requireLeagueAdmin(data.league_id) : null;
+}
+
+/** The lock button: a private season is hidden from everyone but league admins. */
+export async function setSeasonPrivate(seasonId: string, isPrivate: boolean): Promise<Result> {
+  const admin = await adminOfSeason(seasonId);
+  if (!admin || typeof isPrivate !== "boolean") return { error: "That season isn't available." };
+  const { error } = await admin.supabase
+    .from("seasons")
+    .update({ is_private: isPrivate })
+    .eq("id", seasonId)
+    .eq("league_id", admin.league.id);
+  if (error) return { error: "Couldn't save that." };
+  refresh();
+  await logAdminAction(admin.league, admin.user, "season_visibility", { detail: { season_id: seasonId, is_private: isPrivate } });
+  return {};
+}
+
+/** Past seasons are archived ones. Unarchiving keeps the season out of the automatic archive until an admin archives it again. */
+export async function setSeasonArchived(seasonId: string, archived: boolean): Promise<Result> {
+  const admin = await adminOfSeason(seasonId);
+  if (!admin || typeof archived !== "boolean") return { error: "That season isn't available." };
+  const { error } = await admin.supabase.rpc("set_season_archived", { p_season: seasonId, p_archived: archived });
+  if (error) return { error: "Couldn't update the season." };
+  refresh();
+  await logAdminAction(admin.league, admin.user, "season_archived", { detail: { season_id: seasonId, archived } });
+  return {};
 }
 
 export async function deleteSeason(leagueId: string, seasonId: string): Promise<Result> {
