@@ -20,23 +20,28 @@ export interface DiagramGame {
   number: number;
   ifNecessary: boolean;
   when: string | null;
+  /** "RP Court 1" */
+  court: string | null;
   home: DiagramSide;
   away: DiagramSide;
 }
 
-const ROW = 34; // one team's line
-const GAP = 0.6; // extra rows after a game with new lines, so its date clears the next names
-const COL = 190; // one round
-const LINE = 150; // a team's line
-const TOP = 28;
-const MAX_CHARS = 22;
+const ROW = 36; // one team's slot
+const GAP = 0.6; // extra rows after a game with new teams, so its card clears the next one
+const COL = 230; // one round
+const CARD = 190; // a game card's width
+const H = 24; // a team row's height in the card
+const HEAD = 18; // the card's court and time bar
+const TOP = 36;
+const MAX_CHARS = 21;
 
 const cut = (s: string) => (s.length > MAX_CHARS ? `${s.slice(0, MAX_CHARS - 1)}…` : s);
 
 /**
- * A classic bracket like printed ones: each team sits on a line, a game's two lines are joined on the right, and the
- * winner's line runs into the next round. Winners' side on top, losers' side below, the final to the right; the
- * if-needed final is dashed. Black on white (white on black in dark mode) via currentColor.
+ * A bracket of game cards like LeagueLobster's: each card has a court-and-time bar and the two teams with their
+ * scores; lines join a game to the one its winner plays next. Winners' side on top, losers' side below, the final to
+ * the right; the if-needed final is dashed. The winner's score box is green, the loser greyed and struck through, and
+ * the bracket's winner gold all the way through.
  */
 export function BracketDiagram({ games }: { games: DiagramGame[] }) {
   const byKey = new Map(games.map((g) => [g.key, g]));
@@ -54,7 +59,7 @@ export function BracketDiagram({ games }: { games: DiagramGame[] }) {
     const known = mid.get(g.key);
     if (known !== undefined) return known;
     const y = (s: DiagramSide) => (s.from && byKey.has(s.from) ? place(byKey.get(s.from)!) : TOP + rows++ * ROW);
-    // The if-needed final is just the first final's line carried on, dashed
+    // The if-needed final sits level with the first final, both its teams coming from it
     const prior = g.ifNecessary ? (g.home.from ?? g.away.from) : null;
     if (prior && byKey.has(prior)) {
       const m = place(byKey.get(prior)!);
@@ -78,7 +83,8 @@ export function BracketDiagram({ games }: { games: DiagramGame[] }) {
 
   const width = (finalCol + Math.max(1, maxRound("final"))) * COL + 40;
   const height = TOP + rows * ROW + 24;
-  const x0 = (g: DiagramGame) => 8 + col(g) * COL;
+  const x0 = (g: DiagramGame) => 20 + col(g) * COL;
+  const rowY = (g: DiagramGame, i: 0 | 1) => mid.get(g.key)! - H + i * H; // top of a team row
 
   return (
     <svg
@@ -89,66 +95,106 @@ export function BracketDiagram({ games }: { games: DiagramGame[] }) {
       role="img"
       aria-label="Bracket"
     >
+      {/* lines first, so cards sit on top of them */}
+      {games.flatMap((g) =>
+        (["home", "away"] as const).flatMap((s, i) => {
+          const from = g[s].from ? byKey.get(g[s].from!) : undefined;
+          if (!from || (g.ifNecessary && i === 1)) return [];
+          const x1 = x0(from) + CARD;
+          const y1 = mid.get(from.key)!;
+          const x2 = x0(g);
+          const y2 = g.ifNecessary ? mid.get(g.key)! : rowY(g, i as 0 | 1) + H / 2;
+          const bend = x2 - 16;
+          const gold = g[s].champion;
+          return [
+            <path
+              key={`${g.key}-${s}`}
+              d={`M${x1} ${y1} H${bend} V${y2} H${x2}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              opacity={gold ? 1 : 0.5}
+              className={gold ? "stroke-amber-400" : undefined}
+            />,
+          ];
+        }),
+      )}
       {games.map((g) => {
         const x = x0(g);
-        const end = x + LINE;
-        const m = mid.get(g.key)!;
-        const pair = sideY.get(g.key);
-        if (!pair) {
-          const from = byKey.get((g.home.from ?? g.away.from)!);
-          const prior = from ? x0(from) + LINE : null;
-          // If-needed final: a dashed line on from the first final, its time underneath
-          return (
-            <g key={g.key}>
-              {prior !== null && prior < x && <line x1={prior} y1={m} x2={x} y2={m} stroke="currentColor" strokeWidth={2} />}
-              <line x1={x} y1={m} x2={end} y2={m} stroke="currentColor" strokeWidth={2} strokeDasharray="6 5" />
-              <text x={x + 4} y={m + 16} fontSize={11} fill="currentColor" opacity={0.6}>
-                {g.number} · If needed{g.when ? ` · ${g.when}` : ""}
-              </text>
-            </g>
-          );
-        }
+        const top = rowY(g, 0);
+        // The if-needed game drops the court to fit "If needed"; anything longer than the bar is cut
+        const parts = g.ifNecessary ? ["If needed", g.when] : [g.court, g.when];
+        const full = parts.filter(Boolean).join(" · ") || "Time to be set";
+        const head = full.length > 34 ? `${full.slice(0, 33)}…` : full;
         return (
           <g key={g.key}>
+            <text x={x - 6} y={mid.get(g.key)! + 4} fontSize={11} fill="currentColor" opacity={0.5} textAnchor="end">
+              {g.number}
+            </text>
+            <rect x={x} y={top - HEAD} width={CARD} height={HEAD + 2 * H} rx={8} className="fill-neutral-100 dark:fill-neutral-800" />
+            <rect
+              x={x}
+              y={top - HEAD}
+              width={CARD}
+              height={HEAD + 2 * H}
+              rx={8}
+              fill="none"
+              stroke="currentColor"
+              strokeOpacity={0.25}
+              strokeDasharray={g.ifNecessary ? "5 4" : undefined}
+            />
+            <path
+              d={`M${x} ${top} V${top - HEAD + 8} a8 8 0 0 1 8 -8 H${x + CARD - 8} a8 8 0 0 1 8 8 V${top} Z`}
+              className="fill-neutral-700 dark:fill-neutral-600"
+            />
+            <text x={x + CARD / 2} y={top - 5} fontSize={10.5} fill="#fff" textAnchor="middle">
+              {head}
+            </text>
             {(["home", "away"] as const).map((s, i) => {
               const side = g[s];
-              const y = pair[i];
-              const from = side.from ? byKey.get(side.from) : undefined;
-              const fromEnd = from ? x0(from) + LINE : null;
+              const y = top + i * H;
               return (
                 <g key={s}>
-                  {/* the earlier game's winner line runs into this one */}
-                  {fromEnd !== null && fromEnd < x && <line x1={fromEnd} y1={y} x2={x} y2={y} stroke="currentColor" strokeWidth={2} />}
-                  <line x1={x} y1={y} x2={end} y2={y} stroke="currentColor" strokeWidth={2} />
+                  {side.champion && (
+                    <rect x={x} y={y} width={CARD} height={H} className="fill-amber-300 dark:fill-amber-500" rx={i ? 8 : 0} />
+                  )}
+                  {i === 1 && <line x1={x} y1={y} x2={x + CARD} y2={y} stroke="currentColor" strokeOpacity={0.15} />}
                   <text
-                    x={x + 4}
-                    y={y - 6}
-                    fontSize={13}
-                    fontWeight={side.won || side.champion ? 700 : 400}
+                    x={x + 7}
+                    y={y + 16}
+                    fontSize={12.5}
+                    fontWeight={side.won ? 600 : 400}
                     fill="currentColor"
-                    className={side.champion ? "fill-emerald-600 dark:fill-emerald-400" : undefined}
                     textDecoration={side.lost ? "line-through" : undefined}
-                    opacity={side.pending || side.lost ? 0.55 : 1}
+                    opacity={side.pending || side.lost ? 0.5 : 1}
+                    className={side.champion ? "fill-neutral-900" : undefined}
                   >
                     {cut(side.label)}
                   </text>
                   {side.score !== null && (
-                    <text x={end - 4} y={y - 6} fontSize={13} fontWeight={side.won ? 700 : 400} fill="currentColor" textAnchor="end">
-                      {side.score}
-                    </text>
+                    <>
+                      <rect
+                        x={x + CARD - 30}
+                        y={y}
+                        width={30}
+                        height={H}
+                        className={side.won ? "fill-emerald-600" : "fill-neutral-200 dark:fill-neutral-700"}
+                      />
+                      <text
+                        x={x + CARD - 15}
+                        y={y + 16}
+                        fontSize={12.5}
+                        fontWeight={600}
+                        textAnchor="middle"
+                        fill={side.won ? "#fff" : "currentColor"}
+                      >
+                        {side.score}
+                      </text>
+                    </>
                   )}
                 </g>
               );
             })}
-            <line x1={end} y1={pair[0]} x2={end} y2={pair[1]} stroke="currentColor" strokeWidth={2} />
-            <text x={end + 5} y={m - 5} fontSize={11} fill="currentColor" opacity={0.6}>
-              {g.number}
-            </text>
-            {g.when && (
-              <text x={x + 4} y={pair[1] + 14} fontSize={11} fill="currentColor" opacity={0.6}>
-                {g.when}
-              </text>
-            )}
           </g>
         );
       })}

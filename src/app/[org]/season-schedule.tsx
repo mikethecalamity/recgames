@@ -162,9 +162,7 @@ export async function SeasonSchedule({
           label: id
             ? (teamName.get(id) ?? "Team")
             : inside
-              ? inside.kind === "winner"
-                ? ""
-                : `Loser of ${number.get(inside.match)}`
+              ? `${inside.kind === "winner" ? "Winner" : "Loser"} of ${number.get(inside.match)}`
               : src
                 ? describeSource(src, everything, bracketName)
                 : "To be set",
@@ -185,6 +183,7 @@ export async function SeasonSchedule({
         when: g.starts_at
           ? `${new Date(g.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}, ${time(g.starts_at)}`
           : null,
+        court: g.court_id ? (courtName.get(g.court_id) ?? null) : null,
         home: sideOf("home"),
         away: sideOf("away"),
       };
