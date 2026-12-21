@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
 import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
@@ -70,8 +71,10 @@ function Standings({
   matches,
   tiebreakers,
   columns,
+  teamBase,
 }: {
   league: League;
+  teamBase: string;
   teams: Team[];
   divisions: { id: string; name: string }[];
   matches: StandingsMatch[];
@@ -133,7 +136,9 @@ function Standings({
                   <tr key={r.team}>
                     <td className={`${stuck} left-0 py-2 pl-3 text-neutral-500 tabular-nums`}>{r.rank}</td>
                     <th scope="row" className={`${stuck} left-10 max-w-40 truncate px-2 py-2 text-left font-medium`}>
-                      {teamName.get(r.team)}
+                      <Link href={`${teamBase}/${r.team}`} className="hover:underline">
+                        {teamName.get(r.team)}
+                      </Link>
                     </th>
                     {shown.map((c) => (
                       <td key={c} className="px-2 py-2 text-right tabular-nums last:pr-3">
@@ -160,8 +165,10 @@ export async function SeasonSchedule({
   league,
   teams,
   divisions,
+  teamBase,
   children,
 }: {
+  teamBase: string;
   seasonId: string;
   league: League;
   teams: Team[];
@@ -183,6 +190,7 @@ export async function SeasonSchedule({
       matches={matches}
       tiebreakers={event?.tiebreakers ?? null}
       columns={event?.standings_columns ?? null}
+      teamBase={teamBase}
     />
   );
   if (!event)
@@ -253,6 +261,14 @@ export async function SeasonSchedule({
   };
   const side = (id: string | null, s: Source | null) =>
     id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName) : "To be set";
+  const sideLink = (id: string | null, s: Source | null) =>
+    id ? (
+      <Link href={`${teamBase}/${id}`} className="hover:underline">
+        {side(id, s)}
+      </Link>
+    ) : (
+      side(id, s)
+    );
   const time = (iso: string | null) =>
     iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }) : "Time to be set";
   const dayTitle = (d: string) =>
@@ -295,6 +311,7 @@ export async function SeasonSchedule({
                 ? describeSource(src, everything, bracketName)
                 : "To be set",
           pending: !id,
+          href: id ? `${teamBase}/${id}` : undefined,
           score: played ? g[`${s}_sets`] : null,
           won: !!id && g.winner_team_id === id,
           lost: played && !!id && !!g.winner_team_id && g.winner_team_id !== id,
@@ -377,8 +394,8 @@ export async function SeasonSchedule({
                           </p>
                           <p className="flex items-baseline justify-between gap-3">
                             <span className="min-w-0">
-                              {side(g.home_team_id, g.home_source)} <span className="text-neutral-500">vs</span>{" "}
-                              {side(g.away_team_id, g.away_source)}
+                              {sideLink(g.home_team_id, g.home_source)} <span className="text-neutral-500">vs</span>{" "}
+                              {sideLink(g.away_team_id, g.away_source)}
                             </span>
                             {score && <span className="shrink-0 font-semibold tabular-nums">{score}</span>}
                           </p>

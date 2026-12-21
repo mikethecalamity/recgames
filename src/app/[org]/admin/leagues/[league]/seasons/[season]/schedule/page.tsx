@@ -6,6 +6,7 @@ import { leagueAdminPath } from "@/lib/organizations";
 import { loadSeason } from "../../load";
 import { saveSchedule } from "./actions";
 import { ScheduleBuilder } from "./builder";
+import { ExportCard } from "./export-card";
 import { loadSchedule } from "./load";
 
 export const metadata: Metadata = { title: "Schedule" };
@@ -37,6 +38,7 @@ async function Schedule({ params }: { params: Params }) {
         links={{ teams: `${base}/teams`, venues: `${base}/venues`, settings: `${base}/settings` }}
         save={saveSchedule.bind(null, season.id)}
       />
+      <ExportCard base={base} />
     </Page>
   );
 }
