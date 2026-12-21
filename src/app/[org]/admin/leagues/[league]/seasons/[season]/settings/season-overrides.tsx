@@ -2,18 +2,18 @@
 
 import { useState, type ReactNode } from "react";
 import { AutoSaveForm } from "@/components/form";
-import { Segmented } from "@/components/segmented";
 import { Card } from "@/components/ui";
-import { SCORECARD_MODES } from "@/lib/games/scorecard";
+import { effectiveEntry, entryLabel, type ScoreRole } from "@/lib/games/scorecard";
 import { columnLabel, sportOf, standingsColumns, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import type { FormState, League } from "@/lib/types";
 import { MatchFormat } from "../../../settings/match-format";
+import { ScoreEntry } from "../../../settings/score-entry";
 import { ColumnEditor, TiebreakerEditor } from "../../../settings/tiebreaker-editor";
 import { saveSeasonOverrides } from "./actions";
 
 type Season = {
-  scorecard_mode: League["scorecard_mode"] | null;
+  score_entry: ScoreRole[] | null;
   tiebreakers: string[] | null;
   standings_columns: string[] | null;
   set_format: "fixed" | "best_of" | null;
@@ -81,14 +81,14 @@ function Override({
   );
 }
 
-/** Scorecards, tiebreakers, standings columns and match format for one season, each overriding the league's until set back. */
+/** Who enters scores, tiebreakers, standings columns and match format for one season, each overriding the league's until set back. */
 export function SeasonOverrides({ seasonId, league, season }: { seasonId: string; league: League; season: Season }) {
   const sport = sportOf(league.sport);
   const allowed = tiebreakersFor(sport) as string[];
   const clean = (t: string[] | null) => (t ?? []).filter((x): x is Tiebreaker => allowed.includes(x));
   const leagueTies = clean(league.tiebreakers).length ? clean(league.tiebreakers) : sport.tiebreakers;
   const [on, setOn] = useState({
-    scorecard: season.scorecard_mode !== null,
+    scores: season.score_entry != null,
     ties: season.tiebreakers !== null,
     columns: season.standings_columns !== null,
     format: season.set_format !== null || season.sets_per_match !== null,
@@ -101,7 +101,7 @@ export function SeasonOverrides({ seasonId, league, season }: { seasonId: string
 
   async function action(_: FormState, fd: FormData): Promise<FormState> {
     const patch: Record<string, unknown> = {
-      scorecard_mode: fd.get("o_scorecard") ? fd.get("scorecard_mode") : null,
+      score_entry: fd.get("o_scores") ? fd.getAll("score_entry") : null,
       tiebreakers: fd.get("o_ties") ? fd.getAll("tiebreakers") : null,
       standings_columns: fd.get("o_columns") ? fd.getAll("standings_columns") : null,
     };
@@ -113,8 +113,6 @@ export function SeasonOverrides({ seasonId, league, season }: { seasonId: string
     return r.error ? { error: r.error } : { message: "Saved." };
   }
 
-  const mode = SCORECARD_MODES.find((m) => m.value === league.scorecard_mode);
-  const season_mode = season.scorecard_mode ?? league.scorecard_mode;
   const kind = season.set_format ?? league.set_format;
   const sets = season.sets_per_match ?? league.sets_per_match;
   return (
@@ -122,14 +120,8 @@ export function SeasonOverrides({ seasonId, league, season }: { seasonId: string
       <p className="text-sm text-neutral-500">
         Each setting follows the league until you change it here. &ldquo;Same as the league&rdquo; goes back.
       </p>
-      <Override
-        name="scorecard"
-        title="Scorecards"
-        leagueValue={mode?.label ?? league.scorecard_mode}
-        on={on.scorecard}
-        setOn={set("scorecard")}
-      >
-        <Segmented name="scorecard_mode" label="Who enters scores" defaultValue={season_mode} options={SCORECARD_MODES} />
+      <Override name="scores" title="Scores" leagueValue={entryLabel(league.score_entry)} on={on.scores} setOn={set("scores")}>
+        <ScoreEntry defaultValue={effectiveEntry(league.score_entry, season.score_entry)} />
       </Override>
       <Override
         name="ties"

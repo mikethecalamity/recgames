@@ -3,9 +3,6 @@ export type FormState = { error?: string; message?: string } | undefined;
 
 export type AdminRole = "owner" | "admin";
 
-/** Who can enter scores: ref only, either captain (other confirms), or anyone on either roster. */
-export type ScorecardMode = "ref" | "captains" | "players";
-
 /** What a player needs on file: a phone or an email, only one of them, or both. */
 export type ContactRule = "phone" | "email" | "both";
 
@@ -37,7 +34,8 @@ export interface League {
   sms_consent_by: string | null;
   sport: string;
   timezone: string;
-  scorecard_mode: ScorecardMode;
+  /** Who enters scores (admins always can); see src/lib/games/scorecard.ts */
+  score_entry: ("refs" | "coaches" | "captains" | "players")[];
   tiebreakers: string[];
   /** Null (or not there yet) = the sport's default columns */
   standings_columns?: string[] | null;

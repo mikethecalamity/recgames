@@ -10,6 +10,7 @@ import { leagueAdminPath } from "@/lib/organizations";
 import { Tile } from "../../../../seasons-card";
 import { SeasonPrivacyButton } from "../../../../privacy-buttons";
 import { dateRange } from "../format";
+import { ScoresTile } from "./scores/tile";
 import { loadSeason } from "../load";
 import { FillSeeds } from "./playoffs/fill-seeds";
 import { DeleteSeasonButton } from "./season-controls";
@@ -97,7 +98,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
-          {nights ? `${plural(nights, "night")}${off ? `, ${off} off` : ""} · ` : ""}dates, match format, scorecards and tiebreakers
+          {nights ? `${plural(nights, "night")}${off ? `, ${off} off` : ""} · ` : ""}dates, match format, scores and tiebreakers
         </Tile>
         <Tile href={`${base}/venues`} title="Venues" icon="📍">
           {venueCount
@@ -112,6 +113,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
             </span>
           )}
         </Tile>
+        <ScoresTile href={`${base}/scores`} supabase={supabase} eventId={eid} />
         <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
           {playoffSummary}
         </Tile>

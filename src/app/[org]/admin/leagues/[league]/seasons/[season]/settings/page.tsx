@@ -5,7 +5,7 @@ import { Card, Field, Input, Page } from "@/components/ui";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { loadSponsorList, logoPathFor } from "@/lib/sponsors";
-import type { League } from "@/lib/types";
+import type { ScoreRole } from "@/lib/games/scorecard";
 import { LogoCard } from "../../../../../brand/cards";
 import { SeasonSponsors } from "../../../../../brand/season-sponsors";
 import { saveSeason } from "../../actions";
@@ -36,7 +36,7 @@ async function SeasonSettings({ params }: { params: Params }) {
       id: string;
       weekdays: number[];
       regular_weeks: number | null;
-      scorecard_mode: League["scorecard_mode"] | null;
+      score_entry?: ScoreRole[] | null;
       tiebreakers: string[] | null;
       standings_columns?: string[] | null;
       set_format: "fixed" | "best_of" | null;
@@ -82,7 +82,7 @@ async function SeasonSettings({ params }: { params: Params }) {
           seasonId={season.id}
           league={league}
           season={{
-            scorecard_mode: event.scorecard_mode,
+            score_entry: event.score_entry ?? null,
             tiebreakers: event.tiebreakers,
             standings_columns: event.standings_columns ?? null,
             set_format: event.set_format,

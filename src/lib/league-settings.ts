@@ -1,13 +1,13 @@
 import { columnsFor, SPORTS, sportOf, tiebreakersFor } from "./games/sports";
 import { cleanUrl } from "./url";
-import type { ScorecardMode } from "./types";
+import { isScoreEntry, type ScoreRole } from "./games/scorecard";
 
 export interface LeagueSettingsInput {
   name: string;
   homepage_url: string | null;
   sport: string;
   timezone: string;
-  scorecard_mode: ScorecardMode;
+  score_entry: ScoreRole[];
   tiebreakers: string[];
   standings_columns: string[];
   set_format: "fixed" | "best_of";
@@ -47,8 +47,8 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
   const timezone = String(form.get("timezone") ?? "").trim();
   if (!timezone || !validTimezone(timezone)) return { error: "Pick a valid time zone." };
 
-  const mode = String(form.get("scorecard_mode") ?? "");
-  if (mode !== "ref" && mode !== "captains" && mode !== "players") return { error: "Pick who can enter scores." };
+  const entry = form.getAll("score_entry").map(String);
+  if (!isScoreEntry(entry)) return { error: "Pick who can enter scores." };
 
   const list = (name: string) =>
     form
@@ -100,7 +100,7 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
       homepage_url: homepage.url,
       sport: sportKey,
       timezone,
-      scorecard_mode: mode,
+      score_entry: entry,
       tiebreakers,
       standings_columns: columns,
       set_format: format as "fixed" | "best_of",

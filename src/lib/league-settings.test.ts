@@ -7,7 +7,7 @@ const form = (o: Record<string, string | undefined>) => {
     name: "Sandbar Volleyball",
     sport: "volleyball",
     timezone: "America/New_York",
-    scorecard_mode: "captains",
+    score_entry: "captains",
     tiebreakers: "set_pct,head_to_head",
     standings_columns: "match_wins,set_pct",
     set_format: "fixed",
@@ -35,7 +35,8 @@ describe("parseLeagueSettings", () => {
     for (const bad of [
       { name: " " },
       { timezone: "Mars/Base" },
-      { scorecard_mode: "anyone" },
+      { score_entry: "anyone" },
+      { score_entry: undefined },
       { tiebreakers: "set_pct,nonsense" },
       { tiebreakers: "set_pct,set_pct" },
       { tiebreakers: "" },

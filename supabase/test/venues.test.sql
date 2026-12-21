@@ -156,13 +156,13 @@ insert into event_venues (event_id, venue_id) select event, park from day_ids;
 
 -- Season overrides: league admins only
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c', 'leagueadmin@example.com');
-update events set scorecard_mode = 'players' where name = 'Spring';
-select pg_temp.check((select scorecard_mode from events where name = 'Spring') = 'players', 'a league admin overrides the season');
+update events set score_entry = '{captains,players}' where name = 'Spring';
+select pg_temp.check((select score_entry from events where name = 'Spring') = '{captains,players}', 'a league admin overrides the season');
 reset role;
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000d', 'otherorg@example.com');
-update events set scorecard_mode = 'ref' where name = 'Spring';
+update events set score_entry = '{refs}' where name = 'Spring';
 reset role;
-select pg_temp.check((select scorecard_mode from events where name = 'Spring') = 'players', 'another organization''s admin can''t override it');
+select pg_temp.check((select score_entry from events where name = 'Spring') = '{captains,players}', 'another organization''s admin can''t override it');
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000d', 'otherorg@example.com');
 select pg_temp.check(pg_temp.fails($q$select save_event_slots((select id from events where name = 'Spring'), '[]')$q$), 'another organization''s admin can''t change slots');
 reset role;

@@ -6,11 +6,11 @@ const none = { set_format: null, sets_per_match: null };
 
 describe("checkSeasonOverrides", () => {
   it("keeps known keys, and null means the league's", () => {
-    const r = checkSeasonOverrides({ scorecard_mode: null, evil: 1, sets_per_match: 5 }, league, none);
-    expect(r).toEqual({ patch: { scorecard_mode: null, sets_per_match: 5 } });
+    const r = checkSeasonOverrides({ score_entry: null, evil: 1, sets_per_match: 5 }, league, none);
+    expect(r).toEqual({ patch: { score_entry: null, sets_per_match: 5 } });
   });
   it("refuses bad values", () => {
-    expect("error" in checkSeasonOverrides({ scorecard_mode: "anyone" }, league, none)).toBe(true);
+    expect("error" in checkSeasonOverrides({ score_entry: [] }, league, none)).toBe(true);
     expect("error" in checkSeasonOverrides({ tiebreakers: ["lucky"] }, league, none)).toBe(true);
     expect("error" in checkSeasonOverrides({ standings_columns: ["ties"] }, league, none)).toBe(true);
     expect("error" in checkSeasonOverrides({ standings_columns: [] }, league, none)).toBe(true);
