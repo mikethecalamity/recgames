@@ -7,6 +7,18 @@ alter table leagues add column logo_path text
   check (logo_path ~ ('^' || org_id::text || '/logo-[0-9a-f]{8}\.png$'));
 alter table seasons add column logo_path text
   check (logo_path ~ '^[0-9a-f-]{36}/logo-[0-9a-f]{8}\.png$');
+-- A season has no org_id for the check to use, so a trigger ties its logo to its own organization's folder
+create function private.season_logo_folder() returns trigger
+language plpgsql security definer set search_path = public, private as $$
+begin
+  if not exists (select 1 from leagues l where l.id = new.league_id and starts_with(new.logo_path, l.org_id::text || '/')) then
+    raise exception 'A logo must be in the organization''s own folder' using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+create trigger season_logo_folder before insert or update of logo_path, league_id on seasons
+  for each row when (new.logo_path is not null) execute function private.season_logo_folder();
 -- How a season's sponsors combine with the league's:
 --   none = no sponsors, league = the league's, add = the league's then the season's own, own = only the season's own
 alter table seasons add column sponsors_mode text not null default 'league'

@@ -67,6 +67,8 @@ select pg_temp.check((select sponsors_mode = 'add' and logo_path is not null fro
   'a league admin sets the season logo and sponsor mode');
 select pg_temp.check(pg_temp.fails($q$update leagues set logo_path = (select pine from ids) || '/logo-0000000a.png' where slug = 'kids'$q$),
   'a logo must be in the organization''s own folder');
+select pg_temp.check(pg_temp.fails($q$update seasons set logo_path = (select pine from ids) || '/logo-0000000a.png' where id = (select season from ids)$q$),
+  'a season logo must be in its own organization''s folder too');
 select pg_temp.check(pg_temp.fails($q$select pg_temp.add(org, league, null, 'x', pine || '/sponsor-0000000a.png') from ids$q$),
   'a sponsor image must be in the organization''s own folder');
 select pg_temp.check(pg_temp.fails($q$select pg_temp.add(org, league, null, 'x', null, 'javascript:alert(1)') from ids$q$),
