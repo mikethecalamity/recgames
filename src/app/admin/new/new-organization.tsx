@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { createOrganization } from "@/app/org-actions";
 import { ActionForm, SubmitButton } from "@/components/form";
+import { legalLink, SMS_CONSENT_TEXT } from "@/components/legal";
 import { Card, Checkbox, Field, Input } from "@/components/ui";
 import { slugify } from "@/lib/slug";
 
@@ -33,11 +35,12 @@ export function NewOrganization() {
           Your page will live at{" "}
           <span className="font-medium text-neutral-800 dark:text-neutral-200">recgames.app/{slug || "your-address"}</span>
         </p>
-        <Checkbox
-          name="sms_ack"
-          required
-          label="I understand RecGames will text this organization's players, coaches and refs about their games"
-        />
+        <div>
+          <Checkbox name="sms_ack" required label={SMS_CONSENT_TEXT} />
+          <Link href="/sms" target="_blank" className={`ml-7 text-sm ${legalLink}`}>
+            How texts work
+          </Link>
+        </div>
         <div className="flex justify-end">
           <SubmitButton>Create organization</SubmitButton>
         </div>
