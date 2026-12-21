@@ -166,7 +166,10 @@ begin
       'home_team_id', home,
       'away_team_id', away,
       'format', p_season ->> 'format',
-      'sets', (p_season ->> 'sets')::int));
+      -- A match that ran out of time counts the sets it played
+      'sets', case when x ->> 'sets_played' is null then (p_season ->> 'sets')::int
+                   when p_season ->> 'format' = 'fixed' and (x ->> 'sets_played')::int between 1 and (p_season ->> 'sets')::int - 1
+                     then (x ->> 'sets_played')::int end));
   end loop;
   perform public.save_schedule(eid, schedule);
 

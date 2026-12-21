@@ -10,6 +10,7 @@
  * Nothing is guessed: what the file leaves open is asked, and what it contradicts is an error with its line. Pure.
  */
 import { parseCsvLines } from "../csv";
+import { editDistance } from "../name-match";
 import type { Sport } from "./sports";
 import type { SetScore, Side } from "./sets";
 import { isDate, weekday } from "./dates";
@@ -30,8 +31,10 @@ export interface ImportedGame {
   status: GameStatus;
   sets: SetScore[];
   forfeitWinner: Side | null;
-  /** The playoff bracket the file names; null = regular season */
+  /** The playoff bracket (or round) the file names; null = regular season */
   bracket: string | null;
+  /** A playoff game written 1-0 or 0-1: who won is known, the points aren't */
+  winnerOnly: boolean;
 }
 
 export type Issue = { line: number; message: string };
@@ -75,9 +78,13 @@ export interface ScheduleImport {
   needsOrder: string | null;
   /** For a file with no header row: what each column was taken to be */
   columns: ColumnGuess[] | null;
+  /** Type values that are nearly "Match" and haven't been answered (read as matches until then) */
+  unsureTypes: string[];
 }
 
 export interface ScheduleOptions {
+  /** Answers for those: lowercase Type → "match" or "bracket" */
+  types?: Record<string, string>;
   /** The year the season starts, for dates without one */
   year?: number;
   dayFirst?: boolean;
@@ -127,6 +134,15 @@ const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const PLAYOFF = /playoff|bracket|final|semi|championship|consolation|toilet|elimination/i;
 const REGULAR = /^(|match|game|regular|regular season|league)$/i;
 const NOT = /^(|no|n|false|0|-)$/i;
+
+const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
+/** What a spreadsheet makes of a score typed as 15-11: a date or a time */
+const MANGLED = new RegExp(
+  `^(\\d{1,2}[-/ ]${MONTH}([-/ ]\\d{2,4})?|${MONTH}[-/ ]\\d{1,4}|\\d{1,2}/\\d{1,2}(/\\d{2,4})?|\\d{4}-\\d{1,2}-\\d{1,2}|([01]?\\d|2[0-3]):[0-5]\\d(:\\d{2})?( ?[ap]\\.?m\\.?)?)$`,
+  "i",
+);
+const mangled = (where: string, cell: string) =>
+  `${where}: "${cell.slice(0, 20)}" looks like a score your spreadsheet turned into a date or time. Format that column as text, type the score again and export.`;
 
 const clean = (s: string | undefined) => (s ?? "").replace(/\s+/g, " ").trim();
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -199,14 +215,21 @@ function detectColumns(rows: string[][], width: number, sport: Sport): Role[] {
   const roles: Role[] = Array(width).fill("skip");
   const most = (list: string[], test: (s: string) => unknown) => list.length > 0 && list.filter((s) => test(s)).length >= list.length * 0.8;
   const claim = (role: Role, test: (list: string[], i: number) => boolean) => {
+    if (roles.includes(role)) return;
     const i = cells.findIndex((list, n) => roles[n] === "skip" && test(list, n));
     if (i >= 0) roles[i] = role;
   };
   claim("date", (l) => most(l, readDate));
   claim("time", (l) => most(l, readTime));
   cells.forEach((l, i) => {
-    if (roles[i] === "skip" && most(l, looksLikeScore)) roles[i] = sport.scoring === "sets" ? "set" : "score";
+    if (roles[i] !== "skip") return;
+    if (sport.scoring === "sets") {
+      if (most(l, (s) => looksLikeScore(s) || MANGLED.test(s))) roles[i] = "set";
+    } else if (most(l, looksLikeScore)) roles[i] = "score";
   });
+  // A set nobody has played yet keeps its place among the others
+  const first = roles.indexOf("set");
+  for (let i = first + 1; first >= 0 && i < roles.lastIndexOf("set"); i++) if (roles[i] === "skip" && !cells[i].length) roles[i] = "set";
   claim("court", (l) => most(l, (s) => /^(court|field|diamond|pitch|rink|lane|table|ct)\b/i.test(s)));
   claim("type", (l) => l.length > 0 && l.filter((s) => REGULAR.test(s) || PLAYOFF.test(s)).length >= l.length * 0.6);
 
@@ -225,17 +248,29 @@ function detectColumns(rows: string[][], width: number, sport: Sport): Role[] {
     roles[best[0]] = "home";
     roles[best[1]] = "away";
   }
-  claim("court", (l) => l.length > 0 && new Set(l).size <= 12 && l.every((s) => s.length <= 20));
-  claim("venue", (l) => l.length > 0 && new Set(l).size <= 5 && !most(l, (s) => /^\d+$/.test(s)));
+  const numeric = (l: string[]) => most(l, (s) => /^\d{1,3}$/.test(s));
+  const teamsEnd = best ? best[1] : width;
+  // Two number columns after the teams are the scores, before anything takes one for a court
   if (sport.scoring === "score" && !roles.includes("score")) {
-    const numbers = cells.flatMap((l, i) => (roles[i] === "skip" && most(l, (s) => /^\d{1,3}$/.test(s)) ? [i] : []));
+    const numbers = cells.flatMap((l, i) => (roles[i] === "skip" && i > teamsEnd && numeric(l) ? [i] : []));
     if (numbers.length === 2) [roles[numbers[0]], roles[numbers[1]]] = ["homeScore", "awayScore"];
   }
+  claim("court", (l, i) => l.length > 0 && new Set(l).size <= 12 && l.every((s) => s.length <= 20) && !(i > teamsEnd && numeric(l)));
+  claim("venue", (l) => l.length > 0 && new Set(l).size <= 5 && !most(l, (s) => /^\d+$/.test(s)));
   return roles;
 }
 
 export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptions = {}): ScheduleImport {
-  const out: ScheduleImport = { games: [], playoffs: [], errors: [], warnings: [], needsYear: false, needsOrder: null, columns: null };
+  const out: ScheduleImport = {
+    games: [],
+    playoffs: [],
+    errors: [],
+    warnings: [],
+    needsYear: false,
+    needsOrder: null,
+    columns: null,
+    unsureTypes: [],
+  };
   const fail = (line: number, message: string) => void out.errors.push({ line, message });
   const warn = (line: number, message: string) => void out.warnings.push({ line, message });
   const all = parseCsvLines(text);
@@ -284,6 +319,8 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
       else fail(1, `Two columns are set to ${ROLES[role]}.`);
     }
   } else {
+    const twice = first.find((h, i) => h && first.indexOf(h) !== i);
+    if (twice) fail(1, `Two columns are called "${clean(all[0].cells[first.indexOf(twice)])}". Give each its own name.`);
     first.forEach((h, i) => {
       const known = (Object.keys(HEADERS) as HeaderRole[]).find((k) => HEADERS[k]!.includes(h) && col[k] === undefined);
       if (known) return void (col[known] = i);
@@ -292,10 +329,14 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
       const b = h.match(/^(home|away|team ?1|team ?2) (?:set|game) ?(\d)$/);
       const n = Number(a?.[1] ?? b?.[2]);
       const side = a?.[2] ?? b?.[1];
-      if (sets && single && Number(single[1]) >= 1) setSingles[Number(single[1]) - 1] = i;
-      else if (sets && n >= 1 && side) {
+      if (sets && single && Number(single[1]) >= 1) {
+        if (setSingles[Number(single[1]) - 1] !== undefined) fail(1, `Two columns are set ${single[1]}.`);
+        setSingles[Number(single[1]) - 1] = i;
+      } else if (sets && n >= 1 && side) {
         const s = (setPairs[n - 1] ??= { home: -1, away: -1 });
-        s[/home|1/.test(side) ? "home" : "away"] = i;
+        const which = /home|1/.test(side) ? "home" : "away";
+        if (s[which] >= 0) fail(1, `Two columns are set ${n} ${which}.`);
+        s[which] = i;
       } else unread.push(i);
     });
   }
@@ -318,8 +359,8 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
     const values = rows.map((r) => clean(r.cells[i])).filter(Boolean);
     const name = headerless ? `Column ${i + 1}` : `The "${clean(all[0].cells[i])}" column`;
     const numbers = values.length > 0 && values.every((v) => /^\d{1,3}$/.test(v));
-    // A week or game counter only goes up
-    const counter = numbers && values.every((v, n) => !n || Number(v) >= Number(values[n - 1]));
+    // A week or game counter comes before the teams and only goes up
+    const counter = numbers && i < (col.away ?? width) && values.every((v, n) => !n || Number(v) >= Number(values[n - 1]));
     const scorish = headerless ? numbers && !counter : numbers && /set|game ?\d|score|result|pts|points/i.test(first[i] ?? "");
     if (values.some(looksLikeScore) || scorish) fail(1, `${name} looks like scores, but it isn't read. Name it or remove it.`);
     else if (values.length && !headerless) warn(1, `${name} isn't used.`);
@@ -383,13 +424,22 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
     const type = value("type");
     const marker = value("marker");
     const round = value("round");
+    // "Mtach" is probably a match, but that's the admin's call
+    const low = type.toLowerCase();
+    const nearMatch =
+      !REGULAR.test(type) &&
+      !PLAYOFF.test(type) &&
+      ["match", "game", "regular"].some((w) => editDistance(low, w) <= (w.length > 4 ? 2 : 1));
+    const answer = nearMatch ? opts.types?.[low] : undefined;
+    if (nearMatch && answer !== "match" && answer !== "bracket" && !out.unsureTypes.includes(type)) out.unsureTypes.push(type);
+    const plain = REGULAR.test(type) || (nearMatch && answer !== "bracket");
     const bracket = !NOT.test(marker)
       ? /^(yes|y|x|true|1)$/i.test(marker)
         ? type && !REGULAR.test(type)
           ? type
           : "Playoffs"
         : marker
-      : !REGULAR.test(type)
+      : !plain
         ? type
         : PLAYOFF.test(round)
           ? round
@@ -435,6 +485,7 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
     // Scores
     let scores: SetScore[] = [];
     const cell = /^[-–:]$/.test(value("score")) ? "" : value("score");
+    if (MANGLED.test(cell)) return fail(line, mangled("Score", cell));
     const fromCell = cell ? pairList(cell) : [];
     if (cell && (!fromCell.length || fromCell.some((p) => !p)))
       return fail(line, `"${cell.slice(0, 40)}" isn't a score. Write it like 25-20, 18-25 (home first).`);
@@ -447,6 +498,8 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
           : [];
     for (const [n, raw] of (columns as string[]).entries()) {
       if (/^\s*[-–:]?\s*$/.test(raw)) continue;
+      if (setSingles.length && MANGLED.test(raw))
+        return fail(line, mangled(headerless ? `Column ${setSingles[n] + 1}` : `Set ${n + 1}`, raw));
       const p = pair(raw);
       if (!p) return fail(line, `"${raw.slice(0, 20)}" isn't a score for both teams. Write it like 17-25.`);
       if (n !== scores.length) return fail(line, "A set is blank before a set with a score.");
@@ -510,9 +563,12 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
       if (named && !scores.length) return fail(line, "There's a winner but no score.");
       if (named && (tie ? leader() !== null : winner !== leader())) return fail(line, "The Winner column disagrees with the score.");
     }
+    const one = scores.length === 1 ? scores[0] : null;
+    const winnerOnly = !!bracket && sets && !!one && one.home + one.away === 1;
+    // Sets won look like this: the whole result in one small pair. A low set among real ones is a set cut short.
     const min = MIN_SET_WIN[sport.key];
-    if (min && scores.some((s) => Math.max(s.home, s.away) < min))
-      return fail(line, "Those look like sets won, not points. Give each set's points, like 25-20.");
+    const tally = scores.length > 0 && (one ? Math.max(one.home, one.away) < min : scores.every((s) => Math.max(s.home, s.away) <= 1));
+    if (min && tally && !winnerOnly) return fail(line, "Those look like sets won, not points. Give each set's points, like 25-20.");
 
     const venue = value("venue");
     const court = value("court");
@@ -530,6 +586,7 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
       sets: scores,
       forfeitWinner,
       bracket,
+      winnerOnly,
     };
     (bracket ? out.playoffs : out.games).push(game);
   });
@@ -539,6 +596,8 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
   if (skipped.tbd) warn(1, `${skipped.tbd} playoff row${skipped.tbd === 1 ? "" : "s"} without both teams yet: left out.`);
   if (zeros) warn(1, `${zeros} game${zeros === 1 ? "" : "s"} at 0-0 read as not played yet. Mark one Final if it really ended 0-0.`);
   const every = [...out.games, ...out.playoffs];
+  if (every.length && every.every((g) => g.time < "12:00"))
+    warn(1, "Every game is in the morning. If they're evening games, write 19:00 or 7:00 PM.");
   if (opts.today) {
     const early = every.find((g) => g.date > opts.today! && (g.status === "final" || g.status === "forfeit"));
     if (early) warn(early.line, "This game is in the future but already has a result. Check the date.");

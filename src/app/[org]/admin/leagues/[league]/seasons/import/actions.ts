@@ -22,6 +22,8 @@ export interface Preview extends Omit<Plan, "games" | "nights" | "slots" | "venu
   playoffs: Omit<Plan["playoffs"], "save">;
   /** Why it can't be saved by this admin, if it can't */
   blocked: string | null;
+  /** Addresses this season can't have */
+  takenSlugs: string[];
   counts: { games: number; results: number; playoffResults: number; players: number; newPlayers: number; nights: number };
   times: string[];
   placeNames: string[];
@@ -65,10 +67,12 @@ async function read(admin: Admin, files: Files, answers: Answers) {
     return { error: "Choose your files again." };
   if ([files.schedule, files.teams].some((f) => Buffer.byteLength(f) > MAX_BYTES))
     return { error: "That file is too big: 250 KB at most. Split the season, or drop columns you don't need." };
-  const [{ data: venues, error: venueError }, players, { data: orgAdmin }] = await Promise.all([
+  const [{ data: venues, error: venueError }, players, { data: orgAdmin }, { data: defaults }] = await Promise.all([
     supabase.from("venues").select("*, courts(id, name)").eq("org_id", org.id).order("sort_order").returns<KnownVenue[]>(),
     allPlayers(admin),
     supabase.from("org_admins").select("role").eq("org_id", org.id).eq("user_id", user.id).maybeSingle(),
+    // Only used to preselect a venue, so a failed read just means being asked
+    supabase.from("league_venues").select("venue_id").eq("league_id", league.id).returns<{ venue_id: string }[]>(),
   ]);
   // Going on without them would make every venue and player in the files a new one
   if (venueError || !players) return { error: "Couldn't load your venues and players. Try again." };
@@ -87,6 +91,7 @@ async function read(admin: Admin, files: Files, answers: Answers) {
     tiebreakers: extra.tiebreakers,
     today: todayIn(league.timezone),
     canAddPlaces,
+    defaultVenues: defaults?.map((d) => d.venue_id),
   });
   const blocked =
     plan.newPlaces.length && !canAddPlaces
@@ -96,8 +101,17 @@ async function read(admin: Admin, files: Files, answers: Answers) {
 }
 
 export async function previewImport(leagueId: string, files: Files, answers: Answers): Promise<Preview | { error: string }> {
-  const r = await read(await requireLeagueAdmin(leagueId), files, answers);
+  const admin = await requireLeagueAdmin(leagueId);
+  const r = await read(admin, files, answers);
   if ("error" in r) return { error: r.error! };
+  const { league, org, supabase } = admin;
+  // The main league's seasons share their address space with the other leagues
+  const [{ data: seasons }, { data: leagues }] = await Promise.all([
+    supabase.from("seasons").select("slug").eq("league_id", league.id).returns<{ slug: string }[]>(),
+    league.is_main
+      ? supabase.from("leagues").select("slug").eq("org_id", org.id).eq("is_main", false).returns<{ slug: string }[]>()
+      : { data: [] },
+  ]);
   const { games, nights, slots, venues, courts, playoffs, ...rest } = r.plan;
   const placeOf = (courtKey: string | null) => {
     const court = courts.find((c) => c.key === courtKey);
@@ -112,6 +126,7 @@ export async function previewImport(leagueId: string, files: Files, answers: Ans
     errors: rest.errors.slice(0, 50),
     warnings: rest.warnings.slice(0, 50),
     blocked: r.blocked,
+    takenSlugs: [...(seasons ?? []), ...(leagues ?? [])].map((s) => s.slug.toLowerCase()),
     counts: {
       games: games.length,
       results: games.filter((g) => g.status === "final" || g.status === "forfeit").length,

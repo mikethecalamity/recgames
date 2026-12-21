@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { ROLES, type Role } from "@/lib/games/schedule-import";
 import type { Scoring } from "@/lib/games/sports";
-import type { Answers, Question } from "@/lib/season-import";
+import { freeSlug, type Answers, type Question } from "@/lib/season-import";
 import { slugify } from "@/lib/slug";
 import { dateRange } from "../format";
 import { importSeason, previewImport, type Files, type Preview } from "./actions";
@@ -48,6 +48,8 @@ export function ImportSeason({
   const [pending, start] = useTransition();
 
   const seasonName = name ?? preview?.suggestedName ?? "";
+  const address = slugify(slug || seasonName);
+  const taken = !!preview && preview.takenSlugs.includes(address);
 
   // A changed file has different lines and names, so earlier answers no longer fit
   const change = (next: Partial<Files>) => {
@@ -194,7 +196,7 @@ export function ImportSeason({
           <Field label="Season name">
             <Input value={seasonName} maxLength={100} onChange={(e) => setName(e.target.value)} />
           </Field>
-          <Field label="Address (optional)" hint={`${addressBase}${slugify(slug || seasonName)}`}>
+          <Field label="Address (optional)" hint={`${addressBase}${address}`}>
             <Input value={slug} maxLength={100} autoCapitalize="none" spellCheck={false} onChange={(e) => setSlug(e.target.value)} />
           </Field>
 
@@ -236,6 +238,14 @@ export function ImportSeason({
           )}
 
           <Questions
+            title="About the file"
+            list={preview.fileQuestions}
+            disabled={pending}
+            onAnswer={(k, v) =>
+              answer(k === "short" ? { ...answers, short: v } : { ...answers, types: { ...answers.types, [k.slice(5)]: v } })
+            }
+          />
+          <Questions
             title="Playoffs"
             list={preview.playoffs.questions}
             disabled={pending}
@@ -251,7 +261,8 @@ export function ImportSeason({
             title="Same venue?"
             list={preview.venueQuestions}
             disabled={pending}
-            onAnswer={(k, v) => answer({ ...answers, venues: { ...answers.venues, [k]: v } })}
+            // Another venue has other courts, so they're matched again
+            onAnswer={(k, v) => answer({ ...answers, venues: { ...answers.venues, [k]: v }, courts: {} })}
           />
           {preview.venueQuestions
             .filter((q) => q.choice === "new" && q.key)
@@ -274,7 +285,7 @@ export function ImportSeason({
             </Field>
           )}
           <Questions
-            title="Same court?"
+            title="Courts"
             list={preview.courtQuestions}
             disabled={pending}
             onAnswer={(k, v) => answer({ ...answers, courts: { ...answers.courts, [k]: v } })}
@@ -361,6 +372,26 @@ export function ImportSeason({
               </div>
             ))}
           </dl>
+          {taken && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              You already have something at {addressBase}
+              {address}.{" "}
+              <button type="button" className={link} onClick={() => setSlug(freeSlug(address, preview.takenSlugs))}>
+                Use {freeSlug(address, preview.takenSlugs)} instead
+              </button>
+            </p>
+          )}
+          {preview.formatDiffers && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              These matches aren&apos;t in the league&apos;s usual format. They&apos;re saved as played; the league&apos;s settings stay as
+              they are.
+            </p>
+          )}
+          {preview.winnerOnly > 0 && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              Only the winner is known for {plural(preview.winnerOnly, "playoff game")}.
+            </p>
+          )}
           {preview.ended && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
               This season has ended, so it goes to Past seasons.
@@ -427,7 +458,7 @@ export function ImportSeason({
             <button type="button" disabled={pending} onClick={() => setReview(false)} className={secondary}>
               Back
             </button>
-            <button type="button" disabled={pending || !preview.ready || !!preview.blocked} onClick={save} className={primary}>
+            <button type="button" disabled={pending || !preview.ready || !!preview.blocked || taken} onClick={save} className={primary}>
               {pending ? "Working…" : "Import season"}
             </button>
           </div>

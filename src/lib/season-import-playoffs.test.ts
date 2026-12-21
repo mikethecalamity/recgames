@@ -228,6 +228,86 @@ describe("a whole season with playoffs", () => {
     expect(without.playoffs.save).toBeNull();
   });
 
+  it("reads round names as games of one bracket, and takes winner-only rows", () => {
+    const rows = playoffRows([]);
+    const finals = rows.filter((r) => r.includes(",Finals,"));
+    const renamed = rows.map((r) => (finals.slice(0, 2).includes(r) ? r.replace(",Finals,", ",Semifinals,") : r));
+    const p = plan([...regularSeason(), ...renamed]);
+    expect([p.playoffs.questions, p.playoffs.missing, p.warnings, p.ready]).toEqual([[], [], [], true]);
+    expect(p.playoffs.summary.map((b) => b.champion)).toEqual([TEAMS[3], TEAMS[0]]);
+
+    const bare = renamed.map((r) => {
+      if (!/Toilet|Finals|Semi/.test(r)) return r;
+      const cells = r.split(",");
+      return [...cells.slice(0, 6), cells[6] === "25-20" ? "1-0" : "0-1", "", "", "", ""].join(",");
+    });
+    const w = plan([...regularSeason(), ...bare]);
+    expect([w.ready, w.warnings, w.winnerOnly]).toEqual([true, [], finals.length + 8]);
+    expect(w.playoffs.summary.map((b) => b.champion)).toEqual([TEAMS[3], TEAMS[0]]);
+    expect(importPayload(w, "S", "s").playoffs!.results.every((r) => r.sets.length === 1)).toBe(true);
+  });
+
+  it("warns when a bracket is left without its final, or its second final has no first", () => {
+    const rows = playoffRows([]);
+    const unfinished = plan([...regularSeason(), ...rows.slice(0, -1)]);
+    expect(unfinished.warnings.map((w) => w.message).join()).toContain("Finals has no champion");
+    const reset = playoffRows(["toilet-bowl:F1", "toilet-bowl:F2"]);
+    const toilet = reset.filter((r) => r.includes("Toilet"));
+    const noFirst = plan([...regularSeason(), ...reset.filter((r) => r !== toilet.at(-2))]);
+    expect(noFirst.warnings.length).toBeGreaterThan(0);
+  });
+
+  it("asks who was seeded where when two teams finished level and the games don't say", () => {
+    // Two teams that only ever play each other and split: level on everything
+    const level = ["2027-01-05,18:30,1,Match,Ants,Bees,25-20,20-25,,,", "2027-01-12,18:30,1,Match,Bees,Ants,25-20,20-25,,,"];
+    const config = [
+      bracket("finals", "Finals", {
+        kind: "single",
+        size: 2,
+        seeds: [1, 2].map((seed) => ({ kind: "seed", seed })),
+        format: { all: { kind: "best_of", sets: 3 } },
+      }),
+    ];
+    const only = plan([...level, "2027-01-19,18:30,1,Finals,Ants,Bees,25-20,25-20,,,"], {}, config);
+    expect(only.playoffs.questions).toEqual([]);
+    expect(only.playoffs.summary[0].champion).toBe("Ants");
+  });
+
+  it("asks when a level finish decides who was in a bracket the file doesn't show", () => {
+    const set = (a: string, b: string, i: number, score = "25-20,25-20") => `2026-01-${10 + i},19:00,1,Match,${a},${b},${score},,,`;
+    const games = [
+      ["Ants", "Bees", "25-20,20-25"],
+      ["Ants", "Cats"],
+      ["Ants", "Dogs"],
+      ["Ants", "Eels"],
+      ["Bees", "Cats"],
+      ["Bees", "Dogs"],
+      ["Bees", "Eels"],
+      ["Cats", "Dogs"],
+      ["Cats", "Eels"],
+      ["Dogs", "Eels"],
+    ];
+    // Cats beat everyone below; Ants and Bees are level at the top, so put a clear winner above them
+    const rows = [
+      ...games.map(([a, b, score], i) => set(a, b, i, score)),
+      ...["Ants", "Bees", "Cats", "Dogs", "Eels"].map((t, i) => set("Yaks", t, 10 + i)),
+      "2026-02-02,18:30,1,Plate,Dogs,Eels,25-20,25-20,,,",
+    ];
+    const two = (key: string, name: string, from: number) =>
+      bracket(key, name, {
+        kind: "single",
+        size: 2,
+        seeds: [from, from + 1].map((seed) => ({ kind: "seed", seed })),
+        format: { all: { kind: "best_of", sets: 3 } },
+      });
+    const config = [two("gold", "Gold", 1), two("plate", "Plate", 5)];
+    const asked = plan(rows, {}, config);
+    expect(asked.ready).toBe(false);
+    expect(asked.playoffs.questions).toMatchObject([{ key: "tie:2", choice: null }]);
+    const value = asked.playoffs.questions[0].options[1].value;
+    expect(plan(rows, { brackets: { "tie:2": value } }, config).ready).toBe(true);
+  });
+
   it("says so when the league has no bracket by that name", () => {
     const p = plan([...regularSeason(), ...playoffRows([])], {}, []);
     expect(p.ready).toBe(true);
