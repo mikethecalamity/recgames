@@ -70,7 +70,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
         losses, set wins, set losses, points for, points against, point differential, point %… Standings are already
         computed in `src/lib/games/standings.ts`.
 
-(decided Dec 20, see docs/handoff.md)
+## Next: organizations and RecDraft parity (decided Dec 20, see docs/handoff.md)
 
 1. [x] Sport list fixes: alphabetical, one Volleyball, "Set win %" / "Match win %" names, ⓘ inside the add chips.
 2. [x] Organizations: table, org admins (control every league in the org), players and contacts per organization,
