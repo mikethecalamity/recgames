@@ -2,6 +2,7 @@ import Link from "next/link";
 import { dateRange } from "@/app/[org]/admin/leagues/[league]/seasons/format";
 import { publicLeaguePath } from "@/app/paths";
 import { findLeague } from "@/lib/org-load";
+import { SeasonSchedule } from "@/app/[org]/season-schedule";
 import { createClient } from "@/lib/supabase/server";
 import type { League, Organization } from "@/lib/types";
 
@@ -115,41 +116,43 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
         <h1 className="text-3xl font-extrabold tracking-tight">{season.name}</h1>
         {range && <p className="text-sm text-neutral-500">{range}</p>}
       </header>
-      {groups.length === 0 && <p className="text-neutral-500">No teams yet.</p>}
-      {groups.map((g) => (
-        <section key={g.key} className="space-y-3">
-          {g.name && <h2 className="text-lg font-semibold">{g.name}</h2>}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {g.teams.map((t) => {
-              const roster = t.team_players
-                .filter((p) => p.players)
-                .map((p) => ({ name: `${p.players!.first_name} ${p.players!.last_name}`.trim(), captain: p.is_captain }))
-                .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
-              return (
-                <article key={t.id} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
-                  <h3 className="flex items-center gap-2 font-semibold">
-                    <span
-                      aria-hidden
-                      className="h-3 w-3 shrink-0 rounded-full bg-neutral-300 dark:bg-neutral-600"
-                      style={t.color ? { backgroundColor: t.color } : undefined}
-                    />
-                    <span className="truncate">{t.name}</span>
-                  </h3>
-                  <ul className="mt-2 space-y-0.5 text-sm text-neutral-600 dark:text-neutral-300">
-                    {roster.map((p, i) => (
-                      <li key={i}>
-                        {p.name}
-                        {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
-                      </li>
-                    ))}
-                    {roster.length === 0 && <li className="text-neutral-500">No players yet</li>}
-                  </ul>
-                </article>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+      <SeasonSchedule seasonId={season.id} league={league} teams={all}>
+        {groups.length === 0 && <p className="text-neutral-500">No teams yet.</p>}
+        {groups.map((g) => (
+          <section key={g.key} className="space-y-3">
+            {g.name && <h2 className="text-lg font-semibold">{g.name}</h2>}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {g.teams.map((t) => {
+                const roster = t.team_players
+                  .filter((p) => p.players)
+                  .map((p) => ({ name: `${p.players!.first_name} ${p.players!.last_name}`.trim(), captain: p.is_captain }))
+                  .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
+                return (
+                  <article key={t.id} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+                    <h3 className="flex items-center gap-2 font-semibold">
+                      <span
+                        aria-hidden
+                        className="h-3 w-3 shrink-0 rounded-full bg-neutral-300 dark:bg-neutral-600"
+                        style={t.color ? { backgroundColor: t.color } : undefined}
+                      />
+                      <span className="truncate">{t.name}</span>
+                    </h3>
+                    <ul className="mt-2 space-y-0.5 text-sm text-neutral-600 dark:text-neutral-300">
+                      {roster.map((p, i) => (
+                        <li key={i}>
+                          {p.name}
+                          {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
+                        </li>
+                      ))}
+                      {roster.length === 0 && <li className="text-neutral-500">No players yet</li>}
+                    </ul>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        ))}
+      </SeasonSchedule>
     </>
   );
 }
