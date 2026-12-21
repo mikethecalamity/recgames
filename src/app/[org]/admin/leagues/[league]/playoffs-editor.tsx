@@ -364,7 +364,11 @@ export function PlayoffsEditor({
 }) {
   const season = leagueConfig !== undefined;
   const [own, setOwn] = useState(initialOwn);
-  const [drafts, setDrafts] = useState<Draft[]>(() => initial.map((b) => ({ ...b, uid: uid(), saved: b })));
+  // A season following the league still shows the league's brackets with their date pickers: a season needs its own
+  // dates, so picking them (or any change) saves the season's own copy
+  const [drafts, setDrafts] = useState<Draft[]>(() =>
+    (season && !initialOwn ? (leagueConfig ?? []) : initial).map((b) => ({ ...b, uid: uid(), saved: b })),
+  );
   const [status, setStatus] = useState<Record<string, RowStatus>>({});
   const [top, setTop] = useState<RowStatus>({ state: "idle" });
   const mark = (id: string, s: RowStatus) => setStatus((o) => ({ ...o, [id]: s }));
@@ -417,6 +421,7 @@ export function PlayoffsEditor({
     else {
       setDrafts((l) => l.map((x) => (x.uid === id ? { ...x, key, name: x.name === d.name ? name : x.name, saved: b } : x)));
       mark(id, { state: "saved" });
+      setOwn(true); // a season's first save makes the brackets its own
     }
     if (again.current.delete(id) && !error) setTimeout(() => void run(id), 0);
   }
@@ -445,7 +450,7 @@ export function PlayoffsEditor({
     setTop({ state: "idle" });
   }
 
-  if (season && !own) {
+  if (season && !own && !drafts.length) {
     return (
       <Card title="Playoffs">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -473,9 +478,15 @@ export function PlayoffsEditor({
     <div className="space-y-6">
       {season ? (
         <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={link} onClick={backToLeague} disabled={top.state === "saving"}>
-            Same as the league
-          </button>
+          {own ? (
+            <button type="button" className={link} onClick={backToLeague} disabled={top.state === "saving"}>
+              Same as the league
+            </button>
+          ) : (
+            <p className="text-sm text-neutral-500">
+              These are the league&apos;s brackets. Pick each one&apos;s dates below; any change makes them this season&apos;s own.
+            </p>
+          )}
           <StatusText status={top} />
         </div>
       ) : (

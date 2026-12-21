@@ -54,6 +54,13 @@ describe("buildSeasonPlayoffs", () => {
   it("works with no courts", () => {
     expect(buildSeasonPlayoffs(config, [], []).matches.every((m) => m.court_id === null)).toBe(true);
   });
+
+  it("builds a bracket without dates yet, its games undated", () => {
+    const undated = config.map((b) => ({ ...b, schedule: { ...b.schedule, dates: [] } }));
+    const { matches } = buildSeasonPlayoffs(undated, [], ["c1"]);
+    expect(matches.length).toBeGreaterThan(0);
+    expect(matches.every((m) => m.plays_on === null && m.time === null && m.court_id === null)).toBe(true);
+  });
 });
 
 describe("seedStandings", () => {

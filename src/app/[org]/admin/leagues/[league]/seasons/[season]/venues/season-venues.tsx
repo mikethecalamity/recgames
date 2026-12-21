@@ -166,7 +166,7 @@ export function SeasonVenues({
       </Card>
 
       <Card title="Time slots">
-        <p className="-mt-2 text-sm text-neutral-500">When games start each night, like 18:30 and 19:30. A park can have just one.</p>
+        <p className="-mt-2 text-sm text-neutral-500">When games start each night, like 18:30 and 19:30.</p>
         {slots.map((s) => (
           <HideWhilePending key={s.key} id={s.key}>
             <div

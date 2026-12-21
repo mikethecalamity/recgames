@@ -36,8 +36,9 @@ export interface MatchRow {
   loser_to: string | null;
   loser_to_side: "home" | "away" | null;
   division_id: string | null;
-  plays_on: string;
-  time: string;
+  /** Null until the bracket's dates are picked */
+  plays_on: string | null;
+  time: string | null;
   court_id: string | null;
 }
 
@@ -55,7 +56,8 @@ export function buildSeasonPlayoffs(
   for (const b of config) {
     const keys = new Set(defs.filter((d) => d.config === b.key).map((d) => d.key));
     const games = built.filter((m) => keys.has(m.bracket));
-    if (games.length) {
+    // A bracket without dates yet still gets its games; they're placed once its dates are picked
+    if (games.length && b.schedule.dates.length) {
       const { dates, startTime, minutesPerSet } = b.schedule;
       for (const [k, v] of placePlayoffGames(games, { dates, startTime, minutesPerSet, courts: courtIds.length || 1 })) placed.set(k, v);
     }
@@ -63,7 +65,7 @@ export function buildSeasonPlayoffs(
   const team = (s: Source) => (s.kind === "team" ? s.team : null);
   const matches = built.map((m): MatchRow => {
     const f = feeds.get(m.key)!;
-    const at = placed.get(m.key)!;
+    const at = placed.get(m.key);
     return {
       key: m.key,
       bracket: m.bracket,
@@ -82,9 +84,9 @@ export function buildSeasonPlayoffs(
       loser_to: f.loserTo?.match ?? null,
       loser_to_side: f.loserTo?.side ?? null,
       division_id: byDef.get(m.bracket)?.division ?? null,
-      plays_on: at.date,
-      time: at.startsAt,
-      court_id: courtIds.length ? courtIds[at.court % courtIds.length] : null,
+      plays_on: at?.date ?? null,
+      time: at?.startsAt ?? null,
+      court_id: at && courtIds.length ? courtIds[at.court % courtIds.length] : null,
     };
   });
   const brackets = defs.map(
