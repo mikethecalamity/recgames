@@ -1,9 +1,9 @@
 import { columnsFor, sportOf, tiebreakersFor } from "./games/sports";
-import type { ScorecardMode } from "./types";
+import { isScoreEntry, type ScoreRole } from "./games/scorecard";
 
 /** A season's own rules. A key left out stays as it is; null means "same as the league". */
 export interface SeasonOverrides {
-  scorecard_mode?: ScorecardMode | null;
+  score_entry?: ScoreRole[] | null;
   tiebreakers?: string[] | null;
   standings_columns?: string[] | null;
   set_format?: "fixed" | "best_of" | null;
@@ -11,7 +11,7 @@ export interface SeasonOverrides {
 }
 type Rules = { set_format: "fixed" | "best_of" | null; sets_per_match: number | null };
 
-const KEYS = ["scorecard_mode", "tiebreakers", "standings_columns", "set_format", "sets_per_match"] as const;
+const KEYS = ["score_entry", "tiebreakers", "standings_columns", "set_format", "sets_per_match"] as const;
 
 /** At least one, each from `allowed`, none twice. */
 const isPickList = (v: unknown, allowed: string[]) =>
@@ -32,7 +32,7 @@ export function checkSeasonOverrides(
   const patch: Record<string, unknown> = {};
   for (const k of KEYS) if (k in raw) patch[k] = raw[k] === undefined ? null : raw[k];
 
-  if (patch.scorecard_mode != null && !["ref", "captains", "players"].includes(patch.scorecard_mode as string)) {
+  if (patch.score_entry != null && !isScoreEntry(patch.score_entry)) {
     return { error: "Pick who can enter scores." };
   }
   const sport = sportOf(league.sport);

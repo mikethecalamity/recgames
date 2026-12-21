@@ -4,7 +4,7 @@ import { accountByEmail, emailProblem, sendInviteEmail } from "@/lib/admin-invit
 
 import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
-import { headers } from "next/headers";
+import { NO_SITE_URL, outboundOrigin } from "@/lib/site-url";
 import { cleanEmail, deleteBlocker, isUuid } from "@/lib/accounts";
 import { requireSiteAdmin, settingsSiteAdmins } from "@/lib/site-admin";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
@@ -16,13 +16,14 @@ export async function addSiteAdmin(_: FormState, formData: FormData): Promise<Fo
   const me = await requireSiteAdmin();
   const email = cleanEmail(formData.get("email"));
   if (!email) return { error: "Enter a valid email." };
+  const origin = await outboundOrigin();
+  if (!origin) return { error: NO_SITE_URL };
 
   const db = createAdminClient();
   const { error } = await db.from("site_admins").insert({ email, added_by: me.email?.toLowerCase() ?? null });
   if (error?.code === "23505") return { error: `${email} is already a site admin.` };
   if (error) return { error: "Couldn't add them." };
 
-  const origin = (await headers()).get("origin") ?? "";
   const redirectTo = `${origin}/system`;
   let problem: string | null = null;
   const invite = await db.auth.admin.inviteUserByEmail(email, { redirectTo });
@@ -128,7 +129,8 @@ export async function sendAccountPasswordReset(userId: string): Promise<{ error?
   const { data } = await db.auth.admin.getUserById(userId);
   const email = data?.user?.email;
   if (!email) return { error: "That account has no email." };
-  const origin = (await headers()).get("origin") ?? "";
+  const origin = await outboundOrigin();
+  if (!origin) return { error: NO_SITE_URL };
   const { error } = await createStatelessClient(supabaseUrl(), supabasePublishableKey(), {
     auth: { persistSession: false },
   }).auth.resetPasswordForEmail(email, { redirectTo: `${origin}/account?reset=1` });
@@ -161,6 +163,8 @@ export async function approveAccessRequest(messageId: string): Promise<{ error?:
     .maybeSingle<{ id: string; email: string; topic: string }>();
   if (!msg || msg.topic !== "access") return { error: "That isn't an access request." };
   const email = msg.email.toLowerCase();
+  const origin = await outboundOrigin();
+  if (!origin) return { error: NO_SITE_URL };
 
   const { error: approveError } = await db
     .from("league_creators")
@@ -168,7 +172,6 @@ export async function approveAccessRequest(messageId: string): Promise<{ error?:
   if (approveError) return { error: "Couldn't approve them." };
 
   // New people: set a password first, then create their league. Existing accounts: straight to their leagues.
-  const origin = (await headers()).get("origin") ?? "";
   let problem: string | null = null;
   const invite = await db.auth.admin.inviteUserByEmail(email, { redirectTo: `${origin}/account?welcome=admin` });
   if (invite.error) {

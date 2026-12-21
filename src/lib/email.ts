@@ -77,3 +77,13 @@ export function contactAlertEmail(p: {
 </div>`;
   return { subject, text, html };
 }
+
+/** A short league email: a heading, a few lines, and one link. Everything is escaped (names and notes are typed by anyone). */
+export function noticeEmail(p: { subject: string; lines: string[]; link: string | null; linkText: string }) {
+  const text = [...p.lines, ...(p.link ? ["", `${p.linkText}: ${p.link}`] : [])].join("\n");
+  const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:15px;line-height:1.5;color:#111">
+${p.lines.map((l) => `<p style="margin:0 0 8px;white-space:pre-wrap">${escape(l)}</p>`).join("")}
+${p.link ? `<p><a href="${escape(p.link)}" style="color:#059669;font-weight:600">${escape(p.linkText)}</a></p>` : ""}
+</div>`;
+  return { subject: p.subject.slice(0, 150), text, html };
+}

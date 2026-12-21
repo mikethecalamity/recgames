@@ -1,0 +1,173 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { inputClass } from "@/components/autosave";
+import { checkScore, type Score, type ResultStatus } from "@/lib/games/scorecard";
+import type { MatchFormat, SetRules } from "@/lib/games/sets";
+import { saveGameScore } from "./actions";
+
+const OTHER = {
+  "": "Forfeit, cancel…",
+  "forfeit-home": "",
+  "forfeit-away": "",
+  cancelled: "Cancelled",
+  postponed: "Postponed",
+  clear: "Clear the score",
+};
+type Other = keyof typeof OTHER;
+
+function statusText(score: Score, result: ResultStatus, home: string, away: string) {
+  if (score.status === "cancelled") return "Cancelled";
+  if (score.status === "postponed") return "Postponed";
+  if (score.status === "forfeit") return `${score.forfeit === "home" ? away : home} forfeited`;
+  return result === "confirmed" ? "✓ Confirmed" : result === "entered" ? "Entered, not confirmed" : "";
+}
+
+/** One game: a box per set, the other outcomes in a list, and its own Save. What's typed stays if a save fails. */
+export function GameCard({
+  leagueId,
+  matchId,
+  when,
+  home,
+  away,
+  format,
+  rules,
+  setWord,
+  saved,
+  result: savedResult,
+}: {
+  leagueId: string;
+  matchId: string;
+  when: string;
+  home: string;
+  away: string;
+  format: MatchFormat;
+  rules?: SetRules;
+  setWord: string;
+  saved: Score;
+  result: ResultStatus;
+}) {
+  const boxes = (s: Score) =>
+    Array.from({ length: format.sets }, (_, i) => [s.sets[i]?.home.toString() ?? "", s.sets[i]?.away.toString() ?? ""]);
+  const [rows, setRows] = useState(() => boxes(saved));
+  const [other, setOther] = useState<Other>("");
+  const [dirty, setDirty] = useState(false);
+  const [now, setNow] = useState({ score: saved, result: savedResult });
+  const [error, setError] = useState("");
+  const [pending, start] = useTransition();
+
+  const filled = rows.reduce((n, r, i) => (r[0] || r[1] ? i + 1 : n), 0);
+  const typed = rows.slice(0, filled).map(([h, a]) => ({ home: h === "" ? null : Number(h), away: a === "" ? null : Number(a) }));
+  const score = (): unknown => {
+    if (other === "forfeit-home" || other === "forfeit-away") {
+      // "forfeit-home" = the home team forfeits, so away wins
+      return { status: "forfeit", forfeit: other === "forfeit-home" ? "away" : "home" };
+    }
+    if (other === "cancelled" || other === "postponed") return { status: other };
+    return { status: "final", sets: other === "clear" ? [] : typed };
+  };
+  const check = checkScore(score(), format, { rules });
+  const warnings = dirty && "warnings" in check ? check.warnings : [];
+
+  function save() {
+    if ("error" in check) return setError(check.error);
+    setError("");
+    start(async () => {
+      try {
+        const r = await saveGameScore(leagueId, matchId, check.score);
+        if ("error" in r) return setError(r.error);
+        setNow({ score: check.score, result: r.status });
+        setRows(boxes(check.score));
+        setOther("");
+        setDirty(false);
+      } catch {
+        setError("Couldn't save. Check your connection, then try again.");
+      }
+    });
+  }
+
+  return (
+    <li className="space-y-2 py-3">
+      <p className="flex flex-wrap justify-between gap-x-3 text-xs text-neutral-500">
+        <span>{when}</span>
+        <span>{statusText(now.score, now.result, home, away)}</span>
+      </p>
+      <div
+        className="grid items-center gap-1.5"
+        style={{ gridTemplateColumns: `minmax(0,1fr) repeat(${format.sets}, minmax(2.75rem, 3.5rem))` }}
+      >
+        {format.sets > 1 && (
+          <>
+            <span />
+            {rows.map((_, i) => (
+              <span key={i} className="text-center text-xs text-neutral-500">
+                {i + 1}
+              </span>
+            ))}
+          </>
+        )}
+        {[home, away].map((team, side) => (
+          <div key={side} className="contents">
+            <span className="truncate text-sm font-medium">{team}</span>
+            {rows.map((r, i) => (
+              <input
+                key={i}
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={3}
+                aria-label={`${team}, ${setWord} ${i + 1}`}
+                value={r[side]}
+                disabled={pending}
+                onChange={(e) => {
+                  const v = e.target.value.replace(/\D/g, "");
+                  setRows((all) => all.map((x, n) => (n === i ? (side ? [x[0], v] : [v, x[1]]) : x)));
+                  setOther("");
+                  setDirty(true);
+                  setError("");
+                }}
+                className={`${inputClass} h-12 w-full px-1 text-center text-lg tabular-nums`}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+      {warnings.map((w) => (
+        <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
+          ⚠ {w}
+        </p>
+      ))}
+      {error && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {error}
+        </p>
+      )}
+      <div className="flex items-center justify-between gap-2">
+        <select
+          aria-label={`Other outcomes for ${home} vs ${away}`}
+          value={other}
+          disabled={pending}
+          onChange={(e) => {
+            setOther(e.target.value as Other);
+            setDirty(e.target.value !== "");
+            setError("");
+          }}
+          className={`${inputClass} min-w-0 text-sm`}
+        >
+          {(Object.keys(OTHER) as Other[]).map((k) => (
+            <option key={k} value={k}>
+              {k === "forfeit-home" ? `${home} forfeits` : k === "forfeit-away" ? `${away} forfeits` : OTHER[k]}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={save}
+          disabled={pending || !dirty}
+          className="shrink-0 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-40"
+        >
+          {pending ? "Saving…" : "Save"}
+        </button>
+      </div>
+    </li>
+  );
+}

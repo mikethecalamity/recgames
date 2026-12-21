@@ -430,10 +430,6 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
     [],
     [],
   );
-  const regularDone = !input.regular.some((g) => g.status === "scheduled");
-  const withRows = new Set(matched.map((r) => r.bracketKey));
-  // Seeds go into a bracket with games, and into the rest once the regular season is over (not ones left unscored)
-  const seeded = (bracket: string) => !skipped.has(bracket) && (withRows.has(bracket) || regularDone);
   const matches = season.matches.map((m): PlayoffSave["matches"][number] => {
     const seat = (s: MatchRow["home_source"], known: string | null) =>
       s.kind === "seed" && seeded(m.bracket) ? (seeds[s.seed - 1] ?? null) : known;

@@ -1,6 +1,6 @@
 import { possibleDuplicates } from "@/lib/duplicates";
 import type { requireOrgStaff } from "@/lib/auth";
-import { SCORECARD_MODES } from "@/lib/games/scorecard";
+import { entryLabel } from "@/lib/games/scorecard";
 import { sportOf } from "@/lib/games/sports";
 import type { ContactRule, League } from "@/lib/types";
 import { TIME_ZONES } from "./leagues/[league]/settings/league-settings";
@@ -14,14 +14,13 @@ const CONTACT: Record<ContactRule, string> = {
 
 export const contactSummary = (rule: ContactRule) => CONTACT[rule];
 
-/** "Indoor volleyball · Eastern · Captains score · Best of 3" */
+/** "Indoor volleyball · Eastern · Scores: captains · Best of 3" */
 export function settingsSummary(league: League): string {
   const sport = sportOf(league.sport);
-  const scores = SCORECARD_MODES.find((m) => m.value === league.scorecard_mode)?.label;
   return [
     sport.label,
     TIME_ZONES.find(([v]) => v === league.timezone)?.[1],
-    scores && `Scores: ${scores.toLowerCase()}`,
+    `Scores: ${entryLabel(league.score_entry).toLowerCase()}`,
     sport.scoring === "sets" &&
       (league.set_format === "best_of"
         ? `Best of ${league.sets_per_match}`

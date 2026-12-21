@@ -9,8 +9,8 @@ This describes RecGames as it is. Open work is in `TODO.md`; the original plan a
 ## Status
 
 The stack, the season engine (pure functions with tests, including the schedule generator), the database, accounts,
-the site admin console, organizations and league admin, seasons, divisions, teams and rosters. No schedule or
-score pages yet. RecGames is plain pages: no live
+the site admin console, organizations and league admin, seasons, divisions, teams and rosters. No schedule
+builder yet. RecGames is plain pages: no live
 updates.
 
 ## Accounts and admin (ported from RecDraft)
@@ -32,11 +32,18 @@ updates.
   creators, with the texting acknowledgement) at `/admin/new`, or requesting access. The home page searches public
   organizations.
 - **Organization admin** (`/<org>/admin`): settings, admins, leagues (with multiple leagues) and players.
-- **League admin** (`/<org>/admin/leagues/<league>`): settings (name, homepage, private, sport, time zone, scorecard mode,
+- **League admin** (`/<org>/admin/leagues/<league>`): settings (name, homepage, private, sport, time zone, who enters scores,
   tiebreaker order, match format, volleyball scoring), and admins: owners and admins, email invites, at least one owner
   always. Owners manage admins. Changes go to the activity log.
 - **Public pages** (`/<org>`, `/<org>/<x>`, `/<org>/<league>/<season>`): private organizations and leagues show as
   not found to anyone but their admins.
+- **Scores** (design in `docs/scores.md`):
+  - A season's Scores page for admins: enter, clear, forfeit, cancel or postpone any game, approve or deny disputes,
+    and copy, email or turn off captains' and players' links.
+  - Personal link pages (`/s/<token>`) for captains, players and refs: check and confirm a score, enter their games,
+    "That's not right". No sign-in; never cached or indexed; a turned-off link stays off.
+  - "Not right?" on finished games on a public, unarchived season's schedule (not on the bracket drawing): name, note
+    and the right score, sent to admins. Limited per visitor and per game.
 
 ## Hierarchy
 
@@ -44,7 +51,7 @@ updates.
 Organization      ("multiple leagues", phone/email rule, private)
  ├─ Player        (+ private contacts; + conflict rules "never at the same time")
  │   └─ Official  (a ref; non-playing refs are players who aren't on a team)
-League            (sport, time zone, privacy, scorecard mode, tiebreaker order, set format and scoring)
+League            (sport, time zone, privacy, who enters scores, tiebreaker order, set format and scoring)
  ├─ Venue ─ Court (zero or more; a park has none)
  └─ Season ─ Division, Team ─ roster (captain flag)
      └─ Event     (what's played; a season has one, tournaments later have none)
@@ -106,10 +113,13 @@ All pure, all tested (`npx vitest run`).
   final), standard seeding with byes for the top seeds, linked brackets (entrants can be another bracket's round losers,
   e.g. the Toilet Bowl), a whole bracket's winner or runner-up as another bracket's seed (the Toilet Bowl winner as the
   Finals' 4th seed), a match length per bracket, and the feed pointers the database follows.
-- **Scorecards** (`scorecard.ts`): scorecard mode (league default, season override); the ref for a match: a season
-  default per court ("Ref A on Court 1") or for the whole night, overridden for one night (on a court or all courts)
-  or one match (match → night on a court → night → season on a court → season; "no ref" can override); who may enter and confirm a score.
-- **Links** (`links.ts`): 24-character tokens; ref links expire at midnight in the league's time zone.
+- **Scores** (`scorecard.ts`, design in `docs/scores.md`): who enters scores (refs, coaches, captains, all players;
+  league default, season override); the ref for a match: a season default per court ("Ref A on Court 1") or for the
+  whole night, overridden for one night (on a court or all courts) or one match (match → night on a court → night →
+  season on a court → season; "no ref" can override); who may enter, confirm or dispute a score, and who is asked to
+  check one. `src/lib/scores.ts` applies these to saves, disputes, personal links and emails. Admins have a Scores
+  page per season. The link page's states and order are in `link-page.ts`.
+- **Links** (`links.ts`): 24-character tokens. Personal links last until the season is archived or they're turned off.
 - **Team import** (`team-import.ts`): one row per player (Team, First name, Last name, Email, Phone, Captain,
   Division); explains every problem by line.
 
@@ -121,7 +131,9 @@ All pure, all tested (`npx vitest run`).
   changed by plain updates, even by admins. `save_match_result` totals the sets, decides the winner, moves teams on
   in brackets (or back, when a result is corrected before the next game starts), turns the reset final on or off, and
   logs admin changes.
-- Captain, player and ref links are checked on the server, which then calls `save_match_result` with the secret key.
+- Captain, player and ref links are checked on the server, which then calls `save_match_result` with the secret key;
+  for those saves the database checks again under the match lock. Disputes (`score_disputes`) are decided by
+  `decide_dispute`.
 - Every change to matches, sets, nights, brackets, ref assignments, teams and events sends one "changed" message per
   transaction on topic `event:<id>`.
 - `npm run db:test` applies the migrations to a throwaway local Postgres and runs `supabase/test/*.test.sql`.

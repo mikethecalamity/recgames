@@ -8,7 +8,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
   (`leagues.score_entry`, `events.score_entry` null = the league's). It replaces the one-choice `scorecard_mode`
   (`ref` → refs; `captains` → captains; `players` → captains and players). At least one. "Coaches" shows only when the
   league has coaches turned on (not built yet).
-- Admins always can, whatever is picked.
+- Admins always can, whatever is picked. On an archived season they unarchive it first.
 
 ## What happens to a score
 
@@ -23,6 +23,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 4. The team that entered it can fix its own score until the other team confirms. After that it takes an admin or a
    dispute.
 5. An admin changing a confirmed score doesn't ask anyone again.
+   A ref may change a confirmed score only if theirs was the last save.
 6. Scores can be entered any time after the game, not only that night, until the season is archived.
 
 ## Disputes
@@ -36,6 +37,13 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
   score, it's refused with the reason, and the dispute stays open.
 - Public disputes are limited: a few per game and per visitor (as the contact form is), nothing is shown publicly,
   and the text is never rendered as HTML.
+
+- A dispute sent from a personal link freezes that game for all links until an admin decides. A public one doesn't,
+  so a stranger can't stop a team confirming.
+- Approving is refused if the score or the teams changed since the dispute was sent.
+- Limits are checked in the database: per public visitor an hour, open ones per game and per link.
+- "Check this score" goes out when a score starts waiting, then at most once per game every 3 hours.
+- Nothing is emailed or texted unless `SITE_URL` is set: links never use the address a request claims.
 
 ## Personal links
 

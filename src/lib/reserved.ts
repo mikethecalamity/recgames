@@ -18,6 +18,7 @@ export const RESERVED_ORG_SLUGS = new Set([
   "live",
   "privacy",
   "request-access",
+  "s", // personal score links (/s/<token>)
   "schedule",
   "sms", // how text messages work (for carriers and players)
   "standings",

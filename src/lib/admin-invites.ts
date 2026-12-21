@@ -1,7 +1,7 @@
 import "server-only";
 import { createClient as createStatelessClient } from "@supabase/supabase-js";
-import { headers } from "next/headers";
 import { leagueAdminPath } from "./organizations";
+import { NO_SITE_URL, outboundOrigin } from "./site-url";
 import { supabasePublishableKey, supabaseUrl } from "./supabase/env";
 import { createAdminClient } from "./supabase/server";
 
@@ -10,7 +10,8 @@ import { createAdminClient } from "./supabase/server";
  * who already have an account. Either way the link lands on the organization or league.
  */
 export async function sendInviteEmail(email: string, where: { org: string; league?: string }): Promise<string | null> {
-  const origin = (await headers()).get("origin") ?? "";
+  const origin = await outboundOrigin();
+  if (!origin) return NO_SITE_URL;
   const redirectTo = `${origin}${where.league ? leagueAdminPath(where.org, where.league) : `/${where.org}/admin`}`;
   // "org" or "org/league", which the Account page passes back (see account/actions.ts)
   const welcome = where.league ? `${where.org}/${where.league}` : where.org;
