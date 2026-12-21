@@ -60,8 +60,9 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 6. [x] Sponsors: RecDraft's sponsor block and how it carries down to seasons.
 7. [x] Delete season: replace the big red button with RecDraft's trash-can control (as on its league page).
 8. [x] Move "Fill playoff seeds" to the season dashboard.
-9. [ ] Time slots per game day (Thursday's slots can differ from Tuesday's), and the same for venues and courts per
-       day. Design it to stay simple to use; feed it to the scheduler.
+9. [x] Time slots, venues and courts per game day: same as the season unless changed (rows with a `weekday` in
+       `event_slots`, `event_venues`, `event_courts`; null = every day; a day with none of its own uses the season's).
+   - [ ] The schedule builder must read these per weekday when it's wired up. Playoff nights use the season's.
 10. [ ] Team CSV: no phone or email columns. Players link to the organization's players (fuzzy match, ask when unsure);
         players not found are added and flagged for updating (missing contact info warning on the season).
 11. [ ] Standings at the very top of the public schedule page. A standings setting (league default, season override)

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
-import { AddButton, StatusText, TrashButton, inputClass, type RowStatus } from "@/components/autosave";
+import { useRef, useState, type ReactNode } from "react";
+import { AddButton, focusLeft, StatusText, TrashButton, inputClass, type RowStatus } from "@/components/autosave";
 import { HideWhilePending, useUndoLater } from "@/components/undo-later";
 import { Card } from "@/components/ui";
 import { uid } from "@/lib/uid";
@@ -10,16 +10,32 @@ import type { OrgVenue } from "../../../../../venues/load";
 import { chipClass } from "../../../settings/league-venues";
 import { saveSeasonSlots, setSeasonVenues } from "../settings/actions";
 
-type Slot = { key: string; starts_at: string; label: string };
+type SlotValue = { starts_at: string; label: string };
+type Slot = SlotValue & { key: string };
+export interface DayPlan {
+  weekday: number;
+  /** Empty = same as the season */
+  venues: string[];
+  courts: string[];
+  slots: SlotValue[];
+}
 
-/** A season's venues, courts and time slots. Taps save at once; slot times save when you leave the row. */
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const link = "font-medium text-emerald-700 hover:underline disabled:opacity-50 dark:text-emerald-400";
+const clock = (t: string) => {
+  const h = Number(t.slice(0, 2));
+  return `${h % 12 || 12}:${t.slice(3, 5)} ${h < 12 ? "AM" : "PM"}`;
+};
+
+/** A season's venues, courts and time slots, then any game day that differs from them. */
 export function SeasonVenues({
   seasonId,
   venues,
   picked,
   pickedCourts,
   fromLeague,
-  slots: initial,
+  slots,
+  days,
   venuesHref,
 }: {
   seasonId: string;
@@ -27,26 +43,186 @@ export function SeasonVenues({
   picked: string[];
   pickedCourts: string[];
   fromLeague: boolean;
-  slots: { starts_at: string; label: string }[];
+  slots: SlotValue[];
+  days: DayPlan[];
   venuesHref: string;
 }) {
-  const { later } = useUndoLater();
+  return (
+    <>
+      <Card title="Venues and courts">
+        {venues.length === 0 ? (
+          <p className="text-sm text-neutral-500">
+            No venues yet.{" "}
+            <Link href={venuesHref} className={link}>
+              Add venues
+            </Link>
+          </p>
+        ) : (
+          <PlacePicker
+            seasonId={seasonId}
+            weekday={null}
+            venues={venues}
+            picked={picked}
+            pickedCourts={pickedCourts}
+            fromLeague={fromLeague}
+          />
+        )}
+      </Card>
+      <Card title="Time slots">
+        <p className="-mt-2 text-sm text-neutral-500">When games start each night, like 18:30 and 19:30.</p>
+        <SlotEditor seasonId={seasonId} weekday={null} initial={slots} />
+      </Card>
+      {days.length > 0 && (
+        <Card title="By game day">
+          <p className="-mt-2 text-sm text-neutral-500">Each day uses the times and courts above unless you change it here.</p>
+          <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {days.map((d) => (
+              <Day key={d.weekday} seasonId={seasonId} day={d} venues={venues} season={{ venues: picked, courts: pickedCourts, slots }} />
+            ))}
+          </div>
+        </Card>
+      )}
+    </>
+  );
+}
+
+function Day({
+  seasonId,
+  day,
+  venues,
+  season,
+}: {
+  seasonId: string;
+  day: DayPlan;
+  venues: OrgVenue[];
+  season: { venues: string[]; courts: string[]; slots: SlotValue[] };
+}) {
+  const name = DAYS[day.weekday];
+  const places = venues
+    .filter((v) => season.venues.includes(v.id))
+    .map((v) =>
+      [
+        v.nickname || v.name,
+        v.courts
+          .filter((c) => season.courts.includes(c.id))
+          .map((c) => c.name)
+          .join(", "),
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  return (
+    <section aria-label={name} className="space-y-3 py-4 first:pt-0 last:pb-0">
+      <h3 className="font-semibold">{name}</h3>
+      <SameOrOwn
+        what="Times"
+        own={day.slots.length > 0}
+        summary={season.slots.map((s) => clock(s.starts_at)).join(", ") || "none yet"}
+        reset={() => saveSeasonSlots(seasonId, [], day.weekday)}
+      >
+        <SlotEditor seasonId={seasonId} weekday={day.weekday} initial={day.slots.length ? day.slots : season.slots} />
+      </SameOrOwn>
+      <SameOrOwn
+        what="Courts"
+        own={day.venues.length > 0}
+        summary={places.join(" · ") || "none yet"}
+        reset={() => setSeasonVenues(seasonId, { venueIds: [], courtIds: [] }, day.weekday)}
+      >
+        <PlacePicker
+          seasonId={seasonId}
+          weekday={day.weekday}
+          venues={venues}
+          picked={day.venues.length ? day.venues : season.venues}
+          pickedCourts={day.venues.length ? day.courts : season.courts}
+          fromLeague={false}
+        />
+      </SameOrOwn>
+    </section>
+  );
+}
+
+/** "Same as the season" with a Change link, or the day's own editor with a way back. Nothing is saved until something changes. */
+function SameOrOwn({
+  what,
+  own,
+  summary,
+  reset,
+  children,
+}: {
+  what: string;
+  own: boolean;
+  summary: string;
+  reset: () => Promise<{ error?: string }>;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(own);
+  const [status, setStatus] = useState<RowStatus>({ state: "idle" });
+  async function back() {
+    setStatus({ state: "saving" });
+    try {
+      const r = await reset();
+      setStatus(r.error ? { state: "error", error: r.error } : { state: "idle" });
+      if (!r.error) setOpen(false);
+    } catch {
+      setStatus({ state: "error", error: "Couldn't save. Check your connection." });
+    }
+  }
+  return (
+    <div className="space-y-2 text-sm">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="font-medium">{what}</span>
+        {open ? (
+          <button type="button" className={link} disabled={status.state === "saving"} onClick={() => void back()}>
+            Same as the season
+          </button>
+        ) : (
+          <>
+            <span className="min-w-0 text-neutral-500">Same as the season ({summary})</span>
+            <button type="button" className={link} onClick={() => setOpen(true)}>
+              Change
+            </button>
+          </>
+        )}
+        <StatusText status={status} />
+      </div>
+      {open && children}
+    </div>
+  );
+}
+
+/** Venues and their courts, for the season (weekday null) or one day. Taps save at once. */
+function PlacePicker({
+  seasonId,
+  weekday,
+  venues,
+  picked,
+  pickedCourts,
+  fromLeague,
+}: {
+  seasonId: string;
+  weekday: number | null;
+  venues: OrgVenue[];
+  picked: string[];
+  pickedCourts: string[];
+  fromLeague: boolean;
+}) {
   const [on, setOn] = useState(picked);
   const [courts, setCourts] = useState(pickedCourts);
   const [fresh, setFresh] = useState(fromLeague);
   const [vStatus, setVStatus] = useState<RowStatus>({ state: "idle" });
-  const [slots, setSlots] = useState<Slot[]>(initial.map((s) => ({ ...s, key: uid() })));
-  const [sStatus, setSStatus] = useState<RowStatus>({ state: "idle" });
-  const slotsRef = useRef(slots);
 
   async function saveVenues(nextOn: string[], nextCourts: string[]) {
+    // An empty day means "same as the season", so it's a choice of its own, not the last chip turned off
+    if (weekday !== null && !nextOn.length) {
+      return setVStatus({ state: "error", error: "Pick another venue first, or use Same as the season." });
+    }
     const [prevOn, prevCourts] = [on, courts];
     setOn(nextOn);
     setCourts(nextCourts);
     setFresh(false);
     setVStatus({ state: "saving" });
     try {
-      const r = await setSeasonVenues(seasonId, { venueIds: nextOn, courtIds: nextCourts });
+      const r = await setSeasonVenues(seasonId, { venueIds: nextOn, courtIds: nextCourts }, weekday);
       if (r.error) {
         setOn(prevOn);
         setCourts(prevCourts);
@@ -74,23 +250,82 @@ export function SeasonVenues({
   }
   const toggleCourt = (id: string) => void saveVenues(on, courts.includes(id) ? courts.filter((c) => c !== id) : [...courts, id]);
 
+  return (
+    <div className="space-y-4">
+      {fresh && (
+        <p className="text-sm text-neutral-500">
+          These are the league&apos;s venues. Tap one to keep them for this season.{" "}
+          <button
+            type="button"
+            onClick={() => void saveVenues(on, courts)}
+            className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            Use these
+          </button>
+        </p>
+      )}
+      {venues.map((v) => (
+        <div key={v.id} className="space-y-2">
+          <button type="button" aria-pressed={on.includes(v.id)} onClick={() => toggleVenue(v)} className={chipClass(on.includes(v.id))}>
+            {v.name}
+          </button>
+          {v.address && <p className="text-xs text-neutral-500">{v.address}</p>}
+          {on.includes(v.id) &&
+            (v.courts.length ? (
+              <div className="flex flex-wrap gap-2 pl-3">
+                {v.courts.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={courts.includes(c.id)}
+                    onClick={() => toggleCourt(c.id)}
+                    className={`${chipClass(courts.includes(c.id))} !py-1`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="pl-3 text-xs text-neutral-500">No courts</p>
+            ))}
+        </div>
+      ))}
+      <StatusText status={vStatus} />
+    </div>
+  );
+}
+
+/** Start times, for the season (weekday null) or one day. A row saves when you leave it, if it changed. */
+function SlotEditor({ seasonId, weekday, initial }: { seasonId: string; weekday: number | null; initial: SlotValue[] }) {
+  const { later } = useUndoLater();
+  const [slots, setSlots] = useState<Slot[]>(initial.map((s) => ({ ...s, key: uid() })));
+  const [sStatus, setSStatus] = useState<RowStatus>({ state: "idle" });
+  const slotsRef = useRef(slots);
+  const values = (xs: Slot[]) => xs.map((s) => ({ starts_at: s.starts_at, label: s.label }));
+  const savedRef = useRef(JSON.stringify(values(slots)));
+
   const commitSlots = (next: Slot[]) => {
     slotsRef.current = next;
     setSlots(next);
   };
   async function saveSlots(next: Slot[]) {
+    if (weekday !== null && !next.length) {
+      const error = "Keep at least one time, or use Same as the season.";
+      setSStatus({ state: "error", error });
+      return { error };
+    }
     if (next.some((s) => !/^([01]\d|2[0-3]):[0-5]\d$/.test(s.starts_at))) {
       setSStatus({ state: "error", error: "Pick a time for every slot." });
       return { error: "Pick a time for every slot." };
     }
     setSStatus({ state: "saving" });
     try {
-      const r = await saveSeasonSlots(
-        seasonId,
-        next.map((s) => ({ starts_at: s.starts_at, label: s.label })),
-      );
+      const r = await saveSeasonSlots(seasonId, values(next), weekday);
       setSStatus(r.error ? { state: "error", error: r.error } : { state: "saved" });
-      if (!r.error) commitSlots(next);
+      if (!r.error) {
+        savedRef.current = JSON.stringify(values(next));
+        commitSlots(next);
+      }
       return r;
     } catch {
       const error = "Couldn't save. Check your connection.";
@@ -106,106 +341,46 @@ export function SeasonVenues({
   };
 
   return (
-    <>
-      <Card title="Venues and courts">
-        {venues.length === 0 ? (
-          <p className="text-sm text-neutral-500">
-            No venues yet.{" "}
-            <Link href={venuesHref} className="text-emerald-700 hover:underline dark:text-emerald-400">
-              Add venues
-            </Link>
-          </p>
-        ) : (
-          <div className="space-y-4">
-            {fresh && (
-              <p className="text-sm text-neutral-500">
-                These are the league&apos;s venues. Tap one to keep them for this season.{" "}
-                <button
-                  type="button"
-                  onClick={() => void saveVenues(on, courts)}
-                  className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-                >
-                  Use these
-                </button>
-              </p>
-            )}
-            {venues.map((v) => (
-              <div key={v.id} className="space-y-2">
-                <button
-                  type="button"
-                  aria-pressed={on.includes(v.id)}
-                  onClick={() => toggleVenue(v)}
-                  className={chipClass(on.includes(v.id))}
-                >
-                  {v.name}
-                </button>
-                {v.address && <p className="text-xs text-neutral-500">{v.address}</p>}
-                {on.includes(v.id) &&
-                  (v.courts.length ? (
-                    <div className="flex flex-wrap gap-2 pl-3">
-                      {v.courts.map((c) => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          aria-pressed={courts.includes(c.id)}
-                          onClick={() => toggleCourt(c.id)}
-                          className={`${chipClass(courts.includes(c.id))} !py-1`}
-                        >
-                          {c.name}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="pl-3 text-xs text-neutral-500">No courts</p>
-                  ))}
-              </div>
-            ))}
-            <StatusText status={vStatus} />
+    <div className="space-y-3">
+      {slots.map((s) => (
+        <HideWhilePending key={s.key} id={s.key}>
+          <div
+            className="flex items-center gap-2"
+            onBlur={(e) =>
+              focusLeft(e) && JSON.stringify(values(slotsRef.current)) !== savedRef.current && void saveSlots(slotsRef.current)
+            }
+          >
+            <input
+              type="time"
+              value={s.starts_at}
+              onChange={(e) => change(s.key, { starts_at: e.target.value })}
+              aria-label="Start time"
+              className={inputClass}
+            />
+            <input
+              value={s.label}
+              onChange={(e) => change(s.key, { label: e.target.value })}
+              placeholder="Label (optional)"
+              aria-label="Label"
+              autoComplete="off"
+              className={`${inputClass} min-w-0 flex-1`}
+            />
+            <TrashButton
+              label={`Remove ${s.starts_at}`}
+              onClick={() => {
+                const remove = () => saveSlots(slotsRef.current.filter((x) => x.key !== s.key));
+                // A single day removes at once: a delete still waiting on Undo would outlive "Same as the season" and undo it
+                if (weekday === null) later(s.key, `Removed ${s.starts_at}`, remove);
+                else void remove();
+              }}
+            />
           </div>
-        )}
-      </Card>
-
-      <Card title="Time slots">
-        <p className="-mt-2 text-sm text-neutral-500">When games start each night, like 18:30 and 19:30.</p>
-        {slots.map((s) => (
-          <HideWhilePending key={s.key} id={s.key}>
-            <div
-              className="flex items-center gap-2"
-              onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node | null) && void saveSlots(slotsRef.current)}
-            >
-              <input
-                type="time"
-                value={s.starts_at}
-                onChange={(e) => change(s.key, { starts_at: e.target.value })}
-                aria-label="Start time"
-                className={inputClass}
-              />
-              <input
-                value={s.label}
-                onChange={(e) => change(s.key, { label: e.target.value })}
-                placeholder="Label (optional)"
-                aria-label="Label"
-                autoComplete="off"
-                className={`${inputClass} min-w-0 flex-1`}
-              />
-              <TrashButton
-                label={`Remove ${s.starts_at}`}
-                onClick={() =>
-                  later(s.key, `Removed ${s.starts_at}`, async () => {
-                    const rest = slotsRef.current.filter((x) => x.key !== s.key);
-                    const r = await saveSlots(rest);
-                    return r;
-                  })
-                }
-              />
-            </div>
-          </HideWhilePending>
-        ))}
-        <div className="flex items-center justify-between gap-2">
-          <AddButton onClick={add}>Add time slot</AddButton>
-          <StatusText status={sStatus} />
-        </div>
-      </Card>
-    </>
+        </HideWhilePending>
+      ))}
+      <div className="flex items-center justify-between gap-2">
+        <AddButton onClick={add}>Add time slot</AddButton>
+        <StatusText status={sStatus} />
+      </div>
+    </div>
   );
 }

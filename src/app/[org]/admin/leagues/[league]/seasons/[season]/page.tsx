@@ -41,9 +41,9 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   ] = await Promise.all([
     supabase.from("teams").select("id", { count: "exact", head: true }).eq("season_id", season.id),
     supabase.from("divisions").select("id", { count: "exact", head: true }).eq("season_id", season.id),
-    supabase.from("event_venues").select("venue_id", { count: "exact", head: true }).eq("event_id", eid),
-    supabase.from("event_courts").select("court_id", { count: "exact", head: true }).eq("event_id", eid),
-    supabase.from("event_slots").select("id", { count: "exact", head: true }).eq("event_id", eid),
+    supabase.from("event_venues").select("venue_id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
+    supabase.from("event_courts").select("court_id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
+    supabase.from("event_slots").select("id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
     supabase.from("event_days").select("is_blackout").eq("event_id", eid).eq("is_playoffs", false).returns<{ is_blackout: boolean }[]>(),
     supabase.from("brackets").select("id", { count: "exact", head: true }).eq("event_id", eid),
   ]);

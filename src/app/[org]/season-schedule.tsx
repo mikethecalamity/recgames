@@ -198,7 +198,8 @@ export async function SeasonSchedule({
     (r) => r.day_id!,
   );
   const hasGames = nights.some((d) => !d.is_blackout && byDay.get(d.id)?.length);
-  const venueNames = (venues ?? []).flatMap((v) => (v.venue ? [place(v.venue)] : []));
+  // A venue can be listed once for the season and again for single days
+  const venueNames = [...new Set((venues ?? []).flatMap((v) => (v.venue ? [place(v.venue)] : [])))];
 
   return (
     <>

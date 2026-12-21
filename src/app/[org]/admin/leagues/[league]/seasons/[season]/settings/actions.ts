@@ -49,24 +49,47 @@ export async function saveSeasonOverrides(seasonId: string, overrides: unknown):
   return {};
 }
 
-/** The season's venues and the courts it uses (courts must belong to the chosen venues; a court with games stays). */
-export async function setSeasonVenues(seasonId: string, input: { venueIds: string[]; courtIds: string[] }): Promise<Result> {
+/** Null = every day (the season's own set); 0 (Sunday) … 6 (Saturday) = just that day. */
+const isDay = (v: unknown): v is number | null => v === null || (Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 6);
+
+/**
+ * The season's venues and the courts it uses (courts must belong to the chosen venues; a court with games stays).
+ * With a weekday: only that day's; empty lists there go back to the season's.
+ */
+export async function setSeasonVenues(
+  seasonId: string,
+  input: { venueIds: string[]; courtIds: string[] },
+  weekday: number | null = null,
+): Promise<Result> {
   const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
-  if (!uuids(input?.venueIds) || !uuids(input?.courtIds)) return { error: "Couldn't save that." };
-  const { error } = await supabase.rpc("set_event_venues", { p_event: event.id, p_venues: input.venueIds, p_courts: input.courtIds });
+  if (!uuids(input?.venueIds) || !uuids(input?.courtIds) || !isDay(weekday)) return { error: "Couldn't save that." };
+  const { error } = await supabase.rpc("set_event_venues", {
+    p_event: event.id,
+    p_venues: input.venueIds,
+    p_courts: input.courtIds,
+    p_weekday: weekday,
+  });
   if (error) return fail(error, "Couldn't save the venues.");
   refresh();
   await logAdminAction(league, user, "season_venues_saved", {
-    detail: { season: season.id, venues: input.venueIds.length, courts: input.courtIds.length },
+    detail: { season: season.id, venues: input.venueIds.length, courts: input.courtIds.length, weekday },
   });
   return {};
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** The season's time slots, in order: [{ starts_at: "19:00", label? }]. A slot with games can't be removed. */
-export async function saveSeasonSlots(seasonId: string, slots: { starts_at: string; label?: string | null }[]): Promise<Result> {
+/**
+ * The season's time slots, in order: [{ starts_at: "19:00", label? }]. A slot with games can't be removed.
+ * With a weekday: only that day's; an empty list there goes back to the season's.
+ */
+export async function saveSeasonSlots(
+  seasonId: string,
+  slots: { starts_at: string; label?: string | null }[],
+  weekday: number | null = null,
+): Promise<Result> {
   const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
+  if (!isDay(weekday)) return { error: "Couldn't save that." };
   if (!Array.isArray(slots) || slots.length > 20) return { error: "A season can have up to 20 time slots." };
   const clean: { starts_at: string; label: string | null }[] = [];
   for (const s of slots) {
@@ -76,10 +99,10 @@ export async function saveSeasonSlots(seasonId: string, slots: { starts_at: stri
     clean.push({ starts_at: at, label: label || null });
   }
   if (new Set(clean.map((s) => s.starts_at)).size !== clean.length) return { error: "Two time slots start at the same time." };
-  const { error } = await supabase.rpc("save_event_slots", { p_event: event.id, p_slots: clean });
+  const { error } = await supabase.rpc("save_event_slots", { p_event: event.id, p_slots: clean, p_weekday: weekday });
   if (error) return fail(error, "Couldn't save the time slots.");
   refresh();
-  await logAdminAction(league, user, "season_slots_saved", { detail: { season: season.id, slots: clean.length } });
+  await logAdminAction(league, user, "season_slots_saved", { detail: { season: season.id, slots: clean.length, weekday } });
   return {};
 }
 

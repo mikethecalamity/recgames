@@ -107,6 +107,53 @@ select pg_temp.check((select count(*) from event_days) = 3, 'dropping nights kee
 reset role;
 -- (a season with games on a night: checked by the function reading matches.day_id)
 
+-- One weekday's own times and courts. Thursday (4) is Jan 7; Tuesday (2) is Jan 5. A game sits on each, 19:00, court 1.
+insert into event_days (event_id, plays_on) select id, '2027-01-07' from events where name = 'Spring';
+create temp table day_ids on commit drop as select e.id as event,
+  (select id from venues where name = 'Lakeside Gym') as gym, (select id from venues where name = 'Oak Park') as park,
+  (select array_agg(c.id order by c.name) from courts c join venues v on v.id = c.venue_id where v.name = 'Lakeside Gym') as courts
+  from events e where e.name = 'Spring';
+grant select on day_ids to authenticated;
+insert into matches (event_id, day_id, court_id, slot_id)
+  select i.event, d.id, i.courts[1], s.id from day_ids i join event_days d on d.event_id = i.event and d.plays_on in ('2027-01-05', '2027-01-07')
+    join event_slots s on s.event_id = i.event and s.starts_at = '19:00';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c', 'leagueadmin@example.com');
+select pg_temp.check(pg_temp.fails($q$select save_event_slots(event, '[{"starts_at":"18:00"}]', 4::smallint) from day_ids$q$),
+  'a day can''t drop the time its games are at');
+select save_event_slots(event, '[{"starts_at":"18:00"},{"starts_at":"19:00"}]', 4::smallint) from day_ids;
+select pg_temp.check((select array_agg(starts_at::text order by starts_at) from event_slots where weekday = 4) = '{18:00:00,19:00:00}'
+  and (select array_agg(starts_at::text order by starts_at) from event_slots where weekday is null) = '{19:00:00,20:15:00}',
+  'Thursday gets its own times and the season keeps its own');
+select pg_temp.check((select s.weekday from matches m join event_days d on d.id = m.day_id join event_slots s on s.id = m.slot_id where d.plays_on = '2027-01-07') = 4
+  and (select s.weekday is null from matches m join event_days d on d.id = m.day_id join event_slots s on s.id = m.slot_id where d.plays_on = '2027-01-05'),
+  'Thursday''s game moves to Thursday''s slot, Tuesday''s stays');
+select pg_temp.check(pg_temp.fails($q$select save_event_slots(event, '[{"starts_at":"20:15"}]') from day_ids$q$), 'the season can''t drop a time Tuesday''s game is at');
+select save_event_slots(event, '[]', 4::smallint) from day_ids;
+select pg_temp.check((select count(*) from event_slots) = 2 and (select count(*) from matches m join event_slots s on s.id = m.slot_id where s.starts_at = '19:00') = 2,
+  'back to the season''s times: no day rows left, and no game lost its slot');
+select pg_temp.check(pg_temp.fails($q$select set_event_venues(event, array[park], '{}', 4::smallint) from day_ids$q$), 'a day can''t drop the court its game is on');
+select set_event_venues(event, array[gym], courts[1:1], 4::smallint) from day_ids;
+select pg_temp.check((select count(*) from event_courts where weekday = 4) = 1 and (select count(*) from event_courts where weekday is null) = 2,
+  'Thursday gets its own courts and the season keeps its own');
+select set_event_venues(event, '{}', '{}', 4::smallint) from day_ids;
+select pg_temp.check((select count(*) from event_courts where weekday = 4) + (select count(*) from event_venues where weekday = 4) = 0, 'back to the season''s courts');
+reset role;
+-- Tuesday's game gone: the season may drop court 1 only while Thursday has it on its own list
+delete from matches where day_id = (select id from event_days where plays_on = '2027-01-05');
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c', 'leagueadmin@example.com');
+select pg_temp.check(pg_temp.fails($q$select set_event_venues(event, array[gym], courts[2:2]) from day_ids$q$), 'Thursday follows the season, so its court can''t go');
+select set_event_venues(event, array[gym], courts[1:1], 4::smallint) from day_ids;
+select set_event_venues(event, array[gym], courts[2:2]) from day_ids;
+select pg_temp.check((select count(*) from event_courts where weekday is null) = 1, 'with its own courts, Thursday doesn''t hold back the season''s');
+select pg_temp.check(pg_temp.fails($q$select set_event_venues(event, '{}', '{}', 4::smallint) from day_ids$q$), 'Thursday can''t go back to courts its game isn''t on');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000d', 'otherorg@example.com');
+select pg_temp.check(pg_temp.fails($q$select save_event_slots((select id from events where name = 'Spring'), '[]', 4::smallint)$q$), 'another organization''s admin can''t change a day''s times');
+reset role;
+delete from matches where event_id = (select event from day_ids);
+delete from event_courts where weekday is not null; delete from event_venues where weekday is not null;
+insert into event_venues (event_id, venue_id) select event, park from day_ids;
+
 -- Season overrides: league admins only
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c', 'leagueadmin@example.com');
 update events set scorecard_mode = 'players' where name = 'Spring';

@@ -59,7 +59,7 @@ export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Pro
   const [{ data: teams }, { data: divisions }, { data: courts }] = await Promise.all([
     supabase.from("teams").select("id, division_id").eq("season_id", season.id).limit(1000),
     supabase.from("divisions").select("id, name").eq("season_id", season.id).order("sort_order").limit(100),
-    supabase.from("event_courts").select("court_id").eq("event_id", event.id).order("sort_order").limit(200),
+    supabase.from("event_courts").select("court_id").eq("event_id", event.id).is("weekday", null).order("sort_order").limit(200),
   ]);
   let built;
   try {
