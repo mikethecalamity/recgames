@@ -1,0 +1,174 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { Card, Page } from "@/components/ui";
+import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
+import { parsePlayoffs, type PlayoffConfig } from "@/lib/games/playoffs";
+import { sportOf } from "@/lib/games/sports";
+import { loadLeagueBySlugs } from "@/lib/org-load";
+import { leagueAdminPath } from "@/lib/organizations";
+import { PlayoffsEditor } from "../../../playoffs-editor";
+import { loadSeason } from "../../load";
+import { saveSeasonPlayoffs } from "./actions";
+import { FillSeeds } from "./fill-seeds";
+
+export const metadata: Metadata = { title: "Playoffs" };
+
+type Params = PageProps<"/[org]/admin/leagues/[league]/seasons/[season]/playoffs">["params"];
+
+export default function PlayoffsPage({ params }: { params: Params }) {
+  return (
+    <Suspense fallback={<Page title="Playoffs">Loading…</Page>}>
+      <Playoffs params={params} />
+    </Suspense>
+  );
+}
+
+const read = (json: unknown): PlayoffConfig => {
+  try {
+    return parsePlayoffs(json ?? []);
+  } catch {
+    return [];
+  }
+};
+
+interface Row {
+  id: string;
+  bracket_id: string;
+  bracket_key: string;
+  part: BracketMatch["part"];
+  bracket_round: number;
+  position: number;
+  home_source: Source | null;
+  away_source: Source | null;
+  home_team_id: string | null;
+  away_team_id: string | null;
+  starts_at: string | null;
+  court_id: string | null;
+  if_necessary: boolean;
+  format: "fixed" | "best_of";
+  sets: number;
+}
+
+async function Playoffs({ params }: { params: Params }) {
+  const { org: orgSlug, league: leagueSlug, season: seasonSlug } = await params;
+  const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
+  const sport = sportOf(league.sport);
+  const { data: event } = await supabase
+    .from("events")
+    .select("id, playoffs")
+    .eq("season_id", season.id)
+    .maybeSingle<{ id: string; playoffs: unknown }>();
+  const [{ data: lg }, { data: teams }, { data: brackets }, { data: rows }, { data: courts }] = await Promise.all([
+    supabase.from("leagues").select("playoffs").eq("id", league.id).maybeSingle<{ playoffs: unknown }>(),
+    supabase
+      .from("teams")
+      .select("id, name")
+      .eq("season_id", season.id)
+      .order("name")
+      .limit(1000)
+      .returns<{ id: string; name: string }[]>(),
+    supabase
+      .from("brackets")
+      .select("id, key, name, sort_order")
+      .eq("event_id", event?.id ?? "")
+      .order("sort_order")
+      .returns<{ id: string; key: string; name: string }[]>(),
+    supabase
+      .from("matches")
+      .select(
+        "id, bracket_id, bracket_key, part, bracket_round, position, home_source, away_source, home_team_id, away_team_id, starts_at, court_id, if_necessary, format, sets",
+      )
+      .eq("event_id", event?.id ?? "")
+      .not("bracket_id", "is", null)
+      .limit(2000)
+      .returns<Row[]>(),
+    supabase.from("courts").select("id, name").limit(500).returns<{ id: string; name: string }[]>(),
+  ]);
+  const teamName = new Map((teams ?? []).map((t) => [t.id, t.name]));
+  const courtName = new Map((courts ?? []).map((c) => [c.id, c.name]));
+  const bracketName = new Map((brackets ?? []).map((b) => [b.key, b.name]));
+  const asMatch = (r: Row): BracketMatch => ({
+    key: r.bracket_key,
+    bracket: r.bracket_key.split(":")[0],
+    part: r.part,
+    round: r.bracket_round,
+    position: r.position,
+    home: r.home_source ?? { kind: "bye" },
+    away: r.away_source ?? { kind: "bye" },
+    format: { kind: r.format, sets: r.sets },
+    ...(r.if_necessary && { ifNecessary: true }),
+  });
+  const all = (rows ?? []).map((r) => ({ row: r, match: asMatch(r) }));
+  const everything = all.map((x) => x.match);
+  const when = (iso: string | null) =>
+    iso
+      ? new Date(iso).toLocaleString("en-US", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: league.timezone,
+        })
+      : "No time yet";
+  const side = (id: string | null, s: Source | null) =>
+    id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName) : "To be set";
+
+  const own = event?.playoffs != null;
+  const leagueConfig = read(lg?.playoffs);
+
+  return (
+    <Page title="Playoffs" back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`, label: season.name }}>
+      <PlayoffsEditor
+        initial={own ? read(event?.playoffs) : []}
+        own={own}
+        leagueConfig={leagueConfig}
+        teams={teams ?? []}
+        teamCount={(teams ?? []).length || 2}
+        sport={{ scoring: sport.scoring, set: sport.set }}
+        save={saveSeasonPlayoffs.bind(null, season.id)}
+      />
+      {event && (
+        <Card title="Seeds">
+          <FillSeeds seasonId={season.id} />
+        </Card>
+      )}
+      {(brackets ?? []).length > 0 && (
+        <Card title="Playoff games">
+          {(brackets ?? []).map((b) => {
+            const games = all
+              .filter((x) => x.row.bracket_id === b.id)
+              .sort((x, y) => (x.row.starts_at ?? "").localeCompare(y.row.starts_at ?? "") || x.row.id.localeCompare(y.row.id));
+            const lastOf = (part: string) =>
+              Math.max(...everything.filter((m) => m.bracket === b.key && m.part === part).map((m) => m.round));
+            return (
+              <div key={b.id} className="space-y-2">
+                <h3 className="font-semibold">{b.name}</h3>
+                <ul className="divide-y divide-neutral-200 rounded-lg border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+                  {games.map(({ row, match }) => (
+                    <li key={row.id} className="space-y-0.5 px-3 py-2 text-sm">
+                      <p className="text-xs text-neutral-500">
+                        {roundName(match, lastOf(match.part))}
+                        {match.part !== "final" &&
+                        everything.filter((m) => m.bracket === match.bracket && m.part === match.part && m.round === match.round).length > 1
+                          ? ` ${match.position}`
+                          : ""}
+                        {" · "}
+                        {when(row.starts_at)}
+                        {row.court_id && courtName.get(row.court_id) ? ` · ${courtName.get(row.court_id)}` : ""}
+                      </p>
+                      <p>
+                        {side(row.home_team_id, row.home_source)} <span className="text-neutral-500">vs</span>{" "}
+                        {side(row.away_team_id, row.away_source)}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </Card>
+      )}
+    </Page>
+  );
+}

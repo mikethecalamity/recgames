@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Page } from "@/components/ui";
 import { publicSeasonPath } from "@/app/paths";
+import { parsePlayoffs } from "@/lib/games/playoffs";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { Tile } from "../../../../seasons-card";
@@ -43,6 +44,15 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     supabase.from("event_slots").select("id", { count: "exact", head: true }).eq("event_id", eid),
     supabase.from("event_days").select("is_blackout").eq("event_id", eid).eq("is_playoffs", false).returns<{ is_blackout: boolean }[]>(),
   ]);
+  const { data: pe } = await supabase.from("events").select("playoffs").eq("id", eid).maybeSingle<{ playoffs: unknown }>();
+  const { data: pl } = pe?.playoffs
+    ? { data: null }
+    : await supabase.from("leagues").select("playoffs").eq("id", league.id).maybeSingle<{ playoffs: unknown }>();
+  let playoffSummary = "Brackets, seeds and dates";
+  try {
+    const names = parsePlayoffs(pe?.playoffs ?? pl?.playoffs ?? []).map((b) => b.name);
+    if (names.length) playoffSummary = names.join(" · ");
+  } catch {}
   const nights = (days ?? []).filter((d) => !d.is_blackout).length;
   const off = (days ?? []).length - nights;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -81,8 +91,8 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         <Tile href={`${base}/teams`} title="Teams" icon="👥">
           {teamsSummary}
         </Tile>
-        <Tile title="Playoffs" icon="🏆" soon>
-          Brackets, seeds and dates
+        <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
+          {playoffSummary}
         </Tile>
       </div>
 
