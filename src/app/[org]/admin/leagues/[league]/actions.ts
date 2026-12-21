@@ -5,6 +5,7 @@ import { logAdminAction } from "@/lib/activity";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { parsePlayoffs } from "@/lib/games/playoffs";
+import { parsePrivacy } from "@/lib/privacy";
 import { sportOf } from "@/lib/games/sports";
 import { changedKeys, parseLeagueSettings } from "@/lib/league-settings";
 import type { FormState } from "@/lib/types";
@@ -39,6 +40,19 @@ export async function saveLeagueSettings(leagueId: string, _: FormState, formDat
 
   refresh();
   await logAdminAction(league, user, "league_settings_saved", { detail: { changed: changedKeys(league, parsed.settings) } });
+  return { message: "Saved." };
+}
+
+/** The league's Privacy card: each setting follows the organization or is set here. */
+export async function saveLeaguePrivacy(leagueId: string, _: FormState, formData: FormData): Promise<FormState> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
+  const values = parsePrivacy(formData, "league");
+  if (!values) return { error: "Couldn't save that." };
+  const { error } = await supabase.from("leagues").update(values).eq("id", league.id);
+  if (error?.code === "PGRST204") return { error: "Almost ready: try again in a minute." };
+  if (error) return { error: "Couldn't save settings." };
+  refresh();
+  await logAdminAction(league, user, "league_settings_saved", { detail: { changed: changedKeys(league, values) } });
   return { message: "Saved." };
 }
 

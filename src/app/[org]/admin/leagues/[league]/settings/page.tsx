@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PrivacySettings } from "@/components/privacy-settings";
 import { Page } from "@/components/ui";
 import { leagueAdminPath } from "@/lib/organizations";
 import { adminLeague } from "../../../admin-league";
 import { LogoCard, SponsorsCard } from "../../../brand/cards";
+import { saveLeaguePrivacy } from "../actions";
 import { LeagueSettings } from "./league-settings";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -27,6 +29,7 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[org]/admin/leagues
       {/* With one league, the organization's settings hold the logo and sponsors */}
       {org.multiple_leagues && <LogoCard level="league" id={league.id} logoPath={league.logo_path ?? null} inherited={org.logo_path} />}
       <LeagueSettings league={league} />
+      {org.multiple_leagues && <PrivacySettings action={saveLeaguePrivacy.bind(null, league.id)} values={league} org={org} />}
       {org.multiple_leagues && <SponsorsCard orgId={org.id} leagueId={league.id} />}
     </Page>
   );
