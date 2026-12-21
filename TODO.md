@@ -60,7 +60,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 4. [x] Seasons on the league home: active and past (5 a page), archive by hand and a month after the end date, move
        back; "Import" disabled; the Seasons tab goes.
 5. [ ] Logos (organization → league → season) and sponsors, copied from RecDraft.
-6. [ ] Players: RecDraft's table, CSV import/export (RecDraft's columns), merge duplicates, photos, extra fields,
+6. [x] Players: RecDraft's table, CSV import/export (RecDraft's columns), merge duplicates, photos, extra fields,
        history and season tags.
 7. [ ] Teams: name and division only; rosters from the organization's players with Captain/Player tags; divisions
        switch; team import of names and divisions.
