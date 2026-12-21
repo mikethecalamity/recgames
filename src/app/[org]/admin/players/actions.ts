@@ -15,7 +15,6 @@ import {
   importChanges,
   readPlayersCsv,
   type CurrentPlayer,
-  type FieldValues,
   type ImportedPlayer,
   type PlayerChanges,
 } from "@/lib/player-import";
@@ -23,7 +22,7 @@ import { createPlayer, emailOwner, playerInOrg, readContact } from "@/lib/roster
 import { diffSettings } from "@/lib/setting-changes";
 import { slugify, uniqueSlug } from "@/lib/slug";
 import { createAdminClient } from "@/lib/supabase/server";
-import type { CustomField, FormState, Player } from "@/lib/types";
+import { fieldValuesOf, type CustomField, type FieldValues, type FormState, type Player } from "@/lib/types";
 
 // Players belong to the organization. Its admins and the admins of any of its leagues may change them (requireOrgStaff);
 // the actions that save one player check the organization's contact rule (phone or email, one of them, or both).
@@ -68,6 +67,13 @@ export async function savePlayer(orgId: string, playerId: string, _: FormState, 
   return { message: "Saved." };
 }
 
+/** Custom field values are staff-only, so they live in their own table (the org_id is filled in from the player). */
+async function saveFieldValues({ supabase }: Admin, rows: { player_id: string; values: FieldValues }[]) {
+  if (!rows.length) return true;
+  const { error } = await supabase.from("player_field_values").upsert(rows, { onConflict: "player_id" });
+  return !error;
+}
+
 async function orgFields({ org, supabase }: Admin): Promise<CustomField[]> {
   const { data } = await supabase.from("custom_fields").select("*").eq("org_id", org.id).returns<CustomField[]>();
   return data ?? [];
@@ -77,19 +83,19 @@ async function orgFields({ org, supabase }: Admin): Promise<CustomField[]> {
 async function playerState({ org, supabase }: Admin, id: string, fields: CustomField[]): Promise<Record<string, string> | null> {
   const { data } = await supabase
     .from("players")
-    .select("first_name, last_name, slug, field_values, player_contacts(email, phone)")
+    .select("first_name, last_name, slug, player_field_values(values), player_contacts(email, phone)")
     .eq("id", id)
     .eq("org_id", org.id)
     .maybeSingle<{
       first_name: string;
       last_name: string;
       slug: string;
-      field_values: Record<string, unknown> | null;
+      player_field_values: { values: FieldValues } | null;
       player_contacts: { email: string | null; phone: string | null } | { email: string | null; phone: string | null }[] | null;
     }>();
   if (!data) return null;
   const c = Array.isArray(data.player_contacts) ? data.player_contacts[0] : data.player_contacts;
-  return stateOf(data.first_name, data.last_name, c?.email ?? null, c?.phone ?? null, data.field_values ?? {}, fields, data.slug);
+  return stateOf(data.first_name, data.last_name, c?.email ?? null, c?.phone ?? null, fieldValuesOf(data), fields, data.slug);
 }
 
 function stateOf(
@@ -199,7 +205,7 @@ export async function savePlayerRow(orgId: string, input: PlayerRowInput): Promi
   const taken = await contactTaken(admin, input.id ?? null, em.email, ph.phone);
   if (taken) return { error: taken };
 
-  const row = { first_name: first, last_name: last, field_values: fv.values };
+  const row = { first_name: first, last_name: last };
   const before = input.id ? await playerState(admin, input.id, fields) : null;
   if (input.id && !before) return { error: "That player isn't in this organization." };
   let player: Pick<Player, "id" | "slug">;
@@ -228,6 +234,8 @@ export async function savePlayerRow(orgId: string, input: PlayerRowInput): Promi
     player = data;
   }
 
+  if (!(await saveFieldValues(admin, [{ player_id: player.id, values: fv.values }])))
+    return { error: "Saved, but couldn't save the custom fields." };
   const { error: contactError } = await supabase.from("player_contacts").upsert({ player_id: player.id, email: em.email, phone: ph.phone });
   if (contactError) {
     return {
@@ -307,11 +315,12 @@ export async function deletePlayer(orgId: string, id: string): Promise<{ error?:
   // On a roster: keep the name there, drop everything personal
   const { error: clearError } = await supabase
     .from("players")
-    .update({ photo_path: null, photo_crop: null, field_values: {}, active: false })
+    .update({ photo_path: null, photo_crop: null, active: false })
     .eq("id", id)
     .eq("org_id", org.id);
   if (clearError) return { error: "Couldn't remove their info." };
   await supabase.from("player_contacts").delete().eq("player_id", id);
+  await supabase.from("player_field_values").delete().eq("player_id", id);
   await removePhoto();
   await logOrgAction(org.id, user, "player_removed", { detail: { name, kept: true } });
   refresh();
@@ -338,10 +347,20 @@ function displayName(p: { first_name?: string; last_name?: string; slug: string 
 async function currentPlayers(admin: Admin): Promise<CurrentPlayer[]> {
   const { data } = await admin.supabase
     .from("players")
-    .select("slug, first_name, last_name, field_values, player_contacts(email, phone)")
+    .select("slug, first_name, last_name, player_field_values(values), player_contacts(email, phone)")
     .eq("org_id", admin.org.id)
-    .returns<(Omit<CurrentPlayer, "email" | "phone"> & { player_contacts: { email: string | null; phone: string | null } | null })[]>();
-  return (data ?? []).map((p) => ({ ...p, email: p.player_contacts?.email ?? null, phone: p.player_contacts?.phone ?? null }));
+    .returns<
+      (Omit<CurrentPlayer, "email" | "phone" | "field_values"> & {
+        player_contacts: { email: string | null; phone: string | null } | null;
+        player_field_values: { values: FieldValues } | null;
+      })[]
+    >();
+  return (data ?? []).map((p) => ({
+    ...p,
+    field_values: fieldValuesOf(p),
+    email: p.player_contacts?.email ?? null,
+    phone: p.player_contacts?.phone ?? null,
+  }));
 }
 
 /** Who else in the organization already has this email or phone (one of each per player). */
@@ -458,9 +477,9 @@ export async function importPlayers(
 
   const { data: existing } = await supabase
     .from("players")
-    .select("id, slug, first_name, last_name, field_values")
+    .select("id, slug, first_name, last_name, player_field_values(values)")
     .eq("org_id", org.id)
-    .returns<Player[]>();
+    .returns<(Player & { player_field_values: { values: FieldValues } | null })[]>();
   const bySlug = new Map((existing ?? []).map((p) => [p.slug, p]));
 
   // Matched on (org_id, slug); every row has the same keys so bulk upsert never fills a missing column with null.
@@ -471,7 +490,6 @@ export async function importPlayers(
       slug: p.slug,
       first_name: p.first_name ?? cur?.first_name ?? "",
       last_name: p.last_name ?? cur?.last_name ?? "",
-      field_values: { ...(cur?.field_values ?? {}), ...p.field_values },
     };
   });
   if (rows.some((r) => !r.first_name.trim())) return { error: "Every player needs a first name." };
@@ -481,6 +499,12 @@ export async function importPlayers(
     .select("id, slug")
     .returns<Pick<Player, "id" | "slug">[]>();
   if (error || !saved) return { error: "The import failed; nothing was changed." };
+  const savedIds = new Map(saved.map((p) => [p.slug, p.id]));
+  const valueRows = players.map((p) => ({
+    player_id: savedIds.get(p.slug)!,
+    values: { ...fieldValuesOf(bySlug.get(p.slug) ?? {}), ...p.field_values },
+  }));
+  if (!(await saveFieldValues(admin, valueRows))) return { error: "The players were saved, but not their custom fields." };
 
   // Contacts: only where the file has an email or phone
   const ids = new Map(saved.map((p) => [p.slug, p.id]));
@@ -622,11 +646,13 @@ export async function updatePlayer(orgId: string, playerId: string, _: FormState
 
   const { error } = await supabase
     .from("players")
-    .update({ first_name: first, last_name: last, slug: newSlug, field_values: fv.values })
+    .update({ first_name: first, last_name: last, slug: newSlug })
     .eq("id", playerId)
     .eq("org_id", org.id);
   if (error) return { error: error.code === "23505" ? `Another player already uses the address "${newSlug}".` : "Couldn't save." };
 
+  if (!(await saveFieldValues(admin, [{ player_id: playerId, values: fv.values }])))
+    return { error: "Saved, but couldn't save the custom fields." };
   const { error: contactError } = await supabase.from("player_contacts").upsert({ player_id: playerId, email: em.email, phone: ph.phone });
   if (contactError) {
     return {

@@ -2,7 +2,7 @@
 -- "not the same person" marks, and merging duplicates. Everything is scoped to the organization the players belong to.
 
 -- ---------------------------------------------------------------------------
--- Custom player columns (e.g. a DUPR rating). Values live in players.field_values keyed by the field's id.
+-- Custom player columns (e.g. a DUPR rating). Values live in player_field_values (staff-only, like contact info) keyed by the field's id.
 -- ---------------------------------------------------------------------------
 create type custom_field_type as enum ('number', 'text', 'choice');
 
@@ -23,8 +23,27 @@ create policy "staff all" on custom_fields for all using (private.is_org_staff(o
 
 alter table players
   add column photo_path text, -- Supabase Storage path: <org id>/<player id>-<random>.jpg
-  add column photo_crop jsonb, -- the square cut from the original (kept at <photo_path>.src.jpg), for re-cropping
-  add column field_values jsonb not null default '{}';
+  add column photo_crop jsonb; -- the square cut from the original (kept at <photo_path>.src.jpg), for re-cropping
+
+-- Custom field values are private: players are publicly readable (rostered players of visible seasons), so they
+-- live in their own staff-only table, like player_contacts.
+create table player_field_values (
+  player_id uuid primary key references players on delete cascade,
+  org_id uuid not null references organizations on delete cascade,
+  values jsonb not null default '{}'
+);
+create index on player_field_values (org_id);
+alter table player_field_values enable row level security;
+create policy "staff all" on player_field_values for all using (private.is_org_staff(org_id)) with check (private.is_org_staff(org_id));
+-- org_id always follows the player, so a row can't be filed under another organization
+create function private.field_values_org() returns trigger language plpgsql security definer set search_path = public, private as $$
+begin
+  new.org_id := (select org_id from players where id = new.player_id);
+  return new;
+end;
+$$;
+create trigger field_values_org before insert or update of player_id on player_field_values
+  for each row execute function private.field_values_org();
 
 -- ---------------------------------------------------------------------------
 -- "Not the same person": the duplicate finder stops suggesting these pairs
@@ -111,7 +130,6 @@ begin
     last_name = case when k.last_name = '' then d.last_name else k.last_name end,
     photo_path = coalesce(k.photo_path, d.photo_path),
     photo_crop = case when k.photo_path is null then d.photo_crop else k.photo_crop end,
-    field_values = d.field_values || k.field_values,
     user_id = coalesce(k.user_id, d.user_id),
     active = k.active or d.active
   from players d
@@ -125,6 +143,11 @@ begin
       phone = coalesce(player_contacts.phone, excluded.phone),
       email = coalesce(player_contacts.email, excluded.email);
   end if;
+
+  -- Custom field values: the kept player's win
+  insert into player_field_values (player_id, values)
+    select p_keep, values from player_field_values where player_id = p_dupe
+  on conflict (player_id) do update set values = excluded.values || player_field_values.values;
 
   delete from players where id = p_dupe;
 

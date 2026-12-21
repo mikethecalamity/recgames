@@ -5,7 +5,7 @@ import { Card } from "@/components/ui";
 import { requireOrgStaff } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
 import { findNameMatches, type NamedPlayer } from "@/lib/name-match";
-import type { CustomField, PlayerWithContact } from "@/lib/types";
+import { fieldValuesOf, type CustomField, type PlayerWithContact } from "@/lib/types";
 import { MergePlayer } from "./merge-player";
 import { PlayerEditor } from "./player-editor";
 
@@ -36,7 +36,7 @@ async function PlayerDetails({ params }: { params: PageProps<"/[org]/admin/playe
   const byId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(playerParam);
   const { data: player } = await supabase
     .from("players")
-    .select("*, player_contacts(*)")
+    .select("*, player_contacts(*), player_field_values(values)")
     .eq("org_id", org.id)
     .eq(byId ? "id" : "slug", playerParam)
     .maybeSingle<PlayerWithContact>();
@@ -97,7 +97,7 @@ async function PlayerDetails({ params }: { params: PageProps<"/[org]/admin/playe
               )}
             </dd>
             {(fields ?? []).map((f) => (
-              <Detail key={f.id} label={f.name} value={player.field_values[f.id]} />
+              <Detail key={f.id} label={f.name} value={fieldValuesOf(player)[f.id]} />
             ))}
           </dl>
         </Card>

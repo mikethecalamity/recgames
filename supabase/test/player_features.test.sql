@@ -43,11 +43,13 @@ insert into league_admins values ('10000000-0000-0000-0000-000000000001', '00000
 insert into org_admins (org_id, user_id, role) values ('a0000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-00000000000d', 'owner');
 
 -- Fixtures: keep (K), dupe (D), a third player (T) with a conflict rule against D, a player in another organization (X)
-insert into players (id, org_id, slug, first_name, last_name, field_values, active) values
-  ('20000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000001', 'ada-lovelace', 'Ada', '', '{"f1": 4}', false),
-  ('20000000-0000-0000-0000-00000000000b', 'a0000000-0000-0000-0000-000000000001', 'ada-l', 'Ada', 'Lovelace', '{"f1": 9, "f2": "x"}', true),
-  ('20000000-0000-0000-0000-00000000000c', 'a0000000-0000-0000-0000-000000000001', 'grace-hopper', 'Grace', 'Hopper', '{}', true),
-  ('20000000-0000-0000-0000-00000000000e', 'a0000000-0000-0000-0000-000000000002', 'alan-turing', 'Alan', 'Turing', '{}', true);
+insert into players (id, org_id, slug, first_name, last_name, active) values
+  ('20000000-0000-0000-0000-00000000000a', 'a0000000-0000-0000-0000-000000000001', 'ada-lovelace', 'Ada', '', false),
+  ('20000000-0000-0000-0000-00000000000b', 'a0000000-0000-0000-0000-000000000001', 'ada-l', 'Ada', 'Lovelace', true),
+  ('20000000-0000-0000-0000-00000000000c', 'a0000000-0000-0000-0000-000000000001', 'grace-hopper', 'Grace', 'Hopper', true),
+  ('20000000-0000-0000-0000-00000000000e', 'a0000000-0000-0000-0000-000000000002', 'alan-turing', 'Alan', 'Turing', true);
+insert into player_field_values (player_id, values) values
+  ('20000000-0000-0000-0000-00000000000a', '{"f1": 4}'), ('20000000-0000-0000-0000-00000000000b', '{"f1": 9, "f2": "x"}');
 update players set photo_path = 'a0000000-0000-0000-0000-000000000001/dupe-1.jpg' where slug = 'ada-l';
 insert into player_contacts (player_id, email) values ('20000000-0000-0000-0000-00000000000a', null) on conflict do nothing;
 insert into player_contacts (player_id, phone, email) values ('20000000-0000-0000-0000-00000000000b', '5550100100', 'ada@example.com');
@@ -76,15 +78,23 @@ insert into player_merge_dismissals (org_id, player_a, player_b)
 select pg_temp.check(pg_temp.fails($q$insert into player_merge_dismissals (org_id, player_a, player_b)
   values ('a0000000-0000-0000-0000-000000000001', '20000000-0000-0000-0000-00000000000c', '20000000-0000-0000-0000-00000000000e')$q$),
   'a dismissal can''t span organizations');
+select pg_temp.check((select count(*) from player_field_values) = 2, 'staff read their organization''s custom field values');
+select pg_temp.check(pg_temp.fails($q$insert into player_field_values (player_id, values) values ('20000000-0000-0000-0000-00000000000e', '{}')$q$),
+  'staff can''t write field values for another organization''s player');
 reset role;
 
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b', 'stranger@example.com');
+select pg_temp.check((select count(*) from player_field_values) = 0, 'a stranger can''t read custom field values');
 select pg_temp.check((select count(*) from custom_fields) = 0, 'a stranger sees no custom fields');
 select pg_temp.check((select count(*) from player_merge_dismissals) = 0, 'a stranger sees no dismissals');
 select pg_temp.check(pg_temp.fails($q$insert into custom_fields (org_id, name, type) values ('a0000000-0000-0000-0000-000000000001', 'Sneaky', 'text')$q$),
   'a stranger can''t add custom fields');
 reset role;
+select pg_temp.act('anon');
+select pg_temp.check((select count(*) from player_field_values) = 0, 'anon can''t read custom field values');
+reset role;
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000d', 'otherorg@example.com');
+select pg_temp.check((select count(*) from player_field_values) = 0, 'another organization''s admin sees no field values');
 select pg_temp.check((select count(*) from custom_fields) = 0, 'another organization''s admin sees no custom fields');
 select pg_temp.check((select count(*) from player_merge_dismissals) = 0, 'another organization''s admin sees no dismissals');
 reset role;
@@ -105,7 +115,7 @@ select pg_temp.check(merge_players('20000000-0000-0000-0000-00000000000a', '2000
 select pg_temp.check((select count(*) from players where slug = 'ada-l') = 0, 'the duplicate is gone');
 select pg_temp.check((select last_name from players where slug = 'ada-lovelace') = 'Lovelace', 'a blank last name is filled in');
 select pg_temp.check((select photo_path from players where slug = 'ada-lovelace') = 'a0000000-0000-0000-0000-000000000001/dupe-1.jpg', 'the photo is adopted');
-select pg_temp.check((select field_values from players where slug = 'ada-lovelace') = '{"f1": 4, "f2": "x"}', 'field values merge, kept player wins');
+select pg_temp.check((select values from player_field_values where player_id = '20000000-0000-0000-0000-00000000000a') = '{"f1": 4, "f2": "x"}', 'field values merge, kept player wins');
 select pg_temp.check((select active from players where slug = 'ada-lovelace'), 'active if either was');
 select pg_temp.check((select email from player_contacts where player_id = '20000000-0000-0000-0000-00000000000a') = 'ada@example.com'
   and (select phone from player_contacts where player_id = '20000000-0000-0000-0000-00000000000a') = '5550100100', 'contact info moves over');

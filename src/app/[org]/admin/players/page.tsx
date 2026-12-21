@@ -40,7 +40,7 @@ async function Players({
     supabase.from("custom_fields").select("*").eq("org_id", org.id).order("sort_order").returns<CustomField[]>(),
     supabase
       .from("players")
-      .select("*, player_contacts(*)")
+      .select("*, player_contacts(*), player_field_values(values)")
       .eq("org_id", org.id)
       .order("first_name")
       .order("last_name")

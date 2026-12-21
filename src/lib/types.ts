@@ -43,7 +43,7 @@ export interface League {
 
 export type FieldType = "number" | "text" | "choice";
 
-/** An organization's own player column (like a DUPR rating); values live in players.field_values by id. */
+/** An organization's own player column (like a DUPR rating); values live in player_field_values (staff-only) by id. */
 export interface CustomField {
   id: string;
   org_id: string;
@@ -64,8 +64,6 @@ export interface Player {
   photo_path: string | null;
   /** The square cut from the original (kept at sourcePath(photo_path)), for re-cropping. */
   photo_crop: { x: number; y: number; size: number } | null;
-  /** { [custom_field_id]: number | string } */
-  field_values: Record<string, string | number>;
   active: boolean;
   created_at: string;
 }
@@ -76,4 +74,11 @@ export interface PlayerContact {
   email: string | null;
 }
 
-export type PlayerWithContact = Player & { player_contacts: PlayerContact | null };
+/** Staff-only custom field values: { [custom_field_id]: number | string } */
+export type FieldValues = Record<string, string | number>;
+export type PlayerWithContact = Player & {
+  player_contacts: PlayerContact | null;
+  player_field_values: { values: FieldValues } | null;
+};
+export const fieldValuesOf = (p: { player_field_values?: { values: FieldValues } | null }): FieldValues =>
+  p.player_field_values?.values ?? {};

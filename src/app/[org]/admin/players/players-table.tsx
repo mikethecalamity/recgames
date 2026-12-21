@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { AddButton, inputClass, TrashButton } from "@/components/autosave";
 import { isContactMatch, type NameMatch } from "@/lib/name-match";
 import { initials, photoUrl } from "@/lib/photos";
-import type { CustomField, PlayerWithContact } from "@/lib/types";
+import { fieldValuesOf, type CustomField, type PlayerWithContact } from "@/lib/types";
 import { deletePlayer, reattachPlayer, savePlayerRow, setPlayersActive } from "./actions";
 import { uid } from "@/lib/uid";
 
@@ -48,7 +48,7 @@ function toRow(p: PlayerWithContact): Row {
     last_name: p.last_name,
     email: p.player_contacts?.email ?? "",
     phone: p.player_contacts?.phone ?? "",
-    fields: Object.fromEntries(Object.entries(p.field_values).map(([k, v]) => [k, String(v)])),
+    fields: Object.fromEntries(Object.entries(fieldValuesOf(p)).map(([k, v]) => [k, String(v)])),
   };
   return {
     key: p.id,

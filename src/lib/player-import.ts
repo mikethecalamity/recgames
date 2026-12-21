@@ -1,9 +1,9 @@
 import { parseCsv, toCsv } from "./csv";
 import { slugify, uniqueSlug } from "./slug";
 import { findPlayerMatches, type NameMatch, type NamedPlayer } from "./name-match";
-import type { CustomField } from "./types";
+import type { CustomField, FieldValues } from "./types";
 
-export type FieldValues = Record<string, string | number>;
+export type { FieldValues };
 
 export interface ImportedPlayer {
   slug: string;

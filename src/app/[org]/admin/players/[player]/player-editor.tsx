@@ -10,7 +10,7 @@ import { ServerUnreachable, uploadPlayerPhoto } from "@/lib/player-photo-upload"
 import { PhotoCropper } from "@/components/photo-cropper";
 import { centerCrop, decodeImage, isSquarish, type Crop } from "@/lib/resize-image";
 import { usePasteImages } from "@/lib/use-paste-images";
-import type { CustomField, PlayerWithContact } from "@/lib/types";
+import { fieldValuesOf, type CustomField, type PlayerWithContact } from "@/lib/types";
 import { setPlayerPhoto, updatePlayer } from "../actions";
 
 /** Player details with a pencil that switches to an edit form. */
@@ -71,7 +71,7 @@ export function PlayerEditor({
             {fields.map((f) => (
               <Field key={f.id} label={f.name}>
                 {f.type === "choice" ? (
-                  <Select name={`field:${f.id}`} defaultValue={String(player.field_values[f.id] ?? "")}>
+                  <Select name={`field:${f.id}`} defaultValue={String(fieldValuesOf(player)[f.id] ?? "")}>
                     <option value="">—</option>
                     {f.options.map((o) => (
                       <option key={o}>{o}</option>
@@ -82,7 +82,7 @@ export function PlayerEditor({
                     name={`field:${f.id}`}
                     type={f.type === "number" ? "number" : "text"}
                     step="any"
-                    defaultValue={String(player.field_values[f.id] ?? "")}
+                    defaultValue={String(fieldValuesOf(player)[f.id] ?? "")}
                   />
                 )}
               </Field>

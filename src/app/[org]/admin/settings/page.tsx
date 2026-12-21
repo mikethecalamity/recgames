@@ -6,7 +6,8 @@ import { Segmented } from "@/components/segmented";
 import { Card, Field, Input, Page, Switch } from "@/components/ui";
 import { requireOrgAdmin } from "@/lib/auth";
 import { loadLeagueBySlugs, loadOrg } from "@/lib/org-load";
-import type { ContactRule } from "@/lib/types";
+import type { ContactRule, CustomField } from "@/lib/types";
+import { FieldsEditor } from "./fields-editor";
 import { LeagueSettings } from "../leagues/[league]/settings/league-settings";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -29,7 +30,13 @@ export default function OrgSettingsPage({ params }: PageProps<"/[org]/admin/sett
 async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/settings">["params"] }) {
   const { org: slug } = await params;
   const { org: found } = await loadOrg(slug);
-  const { org } = await requireOrgAdmin(found.id);
+  const { org, supabase } = await requireOrgAdmin(found.id);
+  const { data: fields } = await supabase
+    .from("custom_fields")
+    .select("*")
+    .eq("org_id", org.id)
+    .order("sort_order")
+    .returns<CustomField[]>();
   // With one league its settings sit here too
   const main = org.multiple_leagues ? null : (await loadLeagueBySlugs(org.slug)).league;
 
@@ -49,6 +56,10 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
           <Segmented name="contact_rule" label="Player contact info" defaultValue={org.contact_rule} options={CONTACT_OPTIONS} />
         </Card>
       </AutoSaveForm>
+      <Card title="Player info fields">
+        <p className="text-sm text-neutral-500">Extra info for every player, shown on their card and usable as filters.</p>
+        <FieldsEditor orgId={org.id} initial={fields ?? []} />
+      </Card>
       {main && (
         <>
           <h2 className="text-lg font-semibold">League</h2>

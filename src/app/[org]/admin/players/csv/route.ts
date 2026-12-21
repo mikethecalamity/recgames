@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireOrgStaff } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
 import { exampleCsv, playersCsv, type ExportPlayer } from "@/lib/player-import";
-import type { CustomField } from "@/lib/types";
+import { fieldValuesOf, type CustomField, type FieldValues } from "@/lib/types";
 
 /** ?file=example → sample CSV for this organization's fields. ?file=export → all players. Staff only: the export has contacts. */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ org: string }> }) {
@@ -21,12 +21,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (request.nextUrl.searchParams.get("file") === "export") {
     const { data } = await supabase
       .from("players")
-      .select("slug, first_name, last_name, field_values, player_contacts(email, phone)")
+      .select("slug, first_name, last_name, player_field_values(values), player_contacts(email, phone)")
       .eq("org_id", org.id)
       .order("first_name")
       .order("last_name")
-      .returns<(Omit<ExportPlayer, "email" | "phone"> & { player_contacts: { email: string | null; phone: string | null } | null })[]>();
-    const players: ExportPlayer[] = (data ?? []).map((p) => ({ ...p, email: p.player_contacts?.email, phone: p.player_contacts?.phone }));
+      .returns<
+        (Omit<ExportPlayer, "email" | "phone" | "field_values"> & {
+          player_contacts: { email: string | null; phone: string | null } | null;
+          player_field_values: { values: FieldValues } | null;
+        })[]
+      >();
+    const players: ExportPlayer[] = (data ?? []).map((p) => ({
+      ...p,
+      field_values: fieldValuesOf(p),
+      email: p.player_contacts?.email,
+      phone: p.player_contacts?.phone,
+    }));
     csv = playersCsv(players, fields ?? []);
     name = `${org.slug}-players.csv`;
   } else {

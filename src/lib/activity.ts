@@ -40,6 +40,8 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   player_photo: "Changed a player's photo",
   players_imported: "Imported players",
   players_merged: "Merged two players",
+  custom_field_saved: "Saved a player info field",
+  custom_field_deleted: "Deleted a player info field",
   players_active: "Marked players active or inactive",
   org_created: "Created the organization",
   org_settings_saved: "Changed organization settings",
