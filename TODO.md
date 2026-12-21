@@ -71,7 +71,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
         right away; the same role on the other team gets a review text; public disputes (name + corrected scores) go
         to admins by email and text to approve or deny. Scores can be entered or changed any time after the game, not
         only on game night (rescheduled games, mostly outdoors): the same link or login works until the season ends.
-11. [ ] Venues: name, address, notes and zero or more courts. A game is at a court, or at a venue with no courts (a
+11. [ ] Venues on the organization, inherited by its leagues and seasons: name, address, notes and zero or more courts. A game is at a court, or at a venue with no courts (a
         park). Parks need no special times: a park season just has one time slot. The scheduler plans by "places"
         (a court, or a court-less venue).
 12. [ ] Contact visibility: per role (captain, coach, player) pick who they see (nobody, their team, their team plus
@@ -80,6 +80,12 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
         captains see their team and the other captains; coaches see their team and the other coaches; phone and
         email; public pages show last initials. Contacts show as soon as a player is on a roster, not when the season
         starts. Admins (org and league) see every contact in the organization: they'll add those players anyway.
+13. [ ] Team import with rosters (Dec 21): the CSV attaches players to teams. A player not on the player board is
+        created with empty contact info, and the season warns who's missing contact info. Fuzzy matching like RecDraft:
+        when an import or "add to roster" isn't sure it's the same player, prompt to link them.
+14. [ ] Settings parity: compare every admin screen with RecDraft (labels, order, controls, texts) and match it.
+15. [ ] Import a season (after 13): dates, times, venues and teams in one CSV, then scores, whose columns depend on
+        the sport. Ask Mike for a sample CSV first.
 
 Organization follow-ups:
 
