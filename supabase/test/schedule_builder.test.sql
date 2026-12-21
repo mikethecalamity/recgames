@@ -101,16 +101,41 @@ from (values
   ('{"sets":9}', '%format doesn''t fit%')
 ) t(bad, want);
 
--- The same games again keep their ids, note, format and sets; a new time moves the game, a new matchup is a new game
-update matches set note = 'Bring the net', sets = 5 where home_team_id = '40000000-0000-0000-0000-000000000001';
+-- A game sent with its id is that game: note, format and sets stay, wherever it moves and whichever side is home
+update matches set note = 'Bring the net', sets = 2 where home_team_id = '40000000-0000-0000-0000-000000000001';
 create temp table before as select id, home_team_id from matches;
-select pg_temp.save(pg_temp.games('{"starts_at":"2027-01-06T01:00:00Z"}'), 1);
-select pg_temp.check((select count(*) = 2 from matches m join before b on b.id = m.id), 'unchanged games keep their ids');
-select pg_temp.check((select note = 'Bring the net' and sets = 5 and starts_at = '2027-01-06T01:00:00Z' from matches
-  where home_team_id = '40000000-0000-0000-0000-000000000001'), 'and what was set on them, at the new time');
-select pg_temp.save(pg_temp.games('{"away_team_id":"40000000-0000-0000-0000-000000000003"}'));
+grant select on before to authenticated;
+create function pg_temp.id(p_home text) returns text language sql as $$
+  select id::text from before where home_team_id = ('40000000-0000-0000-0000-00000000000' || p_home)::uuid
+$$;
+-- the first flipped and moved an hour, the second as it was
+create function pg_temp.kept() returns jsonb language sql as $$
+  select jsonb_build_array(
+    g -> 0 || jsonb_build_object('id', pg_temp.id('1'), 'starts_at', '2027-01-06T01:00:00Z',
+      'home_team_id', g -> 0 -> 'away_team_id', 'away_team_id', g -> 0 -> 'home_team_id'),
+    g -> 1 || jsonb_build_object('id', pg_temp.id('3')))
+  from (select pg_temp.games() as g) x
+$$;
+select pg_temp.save(pg_temp.kept(), 1);
+select pg_temp.check((select count(*) = 2 from matches m join before b on b.id = m.id), 'games sent with their ids keep them');
+select pg_temp.check((select note = 'Bring the net' and sets = 2 and starts_at = '2027-01-06T01:00:00Z'
+  and home_team_id = '40000000-0000-0000-0000-000000000002' from matches where id = pg_temp.id('1')::uuid), 'and what was set on them');
+select pg_temp.expect_error($$select pg_temp.save(jsonb_build_array(pg_temp.kept() -> 0, pg_temp.kept() -> 0))$$, '%one of this season''s%');
+select pg_temp.expect_error($$select pg_temp.save(pg_temp.games('{"id":"99999999-0000-0000-0000-000000000000"}'))$$, '%one of this season''s%');
+-- No id: a new game; an id not sent: deleted
+select pg_temp.save(jsonb_build_array(pg_temp.games() -> 0, pg_temp.kept() -> 1));
 select pg_temp.check((select count(*) = 1 from matches m join before b on b.id = m.id) and (select count(*) = 2 from matches),
-  'a changed matchup is a new game');
+  'only the id that was sent survives');
+
+-- A fixed season may hold a shorter match, never a longer one
+select pg_temp.expect_error($$select pg_temp.save(pg_temp.games('{"sets":0}'))$$, '%format doesn''t fit%');
+select pg_temp.save(pg_temp.games('{"sets":1}'));
+select pg_temp.check((select sets = 1 from matches where court_id is not null), 'a shorter match is stored');
+
+-- A park with games can't be taken off the season
+select pg_temp.expect_error($$select set_event_venues('30000000-0000-0000-0000-000000000001',
+  array['b0000000-0000-0000-0000-000000000002']::uuid[], array['c0000000-0000-0000-0000-000000000001']::uuid[])$$,
+  '1 game is scheduled at a venue you removed.');
 
 -- A court's game has no venue of its own; another organization's venue is never accepted
 update matches set venue_id = 'b0000000-0000-0000-0000-000000000001' where court_id is not null;
@@ -122,6 +147,22 @@ select pg_temp.expect_error($$update matches set venue_id = 'b0000000-0000-0000-
 select save_match_result(id, '[{"home":25,"away":20}]') from matches where court_id is not null;
 select pg_temp.expect_error($$select pg_temp.save(pg_temp.games())$$, 'Games already have results');
 select pg_temp.check((select count(*) = 1 from match_sets), 'the score is still there');
+
+-- Imports with matches that ran out of time, one of them tied
+create function pg_temp.short(p_slug text, p_sets int, p_played int, p_scores jsonb) returns uuid language sql as $$
+  select import_season('10000000-0000-0000-0000-000000000001', jsonb_build_object(
+    'name', p_slug, 'slug', p_slug, 'starts_on', '2020-06-02', 'ends_on', '2020-06-02', 'weekdays', '[2]'::jsonb, 'weeks', 1,
+    'format', 'fixed', 'sets', p_sets, 'nights', '[{"plays_on":"2020-06-02","blackout":false}]'::jsonb,
+    'slots', '[{"weekday":null,"times":["18:00"]}]'::jsonb, 'venues', '[]'::jsonb, 'courts', '[]'::jsonb, 'places', '[]'::jsonb,
+    'teams', '[{"name":"Otters","players":[]},{"name":"Herons","players":[]}]'::jsonb,
+    'games', jsonb_build_array(jsonb_build_object('date', '2020-06-02', 'time', '18:00', 'court', null, 'home', 'Otters',
+      'away', 'Herons', 'status', 'final', 'sets_played', p_played, 'sets', p_scores))))
+$$;
+select pg_temp.short('two-of-three', 3, 2, '[{"home":25,"away":20},{"home":20,"away":25}]');
+select pg_temp.short('four-of-five', 5, 4, '[{"home":25,"away":20},{"home":20,"away":25},{"home":25,"away":20},{"home":20,"away":25}]');
+select pg_temp.check((select count(*) = 2 from matches m join events e on e.id = m.event_id join seasons s on s.id = e.season_id
+  where s.slug in ('two-of-three', 'four-of-five') and m.status = 'final' and m.winner_team_id is null
+    and m.sets = case s.slug when 'two-of-three' then 2 else 4 end and m.home_sets = m.away_sets), 'short matches import as ties');
 
 -- An imported game at a park keeps its venue
 select import_season('10000000-0000-0000-0000-000000000001', '{

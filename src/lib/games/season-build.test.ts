@@ -3,6 +3,7 @@ import {
   buildNights,
   checkGames,
   DEFAULT_SETTINGS,
+  dropChangedIds,
   generate,
   improve,
   issuesOf,
@@ -307,5 +308,26 @@ describe("parks", () => {
         .sort(),
     ).toEqual(["elm", "oak"]);
     expect(issuesOf(s, games)).toEqual([]);
+  });
+});
+
+describe("which saved game a game is", () => {
+  const s = setup(
+    8,
+    Array.from({ length: 7 }, (_, i) => night(i)),
+  );
+  it.each([0, 2])("improve keeps each game's id with its two teams (%i divisions)", { timeout: 30_000 }, (divisions) => {
+    const d = setup(8, s.nights, divisions);
+    const games = run(d).map((g, i) => ({ ...g, id: `m${i}` }));
+    let out: Game[] = [];
+    improve(d, DEFAULT_SETTINGS, games, "low", (g) => (out = g ?? out));
+    const teams = (list: Game[]) => list.map((g) => `${g.id} ${[g.home, g.away].sort().join()}`).sort();
+    expect(teams(out)).toEqual(teams(games));
+  });
+
+  it("keeps the id through a flip and a move, and drops it for other teams", () => {
+    const g: Game = { id: "m1", night: "d0", slot: "s18:30", place: "c1", home: "t0", away: "t1" };
+    expect(dropChangedIds([g], [{ ...g, home: "t1", away: "t0", night: "d1" }])[0].id).toBe("m1");
+    expect(dropChangedIds([g], [{ ...g, away: "t2" }])[0].id).toBeUndefined();
   });
 });

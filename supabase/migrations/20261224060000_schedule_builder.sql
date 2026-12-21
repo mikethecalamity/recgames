@@ -23,11 +23,13 @@ create trigger match_venue before insert or update of court_id, venue_id on matc
 -- Goes up by one with every schedule save, so a second admin's stale copy can't overwrite the first's
 alter table events add column schedule_version int not null default 0;
 
--- save_schedule: makes an event's regular-season games match p_matches in one transaction. A game on the same night with
--- the same home and away keeps its id (and its ref assignments, note, format and sets). Refused once any regular game
--- has a result, or when p_version isn't the version the caller loaded.
--- p_matches: [{ "day_id", "round", "division_id", "court_id", "venue_id", "slot_id", "starts_at", "home_team_id",
---               "away_team_id", "format", "sets" }]; format and sets only apply to new games.
+-- save_schedule: makes an event's regular-season games match p_matches in one transaction. A game sent with its "id" is
+-- that game, changed (it keeps its ref assignments, note, format and sets); one without is new; existing games whose id
+-- isn't sent are deleted. Refused once any regular game has a result, or when p_version isn't the version the caller
+-- loaded.
+-- p_matches: [{ "id"?, "day_id", "round", "division_id", "court_id", "venue_id", "slot_id", "starts_at", "home_team_id",
+--               "away_team_id", "format", "sets" }]; format and sets only apply to new games. A fixed format may have
+-- fewer sets than the season's (a past match that ran out of time).
 drop function public.save_schedule(uuid, jsonb);
 create function public.save_schedule(p_event uuid, p_matches jsonb, p_version int default null) returns int
 language plpgsql security definer set search_path = public, private as $$
@@ -35,7 +37,6 @@ declare
   ev events;
   fmt set_format;
   n_sets int;
-  plan jsonb;
 begin
   -- "no key update": a result being entered takes a key lock on the event and mustn't be blocked (that deadlocks)
   select * into ev from events where id = p_event for no key update;
@@ -89,44 +90,40 @@ begin
   if exists (
     select 1 from jsonb_array_elements(p_matches) m
     where (m ->> 'format' is not null and (m ->> 'format')::set_format <> fmt)
-      or (m ->> 'sets' is not null and (m ->> 'sets')::int <> n_sets)
+      or (m ->> 'sets' is not null and (m ->> 'sets')::int <> n_sets
+          and (fmt <> 'fixed' or (m ->> 'sets')::int not between 1 and n_sets))
   ) then
     raise exception 'The match format doesn''t fit this season''s' using errcode = '22023';
   end if;
 
-  -- Each new game with the id of the game it replaces: same night, home and away (twice a night: in time order)
-  with new as (
-    select m, row_number() over (partition by m ->> 'day_id', m ->> 'home_team_id', m ->> 'away_team_id'
-                                 order by (m ->> 'starts_at')::timestamptz, o) as k
-    from jsonb_array_elements(p_matches) with ordinality t(m, o)
-  ), old as (
-    select id, day_id, home_team_id, away_team_id,
-           row_number() over (partition by day_id, home_team_id, away_team_id order by starts_at, id) as k
-    from matches where event_id = p_event and bracket_id is null
-  )
-  select coalesce(jsonb_agg(new.m || jsonb_build_object('id', old.id)), '[]') into plan
-  from new left join old on old.day_id is not distinct from (new.m ->> 'day_id')::uuid
-    and old.home_team_id = (new.m ->> 'home_team_id')::uuid and old.away_team_id = (new.m ->> 'away_team_id')::uuid
-    and old.k = new.k;
+  if exists (
+    select 1 from jsonb_array_elements(p_matches) m where m ->> 'id' is not null and not exists (
+      select 1 from matches x where x.id = (m ->> 'id')::uuid and x.event_id = p_event and x.bracket_id is null)
+  ) or (select count(m ->> 'id') <> count(distinct m ->> 'id') from jsonb_array_elements(p_matches) m) then
+    raise exception 'A game in the schedule isn''t one of this season''s' using errcode = '22023';
+  end if;
 
   delete from matches where event_id = p_event and bracket_id is null
-    and id not in (select (m ->> 'id')::uuid from jsonb_array_elements(plan) m where m ->> 'id' is not null);
+    and id not in (select (m ->> 'id')::uuid from jsonb_array_elements(p_matches) m where m ->> 'id' is not null);
 
   update matches t set
     round = (m ->> 'round')::int, division_id = (m ->> 'division_id')::uuid, court_id = (m ->> 'court_id')::uuid,
     venue_id = (m ->> 'venue_id')::uuid, slot_id = (m ->> 'slot_id')::uuid, starts_at = (m ->> 'starts_at')::timestamptz,
+    day_id = (m ->> 'day_id')::uuid, home_team_id = (m ->> 'home_team_id')::uuid, away_team_id = (m ->> 'away_team_id')::uuid,
     updated_at = now()
-  from jsonb_array_elements(plan) m
+  from jsonb_array_elements(p_matches) m
   where t.id = (m ->> 'id')::uuid
-    and (t.round, t.division_id, t.court_id, t.venue_id, t.slot_id, t.starts_at) is distinct from
+    and (t.round, t.division_id, t.court_id, t.venue_id, t.slot_id, t.starts_at, t.day_id, t.home_team_id, t.away_team_id)
+      is distinct from
       ((m ->> 'round')::int, (m ->> 'division_id')::uuid, (m ->> 'court_id')::uuid,
-       case when m ->> 'court_id' is null then (m ->> 'venue_id')::uuid end, (m ->> 'slot_id')::uuid, (m ->> 'starts_at')::timestamptz);
+       case when m ->> 'court_id' is null then (m ->> 'venue_id')::uuid end, (m ->> 'slot_id')::uuid, (m ->> 'starts_at')::timestamptz,
+       (m ->> 'day_id')::uuid, (m ->> 'home_team_id')::uuid, (m ->> 'away_team_id')::uuid);
 
   insert into matches (event_id, day_id, round, division_id, court_id, venue_id, slot_id, starts_at, home_team_id, away_team_id, format, sets)
   select p_event, (m ->> 'day_id')::uuid, (m ->> 'round')::int, (m ->> 'division_id')::uuid, (m ->> 'court_id')::uuid,
     (m ->> 'venue_id')::uuid, (m ->> 'slot_id')::uuid, (m ->> 'starts_at')::timestamptz, (m ->> 'home_team_id')::uuid,
-    (m ->> 'away_team_id')::uuid, fmt, n_sets
-  from jsonb_array_elements(plan) m where m ->> 'id' is null;
+    (m ->> 'away_team_id')::uuid, fmt, coalesce((m ->> 'sets')::int, n_sets)
+  from jsonb_array_elements(p_matches) m where m ->> 'id' is null;
 
   update events set schedule_version = schedule_version + 1 where id = p_event;
   insert into activity_log (league_id, event_id, user_id, action, detail)
@@ -174,3 +171,57 @@ end;
 $$;
 revoke all on function public.import_season(uuid, jsonb) from public, anon;
 grant execute on function public.import_season(uuid, jsonb) to authenticated, service_role;
+
+-- A season's venues, as before, and a venue with games at it (no court to say so) can't be taken away either.
+create or replace function public.set_event_venues(p_event uuid, p_venues uuid[], p_courts uuid[], p_weekday smallint default null) returns void
+language plpgsql set search_path = public, private as $$
+declare
+  lg uuid := private.event_league(p_event);
+  allowed uuid[] := p_courts;
+  kept uuid[] := p_venues;
+  parked int;
+begin
+  if lg is null or not private.is_league_admin(lg) then raise exception 'Only league admins can do that' using errcode = '42501'; end if;
+  if exists (select 1 from unnest(p_venues) v where private.venue_org(v) is distinct from private.league_org(lg)) then
+    raise exception 'Pick venues from this organization' using errcode = '22023';
+  end if;
+  if exists (select 1 from unnest(p_courts) k join courts c on c.id = k.k where c.venue_id <> all (p_venues))
+     or (select count(*) from courts where id = any (p_courts)) <> cardinality(p_courts) then
+    raise exception 'Pick courts from the chosen venues' using errcode = '22023';
+  end if;
+  if p_weekday is not null and cardinality(p_venues) = 0 then
+    allowed := array(select court_id from event_courts where event_id = p_event and weekday is null);
+  end if;
+  -- Only the games this list is for: a day with its own places doesn't hold back the season's, or the other way round
+  if exists (
+    select 1 from matches m left join event_days d on d.id = m.day_id
+    where m.event_id = p_event and m.court_id is not null and m.court_id <> all (allowed)
+      and case when p_weekday is not null then m.bracket_id is null and extract(dow from d.plays_on) = p_weekday
+          else m.bracket_id is not null or d.id is null
+            or not exists (select 1 from event_venues o where o.event_id = p_event and o.weekday = extract(dow from d.plays_on)) end
+  ) then
+    raise exception 'Games are already scheduled on a court you removed.' using errcode = '22023';
+  end if;
+  -- The same for games at a venue without courts
+  if p_weekday is not null and cardinality(p_venues) = 0 then
+    kept := array(select venue_id from event_venues where event_id = p_event and weekday is null);
+  end if;
+  select count(*) into parked from matches m left join event_days d on d.id = m.day_id
+    where m.event_id = p_event and m.venue_id is not null and m.venue_id <> all (kept)
+      and case when p_weekday is not null then m.bracket_id is null and extract(dow from d.plays_on) = p_weekday
+          else m.bracket_id is not null or d.id is null
+            or not exists (select 1 from event_venues o where o.event_id = p_event and o.weekday = extract(dow from d.plays_on)) end;
+  if parked > 0 then
+    raise exception '% % scheduled at a venue you removed.', parked, case when parked = 1 then 'game is' else 'games are' end
+      using errcode = '22023';
+  end if;
+  delete from event_courts where event_id = p_event and weekday is not distinct from p_weekday and court_id <> all (p_courts);
+  delete from event_venues where event_id = p_event and weekday is not distinct from p_weekday and venue_id <> all (p_venues);
+  insert into event_venues (event_id, weekday, venue_id, sort_order)
+    select p_event, p_weekday, v, o from unnest(p_venues) with ordinality t(v, o)
+    on conflict (event_id, weekday, venue_id) do update set sort_order = excluded.sort_order;
+  insert into event_courts (event_id, weekday, court_id, sort_order)
+    select p_event, p_weekday, k, o from unnest(p_courts) with ordinality t(k, o)
+    on conflict (event_id, weekday, court_id) do update set sort_order = excluded.sort_order;
+end;
+$$;

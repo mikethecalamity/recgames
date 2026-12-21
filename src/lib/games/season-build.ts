@@ -62,6 +62,8 @@ export interface Settings {
 }
 /** A game by id: night = event_days, slot = event_slots, place = Place.key ("" = not set) */
 export interface Game {
+  /** The saved match this is; none for a new game */
+  id?: string;
   night: string;
   slot: string;
   place: string;
@@ -86,6 +88,33 @@ export function readSettings(json: unknown): Settings {
 }
 
 export const gameKey = (g: Game) => `${g.night}|${g.home}|${g.away}`;
+
+/**
+ * Gives reworked games the ids of the saved games they came from: the same two teams either way round, on the same night
+ * first, then the nearest night.
+ */
+export function keepIds(setup: Setup, before: Game[], after: Game[]): Game[] {
+  const at = new Map(setup.nights.map((n, i) => [n.dayId, i]));
+  const free = before.filter((g) => g.id);
+  const out: Game[] = after.map((g) => ({ ...g, id: undefined }));
+  const claim = (g: Game, sameNight: boolean) => {
+    const found = free
+      .filter((b) => pairKey(b.home, b.away) === pairKey(g.home, g.away) && (!sameNight || b.night === g.night))
+      .sort((a, b) => Math.abs((at.get(a.night) ?? 0) - at.get(g.night)!) - Math.abs((at.get(b.night) ?? 0) - at.get(g.night)!))[0];
+    if (!found) return;
+    g.id = found.id;
+    free.splice(free.indexOf(found), 1);
+  };
+  for (const g of out) claim(g, true);
+  for (const g of out) if (!g.id) claim(g, false);
+  return out;
+}
+
+/** A game edited to be between two other teams is a new game, not the saved one. */
+export function dropChangedIds(saved: Game[], games: Game[]): Game[] {
+  const pairs = new Map(saved.map((g) => [g.id, pairKey(g.home, g.away)]));
+  return games.map((g) => (g.id && pairs.has(g.id) && pairs.get(g.id) !== pairKey(g.home, g.away) ? { ...g, id: undefined } : g));
+}
 
 // ---------------------------------------------------------------------------
 // The nights
@@ -136,6 +165,7 @@ export function buildNights(rows: NightRows): Night[] {
 export function savedGames(
   setup: Setup,
   rows: {
+    id?: string;
     day_id: string | null;
     slot_id: string | null;
     court_id: string | null;
@@ -159,7 +189,14 @@ export function savedGames(
           : !p.courtId && !taken.has(`${night.dayId}|${slot}|${p.key}`),
     );
     if (place) taken.add(`${night!.dayId}|${slot}|${place.key}`);
-    return { night: r.day_id ?? "", slot, place: place?.key ?? "", home: r.home_team_id ?? "", away: r.away_team_id ?? "" };
+    return {
+      id: r.id,
+      night: r.day_id ?? "",
+      slot,
+      place: place?.key ?? "",
+      home: r.home_team_id ?? "",
+      away: r.away_team_id ?? "",
+    };
   });
   return sortGames(setup, games, order);
 }
@@ -563,6 +600,7 @@ const IMPROVE_ROUNDS = 3;
  * move times and courts (divisions, very different nights, or edits that broke the solver's own rules).
  */
 export function improve(setup: Setup, settings: Settings, games: Game[], effort: Effort, onBest: OnBest, seed = 1): boolean {
+  const report: OnBest = (next, step, steps) => onBest(next && keepIds(setup, games, next), step, steps);
   const plan = planSeason(setup, settings);
   const locked = games.filter((g) => g.locked);
   const solved = games.map((g) => toSolved(setup, plan, g));
@@ -573,7 +611,7 @@ export function improve(setup: Setup, settings: Settings, games: Game[], effort:
     try {
       for (let k = 0; k < IMPROVE_ROUNDS; k++) {
         current = solveSeason({ ...input, current, locked: locks, effort, seed: seed + k }).games;
-        onBest(fromSolved(setup, current, locked), k + 1, IMPROVE_ROUNDS);
+        report(fromSolved(setup, current, locked), k + 1, IMPROVE_ROUNDS);
       }
       return true;
     } catch {
@@ -590,7 +628,7 @@ export function improve(setup: Setup, settings: Settings, games: Game[], effort:
     const cell = slot < 0 || at < 0 ? -1 : slot * n.places.length + at;
     return { night, home: g.home, away: g.away, cell, locked: !!g.locked && cell >= 0 };
   });
-  onBest(fromLoose(setup, place(setup.nights, loose, apartSet(setup), MOVES * 2 ** EFFORTS.indexOf(effort))), 1, 1);
+  report(fromLoose(setup, place(setup.nights, loose, apartSet(setup), MOVES * 2 ** EFFORTS.indexOf(effort))), 1, 1);
   return false;
 }
 
@@ -684,6 +722,7 @@ export function checkGames(setup: Setup, raw: unknown): Game[] {
     if (!home || !away) throw new Error("A game has a team that isn't in this season.");
     if (home === away) throw new Error(`${home.name} can't play itself.`);
     return {
+      id: typeof g.id === "string" ? g.id : undefined,
       night: night.dayId,
       slot: g.slot as string,
       place: g.place as string,
@@ -704,6 +743,7 @@ export function saveRows(setup: Setup, games: Game[], timeZone: string) {
     const round = setup.nights.findIndex((n) => n.dayId === g.night) + 1;
     const night = setup.nights[round - 1];
     return {
+      id: g.id,
       day_id: night.dayId,
       round,
       division_id: division.get(g.home) ?? null,
