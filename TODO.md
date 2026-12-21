@@ -49,7 +49,23 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
       between moves.
 - [ ] CSV export (and the LeagueLobster format during the switch).
 
-## Next: organizations and RecDraft parity (decided Dec 20, see docs/handoff.md)
+## Friday Dec 25 list (Mike, Dec 22) — do these first, then items 7–16 below
+
+1. [ ] Season Venues: remove "A park can have just one" from the time slots text.
+2. [ ] Season Playoffs page: make setting the playoff dates obvious (one or more dates per bracket) — check it shows
+       and saves on the season page, not only the league template.
+3. [ ] Game days: Saturday wraps off the end; use short labels (S M T W T F S or Su Mo Tu We Th Fr Sa).
+4. [ ] Season dates: rename "First night" to "Start date".
+5. [ ] Logos: RecDraft's logo block (org → league → season, seasons can override), copied from RecDraft.
+6. [ ] Sponsors: RecDraft's sponsor block and how it carries down to seasons.
+7. [ ] Delete season: replace the big red button with RecDraft's trash-can control (as on its league page).
+8. [ ] Move "Fill playoff seeds" to the season dashboard.
+9. [ ] Time slots per game day (Thursday's slots can differ from Tuesday's), and the same for venues and courts per
+       day. Design it to stay simple to use; feed it to the scheduler.
+10. [ ] Team CSV: no phone or email columns. Players link to the organization's players (fuzzy match, ask when unsure);
+        players not found are added and flagged for updating (missing contact info warning on the season).
+
+(decided Dec 20, see docs/handoff.md)
 
 1. [x] Sport list fixes: alphabetical, one Volleyball, "Set win %" / "Match win %" names, ⓘ inside the add chips.
 2. [x] Organizations: table, org admins (control every league in the org), players and contacts per organization,
