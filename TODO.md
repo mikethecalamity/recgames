@@ -83,7 +83,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 13. [ ] Team import with rosters (Dec 21): the CSV attaches players to teams. A player not on the player board is
         created with empty contact info, and the season warns who's missing contact info. Fuzzy matching like RecDraft:
         when an import or "add to roster" isn't sure it's the same player, prompt to link them.
-14. [ ] Settings parity: compare every admin screen with RecDraft (labels, order, controls, texts) and match it.
+14. [ ] Settings parity: match RecDraft screen by screen, from docs/recdraft-parity.md.
 15. [ ] Import a season (after 13): dates, times, venues and teams in one CSV, then scores, whose columns depend on
         the sport. Ask Mike for a sample CSV first.
 
