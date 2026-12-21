@@ -48,3 +48,38 @@ saved on its own:
 - Its own public page (the season's "View schedule"): each night with times, courts, the teams and the scores once
   entered; then the playoff games with their times; then the brackets at the bottom, with placeholders until the
   teams are known.
+
+## Playoffs: data (contract for the builders)
+
+Stored as JSON: `leagues.playoffs` (the default) and `events.playoffs` (null = the league's), parsed at the boundary
+into these types (`src/lib/games/playoffs.ts`):
+
+```ts
+type SeedPick =
+  | { kind: "seed"; seed: number } // "3rd seed": regular-season standings (within the division if perDivision)
+  | { kind: "team"; team: string } // a team by id (seasons only; a league template can't name teams)
+  | { kind: "championOf"; bracket: string } // "<Bracket> winner"
+  | { kind: "runnerUpOf"; bracket: string }; // "<Bracket> runner-up"
+
+interface PlayoffBracket {
+  key: string; // stable slug, e.g. "toilet-bowl"
+  name: string;
+  kind: "single" | "double";
+  size: number; // teams, 2…32
+  thirdPlace: boolean; // single only
+  reset: boolean; // double only: second final if the losers'-side team wins the first
+  perDivision: boolean;
+  seeds: SeedPick[]; // length = size, seed 1 first
+  format: { all: MatchFormat } | { byRound: Record<string, MatchFormat> }; // round keys "W1", "L2", "F1", "F2" (reset)
+  schedule: { dates: string[]; startTime: string; minutesPerSet: number };
+}
+```
+
+- `toBracketDefs(config, divisions)` turns the config into `brackets.ts` `BracketDef`s (one per division when
+  `perDivision`), mapping seed picks to entrants.
+- `roundsOf(kind, size, reset)` lists a bracket's round keys and names, for the per-round format editor.
+- `placePlayoffGames(matches, dates, startTime, minutesPerSet, courts)` gives each match a date, time and court: in
+  round order, a game starts no earlier than one game length after every game it depends on, using the season's
+  courts in parallel. Pure, tested.
+- Saving a season's playoffs builds the bracket rows and placeholder matches (`save_brackets`); **Fill playoff seeds**
+  later sets the teams from the final standings and other brackets' results.
