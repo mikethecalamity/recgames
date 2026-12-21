@@ -8,7 +8,7 @@ import { seasonNights } from "@/lib/games/season-nights";
 import { chipClass } from "../../../settings/league-venues";
 import { saveSeasonDates } from "./actions";
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const show = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
@@ -80,7 +80,7 @@ export function SeasonDates({
         }}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="First night">
+          <Field label="Start date">
             <Input type="date" value={d.starts} onChange={(e) => type({ starts: e.target.value })} />
           </Field>
           <Field label="Regular-season weeks">
@@ -102,7 +102,7 @@ export function SeasonDates({
         </div>
         <div className="space-y-1.5">
           <p className="text-sm font-medium">Game days</p>
-          <div className="flex flex-wrap gap-2">
+          <div className="grid max-w-sm grid-cols-7 gap-1.5">
             {WEEKDAYS.map((label, i) => {
               const on = d.days.includes(i);
               return (
@@ -110,10 +110,12 @@ export function SeasonDates({
                   key={label}
                   type="button"
                   aria-pressed={on}
+                  aria-label={label}
+                  title={label}
                   onClick={() => tap({ days: on ? d.days.filter((x) => x !== i) : [...d.days, i].sort() })}
-                  className={chipClass(on)}
+                  className={`${chipClass(on)} !px-0 text-center`}
                 >
-                  {label}
+                  {label.slice(0, 2)}
                 </button>
               );
             })}

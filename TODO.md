@@ -54,8 +54,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 1. [x] Season Venues: remove "A park can have just one" from the time slots text.
 2. [x] Season Playoffs page: make setting the playoff dates obvious (one or more dates per bracket) — check it shows
        and saves on the season page, not only the league template.
-3. [ ] Game days: Saturday wraps off the end; use short labels (S M T W T F S or Su Mo Tu We Th Fr Sa).
-4. [ ] Season dates: rename "First night" to "Start date".
+3. [x] Game days: Saturday wraps off the end; use short labels (S M T W T F S or Su Mo Tu We Th Fr Sa).
+4. [x] Season dates: rename "First night" to "Start date".
 5. [ ] Logos: RecDraft's logo block (org → league → season, seasons can override), copied from RecDraft.
 6. [ ] Sponsors: RecDraft's sponsor block and how it carries down to seasons.
 7. [ ] Delete season: replace the big red button with RecDraft's trash-can control (as on its league page).
