@@ -37,7 +37,9 @@ begin
   where l.id = p_league and s.league_id = l.id
     and s.archived_at is null and not s.keep_active
     and s.ends_on is not null
-    and (s.ends_on + interval '1 month')::date < (now() at time zone l.timezone)::date;
+    -- A time zone Postgres doesn't know falls back to UTC instead of failing the admin page
+    and (s.ends_on + interval '1 month')::date
+      < coalesce((select (now() at time zone z.name)::date from pg_timezone_names z where z.name = l.timezone), current_date);
   get diagnostics n = row_count;
   return n;
 end;
