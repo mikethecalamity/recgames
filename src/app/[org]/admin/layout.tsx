@@ -14,9 +14,6 @@ export default function OrgAdminLayout({ children, params }: LayoutProps<"/[org]
       <Suspense fallback={null}>
         <SiteAdminBanner params={params} />
       </Suspense>
-      <Suspense fallback={null}>
-        <AdminNav params={params} />
-      </Suspense>
       <UndoLaterProvider>{children}</UndoLaterProvider>
     </>
   );
@@ -40,41 +37,5 @@ async function SiteAdminBanner({ params }: { params: LayoutProps<"/[org]/admin">
         Back to Site admin
       </Link>
     </div>
-  );
-}
-
-async function AdminNav({ params }: { params: LayoutProps<"/[org]/admin">["params"] }) {
-  const { org: slug } = await params;
-  const { org } = await loadOrg(slug);
-  const { orgAdmin } = await requireOrgStaff(org.id);
-  const link = "rounded-lg px-3 py-1.5 hover:bg-neutral-100 dark:hover:bg-neutral-800";
-  const base = `/${org.slug}/admin`;
-  return (
-    <nav
-      className="mx-auto flex w-full max-w-2xl items-center gap-1 overflow-x-auto px-4 pt-4 text-sm font-medium text-neutral-600 dark:text-neutral-300"
-      aria-label="Organization admin"
-    >
-      <Link href={base} className={link}>
-        Home
-      </Link>
-      {org.multiple_leagues && (
-        <Link href={`${base}/leagues`} className={link}>
-          Leagues
-        </Link>
-      )}
-      <Link href={`${base}/players`} className={link}>
-        Players
-      </Link>
-      {orgAdmin && (
-        <>
-          <Link href={`${base}/settings`} className={link}>
-            Settings
-          </Link>
-          <Link href={`${base}/admins`} className={link}>
-            Admins
-          </Link>
-        </>
-      )}
-    </nav>
   );
 }
