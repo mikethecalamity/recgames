@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { logAdminAction } from "@/lib/activity";
+import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { sportOf } from "@/lib/games/sports";
 import { changedKeys, parseLeagueSettings } from "@/lib/league-settings";
@@ -31,4 +32,16 @@ export async function saveLeagueSettings(leagueId: string, _: FormState, formDat
   refresh();
   await logAdminAction(league, user, "league_settings_saved", { detail: { changed: changedKeys(league, parsed.settings) } });
   return { message: "Saved." };
+}
+
+/** The league's default venues (new seasons start from them), in order. They must belong to the league's organization. */
+export async function setLeagueVenues(leagueId: string, venueIds: string[]): Promise<{ error?: string }> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
+  if (!Array.isArray(venueIds) || !venueIds.every(isUuid) || new Set(venueIds).size !== venueIds.length)
+    return { error: "Couldn't save that." };
+  const { error } = await supabase.rpc("set_league_venues", { p_league: league.id, p_venues: venueIds });
+  if (error) return { error: error.code === "22023" ? error.message : "Couldn't save the venues." };
+  refresh();
+  await logAdminAction(league, user, "league_venues_saved", { detail: { venues: venueIds.length } });
+  return {};
 }
