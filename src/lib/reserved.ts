@@ -60,5 +60,16 @@ export const RESERVED_ORG_SLUGS = new Set([
 ]);
 
 /** Pages under an organization that a season slug (of the main league) or a league slug would collide with. */
-export const RESERVED_SEASON_SLUGS = new Set(["admin", "brackets", "live", "new", "now", "schedule", "settings", "standings", "teams"]);
+export const RESERVED_SEASON_SLUGS = new Set([
+  "admin",
+  "brackets",
+  "import",
+  "live",
+  "new",
+  "now",
+  "schedule",
+  "settings",
+  "standings",
+  "teams",
+]);
 export const RESERVED_LEAGUE_SLUGS = RESERVED_SEASON_SLUGS;
