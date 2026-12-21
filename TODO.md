@@ -56,8 +56,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
        "Multiple leagues" setting and main league, addresses `/<org>/<season>` and `/<org>/<league>/<season>`, the
        "phone, email or both" rule per organization, creating an organization (with the texting acknowledgement),
        request access, home page with an organization search.
-3. [ ] Privacy: lock buttons on the org/league home and each season (RecDraft's), settings switches removed.
-4. [ ] Seasons on the league home: active and past (5 a page), archive by hand and a month after the end date, move
+3. [x] Privacy: lock buttons on the org/league home and each season (RecDraft's), settings switches removed.
+4. [x] Seasons on the league home: active and past (5 a page), archive by hand and a month after the end date, move
        back; "Import" disabled; the Seasons tab goes.
 5. [ ] Logos (organization → league → season) and sponsors, copied from RecDraft.
 6. [ ] Players: RecDraft's table, CSV import/export (RecDraft's columns), merge duplicates, photos, extra fields,
