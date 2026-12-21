@@ -1,4 +1,5 @@
 import "server-only";
+import { effectivePrivacy, shortName, type PrivacyColumns } from "./privacy";
 import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
@@ -715,6 +716,13 @@ async function notifyCheck(ctx: SeasonContext, saved: MatchRow, by: string) {
       db.from("access_links").select("player_id, revoked_at").eq("event_id", ctx.eventId).in("player_id", asked),
     ]);
     const had = must<{ player_id: string; revoked_at: string | null }[]>(links);
+    // Who entered it, as each reader may see the name: captains in full, players as the public setting says
+    const org = must<PrivacyColumns & { multiple_leagues: boolean }>(
+      await db.from("organizations").select("*").eq("id", ctx.league.org_id).single(),
+    );
+    const entrant = x.roster.find((r) => fullName(r.players) === by)?.players;
+    const hide = !!entrant && !effectivePrivacy(org, ctx.league).publicLastNames;
+    const short = hide ? shortName(entrant.first_name, entrant.last_name) : by;
     const messages: Message[] = [];
     for (const c of must<{ player_id: string; email: string | null; phone: string | null }[]>(contacts)) {
       const spot = x.roster.find((r) => r.player_id === c.player_id);
@@ -725,7 +733,7 @@ async function notifyCheck(ctx: SeasonContext, saved: MatchRow, by: string) {
       const url = off
         ? null
         : `${origin}${linkPath(await liveLink(ctx.eventId, { playerId: c.player_id }, { teamId: spot.team_id, isCaptain: spot.is_captain }))}`;
-      const line = `${oneLine(by)} entered ${home} vs ${away}: ${scoreText(scoreOf(m), home, away)}`;
+      const line = `${oneLine(spot.is_captain ? by : short)} entered ${home} vs ${away}: ${scoreText(scoreOf(m), home, away)}`;
       const message: Message = { person: c.player_id };
       if (c.email) {
         message.mail = {

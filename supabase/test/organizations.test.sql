@@ -173,7 +173,8 @@ select pg_temp.check((select count(*) from players where org_id = (select id fro
 reset role;
 update seasons set is_private = false where league_id = (select id from leagues where slug = 'harbor');
 select pg_temp.act('anon');
-select pg_temp.check((select count(*) from players) = 1, 'the player becomes readable once the season is public');
+select pg_temp.check((select count(*) from players) = 0, 'player rows stay closed to the public');
+select pg_temp.check((select count(*) from public_roster((select id from seasons))) = 1, 'the roster name is public once the season is');
 reset role;
 
 -- The texting acknowledgement and the address can't be changed through the API; the editable columns can

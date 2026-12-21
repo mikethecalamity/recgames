@@ -82,14 +82,35 @@ interface TeamRow {
   name: string;
   color: string | null;
   division_id: string | null;
-  team_players: { is_captain: boolean; players: { first_name: string; last_name: string } | null }[];
+}
+
+interface RosterName {
+  team_id: string;
+  first_name: string;
+  last_name: string;
+  is_captain: boolean;
+}
+
+/** A season's names as this visitor may see them (public_roster shortens last names when the setting says so). */
+async function publicRoster(supabase: Awaited<ReturnType<typeof createClient>>, seasonId: string): Promise<RosterName[]> {
+  const { data, error } = await supabase.rpc("public_roster", { p_season: seasonId });
+  if (!error) return data as RosterName[];
+  if (error.code !== "PGRST202") throw new Error(`Couldn't load the rosters: ${error.message}`);
+  // The function hasn't landed yet: read the rows as before
+  const old = await supabase
+    .from("team_players")
+    .select("team_id, is_captain, players(first_name, last_name)")
+    .eq("season_id", seasonId)
+    .returns<{ team_id: string; is_captain: boolean; players: { first_name: string; last_name: string } | null }[]>();
+  if (old.error) throw new Error(`Couldn't load the rosters: ${old.error.message}`);
+  return old.data.flatMap((r) => (r.players ? [{ team_id: r.team_id, is_captain: r.is_captain, ...r.players }] : []));
 }
 
 export async function SeasonView({ org, league, season }: { org: Organization; league: League; season: SeasonRow }) {
   const supabase = await createClient();
 
   // Names only: contact details are in a table the public can't read
-  const [{ data: divisions }, { data: teams }, sponsors] = await Promise.all([
+  const [{ data: divisions }, { data: teams }, names, sponsors] = await Promise.all([
     supabase
       .from("divisions")
       .select("id, name")
@@ -99,11 +120,12 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
       .returns<{ id: string; name: string }[]>(),
     supabase
       .from("teams")
-      .select("id, name, color, division_id, team_players(is_captain, players(first_name, last_name))")
+      .select("id, name, color, division_id")
       .eq("season_id", season.id)
       .order("sort_order")
       .order("name")
       .returns<TeamRow[]>(),
+    publicRoster(supabase, season.id),
     loadSponsors(supabase, org, league.id, season),
   ]);
   const logo = logoPathFor(org, league, season);
@@ -143,9 +165,9 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
             {g.name && <h2 className="text-lg font-semibold">{g.name}</h2>}
             <div className="grid gap-3 sm:grid-cols-2">
               {g.teams.map((t) => {
-                const roster = t.team_players
-                  .filter((p) => p.players)
-                  .map((p) => ({ name: `${p.players!.first_name} ${p.players!.last_name}`.trim(), captain: p.is_captain }))
+                const roster = names
+                  .filter((p) => p.team_id === t.id)
+                  .map((p) => ({ name: `${p.first_name} ${p.last_name}`.trim(), captain: p.is_captain }))
                   .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
                 return (
                   <article key={t.id} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
