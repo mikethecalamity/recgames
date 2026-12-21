@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { Logo } from "@/components/logo";
+import { SponsorStrip } from "@/components/sponsor-strip";
 import { findLeague, loadOrg } from "@/lib/org-load";
+import { loadSponsors } from "@/lib/sponsors";
 import type { League } from "@/lib/types";
 import { SeasonList } from "./season-view";
 
@@ -34,6 +37,7 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
   const { data: others } = org.multiple_leagues
     ? await supabase.from("leagues").select("*").eq("org_id", org.id).eq("is_main", false).order("name").returns<League[]>()
     : { data: [] as League[] };
+  const sponsors = await loadSponsors(supabase, org);
 
   return (
     <>
@@ -46,7 +50,10 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
             Admin
           </Link>
         )}
-        <h1 className="text-3xl font-extrabold tracking-tight">{org.name}</h1>
+        <div className="flex items-center gap-3">
+          <Logo path={org.logo_path ?? null} />
+          <h1 className="text-3xl font-extrabold tracking-tight">{org.name}</h1>
+        </div>
         {league?.homepage_url && (
           <a
             href={league.homepage_url}
@@ -76,6 +83,7 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
           </ul>
         </section>
       )}
+      <SponsorStrip sponsors={sponsors} />
     </>
   );
 }

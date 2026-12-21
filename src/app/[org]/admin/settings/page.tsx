@@ -7,6 +7,7 @@ import { Card, Field, Input, Page, Switch } from "@/components/ui";
 import { requireOrgAdmin } from "@/lib/auth";
 import { loadLeagueBySlugs, loadOrg } from "@/lib/org-load";
 import type { ContactRule, CustomField } from "@/lib/types";
+import { LogoCard, SponsorsCard } from "../brand/cards";
 import { FieldsEditor } from "./fields-editor";
 import { LeagueSettings } from "../leagues/[league]/settings/league-settings";
 
@@ -41,6 +42,7 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
 
   return (
     <Page title="Settings" back={{ href: `/${org.slug}/admin`, label: org.name }}>
+      <LogoCard level="org" id={org.id} logoPath={org.logo_path ?? null} />
       <AutoSaveForm action={saveOrgSettings.bind(null, org.id)} className="space-y-6">
         <Card title="Organization">
           <Field label="Organization name">
@@ -66,6 +68,7 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
           <LeagueSettings league={main} />
         </>
       )}
+      <SponsorsCard orgId={org.id} leagueId={null} />
     </Page>
   );
 }

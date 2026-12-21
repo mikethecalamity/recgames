@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { dateRange } from "@/app/[org]/admin/leagues/[league]/seasons/format";
 import { publicLeaguePath } from "@/app/paths";
+import { Logo } from "@/components/logo";
+import { SponsorStrip } from "@/components/sponsor-strip";
+import { photoUrl } from "@/lib/photos";
+import { loadSponsors, logoPathFor, type SponsorsMode } from "@/lib/sponsors";
 import { findLeague } from "@/lib/org-load";
 import { SeasonSchedule } from "@/app/[org]/season-schedule";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +16,8 @@ export interface SeasonRow {
   name: string;
   starts_on: string | null;
   ends_on: string | null;
+  logo_path?: string | null;
+  sponsors_mode?: SponsorsMode;
 }
 
 /** A season by addresses (no leagueSlug: the main league's). Row-level security hides private ones; null when it isn't there. */
@@ -21,7 +27,7 @@ export async function getSeason(orgSlug: string, leagueSlug: string | undefined,
   const { org, league, supabase } = found;
   const { data: season } = await supabase
     .from("seasons")
-    .select("id, slug, name, starts_on, ends_on")
+    .select("*") // tolerates columns that haven't landed yet
     .eq("league_id", league.id)
     .eq("slug", seasonSlug)
     .maybeSingle<SeasonRow>();
@@ -37,7 +43,7 @@ export async function SeasonList({ org, league }: { org: Organization; league: L
     .eq("league_id", league.id)
     .order("starts_on", { ascending: false, nullsFirst: true })
     .order("created_at", { ascending: false })
-    .returns<(Omit<SeasonRow, "id"> & { archived_at: string | null })[]>();
+    .returns<(Pick<SeasonRow, "slug" | "name" | "starts_on" | "ends_on"> & { archived_at: string | null })[]>();
   if (!data?.length) return <p className="text-neutral-500">No seasons yet.</p>;
   const active = data.filter((s) => !s.archived_at);
   const past = data.filter((s) => s.archived_at);
@@ -83,7 +89,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
   const supabase = await createClient();
 
   // Names only: contact details are in a table the public can't read
-  const [{ data: divisions }, { data: teams }] = await Promise.all([
+  const [{ data: divisions }, { data: teams }, sponsors] = await Promise.all([
     supabase
       .from("divisions")
       .select("id, name")
@@ -98,7 +104,9 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
       .order("sort_order")
       .order("name")
       .returns<TeamRow[]>(),
+    loadSponsors(supabase, org, league.id, season),
   ]);
+  const logo = logoPathFor(org, league, season);
   const divs = divisions ?? [];
   const all = teams ?? [];
   const groups = [
@@ -109,11 +117,22 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
 
   return (
     <>
+      {logo && (
+        // Washed-out logo behind the schedule, as behind RecDraft's draft board
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-0 -z-10 bg-contain bg-center bg-no-repeat opacity-[0.07] grayscale-[30%] dark:opacity-[0.09]"
+          style={{ backgroundImage: `url(${photoUrl(logo)})`, backgroundSize: "min(70vw, 70vh)" }}
+        />
+      )}
       <header>
         <Link href={publicLeaguePath(org.slug, league)} className="text-sm text-neutral-500 hover:underline">
           ← {league.is_main ? org.name : league.name}
         </Link>
-        <h1 className="text-3xl font-extrabold tracking-tight">{season.name}</h1>
+        <div className="flex items-center gap-3">
+          <Logo path={logo} />
+          <h1 className="text-3xl font-extrabold tracking-tight">{season.name}</h1>
+        </div>
         {range && <p className="text-sm text-neutral-500">{range}</p>}
       </header>
       <SeasonSchedule seasonId={season.id} league={league} teams={all}>
@@ -153,6 +172,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
           </section>
         ))}
       </SeasonSchedule>
+      <SponsorStrip sponsors={sponsors} />
     </>
   );
 }

@@ -4,7 +4,10 @@ import { AutoSaveForm } from "@/components/form";
 import { Card, Field, Input, Page } from "@/components/ui";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
+import { loadSponsorList, logoPathFor } from "@/lib/sponsors";
 import type { League } from "@/lib/types";
+import { LogoCard } from "../../../../../brand/cards";
+import { SeasonSponsors } from "../../../../../brand/season-sponsors";
 import { saveSeason } from "../../actions";
 import { loadSeason } from "../../load";
 import { SeasonDates } from "./season-dates";
@@ -41,10 +44,18 @@ async function SeasonSettings({ params }: { params: Params }) {
   const { data: days } = event
     ? await supabase.from("event_days").select("plays_on").eq("event_id", event.id).eq("is_blackout", true).eq("is_playoffs", false)
     : { data: [] };
+  const ownSponsors = await loadSponsorList(supabase, org.id, league.id, season.id);
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
 
   return (
     <Page title="Settings" back={{ href: base, label: season.name }}>
+      {season.archived_at ? (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          This season is archived, so its logo and sponsors are read-only. Unarchive it to change them.
+        </p>
+      ) : (
+        <LogoCard level="season" id={season.id} logoPath={season.logo_path ?? null} inherited={logoPathFor(org, league)} />
+      )}
       <Card title="Season">
         {/* saveSeason also writes the dates, so it carries the current ones along */}
         <AutoSaveForm key={`${season.starts_on}-${season.ends_on}`} action={saveSeason.bind(null, league.id, season.id)}>
@@ -77,6 +88,14 @@ async function SeasonSettings({ params }: { params: Params }) {
           }}
         />
       )}
+      <Card title="Sponsors">
+        <SeasonSponsors
+          seasonId={season.id}
+          mode={season.sponsors_mode ?? "league"}
+          initial={ownSponsors}
+          readOnly={!!season.archived_at}
+        />
+      </Card>
     </Page>
   );
 }

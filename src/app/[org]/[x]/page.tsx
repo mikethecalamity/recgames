@@ -2,7 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { Logo } from "@/components/logo";
+import { SponsorStrip } from "@/components/sponsor-strip";
 import { loadLeagueBySlugs, loadOrg } from "@/lib/org-load";
+import { loadSponsors, logoPathFor } from "@/lib/sponsors";
+import { createClient } from "@/lib/supabase/server";
 import { getSeason, SeasonList, SeasonView } from "../season-view";
 
 /** The main league's season x; with multiple leagues, otherwise league x's home. */
@@ -37,13 +41,17 @@ async function Child({ params }: { params: PageProps<"/[org]/[x]">["params"] }) 
   const r = await resolve(orgSlug, x);
   if (r.kind === "season") return <SeasonView org={r.org} league={r.league} season={r.season} />;
   const { org, league } = r;
+  const sponsors = await loadSponsors(await createClient(), org, league.id);
   return (
     <>
       <header>
         <Link href={`/${org.slug}`} className="text-sm text-neutral-500 hover:underline">
           ← {org.name}
         </Link>
-        <h1 className="text-3xl font-extrabold tracking-tight">{league.name}</h1>
+        <div className="flex items-center gap-3">
+          <Logo path={logoPathFor(org, league)} />
+          <h1 className="text-3xl font-extrabold tracking-tight">{league.name}</h1>
+        </div>
         {league.homepage_url && (
           <a
             href={league.homepage_url}
@@ -56,6 +64,7 @@ async function Child({ params }: { params: PageProps<"/[org]/[x]">["params"] }) 
         )}
       </header>
       <SeasonList org={org} league={league} />
+      <SponsorStrip sponsors={sponsors} />
     </>
   );
 }

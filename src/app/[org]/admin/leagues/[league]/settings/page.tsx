@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { Page } from "@/components/ui";
 import { leagueAdminPath } from "@/lib/organizations";
 import { adminLeague } from "../../../admin-league";
+import { LogoCard, SponsorsCard } from "../../../brand/cards";
 import { LeagueSettings } from "./league-settings";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -21,7 +22,10 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[org]/admin/leagues
   return (
     <Page title="Settings" back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}>
       <p className="text-sm text-neutral-500">These are the league&apos;s defaults. Each season starts with them and can change them.</p>
+      {/* With one league, the organization's settings hold the logo and sponsors */}
+      {org.multiple_leagues && <LogoCard level="league" id={league.id} logoPath={league.logo_path ?? null} inherited={org.logo_path} />}
       <LeagueSettings league={league} />
+      {org.multiple_leagues && <SponsorsCard orgId={org.id} leagueId={league.id} />}
     </Page>
   );
 }

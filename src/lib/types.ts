@@ -16,6 +16,7 @@ export interface Organization {
   is_private: boolean;
   multiple_leagues: boolean;
   contact_rule: ContactRule;
+  logo_path?: string | null;
   sms_consent_at: string | null;
   sms_consent_by: string | null;
   created_at: string;
@@ -39,6 +40,7 @@ export interface League {
   set_format: "fixed" | "best_of";
   sets_per_match: number;
   team_count: number | null;
+  logo_path?: string | null;
   created_at: string;
 }
 

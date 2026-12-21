@@ -56,8 +56,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
        and saves on the season page, not only the league template.
 3. [x] Game days: Saturday wraps off the end; use short labels (S M T W T F S or Su Mo Tu We Th Fr Sa).
 4. [x] Season dates: rename "First night" to "Start date".
-5. [ ] Logos: RecDraft's logo block (org → league → season, seasons can override), copied from RecDraft.
-6. [ ] Sponsors: RecDraft's sponsor block and how it carries down to seasons.
+5. [x] Logos: RecDraft's logo block (org → league → season, seasons can override), copied from RecDraft.
+6. [x] Sponsors: RecDraft's sponsor block and how it carries down to seasons.
 7. [ ] Delete season: replace the big red button with RecDraft's trash-can control (as on its league page).
 8. [ ] Move "Fill playoff seeds" to the season dashboard.
 9. [ ] Time slots per game day (Thursday's slots can differ from Tuesday's), and the same for venues and courts per
@@ -79,7 +79,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 3. [x] Privacy: lock buttons on the org/league home and each season (RecDraft's), settings switches removed.
 4. [x] Seasons on the league home: active and past (5 a page), archive by hand and a month after the end date, move
        back; "Import" disabled; the Seasons tab goes.
-5. [ ] Logos (organization → league → season) and sponsors, copied from RecDraft.
+5. [x] Logos (organization → league → season) and sponsors, copied from RecDraft.
 6. [x] Players: RecDraft's table, CSV import/export (RecDraft's columns), merge duplicates, photos, extra fields,
        history and season tags.
 7. [ ] Teams: name and division only; rosters from the organization's players with Captain/Player tags; divisions
