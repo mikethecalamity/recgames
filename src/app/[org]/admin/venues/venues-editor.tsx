@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { AddressInput } from "@/components/address-input";
 import { AddButton, focusLeft, inputClass, StatusText, TrashButton, type RowStatus } from "@/components/autosave";
 import { HideWhilePending, useUndoLater } from "@/components/undo-later";
 import { uid } from "@/lib/uid";
@@ -180,12 +181,12 @@ function VenueCard({
         autoComplete="off"
         className={`${inputClass} w-full`}
       />
-      <input
+      <AddressInput
         value={address}
-        onChange={(e) => edit({ address: e.target.value })}
-        placeholder="Address (optional)"
-        aria-label="Address"
-        autoComplete="off"
+        onChange={(v) => edit({ address: v })}
+        // Picking a place fills the address, and the name too while it's blank
+        onPick={(p) => edit(name.trim() ? { address: p.address } : { address: p.address, name: p.name })}
+        placeholder="Address or place, like Church Farm School (optional)"
         className={`${inputClass} w-full`}
       />
       <input
