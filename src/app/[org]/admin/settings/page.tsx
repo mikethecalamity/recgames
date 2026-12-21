@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { saveOrgSettings } from "@/app/org-actions";
+import { saveOrgPrivacy, saveOrgSettings } from "@/app/org-actions";
 import { AutoSaveForm } from "@/components/form";
+import { PrivacySettings } from "@/components/privacy-settings";
 import { Segmented } from "@/components/segmented";
 import { Card, Field, Input, Page, Switch } from "@/components/ui";
 import { requireOrgAdmin } from "@/lib/auth";
@@ -69,6 +70,7 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
           <Segmented name="name_sort" label="Default sort" defaultValue={org.name_sort ?? "first"} options={SORT_OPTIONS} />
         </Card>
       </AutoSaveForm>
+      <PrivacySettings action={saveOrgPrivacy.bind(null, org.id)} values={org} />
       <Card title="Player info fields">
         <p className="text-sm text-neutral-500">Extra info for every player, shown on their card and usable as filters.</p>
         <FieldsEditor orgId={org.id} initial={fields ?? []} />

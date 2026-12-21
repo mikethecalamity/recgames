@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { parsePrivacy } from "@/lib/privacy";
 import { isUuid, cleanEmail } from "@/lib/accounts";
 import { logOrgAction } from "@/lib/activity";
 import { accountByEmail, emailProblem, sendInviteEmail } from "@/lib/admin-invites";
@@ -69,6 +70,19 @@ export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData)
   if (error) return { error: "Couldn't save settings." };
   refresh();
   await logOrgAction(org.id, user, "org_settings_saved", { detail: { multiple_leagues: multiple, contact_rule: rule } });
+  return { message: "Saved." };
+}
+
+/** The organization's Privacy card. */
+export async function saveOrgPrivacy(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { org, supabase, user } = await requireOrgAdmin(orgId);
+  const values = parsePrivacy(fd, "org");
+  if (!values) return { error: "Couldn't save that." };
+  const { error } = await supabase.from("organizations").update(values).eq("id", org.id);
+  if (error?.code === "PGRST204") return { error: "Almost ready: try again in a minute." };
+  if (error) return { error: "Couldn't save settings." };
+  refresh();
+  await logOrgAction(org.id, user, "org_settings_saved", { detail: { ...values } });
   return { message: "Saved." };
 }
 
