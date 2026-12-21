@@ -82,10 +82,14 @@ async function Playoffs({ params }: { params: Params }) {
       .not("bracket_id", "is", null)
       .limit(2000)
       .returns<Row[]>(),
-    supabase.from("courts").select("id, name").limit(500).returns<{ id: string; name: string }[]>(),
+    supabase
+      .from("event_courts")
+      .select("court:courts(id, name)")
+      .eq("event_id", event?.id ?? "")
+      .returns<{ court: { id: string; name: string } | null }[]>(),
   ]);
   const teamName = new Map((teams ?? []).map((t) => [t.id, t.name]));
-  const courtName = new Map((courts ?? []).map((c) => [c.id, c.name]));
+  const courtName = new Map((courts ?? []).flatMap(({ court }) => (court ? [[court.id, court.name] as const] : [])));
   const bracketName = new Map((brackets ?? []).map((b) => [b.key, b.name]));
   const asMatch = (r: Row): BracketMatch => ({
     key: r.bracket_key,
