@@ -8,6 +8,7 @@ import { adminLeague } from "../../../admin-league";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { AdminRole } from "@/lib/types";
 import { inviteAdmin } from "./actions";
+import { alsoAPlayer } from "../../../admins/also-a-player";
 import { AdminRowControls, InviteRowControls } from "./admin-controls";
 
 export const metadata: Metadata = { title: "Admins" };
@@ -45,10 +46,13 @@ async function Admins({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   const owners = admins.filter((a) => a.role === "owner").length;
   admins.sort((a, b) => (a.role === b.role ? a.email.localeCompare(b.email) : a.role === "owner" ? -1 : 1));
 
+  const playerLine = await alsoAPlayer(supabase, org.id, user.id);
+
   return (
     <Page title="Admins" back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}>
       <p className="-mt-2 text-sm text-neutral-500">
-        Admins can change settings and manage the league. Owners can also add and remove admins.
+        Admins can change settings and manage players and seasons. Owners can also add and remove admins. Anyone who also plays can link
+        their player under &ldquo;Also a player&rdquo;.
       </p>
 
       <Card>
@@ -66,6 +70,7 @@ async function Admins({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
                 >
                   {a.role}
                 </span>
+                {playerLine(a.user_id)}
               </span>
               {isOwner && (
                 <AdminRowControls

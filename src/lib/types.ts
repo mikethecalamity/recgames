@@ -16,6 +16,8 @@ export interface Organization {
   is_private: boolean;
   multiple_leagues: boolean;
   contact_rule: ContactRule;
+  /** The Players table's default sort */
+  name_sort?: "first" | "last";
   logo_path?: string | null;
   sms_consent_at: string | null;
   sms_consent_by: string | null;

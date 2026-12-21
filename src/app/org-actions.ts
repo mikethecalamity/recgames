@@ -49,7 +49,7 @@ export async function createOrganization(_: FormState, fd: FormData): Promise<Fo
   redirect(`/${slug}/admin`);
 }
 
-/** Name, multiple leagues and the contact rule. Fields: name, multiple_leagues ("on"), contact_rule. */
+/** Organization settings. Fields: name, multiple_leagues ("on"), contact_rule, name_sort. */
 export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { org, supabase, user } = await requireOrgAdmin(orgId);
   const name = text(fd, "name");
@@ -62,7 +62,10 @@ export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData)
     const { count } = await supabase.from("leagues").select("id", { count: "exact", head: true }).eq("org_id", org.id);
     if ((count ?? 0) > 1) return { error: "This organization has more than one league. Remove the extra leagues before turning this off." };
   }
-  const { error } = await supabase.from("organizations").update({ name, multiple_leagues: multiple, contact_rule: rule }).eq("id", org.id);
+  const { error } = await supabase
+    .from("organizations")
+    .update({ name, multiple_leagues: multiple, contact_rule: rule, name_sort: fd.get("name_sort") === "last" ? "last" : "first" })
+    .eq("id", org.id);
   if (error) return { error: "Couldn't save settings." };
   refresh();
   await logOrgAction(org.id, user, "org_settings_saved", { detail: { multiple_leagues: multiple, contact_rule: rule } });
