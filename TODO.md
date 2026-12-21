@@ -2,6 +2,19 @@
 
 Open work, roughly in order. The plan is `docs/handoff.md`; the product as built is `SPEC.md`.
 
+## Order from here (Mike, Dec 21)
+
+The season starts January 5, 2027, and its schedule is already made (Mike has it as a CSV).
+
+1. In progress: season import, schedule builder, scores (admin page, personal links, disputes).
+2. Before January 5: get the 2027 schedule into the season Mike already set up (the import only makes new seasons);
+   contact visibility (item 12); refs (sooner or later depending on who enters scores); carrier registration for texting.
+3. After: coaches (item 8), team pages and calendar feeds, schedule export with LeagueLobster's format, reminders,
+   reschedule requests.
+4. Not needed by January 5: matching the 2027 schedule with the generator. Target, measured from Mike's file: 0
+   three-week streaks on time or court, 20 time and 28 court back-to-backs. About 70 s of restarts ties the times but
+   leaves 3 court streaks and 40 court back-to-backs.
+
 ## Set up (needs Mike)
 
 - [x] Connect the `recGames` Supabase project (Supabase MCP / GitHub integration) and apply the first migration.
