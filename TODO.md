@@ -65,7 +65,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
    - [ ] The schedule builder must read these per weekday when it's wired up. Playoff nights use the season's.
 10. [x] Team CSV: no phone or email columns. Players link to the organization's players (fuzzy match, ask when unsure);
         players not found are added and flagged for updating (missing contact info warning on the season).
-11. [ ] Standings at the very top of the public schedule page. A standings setting (league default, season override)
+11. [x] Standings at the very top of the public schedule page. A standings setting (league default, season override)
         picks which columns show and their order (turn each on or off, drag or move to reorder): match wins, match
         losses, set wins, set losses, points for, points against, point differential, point %… Standings are already
         computed in `src/lib/games/standings.ts`.
@@ -87,7 +87,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
        switch; team import of names and divisions.
 8. [ ] Coaches: accounts added like admins, a league setting (off by default), a Coaches section on the team page,
        coaches see their team's contacts.
-9. [ ] Privacy, terms and texting pages from RecDraft.
+9. [x] Privacy, terms and texting pages from RecDraft. Before registering texting with the carriers: say on /sms that
+       admins get dispute texts too (and how they agree), and set the STOP/START/HELP replies in Twilio.
 10. [ ] Scores (with the schedule pages): who enters is a multi-select (Refs, Coaches, Captains, All players); counts
         right away; the same role on the other team gets a review text; public disputes (name + corrected scores) go
         to admins by email and text to approve or deny. Scores can be entered or changed any time after the game, not

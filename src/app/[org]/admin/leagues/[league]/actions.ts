@@ -27,13 +27,7 @@ export async function saveLeagueSettings(leagueId: string, _: FormState, formDat
   const parsed = parseLeagueSettings(formData, sportOf(league.sport).key);
   if ("error" in parsed) return { error: parsed.error };
 
-  let { error } = await supabase.from("leagues").update(parsed.settings).eq("id", league.id);
-  // The column may not have landed yet: save everything else
-  if (error?.code === "PGRST204") {
-    const { standings_columns, ...rest } = parsed.settings;
-    void standings_columns;
-    ({ error } = await supabase.from("leagues").update(rest).eq("id", league.id));
-  }
+  const { error } = await supabase.from("leagues").update(parsed.settings).eq("id", league.id);
   if (error) return { error: "Couldn't save settings." };
 
   refresh();
