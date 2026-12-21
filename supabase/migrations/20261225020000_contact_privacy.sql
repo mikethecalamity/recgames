@@ -32,7 +32,25 @@ language sql stable security definer set search_path = public, private as $$
   join organizations o on o.id = l.org_id
   join team_players tp on tp.season_id = s.id
   join players p on p.id = tp.player_id
-  where s.id = p_season and private.season_visible(s.id);
+  where s.id = p_season and private.season_visible(s.id)
+  order by tp.team_id, tp.player_id; -- the reader pages through it
 $$;
 revoke all on function public.public_roster(uuid) from public;
 grant execute on function public.public_roster(uuid) to anon, authenticated, service_role;
+
+-- Turning multiple leagues off: the remaining (main) league's overrides become the organization's settings, so what
+-- people see doesn't change, and nothing is left on a league to come back when it's turned on again.
+create function private.fold_league_privacy() returns trigger language plpgsql security definer set search_path = public, private as $$
+begin
+  if not exists (select 1 from leagues where org_id = new.id and is_main) then return new; end if;
+  select coalesce(l.captains_see_contact, new.captains_see_contact),
+      coalesce(l.captains_see_all_contacts, new.captains_see_all_contacts),
+      coalesce(l.public_last_names, new.public_last_names)
+    into new.captains_see_contact, new.captains_see_all_contacts, new.public_last_names
+    from leagues l where l.org_id = new.id and l.is_main;
+  update leagues set captains_see_contact = null, captains_see_all_contacts = null, public_last_names = null where org_id = new.id;
+  return new;
+end;
+$$;
+create trigger fold_league_privacy before update of multiple_leagues on organizations
+  for each row when (old.multiple_leagues and not new.multiple_leagues) execute function private.fold_league_privacy();

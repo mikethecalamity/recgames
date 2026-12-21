@@ -55,7 +55,8 @@ begin
   foreach org in array array[true, false] loop
     foreach lg in array array[true, false, null]::boolean[] loop
       foreach multi in array array[true, false] loop
-        update organizations set public_last_names = org, multiple_leagues = multi where slug = 'gull';
+        update organizations set multiple_leagues = multi where slug = 'gull';
+        update organizations set public_last_names = org where slug = 'gull';
         update leagues set public_last_names = lg where slug = 'gull';
         expected := case when coalesce(case when multi then lg end, org) then 'sandoval' else 'S.' end;
         perform pg_temp.act('anon');
@@ -98,6 +99,24 @@ update leagues set captains_see_contact = 'email' where slug = 'gull';
 reset role;
 select pg_temp.check((select not public_last_names from organizations where slug = 'gull'), 'a league admin can''t change the organization');
 select pg_temp.check((select captains_see_contact = 'email' from leagues where slug = 'gull'), 'a league admin changes the league');
+
+-- Turning multiple leagues off keeps the league's choices on the organization; turning it on revives nothing
+update organizations set multiple_leagues = true, public_last_names = true, captains_see_contact = 'both' where slug = 'gull';
+update leagues set public_last_names = false, captains_see_contact = 'phone' where slug = 'gull';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
+update organizations set multiple_leagues = false where slug = 'gull';
+reset role;
+select pg_temp.check((select (public_last_names, captains_see_contact, captains_see_all_contacts) = (false, 'phone', false)
+  from organizations where slug = 'gull'), 'the organization takes the league''s choices and keeps the rest');
+select pg_temp.act('anon');
+select pg_temp.check(pg_temp.last() = 'S.', 'still initials after switching off');
+reset role;
+update organizations set multiple_leagues = true where slug = 'gull';
+select pg_temp.check((select num_nulls(captains_see_contact, captains_see_all_contacts, public_last_names) = 3
+  from leagues where slug = 'gull'), 'nothing revived');
+select pg_temp.act('anon');
+select pg_temp.check(pg_temp.last() = 'S.', 'still initials after switching back on');
+reset role;
 
 -- A private season gives the public nothing
 update seasons set is_private = true;

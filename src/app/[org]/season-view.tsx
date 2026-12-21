@@ -91,19 +91,18 @@ interface RosterName {
   is_captain: boolean;
 }
 
-/** A season's names as this visitor may see them (public_roster shortens last names when the setting says so). */
-async function publicRoster(supabase: Awaited<ReturnType<typeof createClient>>, seasonId: string): Promise<RosterName[]> {
-  const { data, error } = await supabase.rpc("public_roster", { p_season: seasonId });
-  if (!error) return data as RosterName[];
-  if (error.code !== "PGRST202") throw new Error(`Couldn't load the rosters: ${error.message}`);
-  // The function hasn't landed yet: read the rows as before
-  const old = await supabase
-    .from("team_players")
-    .select("team_id, is_captain, players(first_name, last_name)")
-    .eq("season_id", seasonId)
-    .returns<{ team_id: string; is_captain: boolean; players: { first_name: string; last_name: string } | null }[]>();
-  if (old.error) throw new Error(`Couldn't load the rosters: ${old.error.message}`);
-  return old.data.flatMap((r) => (r.players ? [{ team_id: r.team_id, is_captain: r.is_captain, ...r.players }] : []));
+/** A season's names as this visitor may see them (public_roster shortens last names when the setting says so). Null: not read. */
+async function publicRoster(supabase: Awaited<ReturnType<typeof createClient>>, seasonId: string): Promise<RosterName[] | null> {
+  const out: RosterName[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.rpc("public_roster", { p_season: seasonId }).range(from, from + 999);
+    if (error) {
+      console.error("Couldn't load the rosters", error.message);
+      return null;
+    }
+    out.push(...(data as RosterName[]));
+    if (data.length < 1000) return out;
+  }
 }
 
 export async function SeasonView({ org, league, season }: { org: Organization; league: League; season: SeasonRow }) {
@@ -164,7 +163,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
             {g.name && <h2 className="text-lg font-semibold">{g.name}</h2>}
             <div className="grid gap-3 sm:grid-cols-2">
               {g.teams.map((t) => {
-                const roster = names
+                const roster = (names ?? [])
                   .filter((p) => p.team_id === t.id)
                   .map((p) => ({ name: `${p.first_name} ${p.last_name}`.trim(), captain: p.is_captain }))
                   .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
@@ -185,7 +184,9 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
                           {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
                         </li>
                       ))}
-                      {roster.length === 0 && <li className="text-neutral-500">No players yet</li>}
+                      {roster.length === 0 && (
+                        <li className="text-neutral-500">{names ? "No players yet" : "Couldn't load players. Reload the page."}</li>
+                      )}
                     </ul>
                   </article>
                 );

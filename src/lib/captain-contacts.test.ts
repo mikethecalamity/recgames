@@ -12,7 +12,8 @@ vi.mock("./supabase/server", () => ({
       let rows = db.tables[table] ?? [];
       const q = {
         select: () => q,
-        limit: () => q,
+        order: () => q,
+        range: (from: number, to: number) => ((rows = rows.slice(from, to + 1)), q),
         eq: (k: string, v: unknown) => ((rows = rows.filter((r) => r[k] === v)), q),
         in: (k: string, v: unknown[]) => {
           if (table === "player_contacts") db.contactReads.push(v as string[]);
@@ -96,6 +97,13 @@ describe("captainContacts", () => {
   it("stays inside the link's own season, league and organization", async () => {
     expect(await names("otherorg")).toEqual([]);
     expect(db.contactReads).toEqual([]);
+  });
+  it("reads a season of over 1,000 players whole", async () => {
+    for (let i = 0; i < 1100; i++) {
+      db.tables.team_players.push(spot("s1", "A", `p${i}`, false));
+    }
+    expect(await names("captain")).toHaveLength(1102);
+    expect(db.contactReads.map((c) => c.length)).toEqual([200, 200, 200, 200, 200, 102]);
   });
   it("gives nothing to players, former captains, refs, or dead links", async () => {
     for (const token of ["player", "former", "refs", "expired", "revoked", "archived", "nope"])
