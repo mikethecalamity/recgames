@@ -86,10 +86,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 14. [ ] Settings parity: match RecDraft screen by screen, from docs/recdraft-parity.md.
 15. [ ] Import a season (after 13): dates, times, venues and teams in one CSV, then scores, whose columns depend on
         the sport. Ask Mike for a sample CSV first.
-16. [ ] Season setup, next (Dec 22, see docs/season-setup.md): the **Playoffs editor** (league default and season
-        override: brackets, seed dropdowns, per-round formats, dates, start time, minutes per set; backend is done:
-        savePlayoffs, saveSeasonPlayoffs, fillPlayoffSeeds), the **Fill playoff seeds** button, and the **public
-        schedule page** (nights, times, courts, teams, scores, playoff games, brackets with placeholders at the bottom).
+16. [ ] Season setup, next (Dec 22, see docs/season-setup.md): Playoffs editor and Fill playoff seeds are done; the
+        **public schedule page** (nights, times, courts, teams, scores, playoff games, brackets with placeholders at the bottom).
     - [ ] Two brackets on the same night are placed separately and can overlap on courts.
     - [ ] `saveSeason` can't change the season's address; `saveVenue` doesn't return new court ids (the page reloads).
     - [ ] A playoff config saved straight through the database isn't shape-checked there; read it leniently.
