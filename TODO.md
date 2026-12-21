@@ -8,7 +8,12 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
 
 1. In progress: season import, schedule builder, scores (admin page, personal links, disputes).
 2. Before January 5: get the 2027 schedule into the season Mike already set up (the import only makes new seasons);
-   contact visibility (item 12); refs (sooner or later depending on who enters scores); carrier registration for texting.
+   contact visibility (item 12); the Referees block below; carrier registration for texting.
+   - [ ] **Referees block on each season** (Mike, Dec 21): a tile and page listing this season's refs, picked from the
+         organization's players or added new; the usual ref per court or for every game; swaps for a night, a court or
+         one game ("no ref" too); each ref's scorecard link. "Copy from <last season>" brings over the ref list and
+         usual courts (only courts this season uses), never the swaps or links. Starts once the scores branch lands:
+         `ref_assignments`, `officials`, `refFor` and season-long ref links are there already.
 3. After: coaches (item 8), team pages and calendar feeds, schedule export with LeagueLobster's format, reminders,
    reschedule requests.
 4. Not needed by January 5: matching the 2027 schedule with the generator. Target, measured from Mike's file: 0
