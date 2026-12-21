@@ -46,6 +46,12 @@ export function SiteFooter() {
         <Link href="/contact" className="hover:underline">
           Contact
         </Link>
+        <Link href="/terms" className="hover:underline">
+          Terms
+        </Link>
+        <Link href="/privacy" className="hover:underline">
+          Privacy
+        </Link>
         <Suspense fallback={<LoginLink />}>
           <AccountLink />
         </Suspense>
@@ -56,6 +62,17 @@ export function SiteFooter() {
       <div className="mt-3 flex justify-center">
         <ThemeToggle />
       </div>
+      <p className="mt-3 text-center text-xs text-neutral-400">
+        By using RecGames you agree to the{" "}
+        <Link href="/terms" className="underline">
+          Terms
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" className="underline">
+          Privacy Policy
+        </Link>
+        .
+      </p>
     </footer>
   );
 }
