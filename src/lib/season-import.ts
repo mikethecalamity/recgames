@@ -92,7 +92,7 @@ export interface Plan {
   /** Venues and courts this import would add, for the organization-admin check and the review */
   newPlaces: string[];
   format: MatchFormat;
-  games: (ImportedGame & { courtKey: string | null })[];
+  games: (ImportedGame & { courtKey: string | null; venueKey: string | null })[];
   suggestedName: string;
   startsOn: string;
   endsOn: string;
@@ -415,10 +415,6 @@ export function planImport(input: {
     ...venues.filter((v) => !v.id).map((v) => v.name),
     ...courts.filter((c) => !c.id).map((c) => `${c.name} at ${venues.find((v) => v.key === c.venue)!.name}`),
   ];
-  const courtless = sorted(allGames.filter((g) => g.venue && !g.court).map((g) => g.venue));
-  if (courtless.length > 1)
-    warnings.push({ file: "schedule", line: 1, message: "Games at a venue with no courts don't record which venue they're at." });
-
   // Two games on one saved court at once
   const taken = new Map<string, number>();
   for (const g of allGames) {
@@ -493,6 +489,7 @@ export function planImport(input: {
     home: rename.get(g.home.toLowerCase()) ?? g.home,
     away: rename.get(g.away.toLowerCase()) ?? g.away,
     courtKey: courtOf.get(`${g.venue.toLowerCase()}|${g.court.toLowerCase()}`) ?? null,
+    venueKey: venueKey.get(g.venue.toLowerCase()) ?? null,
   });
   const season = games.map(withCourt);
   // Standings and brackets need every name settled first
@@ -581,6 +578,7 @@ export function importPayload(plan: Plan, name: string, slug: string) {
       date: g.date,
       time: g.time,
       court: g.courtKey,
+      venue: g.courtKey ? null : g.venueKey,
       home: g.home,
       away: g.away,
       status: g.status,

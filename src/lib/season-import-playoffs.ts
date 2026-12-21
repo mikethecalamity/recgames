@@ -21,8 +21,8 @@ export interface PlayoffResult {
 
 export interface PlayoffSave {
   brackets: BracketRow[];
-  /** home_team_id and away_team_id hold team names; court_id the plan's court key */
-  matches: MatchRow[];
+  /** home_team_id and away_team_id hold team names; court_id the plan's court key, venue its venue key when no court */
+  matches: (MatchRow & { venue?: string | null })[];
   /** In the order they were played */
   results: PlayoffResult[];
   /** Who ends up in every game, for the database to check itself against */
@@ -41,7 +41,7 @@ export interface PlayoffPlan {
 }
 
 export interface PlayoffInput {
-  rows: (ImportedGame & { courtKey: string | null })[];
+  rows: (ImportedGame & { courtKey: string | null; venueKey?: string | null })[];
   /** The league's playoffs JSON, unchecked */
   config: unknown;
   regular: ImportedGame[];
@@ -326,7 +326,7 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
   const withRows = new Set(matched.map((r) => r.bracketKey));
   // Seeds go into a bracket with games, and into the rest once the regular season is over (not ones left unscored)
   const seeded = (bracket: string) => !skipped.has(bracket) && (withRows.has(bracket) || regularDone);
-  const matches = season.matches.map((m): MatchRow => {
+  const matches = season.matches.map((m): PlayoffSave["matches"][number] => {
     const seat = (s: MatchRow["home_source"], known: string | null) =>
       s.kind === "seed" && seeded(m.bracket) ? (seeds[s.seed - 1] ?? null) : known;
     const at = result.assigned.get(m.key);
@@ -340,6 +340,7 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
         plays_on: at.row.date,
         time: at.row.time,
         court_id: at.row.courtKey && input.courtKeys.includes(at.row.courtKey) ? at.row.courtKey : null,
+        venue: at.row.courtKey ? null : (at.row.venueKey ?? null),
       }),
     };
   });

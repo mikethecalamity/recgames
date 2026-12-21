@@ -33,6 +33,7 @@ async function Schedule({ params }: { params: Params }) {
         savedSettings={data.settings}
         savedGames={data.games}
         hasResults={data.hasResults}
+        loadedVersion={data.version}
         links={{ teams: `${base}/teams`, venues: `${base}/venues`, settings: `${base}/settings` }}
         save={saveSchedule.bind(null, season.id)}
       />

@@ -15,7 +15,11 @@ function rows<T>({ data, error, count }: { data: unknown; error: { message: stri
 
 /** Everything the schedule builder needs about one season. Session client: row-level security applies. */
 export async function loadSchedule(supabase: Client, orgId: string, seasonId: string) {
-  const event = await supabase.from("events").select("*").eq("season_id", seasonId).single<{ id: string; schedule_rules: unknown }>();
+  const event = await supabase
+    .from("events")
+    .select("*")
+    .eq("season_id", seasonId)
+    .single<{ id: string; schedule_rules: unknown; schedule_version?: number }>();
   if (event.error || !event.data) throw new Error("Couldn't read the season.");
   const eid = event.data.id;
   const all = (table: string) => supabase.from(table).select("*", { count: "exact" }).eq("event_id", eid);
@@ -82,5 +86,7 @@ export async function loadSchedule(supabase: Client, orgId: string, seasonId: st
   const stored = (event.data.schedule_rules ?? {}) as Record<string, unknown>;
   const locked = new Set(Array.isArray(stored.locked) ? stored.locked : []);
   const games = savedGames(setup, rows(matches)).map((g) => (locked.has(gameKey(g)) ? { ...g, locked: true } : g));
-  return { eventId: eid, setup, settings: readSettings(stored), stored, games, hasResults: results.count > 0 };
+  // Read before the games, so it's never newer than they are
+  const version = event.data.schedule_version ?? null;
+  return { eventId: eid, version, setup, settings: readSettings(stored), stored, games, hasResults: results.count > 0 };
 }

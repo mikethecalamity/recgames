@@ -139,6 +139,7 @@ export function savedGames(
     day_id: string | null;
     slot_id: string | null;
     court_id: string | null;
+    venue_id?: string | null;
     home_team_id: string | null;
     away_team_id: string | null;
   }[],
@@ -149,8 +150,13 @@ export function savedGames(
   const games = rows.map((r): Game => {
     const night = nights.get(r.day_id ?? "");
     const slot = night?.slots.find((s) => s.id === r.slot_id)?.id ?? "";
+    // A court, the park the game names, or (a game with neither) the next free park
     const place = night?.places.find((p) =>
-      r.court_id ? p.courtId === r.court_id : !p.courtId && !taken.has(`${night.dayId}|${slot}|${p.key}`),
+      r.court_id
+        ? p.courtId === r.court_id
+        : r.venue_id
+          ? p.key === `park:${r.venue_id}`
+          : !p.courtId && !taken.has(`${night.dayId}|${slot}|${p.key}`),
     );
     if (place) taken.add(`${night!.dayId}|${slot}|${place.key}`);
     return { night: r.day_id ?? "", slot, place: place?.key ?? "", home: r.home_team_id ?? "", away: r.away_team_id ?? "" };
@@ -184,9 +190,50 @@ export interface Plan {
   room: number;
   /** The common times and courts the solver can be given; null = place night by night */
   shape: { slots: number; courts: number } | null;
+  /** The matchups already chosen night by night, when nights hold different numbers of games */
+  games: Loose[] | null;
 }
 
 const roundsOf = (n: number) => (n % 2 ? n : n - 1);
+
+/**
+ * A night at a time, when nights can't all hold the same number of games: takes pairs from a round robin (all of one
+ * cycle before the next), teams with the fewest games first, so byes even out. `cycles` null = fill every night;
+ * otherwise `left` counts the games that didn't fit.
+ */
+function spread(teams: string[], room: number[], cycles: number | null): { games: Loose[]; left: number } {
+  const circle = roundRobin(teams, { cycles: 2 });
+  const rounds = circle.length / 2;
+  const cycle = (c: number) => circle.slice((c % 2) * rounds, ((c % 2) + 1) * rounds).flatMap((r) => r.games);
+  const pool: { home: string; away: string; cycle: number }[] = [];
+  const played = new Map(teams.map((t) => [t, 0]));
+  const games: Loose[] = [];
+  let loaded = 0;
+  const load = () => {
+    if (cycles !== null && loaded >= cycles) return false;
+    pool.push(...cycle(loaded).map((g) => ({ ...g, cycle: loaded })));
+    loaded++;
+    return true;
+  };
+  room.forEach((cap, night) => {
+    const busy = new Set<string>();
+    for (let k = 0; k < cap; k++) {
+      const free = () => pool.filter((g) => !busy.has(g.home) && !busy.has(g.away));
+      while (!free().length && load());
+      const count = (g: { home: string; away: string }) => played.get(g.home)! + played.get(g.away)!;
+      const next = free().sort((a, b) => a.cycle - b.cycle || count(a) - count(b))[0];
+      if (!next) break;
+      pool.splice(pool.indexOf(next), 1);
+      for (const t of [next.home, next.away]) {
+        busy.add(t);
+        played.set(t, played.get(t)! + 1);
+      }
+      games.push({ night, home: next.home, away: next.away, cell: -1, locked: false });
+    }
+  });
+  if (cycles !== null) while (load());
+  return { games, left: cycles === null ? 0 : pool.length };
+}
 
 export function planSeason(setup: Setup, settings: Settings): Plan {
   const problems: Problem[] = [];
@@ -206,49 +253,87 @@ export function planSeason(setup: Setup, settings: Settings): Plan {
 
   const cap = (n: Night) => n.slots.length * n.places.length;
   const need = lists.reduce((sum, l) => sum + Math.floor(l.length / 2), 0);
-  let minCap = ready ? Math.min(...nights.map(cap)) : 0;
-  const groups = lists.map((teams) => {
-    const n = teams.length;
-    const perNight = lists.length === 1 ? Math.min(Math.floor(n / 2), minCap) : Math.floor(n / 2);
-    const weeks =
-      settings.meetings === null
-        ? nights.length
-        : perNight === Math.floor(n / 2)
-          ? settings.meetings * roundsOf(n)
-          : Math.ceil((settings.meetings * n * (n - 1)) / 2 / (perNight || 1));
-    return { teams, weeks, perNight };
-  });
-  const weeks = Math.max(0, ...groups.map((g) => g.weeks));
-  const used = nights.slice(0, weeks);
-  if (ready && used.length) minCap = Math.min(...used.map(cap));
+  const pairsOf = (n: number) => (n * (n - 1)) / 2;
   const room = nights.reduce((sum, n) => sum + Math.min(cap(n), need), 0);
-  const needed = settings.meetings === null ? room : lists.reduce((s, l) => s + (settings.meetings! * l.length * (l.length - 1)) / 2, 0);
+  let needed = settings.meetings === null ? room : lists.reduce((s, l) => s + settings.meetings! * pairsOf(l.length), 0);
+  let shape: Plan["shape"] = null;
+  let games: Loose[] | null = null;
+  let weeks = 0;
+  let sitOuts = false;
+  let groups = lists.map((teams) => ({ teams, weeks: 0, perNight: Math.floor(teams.length / 2) }));
+  const short = (w: number) =>
+    problems.push({
+      text: `That takes ${w > nights.length ? "more" : w} nights than the season's ${nights.length} have room for. Add nights, times or courts, or have pairs play fewer times.`,
+      page: "settings",
+    });
 
-  if (ready) {
-    if (weeks > nights.length) {
-      problems.push({
-        text: `That takes ${weeks} nights and the season has ${nights.length}. Add nights, times or courts, or have pairs play fewer times.`,
-        page: "settings",
-      });
+  if (ready && lists.length === 1) {
+    const teams = lists[0];
+    const full = Math.floor(teams.length / 2);
+    const fits = nights.map((n) => Math.min(full, cap(n)));
+    const total = settings.meetings === null ? null : settings.meetings * pairsOf(teams.length);
+    weeks = nights.length;
+    if (total !== null) {
+      let sum = 0;
+      weeks = 1 + fits.findIndex((k) => (sum += k) >= total);
+      if (!weeks) weeks = nights.length + 1;
     }
-    if (lists.length > 1 && minCap < need) {
+    const used = nights.slice(0, weeks);
+    const k = fits[0];
+    const slots = Math.min(...used.map((n) => n.slots.length));
+    const courts = Math.min(...used.map((n) => n.places.length));
+    const even = fits.slice(0, weeks).every((x) => x === k);
+    sitOuts = fits.slice(0, weeks).some((x) => x < full);
+    const exact = total === null || total % k === 0;
+    if (weeks > nights.length) short(weeks);
+    else if (even && exact && slots * courts >= k) shape = { slots, courts };
+    else if (sitOuts) {
+      // Nights that can't all take the same games: fill each with what it holds
+      const made = spread(teams, fits.slice(0, weeks), settings.meetings);
+      if (made.left) short(nights.length + 1);
+      games = made.games;
+      weeks = 1 + Math.max(-1, ...games.map((g) => g.night));
+      if (settings.meetings === null) needed = games.length;
+    }
+    groups = [{ teams, weeks, perNight: k }];
+  } else if (ready) {
+    groups = groups.map((g) => ({
+      ...g,
+      weeks: settings.meetings === null ? nights.length : settings.meetings * roundsOf(g.teams.length),
+    }));
+    weeks = Math.max(...groups.map((g) => g.weeks));
+    const minCap = Math.min(...nights.slice(0, weeks).map(cap));
+    if (weeks > nights.length) short(weeks);
+    if (minCap < need) {
       problems.push({
         text: `Divisions need ${need} games a night, and a night only has room for ${minCap}. Add times or courts.`,
         page: "venues",
       });
     }
-    if (settings.mirror && groups.some((g) => g.weeks <= roundsOf(g.teams.length))) {
+  }
+
+  if (ready && settings.mirror) {
+    if (sitOuts) {
+      problems.push({ text: "“Final week repeats week 1” can't be used when there isn't room for every team each night: turn it off." });
+    } else if (groups.some((g) => g.weeks <= roundsOf(g.teams.length))) {
       problems.push({ text: "A final week that repeats week 1 needs every pair to meet before it: turn it off, or play more weeks." });
     }
   }
+  return { problems, groups, weeks, needed, room, shape, games };
+}
 
-  let shape: Plan["shape"] = null;
-  if (ready && used.length && lists.length === 1) {
-    const slots = Math.min(...used.map((n) => n.slots.length));
-    const courts = Math.min(...used.map((n) => n.places.length));
-    if (slots * courts >= Math.min(need, minCap) || minCap < need) shape = { slots, courts };
+/** One line when teams don't all play the same number of games, or null. */
+export function unevenLine(setup: Setup, games: Game[]): string | null {
+  if (!games.length) return null;
+  const counts = setup.teams.map((t) => ({ name: t.name, n: games.filter((g) => g.home === t.id || g.away === t.id).length }));
+  const tally = Map.groupBy(counts, (c) => c.n);
+  if (tally.size < 2) return null;
+  const [usual, most] = [...tally].sort((a, b) => b[1].length - a[1].length)[0];
+  const odd = counts.filter((c) => c.n !== usual);
+  if (odd.length > 3 || most.length < 2) {
+    return `Teams play between ${Math.min(...counts.map((c) => c.n))} and ${Math.max(...counts.map((c) => c.n))} games.`;
   }
-  return { problems, groups, weeks, needed, room, shape };
+  return `${odd.map((c) => `${c.name} plays ${c.n}`).join(", ")}, everyone else ${usual}.`;
 }
 
 // ---------------------------------------------------------------------------
@@ -338,7 +423,12 @@ function place(nights: Night[], games: Loose[], apart: Set<string>, moves: numbe
   const cells = nights.map((n) => n.slots.length * n.places.length);
   const byNight = nights.map((_, i) => out.filter((g) => g.night === i));
   byNight.forEach((list, i) => {
-    const used = new Set(list.map((g) => g.cell));
+    const used = new Set<number>();
+    // Locked games first; a game on a spot already taken gets another
+    for (const g of [...list].sort((a, b) => Number(b.locked) - Number(a.locked))) {
+      if (used.has(g.cell) && !g.locked) g.cell = -1;
+      used.add(g.cell);
+    }
     let next = 0;
     for (const g of list) {
       if (g.cell >= 0) continue;
@@ -371,7 +461,12 @@ function place(nights: Night[], games: Loose[], apart: Set<string>, moves: numbe
       for (const a of list) {
         for (const b of list) {
           if (a === b || Math.floor(a.cell / places) !== Math.floor(b.cell / places)) continue;
-          for (const x of [a.home, a.away]) for (const y of [b.home, b.away]) if (apart.has(pairKey(x, y))) c += 1000;
+          for (const x of [a.home, a.away]) {
+            for (const y of [b.home, b.away]) {
+              if (x === y) c += 100_000;
+              else if (apart.has(pairKey(x, y))) c += 1000;
+            }
+          }
         }
       }
     });
@@ -438,7 +533,7 @@ export function generate(setup: Setup, settings: Settings, locked: Game[], effor
   if (!plan.shape) {
     if (locked.length)
       throw new Error("With divisions or very different nights, Generate starts over: unlock games, or use Improve to keep them.");
-    onBest(fromLoose(setup, place(setup.nights, pairings(settings, plan), apart, MOVES * 2 ** top)), 1, 1);
+    onBest(fromLoose(setup, place(setup.nights, plan.games ?? pairings(settings, plan), apart, MOVES * 2 ** top)), 1, 1);
     return;
   }
   const locks = locked.map((g) => {
@@ -520,13 +615,37 @@ function asMatches(setup: Setup, games: Game[]): CheckMatch[] {
   });
 }
 
+export interface Issue {
+  kind: ScheduleIssue["kind"] | "unplaced" | "divisions";
+  level: ScheduleIssue["level"];
+  matchIds: string[];
+  text: string;
+}
+
 /** Clash flags; matchIds are indexes into `games`. */
-export function issuesOf(setup: Setup, games: Game[]): (ScheduleIssue & { text: string })[] {
-  const names = new Map(setup.teams.map((t) => [t.id, t.name]));
-  return checkSchedule(asMatches(setup, games), { apart: apartSet(setup) }).map((i) => ({
-    ...i,
-    text: describeIssue(i, (t) => names.get(t) ?? "A team"),
-  }));
+export function issuesOf(setup: Setup, games: Game[]): Issue[] {
+  const teams = new Map(setup.teams.map((t) => [t.id, t]));
+  const name = (id: string) => teams.get(id)?.name ?? "A team";
+  const own = games.flatMap((g, i): Issue[] => {
+    const night = setup.nights.find((n) => n.dayId === g.night);
+    const who = `${name(g.home)} vs ${name(g.away)}`;
+    const bad = (kind: Issue["kind"], text: string): Issue => ({ kind, level: "error", matchIds: [String(i)], text });
+    const missing = [
+      !night && "a night",
+      !night?.slots.some((s) => s.id === g.slot) && "a time",
+      !night?.places.some((p) => p.key === g.place) && "a court",
+    ].filter(Boolean);
+    return [
+      ...(missing.length ? [bad("unplaced", `${who} needs ${missing[0]}.`)] : []),
+      ...(setup.hasDivisions && teams.get(g.home)?.division !== teams.get(g.away)?.division
+        ? [bad("divisions", `${who} are in different divisions.`)]
+        : []),
+    ];
+  });
+  return [
+    ...own,
+    ...checkSchedule(asMatches(setup, games), { apart: apartSet(setup) }).map((i) => ({ ...i, text: describeIssue(i, name) })),
+  ];
 }
 
 export function reportOf(setup: Setup, games: Game[]): (TeamReport & { byes: number })[] {
@@ -564,7 +683,6 @@ export function checkGames(setup: Setup, raw: unknown): Game[] {
     const away = teams.get(g.away as string);
     if (!home || !away) throw new Error("A game has a team that isn't in this season.");
     if (home === away) throw new Error(`${home.name} can't play itself.`);
-    if (setup.hasDivisions && home.division !== away.division) throw new Error(`${home.name} and ${away.name} are in different divisions.`);
     return {
       night: night.dayId,
       slot: g.slot as string,
@@ -590,6 +708,8 @@ export function saveRows(setup: Setup, games: Game[], timeZone: string) {
       round,
       division_id: division.get(g.home) ?? null,
       court_id: night.places.find((p) => p.key === g.place)!.courtId,
+      // A park has no court to name the venue
+      venue_id: g.place.startsWith("park:") ? g.place.slice(5) : null,
       slot_id: g.slot,
       starts_at: zonedInstant(night.date, night.slots.find((s) => s.id === g.slot)!.time, timeZone).toISOString(),
       home_team_id: g.home,

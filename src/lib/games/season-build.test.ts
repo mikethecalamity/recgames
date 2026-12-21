@@ -11,6 +11,7 @@ import {
   reportOf,
   savedGames,
   saveRows,
+  unevenLine,
   type Game,
   type Night,
   type NightRows,
@@ -207,5 +208,104 @@ describe("saving", () => {
   it("reads stored settings, ignoring junk", () => {
     expect(readSettings({ meetings: 99, rules: "x" })).toEqual(DEFAULT_SETTINGS);
     expect(readSettings({ meetings: 2, rules: ["home_away"] }).rules[0]).toBe("home_away");
+  });
+});
+
+describe("nights of different sizes", () => {
+  const big = Array.from({ length: 7 }, (_, i) => night(i));
+  const once = { ...DEFAULT_SETTINGS, meetings: 1 };
+
+  it("fills the big nights when one night is small", () => {
+    const s = setup(8, [...big, night(7, ["18:30"], 1)]);
+    expect(planSeason(s, DEFAULT_SETTINGS)).toMatchObject({ needed: 29, room: 29, problems: [] });
+    const games = run(s);
+    expect(games).toHaveLength(29);
+    expect(games.filter((g) => g.night === "d0")).toHaveLength(4);
+    valid(s, games);
+  });
+
+  it("counts only the nights a single round robin uses", () => {
+    const s = setup(8, [...big, night(7, ["18:30"], 1)]);
+    expect(planSeason(s, once)).toMatchObject({ weeks: 7, needed: 28, problems: [] });
+    expect(run(s, once)).toHaveLength(28);
+  });
+
+  it("uses every spot when the shapes share none", () => {
+    const nights = Array.from({ length: 12 }, (_, i) =>
+      i % 2 ? night(i, ["18:00", "19:00", "20:00", "21:00"], 1) : night(i, ["18:30"], 4),
+    );
+    const s = setup(10, nights);
+    const games = run(s);
+    expect(games).toHaveLength(48);
+    valid(s, games);
+  });
+
+  it("plays each pair exactly once when a night can't be filled evenly", () => {
+    const s = setup(
+      8,
+      Array.from({ length: 12 }, (_, i) => night(i, ["18:30"], 3)),
+    );
+    const games = run(s, once);
+    expect(games).toHaveLength(28);
+    expect(new Set(games.map((g) => [g.home, g.away].sort().join())).size).toBe(28);
+    valid(s, games);
+  });
+
+  it("says before generating that week 1 can't repeat when teams sit out", () => {
+    const s = setup(10, big);
+    expect(planSeason(s, { ...DEFAULT_SETTINGS, mirror: true }).problems[0].text).toMatch("can't be used");
+  });
+
+  it("says who plays a different number", () => {
+    const s = setup(3, [night(0)]);
+    const g = (home: string, away: string): Game => ({ night: "d0", slot: "s18:30", place: "c1", home, away });
+    expect(unevenLine(s, [g("t0", "t1"), g("t0", "t2")])).toBe("Team 0 plays 2, everyone else 1.");
+    expect(unevenLine(s, [g("t0", "t1"), g("t1", "t2"), g("t0", "t2")])).toBeNull();
+  });
+});
+
+describe("fallback improve", () => {
+  it("doesn't leave a team in two games at once", () => {
+    const s = setup(
+      8,
+      Array.from({ length: 7 }, (_, i) => night(i)),
+      2,
+    );
+    const games = run(s);
+    // Swapping across nights gives some teams two games on a night
+    const [a, b] = [games[0], games[4]];
+    games[0] = { ...a, night: b.night };
+    games[4] = { ...b, night: a.night };
+    let out: Game[] = [];
+    improve(s, DEFAULT_SETTINGS, games, "low", (g) => (out = g ?? out));
+    expect(issuesOf(s, out).filter((i) => i.level === "error")).toEqual([]);
+  });
+});
+
+describe("clashes shown on the page", () => {
+  it("flags a game with no time, and one across divisions", () => {
+    const s = setup(4, [night(0)], 2);
+    const games: Game[] = [{ night: "d0", slot: "", place: "c1", home: "t0", away: "t1" }];
+    expect(issuesOf(s, games).map((i) => i.kind)).toEqual(["unplaced", "divisions"]);
+  });
+});
+
+describe("parks", () => {
+  const park = (id: string) => ({ key: `park:${id}`, courtId: null, label: id });
+  const s = setup(4, [{ ...night(0), places: [park("oak"), park("elm")] }]);
+
+  it("reopens a game at its own park, saves it, and treats two parks as two places", () => {
+    const row = { day_id: "d0", slot_id: "s18:30", court_id: null, home_team_id: "t0", away_team_id: "t1" };
+    const games = savedGames(s, [
+      { ...row, venue_id: "elm" },
+      { ...row, venue_id: "oak", home_team_id: "t2", away_team_id: "t3" },
+    ]);
+    expect(games.map((g) => g.place).sort()).toEqual(["park:elm", "park:oak"]);
+    expect(
+      saveRows(s, games, "UTC")
+        .map((r) => r.venue_id)
+        .sort(),
+    ).toEqual(["elm", "oak"]);
+    expect(issuesOf(s, games)).toEqual([]);
   });
 });

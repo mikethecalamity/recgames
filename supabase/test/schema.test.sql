@@ -136,9 +136,9 @@ select pg_temp.expect_error($$update matches set home_sets = 3$$, '%permission d
 update matches set note = 'Moved to court 2' where home_team_id = '40000000-0000-0000-0000-000000000003';
 select pg_temp.check((select note is not null from matches where home_team_id = '40000000-0000-0000-0000-000000000003'), 'admins can move games');
 
--- Rebuilding the schedule keeps games with scores
-select save_schedule('30000000-0000-0000-0000-000000000001', '[]');
-select pg_temp.check((select count(*) from matches) = 2, 'played games survive a new schedule');
+-- A schedule can't be rebuilt once there are scores
+select pg_temp.expect_error($$select save_schedule('30000000-0000-0000-0000-000000000001', '[]')$$, 'Games already have results');
+select pg_temp.check((select count(*) from matches) = 2, 'played games are still there');
 reset role;
 
 -- Captains mode through the server (secret key): entered, then confirmed

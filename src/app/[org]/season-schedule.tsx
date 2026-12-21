@@ -12,6 +12,8 @@ interface MatchRow {
   id: string;
   day_id: string | null;
   court_id: string | null;
+  /** A game at a park, which has no court */
+  venue_id?: string | null;
   starts_at: string | null;
   home_team_id: string | null;
   away_team_id: string | null;
@@ -188,7 +190,7 @@ export async function SeasonSchedule({
         {children}
       </>
     );
-  const [{ data: courts }, { data: days }, { data: matches }, { data: brackets }] = await Promise.all([
+  const [{ data: courts }, { data: days }, { data: matches }, { data: brackets }, { data: venues }] = await Promise.all([
     supabase
       .from("event_courts")
       .select("court:courts(id, name, venue:venues(name, nickname))")
@@ -202,9 +204,7 @@ export async function SeasonSchedule({
       .returns<DayRow[]>(),
     supabase
       .from("matches")
-      .select(
-        "id, day_id, court_id, starts_at, home_team_id, away_team_id, status, home_sets, away_sets, winner_team_id, bracket_id, bracket_key, part, bracket_round, position, home_source, away_source, if_necessary, format, sets, match_sets(set_number, home_points, away_points)",
-      )
+      .select("*, match_sets(set_number, home_points, away_points)") // tolerates columns that haven't landed yet
       .eq("event_id", event.id)
       .limit(3000)
       .returns<MatchRow[]>(),
@@ -214,11 +214,19 @@ export async function SeasonSchedule({
       .eq("event_id", event.id)
       .order("sort_order")
       .returns<{ id: string; key: string; name: string }[]>(),
+    supabase
+      .from("event_venues")
+      .select("venue:venues(id, name, nickname)")
+      .eq("event_id", event.id)
+      .returns<{ venue: (Venue & { id: string }) | null }[]>(),
   ]);
 
   const tz = league.timezone;
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
   const courtName = new Map((courts ?? []).flatMap(({ court }) => (court ? [[court.id, place(court.venue, court.name)] as const] : [])));
+  const parkName = new Map((venues ?? []).flatMap(({ venue }) => (venue ? [[venue.id, place(venue)] as const] : [])));
+  /** Where a game is: its court, else the park it names */
+  const where = (g: MatchRow) => (g.court_id ? courtName.get(g.court_id) : parkName.get(g.venue_id ?? "")) ?? null;
   const bracketName = new Map((brackets ?? []).map((b) => [b.key, b.name]));
   const rows = matches ?? [];
   const asMatch = (r: MatchRow): BracketMatch => ({
@@ -301,7 +309,7 @@ export async function SeasonSchedule({
         when: g.starts_at
           ? `${new Date(g.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}, ${time(g.starts_at)}`
           : null,
-        court: g.court_id ? (courtName.get(g.court_id) ?? null) : null,
+        court: where(g),
         home: sideOf("home"),
         away: sideOf("away"),
       };
@@ -339,7 +347,7 @@ export async function SeasonSchedule({
             const games = (byDay.get(d.id) ?? []).sort(
               (a, b) =>
                 (a.starts_at ?? "").localeCompare(b.starts_at ?? "") ||
-                (courtName.get(a.court_id ?? "") ?? "").localeCompare(courtName.get(b.court_id ?? "") ?? "", undefined, { numeric: true }),
+                (where(a) ?? "").localeCompare(where(b) ?? "", undefined, { numeric: true }),
             );
             if (!d.is_blackout && !games.length) return null;
             return (
@@ -363,7 +371,7 @@ export async function SeasonSchedule({
                         <li key={g.id} className="space-y-0.5 p-3">
                           <p className="text-xs text-neutral-500">
                             {time(g.starts_at)}
-                            {g.court_id && courtName.get(g.court_id) ? ` · ${courtName.get(g.court_id)}` : ""}
+                            {where(g) ? ` · ${where(g)}` : ""}
                           </p>
                           <p className="flex items-baseline justify-between gap-3">
                             <span className="min-w-0">

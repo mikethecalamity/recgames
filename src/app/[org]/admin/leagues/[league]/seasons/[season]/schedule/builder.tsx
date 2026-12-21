@@ -10,6 +10,7 @@ import {
   issuesOf,
   planSeason,
   reportOf,
+  unevenLine,
   type Effort,
   type Game,
   type Night,
@@ -44,6 +45,7 @@ export function ScheduleBuilder({
   savedSettings,
   savedGames,
   hasResults,
+  loadedVersion,
   links,
   save,
 }: {
@@ -51,8 +53,10 @@ export function ScheduleBuilder({
   savedSettings: Settings;
   savedGames: Game[];
   hasResults: boolean;
+  /** The schedule's version as loaded, so a save can't overwrite someone else's */
+  loadedVersion: number | null;
   links: Record<"teams" | "venues" | "settings", string>;
-  save: (input: { games: Game[]; settings: Settings }) => Promise<{ error?: string }>;
+  save: (input: { games: Game[]; settings: Settings; version: number | null }) => Promise<{ error?: string; version?: number | null }>;
 }) {
   const [games, setGames] = useState(savedGames);
   const [settings, setSettings] = useState(savedSettings);
@@ -67,6 +71,7 @@ export function ScheduleBuilder({
   const worker = useRef<Worker | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const seed = useRef(1);
+  const version = useRef(loadedVersion);
 
   const dirty = pack(games, settings) !== pack(saved.games, saved.settings);
   const busy = !!run || status.state === "saving";
@@ -104,25 +109,41 @@ export function ScheduleBuilder({
     setSwap(null);
     setNote(null);
     setStatus({ state: "idle" });
-    const w = new Worker(new URL("./solve.worker.ts", import.meta.url));
+    let w: Worker;
+    try {
+      w = new Worker(new URL("./solve.worker.ts", import.meta.url));
+    } catch {
+      setNote({ error: true, text: "This browser couldn't start the generator. Try an up-to-date browser." });
+      return;
+    }
     worker.current = w;
+    let heard = false;
+    let latest = games;
     setRun({ step: 0, steps: 0, got: false });
     w.onmessage = ({ data }: MessageEvent<Reply>) => {
+      heard = true;
       if ("error" in data) {
         setNote({ error: true, text: data.error });
         stop();
       } else if ("done" in data) {
-        setNote({
-          text: data.timesOnly ? "Done. Only times and courts were moved. Check it over, then save." : "Done. Check it over, then save.",
-        });
+        if (issuesOf(setup, latest).some((i) => i.level === "error")) {
+          setNote({ error: true, text: "It still has clashes that need fixing: see the list below." });
+        } else {
+          setNote({ text: `Done. ${data.timesOnly ? "Only times and courts were moved. " : ""}Check it over, then save.` });
+        }
         stop();
       } else {
-        if (data.games) setGames(data.games);
+        if (data.games) setGames((latest = data.games));
         setRun((r) => ({ step: data.step, steps: data.steps, got: !!r?.got || !!data.games }));
       }
     };
     w.onerror = () => {
-      setNote({ error: true, text: "The generator stopped unexpectedly. Try a lower effort." });
+      setNote({
+        error: true,
+        text: heard
+          ? "The generator stopped unexpectedly. Try a lower effort."
+          : "The generator didn't load. Check your connection, reload the page and try again.",
+      });
       stop();
     };
     if (effort !== "max") {
@@ -151,7 +172,8 @@ export function ScheduleBuilder({
     setStatus({ state: "saving" });
     const sent = { games, settings };
     try {
-      const r = await save(sent);
+      const r = await save({ ...sent, version: version.current });
+      if (r.version !== undefined) version.current = r.version;
       if (r.error) return setStatus({ state: "error", error: r.error });
       setSaved(sent);
       setNote(null);
@@ -257,6 +279,7 @@ export function ScheduleBuilder({
     );
   };
 
+  const uneven = unevenLine(setup, games);
   const report = games.length ? reportOf(setup, games) : [];
   const slotCount = report[0]?.slots.length ?? 0;
   const slotName = (i: number) => (slotCount === 2 ? (i ? "Late" : "Early") : `Time ${i + 1}`);
@@ -408,13 +431,16 @@ export function ScheduleBuilder({
           <ul className="space-y-1 text-sm">
             {issues.slice(0, 30).map((i, k) => (
               <li key={k} className={i.level === "error" ? red : amber}>
-                {day(night.get(games[Number(i.matchIds[0])].night)?.date ?? "2000-01-01")}: {i.text}
+                {night.has(games[Number(i.matchIds[0])].night) && `${day(night.get(games[Number(i.matchIds[0])].night)!.date)}: `}
+                {i.text}
               </li>
             ))}
           </ul>
           {issues.length > 30 && <p className="text-xs text-neutral-500">And {issues.length - 30} more.</p>}
         </Card>
       )}
+
+      {uneven && <p className={`text-sm ${amber}`}>{uneven}</p>}
 
       {nightsShown.map(({ id, night: n, list }) => (
         <Card key={id} title={n ? day(n.date) : "No night"}>
@@ -424,7 +450,7 @@ export function ScheduleBuilder({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-xs text-neutral-500">
-                      {clock(n?.slots.find((s) => s.id === g.slot)?.time ?? "0:00")} ·{" "}
+                      {n?.slots.some((s) => s.id === g.slot) ? clock(n.slots.find((s) => s.id === g.slot)!.time) : "No time"} ·{" "}
                       {n?.places.find((p) => p.key === g.place)?.label ?? "No court"}
                     </p>
                     <p className="text-sm">
