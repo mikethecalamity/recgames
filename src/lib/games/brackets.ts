@@ -11,7 +11,7 @@
  * Every match records where its two teams come from. featuresOf() turns that into "winner goes to match X,
  * home side" pointers, which is what the database stores and save_match_result follows.
  */
-import type { MatchFormat, Side } from "./sets";
+import { validFormat, type MatchFormat, type Side } from "./sets";
 
 export type Source =
   | { kind: "seed"; seed: number }
@@ -25,8 +25,8 @@ export type Entrant =
   | Source
   | { kind: "losersOf"; bracket: string; round: number }
   /** The winner (or runner-up) of another whole bracket: "Toilet Bowl winner" as the Finals' 4th seed */
-  | { kind: "championOf"; bracket: string }
-  | { kind: "runnerUpOf"; bracket: string };
+  | { kind: "championOf"; bracket: string; viaReset?: boolean }
+  | { kind: "runnerUpOf"; bracket: string; viaReset?: boolean };
 
 export type BracketKind = "single" | "double";
 export type Part = "winners" | "losers" | "final";
@@ -38,6 +38,10 @@ export interface BracketDef {
   entrants: Entrant[];
   /** Match length for this bracket: best of 1, 3, 5… */
   bestOf: number;
+  /** Whole-bracket format that replaces bestOf (e.g. a fixed one-set game) */
+  format?: MatchFormat;
+  /** Format per round key ("W1", "L2", "F1", "F2", "3RD", see roundKeyOf); rounds not listed use format / bestOf */
+  roundFormats?: Record<string, MatchFormat>;
   /** Single elimination: semifinal losers play for third */
   thirdPlace?: boolean;
   /** Double elimination: a second final if the losers-bracket team wins the first */
@@ -60,6 +64,10 @@ export interface BracketMatch {
   ifNecessary?: boolean;
 }
 
+/** A match's round key, for per-round formats: "W2" winners round 2, "L1", "F1" final, "F2" reset game, "3RD" third place. */
+export const roundKeyOf = (m: BracketMatch) =>
+  m.key.endsWith(":3RD") ? "3RD" : m.part === "final" ? `F${m.round}` : `${m.part === "winners" ? "W" : "L"}${m.round}`;
+
 export const matchKey = (bracket: string, part: Part, round: number, position: number) =>
   `${bracket}:${part === "winners" ? "W" : part === "losers" ? "L" : "F"}${part === "final" ? position : `${round}-${position}`}`;
 
@@ -77,6 +85,10 @@ const nextPow2 = (n: number) => 2 ** Math.ceil(Math.log2(Math.max(2, n)));
 const BYE: Source = { kind: "bye" };
 
 function formatOf(def: BracketDef): MatchFormat {
+  if (def.format) {
+    if (!validFormat(def.format)) throw new Error(`${def.name}: that match format isn't valid.`);
+    return def.format;
+  }
   if (!Number.isInteger(def.bestOf) || def.bestOf < 1 || def.bestOf % 2 === 0) throw new Error(`${def.name}: best of needs an odd number.`);
   return { kind: "best_of", sets: def.bestOf };
 }
@@ -258,7 +270,7 @@ export function buildBrackets(defs: BracketDef[]): BracketMatch[] {
     keys.add(def.key);
     const entrants = def.entrants.flatMap((e): Source[] => {
       if (e.kind === "championOf" || e.kind === "runnerUpOf") {
-        const final = finalOf(raw, e.bracket, defs);
+        const final = finalOf(raw, e.bracket, defs, e.viaReset);
         if (!final) throw new Error(`${def.name}: "${e.bracket}" has to come before it in the list of brackets.`);
         return [{ kind: e.kind === "championOf" ? "winner" : "loser", match: final.key }];
       }
@@ -270,7 +282,14 @@ export function buildBrackets(defs: BracketDef[]): BracketMatch[] {
     if (entrants.length < 2) throw new Error(`${def.name} needs at least 2 teams.`);
     raw.push(...(def.kind === "single" ? single(def, entrants) : double(def, entrants)));
   }
-  return renumber(collapseByes(raw));
+  const built = renumber(collapseByes(raw));
+  const byKey = new Map(defs.map((d) => [d.key, d]));
+  return built.map((m) => {
+    const f = byKey.get(m.bracket)?.roundFormats?.[roundKeyOf(m)];
+    if (!f) return m;
+    if (!validFormat(f)) throw new Error(`${byKey.get(m.bracket)!.name}: the format for ${roundKeyOf(m)} isn't valid.`);
+    return { ...m, format: f };
+  });
 }
 
 /** Where each match's winner and loser go next: the database's feed pointers. */
@@ -350,11 +369,13 @@ export function roundName(m: BracketMatch, roundsInPart: number): string {
  * A double-elimination bracket with a reset final can't feed another bracket, since its winner may come from either
  * final.
  */
-function finalOf(matches: BracketMatch[], bracket: string, defs: BracketDef[]): BracketMatch | null {
+function finalOf(matches: BracketMatch[], bracket: string, defs: BracketDef[], viaReset?: boolean): BracketMatch | null {
   const def = defs.find((d) => d.key === bracket);
   const own = matches.filter((m) => m.bracket === bracket);
   if (!def || !own.length) return null;
   if (def.kind === "double") {
+    // viaReset: point at the reset game; whoever records results settles it with the first final's winner when it isn't needed
+    if (def.grandFinalReset && viaReset) return own.find((m) => m.ifNecessary) ?? null;
     if (def.grandFinalReset) throw new Error(`${def.name} has a reset final, so its winner can't be placed in another bracket yet.`);
     return own.find((m) => m.part === "final") ?? null;
   }
