@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Page } from "@/components/ui";
+import { Card, Page } from "@/components/ui";
 import { publicSeasonPath } from "@/app/paths";
 import { parsePlayoffs } from "@/lib/games/playoffs";
 import { loadLeagueBySlugs } from "@/lib/org-load";
@@ -10,7 +10,8 @@ import { Tile } from "../../../../seasons-card";
 import { SeasonPrivacyButton } from "../../../../privacy-buttons";
 import { dateRange } from "../format";
 import { loadSeason } from "../load";
-import { DeleteSeason } from "./season-controls";
+import { FillSeeds } from "./playoffs/fill-seeds";
+import { DeleteSeasonButton } from "./season-controls";
 
 export const metadata: Metadata = { title: "Season" };
 
@@ -36,6 +37,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     { count: courtCount },
     { count: slotCount },
     { data: days },
+    { count: bracketCount },
   ] = await Promise.all([
     supabase.from("teams").select("id", { count: "exact", head: true }).eq("season_id", season.id),
     supabase.from("divisions").select("id", { count: "exact", head: true }).eq("season_id", season.id),
@@ -43,6 +45,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     supabase.from("event_courts").select("court_id", { count: "exact", head: true }).eq("event_id", eid),
     supabase.from("event_slots").select("id", { count: "exact", head: true }).eq("event_id", eid),
     supabase.from("event_days").select("is_blackout").eq("event_id", eid).eq("is_playoffs", false).returns<{ is_blackout: boolean }[]>(),
+    supabase.from("brackets").select("id", { count: "exact", head: true }).eq("event_id", eid),
   ]);
   const { data: pe } = await supabase.from("events").select("playoffs").eq("id", eid).maybeSingle<{ playoffs: unknown }>();
   const { data: pl } = pe?.playoffs
@@ -77,6 +80,16 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         {dateRange(season.starts_on, season.ends_on) && <span>{dateRange(season.starts_on, season.ends_on)}</span>}
         <SeasonPrivacyButton seasonId={season.id} isPrivate={season.is_private} />
         {season.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only league admins can see this season</span>}
+        {!season.archived_at && (
+          <span className="ml-auto">
+            <DeleteSeasonButton
+              leagueId={league.id}
+              seasonId={season.id}
+              name={season.name}
+              backTo={leagueAdminPath(org.slug, league.slug)}
+            />
+          </span>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -96,10 +109,11 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         </Tile>
       </div>
 
-      <section className="space-y-3 rounded-xl border border-red-200 p-4 sm:p-6 dark:border-red-900">
-        <h2 className="text-lg font-semibold text-red-700 dark:text-red-400">Delete season</h2>
-        <DeleteSeason leagueId={league.id} seasonId={season.id} name={season.name} />
-      </section>
+      {!!bracketCount && (
+        <Card title="Playoff seeds">
+          <FillSeeds seasonId={season.id} />
+        </Card>
+      )}
     </Page>
   );
 }

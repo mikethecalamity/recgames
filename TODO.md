@@ -58,8 +58,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 4. [x] Season dates: rename "First night" to "Start date".
 5. [x] Logos: RecDraft's logo block (org → league → season, seasons can override), copied from RecDraft.
 6. [x] Sponsors: RecDraft's sponsor block and how it carries down to seasons.
-7. [ ] Delete season: replace the big red button with RecDraft's trash-can control (as on its league page).
-8. [ ] Move "Fill playoff seeds" to the season dashboard.
+7. [x] Delete season: replace the big red button with RecDraft's trash-can control (as on its league page).
+8. [x] Move "Fill playoff seeds" to the season dashboard.
 9. [ ] Time slots per game day (Thursday's slots can differ from Tuesday's), and the same for venues and courts per
        day. Design it to stay simple to use; feed it to the scheduler.
 10. [ ] Team CSV: no phone or email columns. Players link to the organization's players (fuzzy match, ask when unsure);

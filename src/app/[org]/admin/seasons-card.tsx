@@ -3,9 +3,11 @@ import type { ReactNode } from "react";
 import { publicSeasonPath } from "@/app/paths";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { Card, Field, Input } from "@/components/ui";
+import { HideWhilePending } from "@/components/undo-later";
 import { splitSeasons } from "@/lib/season-archive";
 import { createSeason } from "./leagues/[league]/seasons/actions";
 import { dateRange } from "./leagues/[league]/seasons/format";
+import { DeleteSeasonButton } from "./leagues/[league]/seasons/[season]/season-controls";
 import { ArchiveButton, VisibilityToggle } from "./privacy-buttons";
 import { leagueAdminPath } from "@/lib/organizations";
 import { createClient } from "@/lib/supabase/server";
@@ -24,16 +26,19 @@ export async function SeasonsCard({ org, league, past = 1 }: { org: Organization
   const { active, past: pastPage, page, pages } = splitSeasons(data ?? [], past);
   const base = leagueAdminPath(org.slug, league.slug);
   const row = (s: SeasonItem, archived: boolean) => (
-    <li key={s.id} className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
-      <Link href={`${base}/seasons/${s.slug}`} className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{s.name}</span>
-        {dateRange(s.starts_on, s.ends_on) && <span className="block text-sm text-neutral-500">{dateRange(s.starts_on, s.ends_on)}</span>}
-      </Link>
-      <span className="flex shrink-0 items-center">
-        <VisibilityToggle seasonId={s.id} isPrivate={s.is_private} />
-        <ArchiveButton seasonId={s.id} archived={archived} />
-      </span>
-    </li>
+    <HideWhilePending key={s.id} id={s.id}>
+      <li className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
+        <Link href={`${base}/seasons/${s.slug}`} className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{s.name}</span>
+          {dateRange(s.starts_on, s.ends_on) && <span className="block text-sm text-neutral-500">{dateRange(s.starts_on, s.ends_on)}</span>}
+        </Link>
+        <span className="flex shrink-0 items-center">
+          <VisibilityToggle seasonId={s.id} isPrivate={s.is_private} />
+          <ArchiveButton seasonId={s.id} archived={archived} />
+          {!archived && <DeleteSeasonButton leagueId={league.id} seasonId={s.id} name={s.name} />}
+        </span>
+      </li>
+    </HideWhilePending>
   );
   const pageLink = (n: number, label: string) => (
     <Link href={n === 1 ? base : `${base}?past=${n}`} className="rounded-lg px-2 py-1 hover:bg-neutral-100 dark:hover:bg-neutral-800">

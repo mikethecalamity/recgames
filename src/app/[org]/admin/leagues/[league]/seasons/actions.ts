@@ -118,22 +118,28 @@ export async function setSeasonArchived(seasonId: string, archived: boolean): Pr
 }
 
 export async function deleteSeason(leagueId: string, seasonId: string): Promise<Result> {
-  const { league, org, supabase, user } = await requireLeagueAdmin(leagueId);
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   const season = await seasonInLeague(supabase, league.id, seasonId);
   if (!season) return { error: "That season isn't in this league." };
-  const { data: ev } = await supabase.from("events").select("id").eq("season_id", seasonId).maybeSingle();
+  // A failed lookup must never read as "no results": that would delete a season with scores
+  const { data: state, error: stateError } = await supabase.from("seasons").select("archived_at").eq("id", seasonId).maybeSingle();
+  const { data: ev, error: evError } = await supabase.from("events").select("id").eq("season_id", seasonId).maybeSingle();
+  if (stateError || evError || !state) return { error: "Couldn't delete the season." };
+  if (state.archived_at) return { error: "Archived seasons can't be deleted. Unarchive it first." };
   if (ev) {
-    const { count } = await supabase
+    const { count, error: countError } = await supabase
       .from("matches")
       .select("id", { count: "exact", head: true })
       .eq("event_id", ev.id)
       .neq("result_status", "none");
+    if (countError) return { error: "Couldn't delete the season." };
     if (count) return { error: "This season has games with results, so it can't be deleted." };
   }
   const { error } = await supabase.from("seasons").delete().eq("id", seasonId).eq("league_id", league.id);
   if (error) return { error: "Couldn't delete the season." };
   await logAdminAction(league, user, "season_deleted", { detail: { name: season.name } });
-  redirect(leagueAdminPath(org.slug, league.slug));
+  refresh(); // no redirect: this runs when the Undo bar goes away, and the admin may be on another page by then
+  return {};
 }
 
 // ---------------------------------------------------------------------------------------------- divisions

@@ -9,7 +9,6 @@ import { leagueAdminPath } from "@/lib/organizations";
 import { PlayoffsEditor } from "../../../playoffs-editor";
 import { loadSeason } from "../../load";
 import { saveSeasonPlayoffs } from "./actions";
-import { FillSeeds } from "./fill-seeds";
 
 export const metadata: Metadata = { title: "Playoffs" };
 
@@ -132,11 +131,6 @@ async function Playoffs({ params }: { params: Params }) {
         sport={{ scoring: sport.scoring, set: sport.set }}
         save={saveSeasonPlayoffs.bind(null, season.id)}
       />
-      {event && (
-        <Card title="Seeds">
-          <FillSeeds seasonId={season.id} />
-        </Card>
-      )}
       {(brackets ?? []).length > 0 && (
         <Card title="Playoff games">
           {(brackets ?? []).map((b) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { inputClass, StatusText, TrashButton, type RowStatus } from "@/components/autosave";
 import { HideWhilePending, useUndoLater } from "@/components/undo-later";
@@ -71,72 +71,29 @@ export function Divisions({
   );
 }
 
-/** Delete a season: type its name to confirm, like deleting an account. */
-export function DeleteSeason({ leagueId, seasonId, name }: { leagueId: string; seasonId: string; name: string }) {
-  const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const matches = typed.trim().toLowerCase() === name.trim().toLowerCase();
-
-  if (!open) {
-    return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 sm:w-auto"
-      >
-        Delete season
-      </button>
-    );
-  }
+/** RecDraft's trash can: asks first, then hides the season with an Undo bar; it's really deleted once the bar goes away. */
+export function DeleteSeasonButton({
+  leagueId,
+  seasonId,
+  name,
+  backTo,
+}: {
+  leagueId: string;
+  seasonId: string;
+  name: string;
+  /** From the season's own page: where to go once it's deleted */
+  backTo?: string;
+}) {
+  const { later } = useUndoLater();
+  const router = useRouter();
   return (
-    <form
-      className="space-y-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!matches) return;
-        start(async () => {
-          setError(null);
-          const r = await deleteSeason(leagueId, seasonId);
-          if (r?.error) setError(r.error);
-        });
+    <TrashButton
+      label="Delete season"
+      onClick={() => {
+        if (!confirm(`Delete ${name}? Its divisions, teams, rosters and schedule are deleted. Players stay in the organization.`)) return;
+        later(seasonId, `Deleted ${name}`, () => deleteSeason(leagueId, seasonId));
+        if (backTo) router.push(backTo);
       }}
-    >
-      <p className="text-sm">
-        This deletes the season with its divisions, teams, rosters, schedule and scores. Players stay in the league.
-      </p>
-      <p className="text-sm font-medium">Type the season name to delete it.</p>
-      <Input
-        value={typed}
-        onChange={(e) => setTyped(e.target.value)}
-        placeholder={name}
-        aria-label="Type the season name"
-        autoComplete="off"
-        autoCapitalize="none"
-        spellCheck={false}
-      />
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="submit"
-          disabled={!matches || pending}
-          className="rounded-lg bg-red-600 px-6 py-2.5 text-base font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
-        >
-          {pending ? "Deleting…" : "Delete"}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen(false);
-            setTyped("");
-            setError(null);
-          }}
-          className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
-        >
-          Cancel
-        </button>
-      </div>
-    </form>
+    />
   );
 }
