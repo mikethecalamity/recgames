@@ -59,6 +59,12 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     const names = parsePlayoffs(pe?.playoffs ?? pl?.playoffs ?? []).map((b) => b.name);
     if (names.length) playoffSummary = names.join(" · ");
   } catch {}
+  const { data: games, error: gamesError } = await supabase
+    .from("matches")
+    .select("day_id")
+    .eq("event_id", eid)
+    .is("bracket_id", null)
+    .returns<{ day_id: string | null }[]>();
   const nights = (days ?? []).filter((d) => !d.is_blackout).length;
   const off = (days ?? []).length - nights;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -111,6 +117,13 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
               ⚠ {missing.length === 1 ? "1 player needs" : `${missing.length} players need`} contact info
             </span>
           )}
+        </Tile>
+        <Tile href={`${base}/schedule`} title="Schedule" icon="📅">
+          {gamesError
+            ? "Couldn't load the schedule"
+            : games?.length
+              ? `${plural(games.length, "game")} · ${plural(new Set(games.map((g) => g.day_id)).size, "night")}`
+              : "Not made yet"}
         </Tile>
         <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
           {playoffSummary}
