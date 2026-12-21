@@ -6,6 +6,7 @@ import { requireOrgStaff } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import type { League } from "@/lib/types";
+import { contactSummary, PlayersTile, settingsSummary } from "./dashboard-tiles";
 import { OrgPrivacyButton } from "./privacy-buttons";
 import { SeasonsCard, Tile } from "./seasons-card";
 
@@ -29,7 +30,7 @@ async function OrgDashboard({
   const { org: slug } = await params;
   const { past } = await searchParams;
   const { org: found } = await loadOrg(slug);
-  const { org, supabase, role } = await requireOrgStaff(found.id);
+  const { org, supabase, role, orgAdmin } = await requireOrgStaff(found.id);
   const { data } = await supabase
     .from("leagues")
     .select("*")
@@ -50,25 +51,37 @@ async function OrgDashboard({
   const base = `/${org.slug}/admin`;
 
   return (
-    <Page title={org.name} back={{ href: "/admin", label: "Your organizations" }}>
+    <Page
+      title={org.name}
+      back={{ href: "/admin", label: "Your organizations" }}
+      actions={orgAdmin ? <OrgPrivacyButton orgId={org.id} isPrivate={org.is_private} /> : undefined}
+    >
       <div className="-mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         <Link href={`/${org.slug}`} className="text-emerald-700 hover:underline dark:text-emerald-400">
           Public page
         </Link>
-        {role === "owner" || role === "admin" ? <OrgPrivacyButton orgId={org.id} isPrivate={org.is_private} /> : null}
-        {org.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only admins can see this organization</span>}
+        {org.is_private && <span className="text-amber-700 dark:text-amber-400">🔒 Private: only admins can see this organization</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Tile href={`${base}/players`} title="Players" icon="👥">
-          Everyone who plays with {org.name}
-        </Tile>
-        <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
-          Name, contact info
-          {org.multiple_leagues ? " and leagues" : ", time zone, scorecards and scoring"}
-        </Tile>
-        <Tile href={`${base}/admins`} title="Admins" icon="🔑">
-          You&apos;re {role === "owner" ? "an owner" : "an admin"}
-        </Tile>
+        {/* Settings and the organization's admin list are for organization admins */}
+        {orgAdmin && (
+          <>
+            <Tile href={`${base}/admins`} title="Admins" icon="🔑">
+              You&apos;re {role === "owner" ? "an owner" : "an admin"}
+            </Tile>
+            <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
+              {[org.multiple_leagues ? "Multiple leagues" : main && settingsSummary(main), contactSummary(org.contact_rule)]
+                .filter(Boolean)
+                .join(" · ")}
+            </Tile>
+          </>
+        )}
+        <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
+        {!org.multiple_leagues && (
+          <Tile href={`${base}/activity`} title="Activity" icon="📈">
+            What admins changed, and when
+          </Tile>
+        )}
         <Tile href={`${base}/venues`} title="Venues" icon="📍">
           {venues.length
             ? `${plural(venues.length, "venue")} · ${plural(courtCount, "court")}`

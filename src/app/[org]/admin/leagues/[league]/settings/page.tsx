@@ -21,7 +21,9 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[org]/admin/leagues
   const { league, org } = await adminLeague(orgSlug, leagueSlug);
   return (
     <Page title="Settings" back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}>
-      <p className="text-sm text-neutral-500">These are the league&apos;s defaults. Each season starts with them and can change them.</p>
+      <p className="text-sm text-neutral-500">
+        These are the league&apos;s defaults. Each new season starts with them and can change them for that season.
+      </p>
       {/* With one league, the organization's settings hold the logo and sponsors */}
       {org.multiple_leagues && <LogoCard level="league" id={league.id} logoPath={league.logo_path ?? null} inherited={org.logo_path} />}
       <LeagueSettings league={league} />

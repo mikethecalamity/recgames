@@ -8,6 +8,7 @@ import { loadOrg } from "@/lib/org-load";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { AdminRole } from "@/lib/types";
 import { inviteOrgAdmin } from "@/app/org-actions";
+import { alsoAPlayer } from "./also-a-player";
 import { AdminRowControls, InviteRowControls } from "./admin-controls";
 
 export const metadata: Metadata = { title: "Admins" };
@@ -46,10 +47,13 @@ async function Admins({ params }: { params: PageProps<"/[org]/admin/admins">["pa
   const owners = admins.filter((a) => a.role === "owner").length;
   admins.sort((a, b) => (a.role === b.role ? a.email.localeCompare(b.email) : a.role === "owner" ? -1 : 1));
 
+  const playerLine = await alsoAPlayer(supabase, org.id, user.id);
+
   return (
     <Page title="Admins" back={{ href: `/${org.slug}/admin`, label: org.name }}>
       <p className="-mt-2 text-sm text-neutral-500">
-        Admins can change settings and manage the organization and all its leagues. Owners can also add and remove admins.
+        Admins can change settings and manage the organization&apos;s players, leagues and seasons. Owners can also add and remove admins.
+        Anyone who also plays can link their player under &ldquo;Also a player&rdquo;.
       </p>
 
       <Card>
@@ -67,6 +71,7 @@ async function Admins({ params }: { params: PageProps<"/[org]/admin/admins">["pa
                 >
                   {a.role}
                 </span>
+                {playerLine(a.user_id)}
               </span>
               {isOwner && (
                 <AdminRowControls

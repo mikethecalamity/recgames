@@ -7,7 +7,7 @@ import { Card, Checkbox, Field, Input } from "@/components/ui";
 import { slugify } from "@/lib/slug";
 
 /** Name, address (from the name until edited, with a live preview) and the texting acknowledgement. */
-export function NewOrganization() {
+export function NewOrganization({ onCancel }: { onCancel?: () => void }) {
   const [name, setName] = useState("");
   const [address, setAddress] = useState<string | null>(null);
   const slug = slugify(address ?? name);
@@ -38,7 +38,16 @@ export function NewOrganization() {
           required
           label="I understand RecGames will text this organization's players, coaches and refs about their games"
         />
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-2">
+          {onCancel && (
+            <button
+              type="button"
+              onClick={onCancel}
+              className="rounded-lg px-3 py-2 text-sm font-medium text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+            >
+              Cancel
+            </button>
+          )}
           <SubmitButton>Create organization</SubmitButton>
         </div>
       </ActionForm>

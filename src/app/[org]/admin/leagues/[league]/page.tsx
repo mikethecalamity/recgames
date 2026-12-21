@@ -5,6 +5,7 @@ import { Page } from "@/components/ui";
 import { leagueAdminPath } from "@/lib/organizations";
 import { publicLeaguePath } from "@/app/paths";
 import { adminLeague } from "../../admin-league";
+import { PlayersTile, settingsSummary } from "../../dashboard-tiles";
 import { LeaguePrivacyButton } from "../../privacy-buttons";
 import { SeasonsCard, Tile } from "../../seasons-card";
 
@@ -35,23 +36,32 @@ async function LeagueDashboard({
   const base = leagueAdminPath(org.slug, league.slug);
 
   return (
-    <Page title={league.name} back={{ href: `/${org.slug}/admin`, label: org.name }}>
+    <Page
+      title={league.name}
+      back={{ href: `/${org.slug}/admin`, label: org.name }}
+      // A single-league organization's privacy is the organization's: its button is on the organization home
+      actions={
+        org.multiple_leagues || !league.is_main || league.is_private ? (
+          <LeaguePrivacyButton leagueId={league.id} isPrivate={league.is_private} />
+        ) : undefined
+      }
+    >
       <div className="-mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
         <Link href={publicLeaguePath(org.slug, league)} className="text-emerald-700 hover:underline dark:text-emerald-400">
           Public page
         </Link>
-        {/* A single-league organization's privacy is the organization's: its button is on the organization home */}
-        {(org.multiple_leagues || !league.is_main || league.is_private) && (
-          <LeaguePrivacyButton leagueId={league.id} isPrivate={league.is_private} />
-        )}
-        {league.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only admins can see this league</span>}
+        {league.is_private && <span className="text-amber-700 dark:text-amber-400">🔒 Private: only admins can see this league</span>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
-          Time zone, scorecards, tiebreakers and scoring
-        </Tile>
         <Tile href={`${base}/admins`} title="Admins" icon="🔑">
           {adminCount ?? 1} admin{adminCount === 1 ? "" : "s"} · you&apos;re {role === "owner" ? "an owner" : "an admin"}
+        </Tile>
+        <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
+          {settingsSummary(league)}
+        </Tile>
+        <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
+        <Tile href={`/${org.slug}/admin/activity${org.multiple_leagues ? `?league=${league.slug}` : ""}`} title="Activity" icon="📈">
+          What admins changed, and when
         </Tile>
         <Tile href={`${base}/venues`} title="Venues" icon="📍">
           Where new seasons play

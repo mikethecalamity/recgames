@@ -76,7 +76,7 @@ async function Account({ searchParams }: { searchParams: PageProps<"/account">["
       )}
       {mustName && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100">
-          Add your first and last name to keep going. Other admins see it on the Admins page.
+          Add your first and last name to keep going. Other admins see it on the Activity and Admins pages.
         </p>
       )}
       <Card title="Your name">
