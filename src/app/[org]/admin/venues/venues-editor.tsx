@@ -145,7 +145,8 @@ function VenueCard({
 
   return (
     <section
-      onBlur={(e) => focusLeft(e) && dirty && void save({ name, nickname, address, notes, courts })}
+      // A new venue saves only when you tap Add (like RecDraft); a saved one saves when you leave it
+      onBlur={(e) => id && focusLeft(e) && dirty && void save({ name, nickname, address, notes, courts })}
       className="space-y-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800"
     >
       <div className="flex items-center gap-1">
@@ -228,6 +229,21 @@ function VenueCard({
           <StatusText status={status} />
         </div>
       </div>
+      {!id && (
+        <div className="flex justify-end gap-2">
+          <button type="button" className={small} onClick={onDelete}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={status.state === "saving"}
+            onClick={() => void save({ name, nickname, address, notes, courts })}
+            className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          >
+            Add venue
+          </button>
+        </div>
+      )}
     </section>
   );
 }
