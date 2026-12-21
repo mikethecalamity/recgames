@@ -133,7 +133,7 @@ export async function deleteSeason(leagueId: string, seasonId: string): Promise<
   const { error } = await supabase.from("seasons").delete().eq("id", seasonId).eq("league_id", league.id);
   if (error) return { error: "Couldn't delete the season." };
   await logAdminAction(league, user, "season_deleted", { detail: { name: season.name } });
-  redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons`);
+  redirect(leagueAdminPath(org.slug, league.slug));
 }
 
 // ---------------------------------------------------------------------------------------------- divisions
