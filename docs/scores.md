@@ -41,7 +41,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - A dispute sent from a personal link freezes that game for all links until an admin decides. A public one doesn't,
   so a stranger can't stop a team confirming.
 - Approving is refused if the score or the teams changed since the dispute was sent.
-- Limits are checked in the database: per public visitor an hour, open ones per game and per link.
+- Limits are checked in the database: per public visitor an hour, open ones per game and per link, 20 open public ones a season.
 - "Check this score" goes out when a score starts waiting, then at most once per game every 3 hours.
 - Nothing is emailed or texted unless `SITE_URL` is set: links never use the address a request claims.
 
