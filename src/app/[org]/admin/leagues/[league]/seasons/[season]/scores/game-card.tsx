@@ -36,6 +36,7 @@ export function GameCard({
   setWord,
   saved,
   result: savedResult,
+  onSaved,
 }: {
   leagueId: string;
   matchId: string;
@@ -48,6 +49,7 @@ export function GameCard({
   setWord: string;
   saved: Score;
   result: ResultStatus;
+  onSaved?: () => void;
 }) {
   const boxes = (s: Score) =>
     Array.from({ length: format.sets }, (_, i) => [s.sets[i]?.home.toString() ?? "", s.sets[i]?.away.toString() ?? ""]);
@@ -82,6 +84,7 @@ export function GameCard({
         setRows(boxes(check.score));
         setOther("");
         setDirty(false);
+        onSaved?.();
       } catch {
         setError("Couldn't save. Check your connection, then try again.");
       }
