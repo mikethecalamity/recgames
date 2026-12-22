@@ -1,4 +1,5 @@
 import "server-only";
+import { venueLabel } from "./venue-label";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { roundName, type BracketMatch, type Source } from "./games/brackets";
 import { standingsMatches, type PlayedMatch } from "./games/season-playoffs";
@@ -196,7 +197,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
       startsAt: m.starts_at,
       opponentId,
       opponent: opponentId ? (teamName.get(opponentId) ?? "Team") : "TBD",
-      place: [venue?.nickname || venue?.name, court?.name].filter(Boolean).join(" ") || null,
+      place: venueLabel(venue, court?.name) || null,
       venue: venue?.name ?? null,
       court: court?.name ?? null,
       address: venue?.address ?? null,

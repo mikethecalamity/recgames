@@ -1,4 +1,3 @@
-import { venueLabel } from "./venue-label";
 import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { accountName } from "./account-name";
@@ -17,6 +16,7 @@ import {
   type SendBy,
 } from "./games/scorecard-send";
 import { oneLine } from "./one-line";
+import { venueLabel } from "./venue-label";
 import { chunks, everyRow } from "./paged";
 import { linkPath, nightLink, seasonContext, sendData, type SeasonContext } from "./scores";
 import type { SendResult } from "./send-result";
@@ -332,8 +332,8 @@ export async function testScorecard(eventId: string, user: User, origin: string)
     lines: [
       "This is a test. The games are made up, and a real scorecard carries the person's own link.",
       `Your games on ${shortNight(night)}:`,
-      "6:15 PM · Court 1 · Net Ninjas vs Sandy Setters",
-      "7:15 PM · Court 2 · Net Ninjas vs Dig Deep",
+      "6:15 PM · RP Court 1 · Net Ninjas vs Sandy Setters",
+      "7:15 PM · RP Court 2 · Net Ninjas vs Dig Deep",
     ],
     url,
     key: `scorecard-test-${user.id}-${Date.now()}`,

@@ -38,8 +38,8 @@ export interface LoadPlan {
 const lower = (s: string) => s.toLowerCase();
 const placeKey = (g: ImportedGame) => lower(`${g.venue}|${g.court}`);
 
-/** The season's place a file's venue and court mean; sure = nothing to show the admin. */
-function findPlace(places: Place[], venue: string, court: string): { key: string | null; sure: boolean } {
+/** The season's place a file's venue and court mean; sure = nothing to show the admin, several = more than one fits. */
+function findPlace(places: Place[], venue: string, court: string): { key: string | null; sure: boolean; several?: boolean } {
   // One column with both, as our own export writes it
   const whole = lower([venue, court].filter(Boolean).join(" "));
   const same = whole ? places.filter((p) => p.venue?.some((name) => lower(venueLabel({ name }, p.court)) === whole)) : [];
@@ -60,7 +60,7 @@ function findPlace(places: Place[], venue: string, court: string): { key: string
   });
   const exact = found.filter((f) => f.exact);
   const best = exact.length ? exact : found;
-  return best.length === 1 ? { key: best[0].key, sure: sureVenue && best[0].exact } : { key: null, sure: false };
+  return best.length === 1 ? { key: best[0].key, sure: sureVenue && best[0].exact } : { key: null, sure: false, several: best.length > 1 };
 }
 
 export function loadCsv(setup: Setup, text: string, sport: Sport, answers: LoadAnswers = {}): LoadPlan {
@@ -122,7 +122,7 @@ export function loadCsv(setup: Setup, text: string, sport: Sport, answers: LoadA
     const found = findPlace(places, g.venue, g.court);
     const answer = answers.places?.[k];
     const valid = answer === NONE || places.some((p) => p.key === answer);
-    const choice = valid ? answer! : (found.key ?? (places.length === 1 || g.court ? NONE : null));
+    const choice = valid ? answer! : (found.key ?? (places.length === 1 || (g.court && !found.several) ? NONE : null));
     place.set(k, choice);
     if (found.sure && !valid) continue;
     const label = [g.venue, g.court].filter(Boolean).join(" ") || "No venue in the file";

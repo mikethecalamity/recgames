@@ -195,7 +195,8 @@ export function splitVenue(written: string, known: KnownVenue[]): { venue: strin
   if (names.some(({ n }) => n === low)) return { venue: written, court: "" };
   // The longest name first, so "RP North Court 1" isn't RP's "North Court 1"
   const at = names.filter(({ n }) => low.startsWith(`${n} `)).sort((a, b) => b.n.length - a.n.length)[0];
-  if (at) return { venue: at.v.name, court: written.slice(at.n.length).trim() };
+  const rest = at && written.slice(at.n.length).trim();
+  if (at && (matchCourt(rest, at.v).court || NUMBERED.test(rest))) return { venue: at.v.name, court: rest };
   const m = NUMBERED.exec(written);
   return m ? { venue: m[1] ?? "", court: m[2] } : { venue: written, court: "" };
 }
@@ -280,6 +281,8 @@ export function planImport(input: {
     ...roster.warnings.map((e) => ({ ...e, file: "teams" as const })),
   ];
   const every = [...schedule.games, ...schedule.playoffs];
+  // A file with one column for both, like our own export. With a column of its own for the court, a venue is what it says.
+  if (!every.some((g) => g.court)) for (const g of every) if (g.venue) Object.assign(g, splitVenue(g.venue, input.venues));
   const distinct = (values: string[]) => new Set(values.map((v) => v.toLowerCase())).size;
   const crowded =
     distinct(every.flatMap((g) => [g.home, g.away])) > MAX_TEAMS
@@ -287,7 +290,7 @@ export function planImport(input: {
       : distinct(every.map((g) => g.venue)) > MAX_VENUES
         ? `That's more than ${MAX_VENUES} venues.`
         : distinct(every.map((g) => `${g.venue}|${g.court}`)) > MAX_COURTS
-          ? `That's more than ${MAX_COURTS} courts.`
+          ? `That's more than ${MAX_COURTS} places to play.`
           : null;
   if (crowded) errors.push({ file: "schedule", line: 1, message: crowded });
   const games = crowded ? [] : schedule.games;
@@ -416,7 +419,6 @@ export function planImport(input: {
   }
 
   // ------------------------------------------------------------------------------------------------ venues and courts
-  for (const g of allGames) if (g.venue && !g.court) Object.assign(g, splitVenue(g.venue, known));
   const fileVenues = new Map<string, string>(); // lowercase → as written
   for (const g of allGames) if (g.venue || g.court) fileVenues.set(g.venue.toLowerCase(), g.venue);
   const venueQuestions: Question[] = [];
@@ -444,7 +446,7 @@ export function planImport(input: {
     const ordered = [...close, ...known.filter((v) => !close.includes(v))];
     venueQuestions.push({
       key,
-      label: label || "Which venue are the courts at?",
+      label: label || "Which venue are the games at?",
       choice,
       options: [
         ...ordered.map((v) => ({ value: v.id, label: v.name })),
