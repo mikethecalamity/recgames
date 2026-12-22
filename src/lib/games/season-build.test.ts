@@ -7,6 +7,7 @@ import {
   generate,
   improve,
   issuesOf,
+  conflictPair,
   meetingsLine,
   nextGame,
   planSeason,
@@ -100,6 +101,7 @@ describe("generate", { timeout: 30_000 }, () => {
     const s = setup(8, nights);
     const games = run(s);
     expect(games).toHaveLength(56);
+    expect(issuesOf(s, games).filter((i) => i.kind === "kept_apart")).toEqual([]);
     valid(s, games);
     expect(reportOf(s, games).every((r) => r.played === 14 && r.byes === 0)).toBe(true);
   });
@@ -122,6 +124,7 @@ describe("generate", { timeout: 30_000 }, () => {
     expect(planSeason(s, DEFAULT_SETTINGS).shape).toBeNull();
     const games = run(s);
     expect(games).toHaveLength(56);
+    expect(issuesOf(s, games).filter((i) => i.kind === "kept_apart")).toEqual([]);
     valid(s, games);
   });
 
@@ -129,6 +132,7 @@ describe("generate", { timeout: 30_000 }, () => {
     const s = setup(8, nights, 2);
     const games = run(s);
     expect(games).toHaveLength(56);
+    expect(issuesOf(s, games).filter((i) => i.kind === "kept_apart")).toEqual([]);
     valid(s, games);
   });
 
@@ -147,6 +151,7 @@ describe("generate", { timeout: 30_000 }, () => {
     const s = setup(10, nights);
     const games = run(s);
     expect(games).toHaveLength(56);
+    expect(issuesOf(s, games).filter((i) => i.kind === "kept_apart")).toEqual([]);
     valid(s, games);
   });
 
@@ -435,5 +440,79 @@ describe("games added by hand, then generated around", { timeout: 60_000 }, () =
     expect(nextGame(s, [])).toEqual(game(0, "18:30", 1, 0, 1));
     expect(nextGame(s, week1.slice(0, 1))).toEqual(game(0, "18:30", 2, 2, 3));
     expect(nextGame(s, week1, "d0")).toMatchObject({ night: "d1", place: "c1" });
+  });
+});
+
+describe("team conflicts", { timeout: 60_000 }, () => {
+  const s = {
+    ...setup(
+      8,
+      Array.from({ length: 14 }, (_, i) => night(i)),
+    ),
+    apart: [["t0", "t1"]] as [string, string][],
+  };
+
+  it("keeps the two apart all season", () => {
+    const games = run(s);
+    expect(games).toHaveLength(56);
+    expect(issuesOf(s, games).filter((i) => i.kind === "kept_apart")).toEqual([]);
+    for (const n of s.nights) {
+      for (const slot of n.slots) {
+        const at = games.filter((g) => g.night === n.dayId && g.slot === slot.id);
+        const playing = (id: string) => at.find((g) => g.home === id || g.away === id);
+        const a = playing("t0");
+        const b = playing("t1");
+        if (a && b) expect(a).toBe(b);
+      }
+    }
+  });
+
+  it("flags a hand-made clash", () => {
+    const game = (place: string, home: string, away: string): Game => ({ night: "d0", slot: "s18:30", place, home, away });
+    const clash = issuesOf(s, [game("c1", "t0", "t2"), game("c2", "t1", "t3")]);
+    expect(clash.length).toBeGreaterThan(0);
+    // Playing each other is allowed
+    expect(issuesOf(s, [game("c1", "t0", "t1")])).toEqual([]);
+    expect(issuesOf({ ...s, apart: [] }, [game("c1", "t0", "t2"), game("c2", "t1", "t3")])).toEqual([]);
+  });
+
+  it("takes only two different teams of the season, smaller id first", () => {
+    expect(conflictPair(["a", "b"], "B", "a")).toEqual(["a", "b"]);
+    expect(conflictPair(["a", "b"], "a", "a")).toBeNull();
+    expect(conflictPair(["a", "b"], "a", "z")).toBeNull();
+    expect(conflictPair(["a", "b"], 1, "b")).toBeNull();
+  });
+});
+
+describe("searching for a set time", { timeout: 60_000 }, () => {
+  const s = setup(
+    8,
+    Array.from({ length: 14 }, (_, i) => night(i)),
+  );
+  /** Each look at the clock is a second later */
+  const clock = (ms: number) => {
+    let t = 0;
+    return { ms, now: () => (t += 1000), read: () => t };
+  };
+
+  it("keeps trying until the time is up, and only ever reports better", () => {
+    const time = clock(12_000);
+    let reports = 0;
+    let games: Game[] = [];
+    generate(s, DEFAULT_SETTINGS, [], "low", (g) => g && (reports++, (games = g)), time);
+    expect(reports).toBeGreaterThan(1);
+    expect(time.read()).toBeGreaterThan(9_000);
+    expect(time.read()).toBeLessThan(18_000);
+    valid(s, games);
+    const better = clock(8_000);
+    improve(s, DEFAULT_SETTINGS, games, "low", (g) => (games = g ?? games), 1, better);
+    expect(better.read()).toBeLessThan(14_000);
+    valid(s, games);
+  });
+
+  it("shows a schedule first even with nothing to draft from", () => {
+    const steps: number[] = [];
+    generate(s, { ...DEFAULT_SETTINGS, mirror: true }, [], "low", (g) => g && steps.push(g.length), clock(1_000));
+    expect(steps[0]).toBe(56);
   });
 });

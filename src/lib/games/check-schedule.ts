@@ -74,13 +74,13 @@ export function checkSchedule(matches: CheckMatch[], ctx: CheckContext = {}): Sc
       if (ids.length > 1) issues.push({ kind: "team_double_booked", level: "error", matchIds: ids, teams: [team] });
     }
     for (let i = 0; i < list.length; i++) {
-      for (let j = i; j < list.length; j++) {
+      // Kept-apart teams may play each other: only two different games at once clash
+      for (let j = i + 1; j < list.length; j++) {
         const a = list[i];
         const b = list[j];
-        const pairs = i === j ? [[a.home, a.away]] : teamsOf(a).flatMap((x) => teamsOf(b).map((y) => [x, y]));
-        for (const [x, y] of pairs) {
-          if (x && y && apart.has(pairKey(x, y))) {
-            issues.push({ kind: "kept_apart", level: "warning", matchIds: i === j ? [a.id] : [a.id, b.id], teams: [x, y].sort() });
+        for (const [x, y] of teamsOf(a).flatMap((x) => teamsOf(b).map((y) => [x, y]))) {
+          if (apart.has(pairKey(x, y))) {
+            issues.push({ kind: "kept_apart", level: "warning", matchIds: [a.id, b.id], teams: [x, y].sort() });
           }
         }
       }

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { refresh } from "next/cache";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
-import { checkGames, dropChangedIds, gameKey, type Game, readSettings, saveRows } from "@/lib/games/season-build";
+import { checkGames, conflictPair, dropChangedIds, gameKey, type Game, readSettings, saveRows } from "@/lib/games/season-build";
 import { createClient } from "@/lib/supabase/server";
 import { loadSchedule } from "./load";
 
@@ -67,4 +67,38 @@ export async function saveSchedule(
   refresh();
   if (rulesError) return { ...saved, error: "The games are saved, but the settings and locks aren't. Save again." };
   return saved;
+}
+
+/**
+ * Adds or removes a "never at the same time" pair for a season's schedule. League admins only, as above; both teams must
+ * be in the season and it mustn't be archived.
+ */
+export async function setTeamConflict(seasonId: string, teamA: unknown, teamB: unknown, on: unknown): Promise<{ error?: string }> {
+  if (!isUuid(seasonId)) notFound();
+  const { data: season } = await (await createClient())
+    .from("seasons")
+    .select("*")
+    .eq("id", seasonId)
+    .maybeSingle<{ id: string; league_id: string; archived_at?: string | null }>();
+  if (!season) notFound();
+  const { supabase } = await requireLeagueAdmin(season.league_id);
+  if (season.archived_at) return { error: "This season is archived, so it can't be changed." };
+
+  const [event, teams] = await Promise.all([
+    supabase.from("events").select("id").eq("season_id", season.id).single<{ id: string }>(),
+    supabase.from("teams").select("id").eq("season_id", season.id),
+  ]);
+  const failed = { error: "Couldn't save that. Try again." };
+  if (!event.data || !teams.data) return failed;
+  const pair = conflictPair(
+    teams.data.map((t) => t.id as string),
+    teamA,
+    teamB,
+  );
+  if (!pair) return { error: "Pick two different teams in this season." };
+  const row = { event_id: event.data.id, team_a: pair[0], team_b: pair[1] };
+  const { error } = on
+    ? await supabase.from("team_conflicts").upsert(row, { onConflict: "event_id,team_a,team_b", ignoreDuplicates: true })
+    : await supabase.from("team_conflicts").delete().match(row);
+  return error ? failed : {};
 }

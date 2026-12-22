@@ -57,6 +57,8 @@ export async function loadSchedule(supabase: Client, orgId: string, seasonId: st
     [...byTeam].map(([teamId, list]) => ({ teamId, playerIds: list.map((r) => r.player_id) })),
     rows<{ player_a: string; player_b: string }>(playerRules).map((r) => [r.player_a, r.player_b]),
   );
+  const kept = rows<{ team_a: string; team_b: string }>(conflicts).map((c): [string, string] => [c.team_a, c.team_b]);
+  const fromPlayers = [...apart].map((k) => k.split("|") as [string, string]);
   const setup: Setup = {
     teams: rows<{ id: string; name: string; division_id: string | null }>(teams).map((t) => ({
       id: t.id,
@@ -71,10 +73,7 @@ export async function loadSchedule(supabase: Client, orgId: string, seasonId: st
       eventCourts: rows(eventCourts),
       venues: rows<NightRows["venues"][number] & { courts: { sort_order: number }[] }>(venues),
     }),
-    apart: [
-      ...rows<{ team_a: string; team_b: string }>(conflicts).map((c): [string, string] => [c.team_a, c.team_b]),
-      ...[...apart].map((k) => k.split("|") as [string, string]),
-    ],
+    apart: [...kept, ...fromPlayers],
     requests: rows<{ team_id: string; kind: "bye" | "early" | "late"; plays_on: string | null; priority: number }>(requests).map((r) => ({
       team: r.team_id,
       kind: r.kind,
@@ -88,5 +87,15 @@ export async function loadSchedule(supabase: Client, orgId: string, seasonId: st
   const games = savedGames(setup, rows(matches)).map((g) => (locked.has(gameKey(g)) ? { ...g, locked: true } : g));
   // Read before the games, so it's never newer than they are
   const version = event.data.schedule_version ?? null;
-  return { eventId: eid, version, setup, settings: readSettings(stored), stored, games, hasResults: results.count > 0 };
+  return {
+    eventId: eid,
+    version,
+    setup,
+    settings: readSettings(stored),
+    stored,
+    games,
+    hasResults: results.count > 0,
+    conflicts: kept,
+    fromPlayers,
+  };
 }

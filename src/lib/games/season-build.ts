@@ -566,6 +566,7 @@ function fromLoose(setup: Setup, games: Loose[]): Game[] {
 
 const apartSet = (setup: Setup) => new Set(setup.apart.map(([a, b]) => pairKey(a, b)));
 const MOVES = 4000;
+const QUICK_MOVES = 300;
 
 // ---------------------------------------------------------------------------
 // Generate and improve
@@ -658,12 +659,58 @@ function withLocks(input: SolverInput, shape: NonNullable<Plan["shape"]>, games:
   return firstWeek.map((lineup) => ({ ...input, firstWeek: [lineup], locked }));
 }
 
+/** How long each effort searches, in seconds. */
+export const EFFORT_SECONDS: Record<Effort, number> = { low: 30, medium: 45, high: 120, xhigh: 300, max: 600 };
+
+/** A time budget and the clock it's measured on. Without one the search stops after its usual runs. */
+export interface Time {
+  ms: number;
+  now: () => number;
+}
+
+interface Best {
+  values: number[];
+  games: SolvedGame[];
+}
+
 /**
- * A new schedule. Calls onBest with a quick draft, then each better result from each effort level up to the one picked,
- * so the caller can stop at any time and keep the last. Locked games stay as they are and the rest is filled in around
- * them.
+ * The rest of the budget: fresh seeds, taking turns with improving the best so far. No round starts that would, going by
+ * the last of its kind, run more than a tenth past the end.
  */
-export function generate(setup: Setup, settings: Settings, locked: Game[], effort: Effort, onBest: OnBest): void {
+function keepGoing(
+  time: Time,
+  end: number,
+  input: SolverInput,
+  effort: Effort,
+  best: Best,
+  roundMs: number,
+  found: (games: SolvedGame[]) => void,
+) {
+  const took = [roundMs, roundMs];
+  for (let k = 0; best.values.some((v) => v > 0); k++) {
+    const t = time.now();
+    if (t + took[k % 2] > end + time.ms / 10) return;
+    try {
+      const r = solveSeason({ ...input, effort, seed: 100 + k, ...(k % 2 && { current: best.games }) });
+      if (lexLess(values(r), best.values)) {
+        best.values = values(r);
+        best.games = r.games;
+        found(r.games);
+      }
+    } catch {
+      // This seed found no way; the next may
+    }
+    took[k % 2] = time.now() - t;
+  }
+}
+
+/**
+ * A new schedule. Calls onBest with a quick first one, then each better result: from each effort level up to the one
+ * picked, then from more seeds until the time is up, so the caller can stop at any time and keep the last. Locked games
+ * stay as they are and the rest is filled in around them.
+ */
+export function generate(setup: Setup, settings: Settings, locked: Game[], effort: Effort, onBest: OnBest, time?: Time): void {
+  const end = time && time.now() + time.ms;
   const plan = planSeason(setup, settings);
   if (plan.problems.length) throw new Error(plan.problems[0].text);
   const stuck = lockProblem(setup, plan, locked);
@@ -673,6 +720,7 @@ export function generate(setup: Setup, settings: Settings, locked: Game[], effor
   const full = plan.groups.every((g) => g.perNight === Math.floor(g.teams.length / 2));
   const locks = locked.map((g) => toSolved(setup, plan, g));
   // The solver can't hold locks when teams sit out for lack of room, or at times and courts only some nights have
+  // shortcut: this path (divisions, very different nights) is one pass and doesn't use the whole time budget
   if (!plan.shape || (locked.length && (!full || locks.some((g) => !g)))) {
     const loose = locked.length ? fill(setup, settings, plan, locked) : (plan.games ?? pairings(settings, plan));
     onBest(withLocked(locked, fromLoose(setup, place(setup.nights, loose, apart, MOVES * 2 ** top))), 1, 1);
@@ -680,29 +728,40 @@ export function generate(setup: Setup, settings: Settings, locked: Game[], effor
   }
   const steps = top + 1;
   const need = Math.floor(plan.groups[0].teams.length / 2);
-  if (!settings.mirror && !locked.length && plan.shape.slots * plan.shape.courts >= need) {
-    onBest(fromLoose(setup, place(setup.nights, pairings(settings, plan), apart, MOVES)), 0, steps);
-  }
+  const drafted = !settings.mirror && !locked.length && plan.shape.slots * plan.shape.courts >= need;
+  if (drafted) onBest(fromLoose(setup, place(setup.nights, pairings(settings, plan), apart, MOVES)), 0, steps);
   let inputs = withLocks(solverInput(setup, settings, plan), plan.shape, need, locks as SolvedGame[]);
-  let best: number[] | null = null;
+  let best: Best | null = null;
   let failed = "";
-  EFFORTS.slice(0, steps).forEach((e, i) => {
+  let took = 0;
+  const runs: Partial<SolverInput>[] = EFFORTS.slice(0, steps).map((e) => ({ effort: e }));
+  // With no draft to show (locks, or a mirrored final week), a very short run goes first
+  if (!drafted && time) runs.unshift({ movesPerRule: QUICK_MOVES });
+  const show = (games: SolvedGame[], step: number) => onBest(withLocked(locked, fromSolved(setup, games, locked)), step, steps);
+  runs.forEach((run, i) => {
+    // A harder level takes about twice the one before: skip it rather than run far past the time
+    if (best && time && time.now() + 2 * took > end! + time.ms / 10) return;
+    const step = Math.max(0, i + steps - runs.length) + 1;
     for (const input of inputs) {
+      const t = time?.now() ?? 0;
       let r: SolverResult;
       try {
-        r = solveSeason({ ...input, effort: e, seed: i + 1 });
+        r = solveSeason({ ...input, ...run, seed: i + 1 });
       } catch (err) {
         failed = (err as Error).message;
         continue;
       }
+      took = (time?.now() ?? 0) - t;
       inputs = [input]; // the one that works is kept for the harder efforts
-      const better = !best || lexLess(values(r), best);
-      if (better) best = values(r);
-      onBest(better ? withLocked(locked, fromSolved(setup, r.games, locked)) : null, i + 1, steps);
+      if (!best || lexLess(values(r), best.values)) {
+        best = { values: values(r), games: r.games };
+        show(r.games, step);
+      } else onBest(null, step, steps);
       break;
     }
   });
   if (!best) throw new Error(failed);
+  if (time) keepGoing(time, end!, inputs[0], effort, best, took, (games) => show(games, steps));
 }
 
 /** Round-robin matchups around the locked games, night by night. */
@@ -785,7 +844,8 @@ const IMPROVE_ROUNDS = 3;
  * Works from the schedule as it is, keeping locked games; never returns a worse one. Returns false when it could only
  * move times and courts (divisions, very different nights, or edits that broke the solver's own rules).
  */
-export function improve(setup: Setup, settings: Settings, games: Game[], effort: Effort, onBest: OnBest, seed = 1): boolean {
+export function improve(setup: Setup, settings: Settings, games: Game[], effort: Effort, onBest: OnBest, seed = 1, time?: Time): boolean {
+  const end = time && time.now() + time.ms;
   const report: OnBest = (next, step, steps) => onBest(next && keepIds(setup, games, next), step, steps);
   const plan = planSeason(setup, settings);
   const locked = games.filter((g) => g.locked);
@@ -796,9 +856,21 @@ export function improve(setup: Setup, settings: Settings, games: Game[], effort:
     const input = solverInput(setup, settings, plan);
     const kept = settings.mirror ? inWeekOne(locks, plan.weeks, plan.shape) : locks;
     try {
+      let took = 0;
+      let scores: number[] = [];
       for (let k = 0; k < IMPROVE_ROUNDS; k++) {
-        current = solveSeason({ ...input, current, locked: kept, effort, seed: seed + k }).games;
+        const t = time?.now() ?? 0;
+        if (k && time && t + took > end! + time.ms / 10) break;
+        const r = solveSeason({ ...input, current, locked: kept, effort, seed: seed + k });
+        took = (time?.now() ?? 0) - t;
+        current = r.games;
+        scores = values(r);
         report(fromSolved(setup, current, locked), k + 1, IMPROVE_ROUNDS);
+      }
+      if (time) {
+        keepGoing(time, end!, { ...input, locked: kept }, effort, { values: scores, games: current }, took, (next) =>
+          report(fromSolved(setup, next, locked), IMPROVE_ROUNDS, IMPROVE_ROUNDS),
+        );
       }
       return true;
     } catch {
@@ -845,6 +917,13 @@ export interface Issue {
   level: ScheduleIssue["level"];
   matchIds: string[];
   text: string;
+}
+
+/** A pair of teams to keep apart, as team_conflicts stores it (team_a < team_b); null if it isn't two of this season's. */
+export function conflictPair(teamIds: string[], a: unknown, b: unknown): [string, string] | null {
+  if (typeof a !== "string" || typeof b !== "string") return null;
+  const [x, y] = [a.toLowerCase(), b.toLowerCase()].sort();
+  return x !== y && teamIds.includes(x) && teamIds.includes(y) ? [x, y] : null;
 }
 
 /** Clash flags; matchIds are indexes into `games`. */
