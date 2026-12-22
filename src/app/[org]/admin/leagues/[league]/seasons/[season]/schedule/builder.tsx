@@ -19,6 +19,7 @@ import {
   sortGames,
   unevenLine,
   type Effort,
+  type Ended,
   type Game,
   type Night,
   type Settings,
@@ -33,6 +34,13 @@ import type { Job, Reply } from "./solve.worker";
 
 /** "30 sec", "2 min" */
 const length = (seconds: number) => (seconds < 60 ? `${seconds} sec` : `${seconds / 60} min`);
+/** Why a run ended */
+const ENDED: Record<Ended, string> = {
+  best: "Done. This is the best schedule possible for these teams, locked games and rules.",
+  quiet: "Done early: nothing better had turned up for a while.",
+  time: "Done.",
+  timesOnly: "Done. Only times and courts were moved.",
+};
 const elapsed = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const btn = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";
 const primary = `${btn} bg-emerald-600 text-white hover:bg-emerald-700`;
@@ -191,7 +199,7 @@ export function ScheduleBuilder({
         if (issuesOf(setup, latest).some((i) => i.level === "error")) {
           setNote({ error: true, text: "It still has clashes that need fixing: see the list below." });
         } else {
-          setNote({ text: `Done. ${data.timesOnly ? "Only times and courts were moved. " : ""}Check it over, then save.` });
+          setNote({ text: `${ENDED[data.done]} Check it over, then save.` });
         }
         stop();
       } else {
@@ -514,7 +522,10 @@ export function ScheduleBuilder({
                 onChange={setPairs}
               />
             )}
-            <Field label="Effort" hint="More effort gives a fairer schedule and takes longer.">
+            <Field
+              label="Effort"
+              hint="More effort gives a fairer schedule and takes longer. It stops sooner when nothing better turns up."
+            >
               <Select
                 value={settings.effort}
                 disabled={busy}
@@ -522,7 +533,7 @@ export function ScheduleBuilder({
               >
                 {EFFORTS.map((e) => (
                   <option key={e} value={e}>
-                    {EFFORT_LABELS[e]} · {length(EFFORT_SECONDS[e])}
+                    {EFFORT_LABELS[e]} · up to {length(EFFORT_SECONDS[e])}
                   </option>
                 ))}
               </Select>

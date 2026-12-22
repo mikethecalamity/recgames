@@ -30,20 +30,13 @@ Built: rules met one at a time in priority order, locked week 1 lineups, mirrore
 kept-apart teams, team requests, a report like the verify script. Full nights use `full-nights.ts`. Effort levels
 (low to max), locked games, and improving a schedule the admin already has.
 
-- [ ] Match BVLA's Spring 2027 benchmark. Today (mean of 8 seeds, about 6 s): 0 three-week time streaks, about 23 time
-      back-to-backs (CP-SAT: 20, floor 18), court streaks about 7 (CP-SAT: 0) and court back-to-backs about 38
-      (CP-SAT: 28). Twice the effort: about 21.5 time back-to-backs and 5.6 court streaks, in about 10 s.
-      Courts are now exact for a given time pattern and round robin, so what's left is choosing among time patterns:
-      the best ones have no equally good neighbors to walk to, so courts only improve with more searches that reach
-      the best time, or a search that weighs courts while it chooses times. Improving helps: five improve runs at high
-      effort (about 0.65 s each) took BVLA's setup from 27 to 21 time back-to-backs, at about 8 court streaks.
-- [ ] Effort levels on BVLA's setup (mean of 8 seeds): low 0.4 s, 32.5 time back-to-backs, and a higher rule broken
-      in 3 of 8; medium 0.8 s, 27.8, 2 of 8; high 1.5 s, 25.0; extra high 3 s, 24.8; max 6 s, 22.3. Low and medium
-      can't always meet the time streak rule; the admin can improve from there.
+- [x] Match BVLA's Spring 2027 benchmark: `two-halves.ts` finds the best there is in about a second. Fewest time
+      back-to-backs / court back-to-backs, with no 3-week runs and every split even, by weeks between rematches: 4 weeks (our
+      rule) 34 / 24, 3 weeks 26 / 34, 2 weeks 24 / 28, 1 week 20 / 28 (what CP-SAT found, with no rematch rule).
+- [ ] The rematch rule as a setting (fewest weeks between rematches), if Mike wants that trade: `SolverInput.gap` is ready.
+- [ ] Several workers at once for seasons too big to solve exactly.
 - [ ] Improving leagues where teams sit out every week only runs a fresh search (kept if better); they could start
       from the schedule as it is, like the others.
-- [ ] Full nights without a locked week 1 are slow: 8 teams on 2 × 2 over 14 weeks take about 7 s at a quarter of
-      the default effort (BVLA's setup with lineups takes 1.5 s). The exact courts rarely finish without a fixed week 1.
 - [ ] Leagues where teams sit out every week (10 teams on 2 courts × 2 times): working: byes even, never back to back, one
       per half or third (byes rank above the splits). Still to do: fewer time and court streaks, locked week 1 lineups
       and a mirrored final week.

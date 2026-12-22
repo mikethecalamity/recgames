@@ -86,14 +86,17 @@ export const twoHalvesFit = (p: Problem) =>
   p.weeks % 2 === 0 &&
   p.weeks > ROUND + 2 &&
   p.weeks <= 2 * ROUND &&
+  p.rules.slice(-4).every((x) => x.endsWith("streaks") || x.endsWith("b2b")) &&
   !p.mirror &&
   !p.layouts.length &&
   !p.dated.length &&
   !p.season.length;
 
-/** The best season there is with every rule met but the repeats, or null when there's none (or it isn't that season). */
-export function solveTwoHalves(p: Problem, r: Rng): { L: Laid; proven: boolean } | null {
-  if (!twoHalvesFit(p)) return null;
+/**
+ * The best season there is with every rule met but the repeats; L is null when there's none. Only for a season
+ * twoHalvesFit takes. Unless it's proven, another draw (the same `r` again) may do better.
+ */
+export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: boolean } {
   const { n, weeks: W, gap } = p;
   // What each week can be: its locked games as they are, and kept-apart teams at different times unless they meet
   const options = Array.from({ length: W }, (_, w) => {
@@ -174,6 +177,7 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid; proven: boolean }
     if (found >= MOST) proven = false;
   };
 
+  const timeFirst = p.rules.indexOf("time_split") < p.rules.indexOf("court_split");
   const second = new Map<number, Half[]>();
   list(
     Array.from({ length: W - ROUND }, (_, i) => W - 1 - i),
@@ -183,13 +187,15 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid; proven: boolean }
       else second.set(key, [half]);
     },
   );
-  if (!second.size) return null;
+  // Fewest repeats first, so a look through them can stop early
+  const main = timeFirst ? "timeRepeats" : "courtRepeats";
+  for (const halves of second.values()) halves.sort((x, y) => x[main] - y[main]);
+  if (!second.size) return { L: null, proven };
 
   // Every team plays half its games early and half on the first court
   let each = 0;
   for (let t = 0; t < TEAMS; t++) each += (W / 2) * 8 ** t;
   const whole = each * HALF_KEY + each;
-  const timeFirst = p.rules.indexOf("time_split") < p.rules.indexOf("court_split");
   const farApart = (a: Half, b: Half) => {
     for (let i = 1; i < gap; i++)
       for (let j = 0; i + j <= gap - 1; j++) {
@@ -208,6 +214,7 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid; proven: boolean }
       const fits = second.get(whole - key);
       if (!fits) return;
       for (const b of fits) {
+        if ((a[main] + b[main]) * 1000 > lowest) break;
         const time = ~(a.weeks[ROUND - 1].early ^ b.weeks[W - ROUND - 1].early) & ALL;
         if (time & (a.timeStay | b.timeStay)) continue;
         const court = ~(a.courts[ROUND - 1] ^ b.courts[W - ROUND - 1]) & ALL;
@@ -223,7 +230,7 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid; proven: boolean }
       }
     },
   );
-  if (!best) return null;
+  if (!best) return { L: null, proven };
 
   const [a, b] = best as [Half, Half];
   const L: Laid = { slot: new Int16Array(W * n), court: new Int16Array(W * n), home: new Int8Array(W * n), opp: new Int16Array(W * n) };

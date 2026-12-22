@@ -180,7 +180,7 @@ describe("improve after a swap across nights", () => {
     games[0] = { ...a, night: b.night };
     games[4] = { ...b, night: a.night };
     let out: Game[] = [];
-    expect(improve(s, DEFAULT_SETTINGS, games, "low", (g) => (out = g ?? out))).toBe(false);
+    expect(improve(s, DEFAULT_SETTINGS, games, "low", (g) => (out = g ?? out))).toBe("timesOnly");
     expect(out).toHaveLength(28);
   });
 });

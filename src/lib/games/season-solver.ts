@@ -38,7 +38,7 @@ import { byeCounts } from "./byes";
 import { solveCalendar, type Calendar } from "./multi-day";
 import { recourt, solveFullNights } from "./full-nights";
 import { solvePartialNights } from "./partial-nights";
-import { solveTwoHalves } from "./two-halves";
+import { solveTwoHalves, twoHalvesFit } from "./two-halves";
 
 /** The rules the admin puts in order, in the default order. */
 export const RANKED = [
@@ -1233,6 +1233,8 @@ function solveTogether(p: Problem, r: Rng, moves: number, from: Laid): Laid {
 /** Runs of solveTogether, each from another of the best schedules so far, and each one's moves for every move per rule. */
 const TOGETHER = 3;
 const TOGETHER_MOVES = 25;
+/** Draws of the first and last weeks tried before giving up on an exact answer */
+const DRAWS = 4;
 /** Searches the usual moves are split into when teams sit out every week: who sits out when hardly changes after that. */
 const STARTS = 6;
 /** Quick full-nights searches, when each draws its own week 1 for the final week to mirror: moves per rule for one, and its effort. */
@@ -1269,18 +1271,24 @@ export function solveSeason(input: SolverInput): SolverResult {
   // A season small enough to compare every schedule there is needs no other search, once one meets every rule
   let proven = false;
   let exact = false;
-  const tries = Math.max(1, Math.round(movesPerRule / EFFORT_MOVES.low));
-  for (let i = 0; i < tries && !proven; i++) {
-    const found = solveTwoHalves(p, r);
-    if (!found) {
-      if (i === 0) continue;
-      break;
+  if (twoHalvesFit(p)) {
+    const tries = Math.max(1, Math.round(movesPerRule / EFFORT_MOVES.low));
+    for (let i = 0; !proven && i < (exact ? tries : tries + DRAWS); i++) {
+      const found = solveTwoHalves(p, r);
+      proven = found.proven;
+      if (!found.L) continue;
+      if (
+        judge(found.L)
+          .slice(0, -4)
+          .some((x) => x > 0)
+      ) {
+        proven = false;
+        break;
+      }
+      exact = true;
+      keep(found.L, -1);
     }
-    const v = judge(found.L);
-    if (v.slice(0, -4).some((x) => x > 0)) break;
-    exact = true;
-    proven = found.proven;
-    keep(found.L, -1);
+    proven &&= exact;
   }
   if (exact) {
     // nothing else to try
