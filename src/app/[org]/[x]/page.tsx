@@ -28,7 +28,7 @@ export async function generateMetadata({ params }: PageProps<"/[org]/[x]">): Pro
 
 export default function OrgChildPage({ params }: PageProps<"/[org]/[x]">) {
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10">
+    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10 lg:has-[[data-wide]]:max-w-[1800px] lg:has-[[data-wide]]:px-6">
       <Suspense fallback={<p className="text-neutral-500">Loading…</p>}>
         <Child params={params} />
       </Suspense>
