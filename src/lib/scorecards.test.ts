@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A fake Twilio, and a database that keeps scorecard_sends the way claim_scorecard does (supabase/test covers the real one)
 const sends: Record<string, unknown>[] = [];
+let email: string | null = null;
+let channel: "text" | "email" | "both" = "text";
 const tables = (): Record<string, unknown[]> => ({
   events: [{ id: "e1" }],
   organizations: [{ contact_rule: "phone" }],
-  player_contacts: [{ player_id: "p1", phone: "5550100000", email: null }],
+  player_contacts: [{ player_id: "p1", phone: "5550100000", email }],
   teams: [{ id: "a", name: "Net Ninjas" }],
   courts: [],
   players: [{ id: "p1", first_name: "Sam" }],
@@ -33,16 +35,18 @@ function query(table: string) {
 
 const db = {
   from: query,
-  rpc: async (name: string) => {
+  rpc: async (name: string, args: { p_channel: string | null }) => {
     if (name !== "claim_scorecard") throw new Error(name);
-    const row = sends[0];
+    const row = sends.find((r) => r.channel === args.p_channel);
     if (!row) {
-      sends.push({ id: "s1", player_id: "p1", kind: "team", plays_on: "2027-01-05", game: "", status: "sending", attempts: 1 });
-      return { data: "s1", error: null };
+      const id = `s${sends.length + 1}`;
+      const card = { player_id: "p1", kind: "team", plays_on: "2027-01-05", game: "", channel: args.p_channel };
+      sends.push({ id, ...card, status: "sending", attempts: 1 });
+      return { data: id, error: null };
     }
     if (row.status !== "failed" || (row.attempts as number) >= 3) return { data: null, error: null };
     Object.assign(row, { status: "sending", attempts: (row.attempts as number) + 1 });
-    return { data: "s1", error: null };
+    return { data: row.id, error: null };
   },
 };
 
@@ -55,7 +59,7 @@ vi.mock("./scores", () => ({
   seasonContext: async () => ({
     eventId: "e1",
     seasonId: "se1",
-    settings: { entry: ["captains"], lead: 15, refs: "night", days: 7 },
+    settings: { entry: ["captains"], lead: 15, refs: "night", days: 7, channel },
     league: { org_id: "o1", name: "Riverside Rec", slug: "rp", timezone: "America/New_York" },
   }),
   sendData: async () => ({
@@ -69,15 +73,25 @@ vi.mock("./scores", () => ({
 const { runScorecards } = await import("./scorecards");
 
 let texts = 0;
+let mails = 0;
+let mail: () => Promise<Response>;
 let answer: () => Promise<Response>;
 beforeEach(() => {
   sends.length = 0;
+  email = null;
+  channel = "text";
   texts = 0;
+  mails = 0;
+  vi.stubEnv("RESEND_API_KEY", "re_x");
   vi.stubEnv("TWILIO_ACCOUNT_SID", "AC1");
   vi.stubEnv("TWILIO_AUTH_TOKEN", "x");
   vi.stubEnv("TWILIO_MESSAGING_SERVICE_SID", "MG1");
   vi.stubGlobal("fetch", async (url: string) => {
     if (url.includes("Compliance")) return Response.json({ compliance: [{ campaign_status: "VERIFIED" }] });
+    if (url.includes("resend")) {
+      mails++;
+      return mail();
+    }
     texts++;
     return answer();
   });
@@ -114,5 +128,32 @@ describe("a text is never sent twice", () => {
   it("starts nothing when the run is out of time", async () => {
     await runScorecards("https://example.com", Date.now() - 1);
     expect([texts, sends.length]).toEqual([0, 0]);
+  });
+});
+
+describe("both", () => {
+  const sent = async () => Response.json({ sid: "SM1" });
+  const refused = async () => Response.json({ message: "no" }, { status: 400 });
+  beforeEach(() => {
+    channel = "both";
+    email = "sam@example.com";
+  });
+
+  it("retries a failed email without texting again", async () => {
+    answer = sent;
+    mail = refused;
+    await threeRuns();
+    expect([texts, mails]).toEqual([1, 3]);
+    expect(sends.map((s) => [s.channel, s.status])).toEqual([
+      ["text", "sent"],
+      ["email", "failed"],
+    ]);
+  });
+
+  it("never resends a text that may have gone, while the email goes", async () => {
+    answer = () => Promise.reject(new TypeError("fetch failed"));
+    mail = sent;
+    await threeRuns();
+    expect([texts, mails]).toEqual([1, 1]);
   });
 });

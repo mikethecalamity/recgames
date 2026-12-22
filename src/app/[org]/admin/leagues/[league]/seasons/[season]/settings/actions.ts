@@ -45,11 +45,12 @@ export async function saveSeasonOverrides(seasonId: string, overrides: unknown):
   if ("error" in checked) return checked;
   if (!Object.keys(checked.patch).length) return {};
   let { error } = await supabase.from("events").update(checked.patch).eq("id", event.id);
-  // The score_entry or scorecard columns haven't landed yet: save the rest
+  // The scorecard_channel column hasn't landed yet: save the rest
   if (error?.code === "PGRST204") {
+    if (checked.patch.scorecard_channel && checked.patch.scorecard_channel !== "text")
+      return { error: "Sending by email or both isn't available yet. Try again later." };
     const rest = { ...checked.patch };
-    for (const k of ["score_entry", "scorecard_lead", "scorecard_refs", "scorecard_days", "scorecards_auto"] as const) delete rest[k];
-    if (checked.patch.scorecards_auto) return { error: "Sending isn't available yet. Try again later." };
+    delete rest.scorecard_channel;
     ({ error } = await supabase.from("events").update(rest).eq("id", event.id));
   }
   if (error) return { error: "Couldn't save settings." };
@@ -59,7 +60,7 @@ export async function saveSeasonOverrides(seasonId: string, overrides: unknown):
 }
 
 /** A made-up scorecard to the admin asking, nobody else. */
-export async function sendTestScorecard(seasonId: string): Promise<{ error: string } | { sent: "email" | "both" }> {
+export async function sendTestScorecard(seasonId: string): Promise<{ error: string } | { sent: "text" | "email" | "both" }> {
   const { league, user, event, season } = await adminOfSeason(seasonId);
   const origin = await outboundOrigin();
   if (!origin) return { error: NO_SITE_URL };

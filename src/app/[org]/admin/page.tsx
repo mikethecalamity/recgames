@@ -32,7 +32,7 @@ async function OrgDashboard({
   const { org: slug } = await params;
   const { past } = await searchParams;
   const { org: found } = await loadOrg(slug);
-  const { org, supabase, role, orgAdmin } = await requireOrgStaff(found.id);
+  const { user, org, supabase, role, orgAdmin } = await requireOrgStaff(found.id);
   const { data } = await supabase
     .from("leagues")
     .select("*")
@@ -64,7 +64,7 @@ async function OrgDashboard({
         </Link>
         {org.is_private && <span className="text-amber-700 dark:text-amber-400">🔒 Private: only admins can see this organization</span>}
       </div>
-      <ScorecardGaps supabase={supabase} org={org} />
+      <ScorecardGaps supabase={supabase} org={org} onlyUserId={orgAdmin ? undefined : user.id} />
       <div className="grid gap-3 sm:grid-cols-2">
         {/* Settings and the organization's admin list are for organization admins */}
         {orgAdmin && (

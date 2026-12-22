@@ -10,7 +10,7 @@ import { leagueSender, noticeEmail, sendEmail } from "./email";
 import { scoreText, type LinkCard } from "./games/link-page";
 import { newToken, zonedInstant } from "./games/links";
 import {
-  channelFor,
+  channelsFor,
   linkNights,
   nightOf,
   scorecards,
@@ -799,7 +799,7 @@ async function teamNames(db: Db, m: MatchRow) {
 
 /** League texts need the campaign approved and the season's switch on, and an organization that collects phones. */
 async function textsFor(db: Db, ctx: SeasonContext) {
-  if (!ctx.auto || !(await textingStatus()).ready) return false;
+  if (!ctx.auto || ctx.settings.channel === "email" || !(await textingStatus()).ready) return false;
   const org = must<{ contact_rule: string }>(await db.from("organizations").select("contact_rule").eq("id", ctx.league.org_id).single());
   return org.contact_rule !== "email";
 }
@@ -834,7 +834,7 @@ async function notifyCheck(ctx: SeasonContext, saved: MatchRow, by: string) {
     const messages: Message[] = [];
     for (const c of must<{ player_id: string; email: string | null; phone: string | null }[]>(contacts)) {
       const spot = x.roster.find((r) => r.player_id === c.player_id);
-      if (!spot || !channelFor(c, texts, "")) continue;
+      if (!spot || !channelsFor("text", c, texts, "").length) continue;
       // Null when the admin turned their link for that night off: it isn't quietly replaced
       const token = night && (await nightLink(ctx.eventId, { playerId: c.player_id }, night, null));
       const url = token ? `${origin}${linkPath(token)}` : null;

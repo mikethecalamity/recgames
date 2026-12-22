@@ -1,6 +1,6 @@
 /** The Referees pages' rules. Who refs a game is refFor (scorecard.ts). Pure. */
 import { refFor, type RefAssignment } from "./scorecard";
-import { channelFor } from "./scorecard-send";
+import { channelsFor, type SendBy } from "./scorecard-send";
 
 /** How many of these courts have a usual ref (their own, or the one for every game). Swaps don't count. */
 export function courtsCovered(courtIds: string[], assignments: RefAssignment[]): number {
@@ -78,21 +78,24 @@ export function copyMessage(r: CopyReport, courtName: (id: string) => string): s
 }
 
 /**
- * What to tell an admin about a ref's or captain's scorecard, by the send rules (channelFor). `soft`: it still goes,
- * by email. Null: nothing to say.
+ * What to tell an admin about a ref's or captain's scorecard, by the send rules (channelsFor). `soft`: it still goes,
+ * another way. Null: nothing to say.
  */
 export function contactGap(
   name: string,
   contact: { phone: string | null; email: string | null },
   textsReady: boolean,
   rule: string,
+  by: SendBy,
 ): { text: string; soft: boolean } | null {
-  const texted = textsReady && rule !== "email";
-  const channel = channelFor(contact, textsReady, rule);
-  if (!channel) {
+  const texted = by !== "email" && textsReady && rule !== "email";
+  const channels = channelsFor(by, contact, textsReady, rule);
+  if (!channels.length) {
     const what = !texted ? "no email" : "no phone number or email";
     return { soft: false, text: `${name} has ${what}, so they can't be sent their scorecard` };
   }
-  if (channel === "email" && texted) return { soft: true, text: `${name} has no phone number, so their scorecard goes by email` };
+  if (texted && !channels.includes("text")) return { soft: true, text: `${name} has no phone number, so their scorecard goes by email` };
+  if (by === "both" && !channels.includes("email"))
+    return { soft: true, text: `${name} has no email, so their scorecard goes by text only` };
   return null;
 }

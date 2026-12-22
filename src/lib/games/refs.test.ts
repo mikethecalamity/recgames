@@ -63,18 +63,22 @@ it("copyMessage says what was copied and skipped", () => {
 describe("contactGap", () => {
   const who = (phone: string | null, email: string | null) => ({ phone, email });
   it("warns only when the scorecard can't go, and softly when it goes by email instead", () => {
-    expect(contactGap("Pat Rivera", who(null, null), true, "phone")).toEqual({
+    expect(contactGap("Pat Rivera", who(null, null), true, "phone", "text")).toEqual({
       soft: false,
       text: "Pat Rivera has no phone number or email, so they can't be sent their scorecard",
     });
-    expect(contactGap("Pat Rivera", who(null, "p@example.com"), true, "phone")).toEqual({
+    expect(contactGap("Pat Rivera", who(null, "p@example.com"), true, "phone", "text")).toEqual({
       soft: true,
       text: "Pat Rivera has no phone number, so their scorecard goes by email",
     });
-    expect(contactGap("Pat Rivera", who("5550100123", null), true, "phone")).toBeNull();
+    expect(contactGap("Pat Rivera", who("5550100123", null), true, "phone", "text")).toBeNull();
     // Texting off, or an email-only organization: a phone is no use
-    expect(contactGap("Pat Rivera", who("5550100123", null), false, "phone")?.text).toContain("has no email,");
-    expect(contactGap("Pat Rivera", who("5550100123", null), true, "email")?.soft).toBe(false);
-    expect(contactGap("Pat Rivera", who(null, "p@example.com"), false, "phone")).toBeNull();
+    expect(contactGap("Pat Rivera", who("5550100123", null), false, "phone", "text")?.text).toContain("has no email,");
+    expect(contactGap("Pat Rivera", who("5550100123", null), true, "email", "text")?.soft).toBe(false);
+    expect(contactGap("Pat Rivera", who(null, "p@example.com"), false, "phone", "text")).toBeNull();
+    // How the season sends them counts too
+    expect(contactGap("Pat Rivera", who("5550100123", null), true, "phone", "email")).toMatchObject({ soft: false });
+    expect(contactGap("Pat Rivera", who("5550100123", null), true, "phone", "both")).toMatchObject({ soft: true });
+    expect(contactGap("Pat Rivera", who("5550100123", "p@example.com"), true, "phone", "both")).toBeNull();
   });
 });

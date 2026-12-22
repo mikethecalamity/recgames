@@ -6,8 +6,8 @@ import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { loadSponsorList, logoPathFor } from "@/lib/sponsors";
 import type { ScoreRole } from "@/lib/games/scorecard";
-import type { RefCards } from "@/lib/games/scorecard-send";
-import { nextScorecards } from "@/lib/scorecards";
+import type { RefCards, SendBy } from "@/lib/games/scorecard-send";
+import { nextScorecards, textsBlocked } from "@/lib/scorecards";
 import { LogoCard } from "../../../../../brand/cards";
 import { SeasonSponsors } from "../../../../../brand/season-sponsors";
 import { saveSeason } from "../../actions";
@@ -42,6 +42,7 @@ async function SeasonSettings({ params }: { params: Params }) {
       scorecard_lead?: number | null;
       scorecard_refs?: RefCards | null;
       scorecard_days?: number | null;
+      scorecard_channel?: SendBy | null;
       scorecards_auto?: boolean;
       tiebreakers: string[] | null;
       standings_columns?: string[] | null;
@@ -52,6 +53,7 @@ async function SeasonSettings({ params }: { params: Params }) {
     ? await supabase.from("event_days").select("plays_on").eq("event_id", event.id).eq("is_blackout", true).eq("is_playoffs", false)
     : { data: [] };
   const next = event ? await nextScorecards(event.id) : "";
+  const textsOff = await textsBlocked(org.contact_rule);
   const ownSponsors = await loadSponsorList(supabase, org.id, league.id, season.id);
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
 
@@ -90,11 +92,13 @@ async function SeasonSettings({ params }: { params: Params }) {
           league={league}
           archived={!!season.archived_at}
           next={next}
+          textsOff={textsOff}
           season={{
             score_entry: event.score_entry ?? null,
             scorecard_lead: event.scorecard_lead ?? null,
             scorecard_refs: event.scorecard_refs ?? null,
             scorecard_days: event.scorecard_days ?? null,
+            scorecard_channel: event.scorecard_channel ?? null,
             scorecards_auto: !!event.scorecards_auto,
             tiebreakers: event.tiebreakers,
             standings_columns: event.standings_columns ?? null,

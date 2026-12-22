@@ -65,13 +65,16 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 ## Scorecards
 
 - Settings (league, season can change them): who gets one (the "who enters scores" chips), when (at their first game,
-  or 15, 30, 60 or 120 minutes before; default 15), what refs get (one for the night, or one per game), and how long the
-  link works. Captains and players always get one a night with all their team's games.
+  or 15, 30, 60 or 120 minutes before; default 15), how it's sent (text, the default; email;
+  or both), what refs get (one for the night, or one per game), and how long the link works. Captains and players always get one a night with all their team's games.
 - **Send scorecards automatically** is a switch on the season, off until an admin turns it on. Emails about a score
   someone entered ("check this score", disputes) go out either way. "Send me a test" emails the signed-in account's own
   address, and texts it too only if that account has its own verified phone; one a minute, ten a day.
-- By text when texting is ready (`textingStatus()`: Twilio campaign approved) and they have a phone, else by email. An
-  organization that collects only email is never texted. "Check this score" and dispute texts follow the same two
+- Text: a text, or an email for someone with no phone. Email: never a text. Both: a text and an email, each to whoever
+  has that contact, with the same link. No text goes unless texting is ready (`textingStatus()`: Twilio campaign
+  approved), and an organization that collects only email is never texted.
+- With Both, each half is claimed and retried on its own. A setting changed after someone's card went (or may have
+  gone) sends them nothing more that night, except the other half of a Both under way. "Check this score" and dispute texts follow the same two
   gates: approved, and the season's switch. Scorecard texts start with the person's first name.
 - Never sent: more than 2 hours late, for archived seasons, cancelled, postponed, finished or forfeited games, games
   without both teams or without a time, or to people off the roster.

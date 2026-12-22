@@ -1,6 +1,6 @@
 import { columnsFor, sportOf, tiebreakersFor } from "./games/sports";
 import { isScoreEntry, type ScoreRole } from "./games/scorecard";
-import { isLead, isLinkDays, isRefCards, type RefCards } from "./games/scorecard-send";
+import { isLead, isLinkDays, isRefCards, isSendBy, type RefCards, type SendBy } from "./games/scorecard-send";
 
 /** A season's own rules. A key left out stays as it is; null means "same as the league". */
 export interface SeasonOverrides {
@@ -8,6 +8,7 @@ export interface SeasonOverrides {
   scorecard_lead?: number | null;
   scorecard_refs?: RefCards | null;
   scorecard_days?: number | null;
+  scorecard_channel?: SendBy | null;
   /** The season's sending switch: not an override, so never null */
   scorecards_auto?: boolean;
   tiebreakers?: string[] | null;
@@ -22,6 +23,7 @@ const KEYS = [
   "scorecard_lead",
   "scorecard_refs",
   "scorecard_days",
+  "scorecard_channel",
   "scorecards_auto",
   "tiebreakers",
   "standings_columns",
@@ -54,6 +56,7 @@ export function checkSeasonOverrides(
   if (patch.scorecard_lead != null && !isLead(patch.scorecard_lead)) return { error: "Pick when scorecards go out." };
   if (patch.scorecard_refs != null && !isRefCards(patch.scorecard_refs)) return { error: "Pick what refs get." };
   if (patch.scorecard_days != null && !isLinkDays(patch.scorecard_days)) return { error: "The link can work for 1 to 30 days." };
+  if (patch.scorecard_channel != null && !isSendBy(patch.scorecard_channel)) return { error: "Pick how scorecards are sent." };
   if ("scorecards_auto" in patch && typeof patch.scorecards_auto !== "boolean") return { error: "Couldn't save that." };
   const sport = sportOf(league.sport);
   if (patch.tiebreakers != null && !isPickList(patch.tiebreakers, tiebreakersFor(sport))) {

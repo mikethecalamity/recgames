@@ -19,7 +19,7 @@ export const TIME_ZONES = [
   ["Pacific/Honolulu", "Hawaii"],
 ] as const;
 
-export function LeagueSettings({ league }: { league: League }) {
+export function LeagueSettings({ league, textsOff }: { league: League; textsOff: string | null }) {
   const sport = sportOf(league.sport);
   const allowed = tiebreakersFor(sport);
   const picked = (league.tiebreakers ?? []).filter((t): t is Tiebreaker => (allowed as string[]).includes(t));
@@ -63,7 +63,7 @@ export function LeagueSettings({ league }: { league: League }) {
       </Card>
 
       <Card title="Scorecards">
-        <ScorecardFields defaultValue={effectiveScorecards(league)} />
+        <ScorecardFields defaultValue={effectiveScorecards(league)} textsOff={textsOff} />
       </Card>
 
       <Card title="Standings">

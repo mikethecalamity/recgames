@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { contactGap } from "@/lib/games/refs";
-import { effectiveEntry } from "@/lib/games/scorecard";
+import { effectiveScorecards, type SendBy } from "@/lib/games/scorecard-send";
 import { everyRow } from "@/lib/paged";
 import { textingStatus } from "@/lib/sms";
 import type { createClient } from "@/lib/supabase/server";
@@ -13,6 +13,8 @@ interface Props {
   /** Narrow to one league's or one season's page */
   leagueId?: string;
   seasonId?: string;
+  /** A league admin on the organization's page: only the leagues they run */
+  onlyUserId?: string;
 }
 
 interface Person {
@@ -30,15 +32,19 @@ export function ScorecardGaps(props: Props) {
   );
 }
 
-async function load({ supabase, org, leagueId, seasonId }: Props) {
-  let query = supabase
-    .from("seasons")
-    .select("id, leagues!inner(id, org_id, score_entry)")
-    .eq("leagues.org_id", org.id)
-    .is("archived_at", null);
+async function load({ supabase, org, leagueId, seasonId, onlyUserId }: Props) {
+  let query = supabase.from("seasons").select("id, leagues!inner(*)").eq("leagues.org_id", org.id).is("archived_at", null);
   if (leagueId) query = query.eq("league_id", leagueId);
   if (seasonId) query = query.eq("id", seasonId);
-  const seasons = await query.returns<{ id: string; leagues: { id: string; score_entry: unknown } }[]>();
+  if (onlyUserId) {
+    const mine = await supabase.from("league_admins").select("league_id").eq("user_id", onlyUserId).returns<{ league_id: string }[]>();
+    if (mine.error) throw new Error(mine.error.message);
+    query = query.in(
+      "league_id",
+      mine.data.map((l) => l.league_id),
+    );
+  }
+  const seasons = await query.returns<{ id: string; leagues: { id: string } }[]>();
   if (seasons.error) throw new Error(seasons.error.message);
   if (!seasons.data.length) return [];
   const events = await supabase
@@ -48,14 +54,14 @@ async function load({ supabase, org, leagueId, seasonId }: Props) {
       "season_id",
       seasons.data.map((s) => s.id),
     )
-    .returns<{ id: string; season_id: string; score_entry?: unknown }[]>();
+    .returns<{ id: string; season_id: string }[]>();
   if (events.error) throw new Error(events.error.message);
   const rows = events.data.map((e) => {
     const league = seasons.data.find((s) => s.id === e.season_id)!.leagues;
-    return { ...e, leagueId: league.id, entry: effectiveEntry(league.score_entry, e.score_entry) };
+    return { ...e, leagueId: league.id, settings: effectiveScorecards(league, e) };
   });
-  const refEvents = rows.filter((e) => e.entry.includes("refs"));
-  const captainSeasons = rows.filter((e) => e.entry.includes("captains") || e.entry.includes("players")).map((e) => e.season_id);
+  const refEvents = rows.filter((e) => e.settings.entry.includes("refs"));
+  const captainSeasons = rows.filter((e) => e.settings.entry.some((r) => r === "captains" || r === "players"));
 
   const [refs, inactive, captains, texting] = await Promise.all([
     everyRow<{ event_id: string; official_id: string; officials: { player_id: string; players: Person | null } }>((from, to) =>
@@ -79,11 +85,14 @@ async function load({ supabase, org, leagueId, seasonId }: Props) {
         .order("official_id")
         .range(from, to),
     ),
-    everyRow<{ player_id: string; players: Person | null }>((from, to) =>
+    everyRow<{ season_id: string; player_id: string; players: Person | null }>((from, to) =>
       supabase
         .from("team_players")
-        .select("player_id, players(first_name, last_name, player_contacts(email, phone))")
-        .in("season_id", captainSeasons)
+        .select("season_id, player_id, players(first_name, last_name, player_contacts(email, phone))")
+        .in(
+          "season_id",
+          captainSeasons.map((e) => e.season_id),
+        )
         .eq("is_captain", true)
         .order("season_id")
         .order("player_id")
@@ -94,23 +103,33 @@ async function load({ supabase, org, leagueId, seasonId }: Props) {
   const off = new Set(inactive.map((x) => `${x.league_id}|${x.official_id}`));
   const active = refs.filter((r) => !off.has(`${refEvents.find((e) => e.id === r.event_id)!.leagueId}|${r.official_id}`));
 
-  const gaps = (role: string, people: { id: string; person: Person | null }[]) =>
-    [...new Map(people.map((p) => [p.id, p.person]))]
-      .flatMap(([id, p]) => {
+  const gaps = (role: string, people: { id: string; person: Person | null; by: SendBy }[]) =>
+    // Once each, however many seasons say the same
+    [...new Map(people.map((p) => [`${p.id} ${p.by}`, p])).values()]
+      .flatMap(({ id, person: p, by }) => {
         if (!p) return [];
         const name = `${p.first_name} ${p.last_name}`.trim();
-        const gap = contactGap(name, p.player_contacts ?? { email: null, phone: null }, texting.ready, org.contact_rule);
-        return gap ? [{ key: `${role}-${id}`, id, role, ...gap }] : [];
+        const gap = contactGap(name, p.player_contacts ?? { email: null, phone: null }, texting.ready, org.contact_rule, by);
+        return gap ? [{ key: `${role}-${id}-${gap.text}`, id, role, ...gap }] : [];
       })
+      .filter((g, i, all) => all.findIndex((x) => x.key === g.key) === i)
       .sort((a, b) => Number(a.soft) - Number(b.soft) || a.text.localeCompare(b.text));
   return [
     ...gaps(
       "Ref",
-      active.map((r) => ({ id: r.officials.player_id, person: r.officials.players })),
+      active.map((r) => ({
+        id: r.officials.player_id,
+        person: r.officials.players,
+        by: refEvents.find((e) => e.id === r.event_id)!.settings.channel,
+      })),
     ),
     ...gaps(
       "Captain",
-      captains.map((c) => ({ id: c.player_id, person: c.players })),
+      captains.map((c) => ({
+        id: c.player_id,
+        person: c.players,
+        by: captainSeasons.find((e) => e.season_id === c.season_id)!.settings.channel,
+      })),
     ),
   ];
 }
