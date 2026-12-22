@@ -106,4 +106,16 @@ select pg_temp.check(
   'the frozen list is the league''s then the season''s own');
 reset role;
 
+-- Archiving freezes the logo too: the season's own, else the league's, else the organization's
+select pg_temp.check((select logo_path like '%/logo-0000000b.png' from seasons where id = (select season from ids)), 'a season keeps its own logo');
+select create_season(league, 'Fall', 'fall', null, null) from ids;
+select create_season(league, 'Winter', 'winter', null, null) from ids;
+update leagues set logo_path = org_id || '/logo-0000000c.png' where slug = 'kids';
+update seasons set archived_at = now() where slug = 'fall';
+update leagues set logo_path = null where slug = 'kids';
+update seasons set archived_at = now() where slug = 'winter';
+update organizations set logo_path = id || '/logo-0000000d.png' where slug = 'harbor';
+select pg_temp.check((select logo_path like '%/logo-0000000c.png' from seasons where slug = 'fall'), 'an archived season keeps the league logo it had');
+select pg_temp.check((select logo_path like '%/logo-0000000a.png' from seasons where slug = 'winter'), 'or the organization''s');
+
 rollback;

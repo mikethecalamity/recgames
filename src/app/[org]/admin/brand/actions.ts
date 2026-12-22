@@ -1,5 +1,6 @@
 "use server";
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { notFound } from "next/navigation";
 import { logAdminAction, logOrgAction } from "@/lib/activity";
@@ -20,12 +21,21 @@ type Result = { error?: string };
 
 const TABLE = { org: "organizations", league: "leagues", season: "seasons" } as const;
 
+/** Seasons long over are archived first, so they keep the logo and sponsors they had. */
+async function archiveEnded(supabase: SupabaseClient, by: { org_id: string } | { id: string }): Promise<Result> {
+  const { data, error } = await supabase.from("leagues").select("id").match(by).returns<{ id: string }[]>();
+  const done = error ? [] : await Promise.all(data.map((l) => supabase.rpc("auto_archive_seasons", { p_league: l.id })));
+  return error || done.some((r) => r.error) ? { error: "Couldn't save. Try again." } : {};
+}
+
 /** The row being edited, once the signed-in user is confirmed as its admin. Archived seasons are read-only. */
 async function scope(level: BrandLevel, id: string) {
   if (!isUuid(id)) notFound();
   if (level === "org") {
     const { org, supabase, user } = await requireOrgAdmin(id);
     const log = (kind: string) => logOrgAction(org.id, user, kind);
+    const kept = await archiveEnded(supabase, { org_id: org.id });
+    if (kept.error) return { error: kept.error };
     return { id: org.id, orgId: org.id, leagueId: null, seasonId: null, supabase, log };
   }
   if (level !== "league" && level !== "season") notFound();
@@ -42,6 +52,10 @@ async function scope(level: BrandLevel, id: string) {
     leagueId = data.league_id;
   }
   const { league, org, supabase, user } = await requireLeagueAdmin(leagueId);
+  if (level === "league") {
+    const kept = await archiveEnded(supabase, { id: league.id });
+    if (kept.error) return { error: kept.error };
+  }
   const log = (kind: string) => logAdminAction(league, user, kind, level === "season" ? { detail: { season: id } } : {});
   return { id, orgId: org.id, leagueId: league.id, seasonId: level === "season" ? id : null, supabase, log };
 }
