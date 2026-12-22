@@ -119,39 +119,6 @@ export function scheduleGrids(setup: Setup, games: Game[]): Grid[] {
   const weeks = [...new Set(setup.nights.map((n) => mondayOf(n.date)))].sort();
   const days = [...new Set(setup.nights.map((n) => dayOf(n.date)))].sort();
 
-  // Games and byes are compared with the average of the team's own division: divisions can differ in size
-  const played = new Set(placed.flatMap((g) => (g.night ? [g.night.dayId] : [])));
-  const stats = setup.teams.map((t) => {
-    const own = mine.get(t.id)!;
-    const order = own.filter((g) => g.night).sort((a, b) => a.night!.at - b.night!.at || (a.time ?? "").localeCompare(b.time ?? ""));
-    const longest = (keys: (string | undefined)[]) => {
-      let run = 0;
-      return Math.max(0, ...keys.map((k, i) => (run = k === undefined ? 0 : k === keys[i - 1] ? run + 1 : 1)));
-    };
-    return {
-      team: t,
-      games: own.length,
-      byes: played.size - new Set(order.map((g) => g.night!.dayId)).size,
-      home: own.filter((g) => g.home === t.id).length,
-      sameTime: longest(order.map((g) => g.time)),
-      sameCourt: longest(order.map((g) => g.place)),
-    };
-  });
-  const summary = stats.map((s) => {
-    const peers = stats.filter((p) => !setup.hasDivisions || p.team.division === s.team.division);
-    const average = (key: "games" | "byes") => sum(peers.map((p) => p[key])) / peers.length;
-    // With one time or court, every game is on it
-    const run = (n: number, choices: number): Cell => (n >= 3 && choices > 1 ? { n, flag: "more" } : { n });
-    return row(s.team, [
-      flagFor(s.games, average("games")),
-      flagFor(s.byes, average("byes")),
-      flagFor(s.home, s.games / 2),
-      flagFor(s.games - s.home, s.games / 2),
-      run(s.sameTime, times.length),
-      run(s.sameCourt, courts.length),
-    ]);
-  });
-
   return [
     ...opponentGrids,
     ...spread("Courts", courts, (g) => g.place),
@@ -170,18 +137,5 @@ export function scheduleGrids(setup: Setup, games: Game[]): Grid[] {
       days.map((d) => ({ key: String(d), label: WEEKDAYS[d] })),
       (g) => g.night && String(dayOf(g.night.date)),
     ),
-    {
-      title: "Summary",
-      cols: [
-        { label: "Games" },
-        { label: "Byes" },
-        { label: "Home" },
-        { label: "Away" },
-        { label: "Same time", title: "Longest run of games at the same time" },
-        { label: "Same court", title: "Longest run of games on the same court" },
-      ],
-      rows: summary,
-      off: offIn(summary),
-    },
   ];
 }

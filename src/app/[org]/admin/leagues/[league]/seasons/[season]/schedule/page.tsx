@@ -16,7 +16,13 @@ type Params = PageProps<"/[org]/admin/leagues/[league]/seasons/[season]/schedule
 
 export default function SchedulePage({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<Page title="Schedule">Loading…</Page>}>
+    <Suspense
+      fallback={
+        <Page wide title="Schedule">
+          Loading…
+        </Page>
+      }
+    >
       <Schedule params={params} />
     </Suspense>
   );
@@ -29,7 +35,7 @@ async function Schedule({ params }: { params: Params }) {
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
 
   return (
-    <Page title="Schedule" back={{ href: base, label: season.name }}>
+    <Page wide title="Schedule" back={{ href: base, label: season.name }}>
       <ScheduleBuilder
         setup={data.setup}
         sport={sportOf(league.sport)}

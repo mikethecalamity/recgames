@@ -66,7 +66,7 @@ describe("scheduleGrids", () => {
 
   it("calls 8 teams over 14 weeks even", () => {
     expect(off(eight, games)).toMatchObject({ Opponents: 0, Courts: 0, Times: 0, Weeks: 0 });
-    expect(titles(eight, games)).toEqual(["Opponents", "Courts", "Times", "Weeks", "Summary"]);
+    expect(titles(eight, games)).toEqual(["Opponents", "Courts", "Times", "Weeks"]);
     const opponents = grid(eight, games, "Opponents");
     expect(opponents.rows[0].cells.map((c) => c.n)).toEqual([14, 2, 2, 2, 2, 2, 2, 2]);
     expect(opponents.rows[0].cells[0].self).toBe(true);
@@ -87,23 +87,18 @@ describe("scheduleGrids", () => {
     expect(row.cells[eight.teams.findIndex((t) => t.id === b)]).toMatchObject({ flag: "more" });
   });
 
-  it("flags a team stuck on one court and time, with the run", () => {
+  it("flags a team stuck on one court and time", () => {
     const changed = games.map((g) => (g.home === "Otters" || g.away === "Otters" ? { ...g, slot: "early", place: "c1" } : g));
     expect(grid(eight, changed, "Courts").rows[0].cells.map((c) => c.flag)).toEqual(["more", "fewer"]);
     expect(grid(eight, changed, "Times").rows[0].cells.map((c) => c.flag)).toEqual(["more", "fewer"]);
-    expect(grid(eight, changed, "Summary").rows[0].cells.slice(4)).toEqual([
-      { n: 14, flag: "more" },
-      { n: 14, flag: "more" },
-    ]);
   });
 
-  it("counts byes with 10 teams and doesn't flag them as uneven", () => {
+  it("shows byes as 0 in Weeks with 10 teams and doesn't flag them as uneven", () => {
     const setup = setupOf(teamsOf(10), 9);
     const made = gamesOf(setup);
-    const summary = grid(setup, made, "Summary");
-    expect(summary.rows.map((r) => r.cells[0].n + r.cells[1].n)).toEqual(Array(10).fill(9));
-    expect(summary.rows.some((r) => r.cells[1].n > 0)).toBe(true);
-    expect(grid(setup, made, "Weeks").off).toBe(0);
+    const weeks = grid(setup, made, "Weeks");
+    expect(weeks.rows.some((r) => r.cells.some((c) => c.n === 0))).toBe(true);
+    expect(weeks.off).toBe(0);
   });
 
   it("splits two game days a week into weeks and weekdays", () => {
@@ -121,9 +116,7 @@ describe("scheduleGrids", () => {
   it("leaves out a grid with only one column", () => {
     const one: Setup = { ...eight, nights: eight.nights.map((n) => ({ ...n, slots: [n.slots[0]], places: [n.places[0]] })) };
     const made = games.map((g) => ({ ...g, slot: "early", place: "c1" }));
-    expect(titles(one, made)).toEqual(["Opponents", "Weeks", "Summary"]);
-    // Every run is on the only time and court: nothing to flag
-    expect(grid(one, made, "Summary").off).toBe(0);
+    expect(titles(one, made)).toEqual(["Opponents", "Weeks"]);
     const missing = made.map((g, i) => (i ? g : { ...g, place: "" }));
     expect(grid(one, missing, "Courts").cols.map((c) => c.label)).toEqual(["Court 1", "Not set"]);
   });
@@ -133,7 +126,7 @@ describe("scheduleGrids", () => {
     const courts = grid(eight, changed, "Courts");
     expect(courts.cols.map((c) => c.label)).toEqual(["Court 1", "Court 2", "Not set"]);
     expect(courts.rows.find((r) => r.id === games[0].home)!.cells[2].n).toBe(1);
-    expect(grid(eight, changed, "Summary").rows.map((r) => r.cells[0].n)).toEqual(Array(8).fill(14));
+    expect(grid(eight, changed, "Opponents").rows.map((r, i) => r.cells[i].n)).toEqual(Array(8).fill(14));
     expect(grid(eight, changed, "Times").cols).toHaveLength(2);
   });
 
