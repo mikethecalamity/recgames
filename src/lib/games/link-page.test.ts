@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { arrangeCards, cardMode, cardState, rowsScore, scoreRows, scoreText, type LinkCard } from "./link-page";
+import {
+  arrangeCards,
+  cardMode,
+  cardPill,
+  cardState,
+  entryHint,
+  matchNumbers,
+  pageTitle,
+  rowsScore,
+  savedText,
+  scoreRows,
+  scoreText,
+  type LinkCard,
+} from "./link-page";
 import { checkScore } from "./scorecard";
 
 const card = (over: Partial<LinkCard> = {}): LinkCard => ({
@@ -88,5 +101,38 @@ describe("score boxes", () => {
     expect(rowsScore(scoreRows(score, 3)).sets).toEqual(score.sets);
     expect("error" in checkScore(rowsScore([["25", ""]]), { kind: "fixed", sets: 1 })).toBe(true);
     expect(scoreText({ status: "forfeit", sets: [], forfeit: "away" }, "Otters", "Herons")).toBe("Otters forfeited");
+  });
+});
+
+describe("page words", () => {
+  it("says tonight or the night", () => {
+    expect(pageTitle("2027-01-05", "2027-01-05")).toBe("Scorecards for tonight");
+    expect(pageTitle("2027-01-05", "2027-01-08")).toBe("Scorecards for Tue, Jan 5");
+  });
+  it("hints only at what applies", () => {
+    expect(entryHint([card({ canSave: false, toCheck: true })])).toBeNull();
+    expect(entryHint([card()])).toBe("Enter points for each set, then save that match.");
+    expect(entryHint([card({ setWord: "Game", format: { kind: "best_of", sets: 3 } })])).toBe(
+      "Enter points for each game, then save that match. Leave a game blank if it wasn't played.",
+    );
+    expect(entryHint([card({ format: { kind: "fixed", sets: 1 } })])).toBe("Enter the score, then save that match.");
+  });
+  it("numbers a night's matches by the clock and lists one night without headings", () => {
+    const cards = [card({ id: "pm", time: "1:00 PM" }), card({ id: "am", time: "10:00 AM" })];
+    expect(matchNumbers(cards).get("am")).toEqual({ n: 1, of: 2 });
+    expect(arrangeCards(cards, "2027-01-05").map((i) => "card" in i && i.card.id)).toEqual(["am", "pm"]);
+  });
+  it("pills", () => {
+    expect(cardPill(card(), false)).toEqual({ label: "Not saved", tone: "gray" });
+    expect(cardPill(card({ result: "confirmed" }), false)).toEqual({ label: "Saved", tone: "green" });
+    expect(cardPill(card({ result: "entered", mine: true }), false).label).toBe("Saved");
+    expect(cardPill(card({ result: "confirmed" }), true).label).toBe("Not saved");
+    expect(cardPill(card({ result: "confirmed", canSave: false }), false).label).toBe("✓ Confirmed");
+    expect(cardPill(card({ withAdmins: true, canSave: false }), false)).toEqual({ label: "With the admins", tone: "amber" });
+  });
+  it("only says standings when the score counts and nobody has to confirm", () => {
+    expect(savedText("7:14 PM", false, false)).toBe("Saved at 7:14 PM. Standings updated.");
+    expect(savedText("7:14 PM", true, false)).toBe("Saved at 7:14 PM. Waiting for the other team to confirm.");
+    expect(savedText(null, false, true)).toBe("Saved.");
   });
 });

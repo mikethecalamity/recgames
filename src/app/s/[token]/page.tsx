@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { linkGames } from "@/lib/scores";
 import { Contacts } from "./contacts";
-import { LinkGames } from "./link-games";
+import { LinkFooter, LinkGames } from "./link-games";
 
 /** No name or token in the title; never indexed; sends no referrer (next.config.ts also sets the headers). */
 export const metadata: Metadata = { title: "Your games", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -26,6 +26,7 @@ async function Games({ params }: { params: PageProps<"/s/[token]">["params"] }) 
     <>
       <LinkGames token={data ? token : ""} data={data} />
       {data?.person.role === "captain" && <Contacts token={token} />}
+      {data && <LinkFooter until={data.until} />}
     </>
   );
 }
