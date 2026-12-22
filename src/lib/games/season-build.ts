@@ -908,6 +908,8 @@ export interface Issue {
   level: ScheduleIssue["level"];
   matchIds: string[];
   text: string;
+  /** Every game in it is locked, so Improve can't fix it */
+  stuck: boolean;
 }
 
 /** A pair of teams to keep apart, as team_conflicts stores it (team_a < team_b); null if it isn't two of this season's. */
@@ -924,7 +926,7 @@ export function issuesOf(setup: Setup, games: Game[]): Issue[] {
   const own = games.flatMap((g, i): Issue[] => {
     const night = setup.nights.find((n) => n.dayId === g.night);
     const who = `${name(g.home)} vs ${name(g.away)}`;
-    const bad = (kind: Issue["kind"], text: string): Issue => ({ kind, level: "error", matchIds: [String(i)], text });
+    const bad = (kind: Issue["kind"], text: string): Issue => ({ kind, level: "error", matchIds: [String(i)], text, stuck: !!g.locked });
     const missing = [
       !night && "a night",
       !night?.slots.some((s) => s.id === g.slot) && "a time",
@@ -939,7 +941,11 @@ export function issuesOf(setup: Setup, games: Game[]): Issue[] {
   });
   return [
     ...own,
-    ...checkSchedule(asMatches(setup, games), { apart: apartSet(setup) }).map((i) => ({ ...i, text: describeIssue(i, name) })),
+    ...checkSchedule(asMatches(setup, games), { apart: apartSet(setup) }).map((i) => ({
+      ...i,
+      text: describeIssue(i, name),
+      stuck: i.matchIds.every((m) => games[Number(m)].locked),
+    })),
   ];
 }
 

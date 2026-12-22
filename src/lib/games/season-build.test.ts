@@ -449,6 +449,13 @@ describe("team conflicts", { timeout: 60_000 }, () => {
     const game = (place: string, home: string, away: string): Game => ({ night: "d0", slot: "s18:30", place, home, away });
     const clash = issuesOf(s, [game("c1", "t0", "t2"), game("c2", "t1", "t3")]);
     expect(clash.length).toBeGreaterThan(0);
+    // Improve can fix it unless both games are locked
+    const stuck = (...locked: boolean[]) =>
+      issuesOf(s, [
+        { ...game("c1", "t0", "t2"), locked: locked[0] },
+        { ...game("c2", "t1", "t3"), locked: locked[1] },
+      ]).find((i) => i.kind === "kept_apart")!.stuck;
+    expect([stuck(false, false), stuck(true, false), stuck(true, true)]).toEqual([false, false, true]);
     // Playing each other is allowed
     expect(issuesOf(s, [game("c1", "t0", "t1")])).toEqual([]);
     expect(issuesOf({ ...s, apart: [] }, [game("c1", "t0", "t2"), game("c2", "t1", "t3")])).toEqual([]);

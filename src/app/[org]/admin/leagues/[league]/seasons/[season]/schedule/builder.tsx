@@ -598,6 +598,11 @@ export function ScheduleBuilder({
                 <li key={k} className={i.level === "error" ? red : amber}>
                   {night.has(games[Number(i.matchIds[0])].night) && `${day(night.get(games[Number(i.matchIds[0])].night)!.date)}: `}
                   {i.text}
+                  {i.stuck && i.level === "warning" && (
+                    <span className="block text-xs">
+                      🔒 These games are locked, so Improve can’t fix it. Unlock one, then press Improve.
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>

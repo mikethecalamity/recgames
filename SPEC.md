@@ -79,7 +79,8 @@ RecDraft's sister app or talk about drafting.
 - **Teams are listed alphabetically** everywhere, within their division if there are any; standings go by rank.
 - **Ask, don't guess:** imports match names loosely, ask about anything unsure, and show a preview before saving.
 - **Show problems, don't block:** the checker and flags warn; only impossible schedules (a team or court booked twice)
-  are errors.
+  are errors. When every game in a clash is locked, the warning says so and to unlock one and press **Improve**; if any of
+  them is unlocked it says nothing extra, since Improve can move that one (Mike, Dec 22).
 - **Brackets** look like LeagueLobster's: game cards with court and time, score boxes with the winner in green, the
   loser struck through, and placeholders ("1st seed", "Winner of game 3") until teams are known.
 - Every button, and links and file pickers that look like one, flashes a green ring when pressed (`globals.css`, one rule for
