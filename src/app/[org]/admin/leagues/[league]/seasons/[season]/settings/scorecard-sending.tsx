@@ -34,7 +34,7 @@ export function ScorecardSending({ seasonId, on, archived, next }: { seasonId: s
               setNote(
                 "error" in r
                   ? { error: true, text: r.error }
-                  : { text: r.sent === "both" ? "Emailed and texted to you." : "Emailed to you." },
+                  : { text: r.sent === "both" ? "Emailed and texted to you." : r.sent === "text" ? "Texted to you." : "Emailed to you." },
               );
             } catch {
               setNote({ error: true, text: "Couldn't send it. Check your connection, then try again." });

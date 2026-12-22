@@ -173,6 +173,56 @@ select pg_temp.check((select string_agg(plays_on || ' ' || status, ', ' order by
 select pg_temp.check((select count(*) from scorecard_sends) = 2, 'and nothing else');
 delete from scorecard_sends where plays_on = '2027-03-16';
 
+-- How they're sent: the settings, and claims per channel
+select pg_temp.check((select scorecard_channel = 'text' from leagues where id = (select league from ids))
+  and (select scorecard_channel is null from events where id = (select event from ids)), 'text unless changed');
+select pg_temp.err($q$update leagues set scorecard_channel = 'pigeon'$q$, '%check constraint%');
+update seasons set archived_at = null where id = (select season from ids);
+delete from scorecard_sends;
+create function pg_temp.way(p_channel text, p_both boolean default false) returns uuid language sql as $$
+  select public.claim_scorecard((select event from ids), '51000000-0000-0000-0000-0000000000c1', 'team', '2027-03-09', '',
+    p_channel, p_both);
+$$;
+select pg_temp.act('service_role');
+select pg_temp.check(pg_temp.way('text', true) is not null, 'both: the text');
+select pg_temp.check(pg_temp.way('email', true) is not null, 'both: the email, while the text is still under way');
+select pg_temp.check(pg_temp.way('text', true) is null and pg_temp.way('email', true) is null, 'each once');
+update scorecard_sends set status = case channel when 'text' then 'unknown' else 'failed' end;
+select pg_temp.check(pg_temp.way('text', true) is null, 'an unknown text is never resent');
+select pg_temp.check(pg_temp.way('email', true) is not null, 'the failed email is retried');
+update scorecard_sends set status = 'failed' where channel = 'email';
+select pg_temp.check(pg_temp.way('email') is null, 'the setting left Both: the text was their card');
+-- Text, then changed to Both or Email: nothing more that night
+delete from scorecard_sends;
+select pg_temp.check(pg_temp.way('text') is not null, 'the text');
+update scorecard_sends set status = 'sent';
+select pg_temp.check(pg_temp.way('email') is null and pg_temp.way('email', true) is null and pg_temp.way('text', true) is null,
+  'changed after it went');
+update scorecard_sends set status = 'failed';
+select pg_temp.check(pg_temp.way('email') is not null, 'a text that never went leaves the email open');
+-- The app from before this claims with no channel: it counts against the row that's there, and a sent one stays done
+delete from scorecard_sends;
+select pg_temp.check(pg_temp.way('text') is not null, 'a text');
+update scorecard_sends set status = 'failed';
+select pg_temp.check(pg_temp.claim() is not null, 'the older app retries');
+select pg_temp.check((select count(*) = 1 and max(attempts) = 2 from scorecard_sends), 'the same row');
+update scorecard_sends set status = 'sent';
+select pg_temp.check(pg_temp.claim() is null and pg_temp.way('email') is null, 'sent is sent');
+reset role;
+-- Merging keeps one row per channel
+delete from scorecard_sends;
+insert into players (id, org_id, slug, first_name, last_name) select '51000000-0000-0000-0000-0000000000c5', org, 'p5', 'Player', '5' from ids;
+insert into scorecard_sends (event_id, player_id, kind, plays_on, status, channel)
+  select event, p::uuid, 'team', '2027-03-09', s, c from ids,
+    (values ('51000000-0000-0000-0000-0000000000c1', 'failed', 'text'), ('51000000-0000-0000-0000-0000000000c5', 'sent', 'text'),
+            ('51000000-0000-0000-0000-0000000000c5', 'sent', 'email')) v(p, s, c);
+select pg_temp.act('service_role');
+select merge_players('51000000-0000-0000-0000-0000000000c1', '51000000-0000-0000-0000-0000000000c5');
+reset role;
+select pg_temp.check((select string_agg(channel || ' ' || status, ', ' order by channel) from scorecard_sends
+  where player_id = '51000000-0000-0000-0000-0000000000c1') = 'email sent, text sent', 'both halves kept');
+delete from scorecard_sends where channel = 'email';
+
 -- A ref the league deactivated: their link stops saving, and no new one is made
 insert into league_officials (league_id, official_id, active) select league, '61000000-0000-0000-0000-0000000000d1', false from ids;
 select pg_temp.check(not (select private.link_covers(id, '71000000-0000-0000-0000-0000000000a9')

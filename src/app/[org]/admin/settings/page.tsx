@@ -11,6 +11,7 @@ import type { ContactRule, CustomField } from "@/lib/types";
 import { LogoCard, SponsorsCard } from "../brand/cards";
 import { FieldsEditor } from "./fields-editor";
 import { LeagueSettings } from "../leagues/[league]/settings/league-settings";
+import { textsBlocked } from "@/lib/scorecards";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -54,7 +55,7 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
         </p>
       )}
       <LogoCard level="org" id={org.id} logoPath={org.logo_path ?? null} />
-      {main && <LeagueSettings league={main} />}
+      {main && <LeagueSettings league={main} textsOff={await textsBlocked(org.contact_rule)} />}
       <AutoSaveForm action={saveOrgSettings.bind(null, org.id)} className="space-y-6">
         <Card title="Organization">
           <Field label="Organization name">

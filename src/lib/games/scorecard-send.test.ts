@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  channelFor,
+  channelsFor,
   clockTime,
   dueNow,
   effectiveScorecards,
@@ -44,6 +44,7 @@ const settings = (over: Partial<ScorecardSettings> = {}): ScorecardSettings => (
   lead: 15,
   refs: "night",
   days: 7,
+  channel: "text",
   ...over,
 });
 const night = [game("g2", "2027-01-05", "19:30"), game("g1", "2027-01-05", "18:30")];
@@ -137,30 +138,49 @@ describe("what isn't sent again", () => {
 
 describe("settings, channels and words", () => {
   it("takes the season's, then the league's, then the defaults", () => {
-    const league = { score_entry: ["refs"], scorecard_lead: 30, scorecard_refs: "game", scorecard_days: 10 };
+    const league = { score_entry: ["refs"], scorecard_lead: 30, scorecard_refs: "game", scorecard_days: 10, scorecard_channel: "both" };
     expect(effectiveScorecards(league, { scorecard_lead: 0, scorecard_days: null })).toEqual({
       entry: ["refs"],
       lead: 0,
       refs: "game",
       days: 10,
+      channel: "both",
     });
-    expect(effectiveScorecards({}, null)).toEqual({ entry: ["captains"], lead: 15, refs: "night", days: 7 });
+    expect(effectiveScorecards({}, null)).toEqual({ entry: ["captains"], lead: 15, refs: "night", days: 7, channel: "text" });
   });
 
-  it("texts when it can, else emails, and never texts an email-only organization", () => {
-    const both = { phone: "5550100000", email: "a@example.com" };
-    expect(channelFor(both, true, "phone")).toBe("text");
-    expect(channelFor(both, false, "phone")).toBe("email");
-    expect(channelFor(both, true, "email")).toBe("email");
-    expect(channelFor({ phone: "5550100000", email: null }, false, "phone")).toBeNull();
-    expect(channelFor(undefined, true, "both")).toBeNull();
+  it("sends by the setting, what they have, and what the organization allows", () => {
+    const phone = "5550100000";
+    const email = "a@example.com";
+    const people = {
+      both: { phone, email },
+      phone: { phone, email: null },
+      email: { phone: null, email },
+      none: { phone: null, email: null },
+    };
+    const all = (by: "text" | "email" | "both", ready: boolean, rule: string) =>
+      Object.values(people).map((c) => channelsFor(by, c, ready, rule).join("+") || "-");
+    // Each row: someone with both, only a phone, only an email, neither
+    for (const rule of ["phone", "both"]) {
+      expect(all("text", true, rule)).toEqual(["text", "text", "email", "-"]);
+      expect(all("email", true, rule)).toEqual(["email", "-", "email", "-"]);
+      expect(all("both", true, rule)).toEqual(["text+email", "text", "email", "-"]);
+    }
+    // Nobody is texted: the organization collects only email, or texting isn't set up
+    for (const by of ["text", "email", "both"] as const) {
+      expect(all(by, true, "email")).toEqual(["email", "-", "email", "-"]);
+      expect(all(by, false, "phone")).toEqual(["email", "-", "email", "-"]);
+    }
+    expect(channelsFor("both", undefined, true, "phone")).toEqual([]);
   });
 
   it("says what goes out next", () => {
     const cards = scorecards(settings(), [...night, game("x", "2027-01-12", "18:30")], people);
     const next = nextOut(cards, Date.parse("2027-01-01T00:00:00Z"));
-    expect(nextOutLine(next, 1, ZONE, true)).toBe("Tue Jan 5, 6:15 PM: 2 captains, 1 with no phone or email");
-    expect(nextOutLine(nextOut(cards, Date.parse("2027-02-01T00:00:00Z")), 0, ZONE, true)).toBe("Nothing coming up.");
+    expect(nextOutLine(next, 1, ZONE, "text", true)).toBe("Tue Jan 5, 6:15 PM, by text: 2 captains, 1 with no phone or email");
+    expect(nextOutLine(next, 0, ZONE, "both", true)).toBe("Tue Jan 5, 6:15 PM, by text and email: 2 captains");
+    expect(nextOutLine(next, 1, ZONE, "both", false)).toBe("Tue Jan 5, 6:15 PM, by email: 2 captains, 1 with no email");
+    expect(nextOutLine(nextOut(cards, Date.parse("2027-02-01T00:00:00Z")), 0, ZONE, "text", true)).toBe("Nothing coming up.");
   });
 
   it("keeps a text to two plain segments", () => {

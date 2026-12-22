@@ -140,6 +140,7 @@ function BracketCard({
 
         <div onChange={(e) => patch({ kind: (e.target as HTMLInputElement).value as "single" | "double" })}>
           <Segmented
+            chips
             name={`kind-${d.uid}`}
             label="Type"
             defaultValue={d.kind}

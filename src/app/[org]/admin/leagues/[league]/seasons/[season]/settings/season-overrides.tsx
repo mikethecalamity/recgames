@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { AutoSaveForm } from "@/components/form";
 import { Card } from "@/components/ui";
 import { entryLabel, type ScoreRole } from "@/lib/games/scorecard";
-import { effectiveScorecards, type RefCards } from "@/lib/games/scorecard-send";
+import { effectiveScorecards, type RefCards, type SendBy } from "@/lib/games/scorecard-send";
 import { columnLabel, sportOf, standingsColumns, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import type { FormState, League } from "@/lib/types";
@@ -19,6 +19,7 @@ type Season = {
   scorecard_lead: number | null;
   scorecard_refs: RefCards | null;
   scorecard_days: number | null;
+  scorecard_channel: SendBy | null;
   scorecards_auto: boolean;
   tiebreakers: string[] | null;
   standings_columns: string[] | null;
@@ -30,7 +31,8 @@ type Season = {
 function scorecardLabel(league: League) {
   const s = effectiveScorecards(league);
   const when = s.lead === 0 ? "at the first game" : `${s.lead >= 60 ? `${s.lead / 60} h` : `${s.lead} min`} before`;
-  return `${entryLabel(s.entry)}, ${when}, links work ${s.days} day${s.days === 1 ? "" : "s"}`;
+  const how = s.channel === "both" ? "text and email" : s.channel;
+  return `${entryLabel(s.entry)}, ${when}, by ${how}, links work ${s.days} day${s.days === 1 ? "" : "s"}`;
 }
 
 /** One league setting this season can change: shows the league's value until changed, with a way back. */
@@ -105,19 +107,23 @@ export function SeasonOverrides({
   season,
   archived,
   next,
+  textsOff,
 }: {
   seasonId: string;
   league: League;
   season: Season;
   archived: boolean;
   next: string;
+  textsOff: string | null;
 }) {
   const sport = sportOf(league.sport);
   const allowed = tiebreakersFor(sport) as string[];
   const clean = (t: string[] | null) => (t ?? []).filter((x): x is Tiebreaker => allowed.includes(x));
   const leagueTies = clean(league.tiebreakers).length ? clean(league.tiebreakers) : sport.tiebreakers;
   const [on, setOn] = useState({
-    scores: [season.score_entry, season.scorecard_lead, season.scorecard_refs, season.scorecard_days].some((v) => v != null),
+    scores: [season.score_entry, season.scorecard_lead, season.scorecard_refs, season.scorecard_days, season.scorecard_channel].some(
+      (v) => v != null,
+    ),
     ties: season.tiebreakers !== null,
     columns: season.standings_columns !== null,
     format: season.set_format !== null || season.sets_per_match !== null,
@@ -134,6 +140,7 @@ export function SeasonOverrides({
       scorecard_lead: fd.get("o_scores") ? Number(fd.get("scorecard_lead")) : null,
       scorecard_refs: fd.get("o_scores") ? fd.get("scorecard_refs") : null,
       scorecard_days: fd.get("o_scores") ? Number(fd.get("scorecard_days")) : null,
+      scorecard_channel: fd.get("o_scores") ? fd.get("scorecard_channel") : null,
       scorecards_auto: fd.get("scorecards_auto") === "on",
       tiebreakers: fd.get("o_ties") ? fd.getAll("tiebreakers") : null,
       standings_columns: fd.get("o_columns") ? fd.getAll("standings_columns") : null,
@@ -161,7 +168,7 @@ export function SeasonOverrides({
         setOn={set("scores")}
         footer={<ScorecardSending seasonId={seasonId} on={season.scorecards_auto} archived={archived} next={next} />}
       >
-        <ScorecardFields defaultValue={effectiveScorecards(league, season)} />
+        <ScorecardFields defaultValue={effectiveScorecards(league, season)} textsOff={textsOff} />
       </Override>
       <Override
         name="ties"

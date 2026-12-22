@@ -3,16 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { StatusText, type RowStatus } from "@/components/autosave";
+import { chipClass } from "@/components/chip-class";
 import { Card } from "@/components/ui";
 import type { OrgVenue } from "../../../venues/load";
 import { setLeagueVenues } from "../actions";
 
-export const chipClass = (on: boolean) =>
-  `rounded-full border px-3 py-1.5 text-sm font-medium transition-colors ${
-    on
-      ? "border-emerald-600 bg-emerald-600 text-white"
-      : "border-neutral-300 text-neutral-600 hover:border-emerald-500 dark:border-neutral-700 dark:text-neutral-300"
-  }`;
+export { chipClass };
 
 /** The league's default venues: tap to add or remove, saved at once. New seasons start from these. */
 export function LeagueVenues({

@@ -8,18 +8,21 @@ import { effectiveEntry, refFor, type RefAssignment, type ScoreRole } from "./sc
 
 export const LEADS = [0, 15, 30, 60, 120] as const;
 export type RefCards = "night" | "game";
+export type SendBy = "text" | "email" | "both";
 
 export interface ScorecardSettings {
   entry: ScoreRole[];
   lead: number;
   refs: RefCards;
   days: number;
+  channel: SendBy;
 }
 
-export const DEFAULT_SCORECARDS = { lead: 15, refs: "night" as RefCards, days: 7 };
+export const DEFAULT_SCORECARDS = { lead: 15, refs: "night" as RefCards, days: 7, channel: "text" as SendBy };
 
 export const isLead = (v: unknown): v is number => (LEADS as readonly unknown[]).includes(v);
 export const isRefCards = (v: unknown): v is RefCards => v === "night" || v === "game";
+export const isSendBy = (v: unknown): v is SendBy => v === "text" || v === "email" || v === "both";
 export const isLinkDays = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 30;
 
 /** The season's choices, else the league's, else the defaults (also when the columns haven't landed). */
@@ -32,6 +35,7 @@ export function effectiveScorecards(league: object, event?: object | null): Scor
     lead: pick("scorecard_lead", isLead, DEFAULT_SCORECARDS.lead),
     refs: pick("scorecard_refs", isRefCards, DEFAULT_SCORECARDS.refs),
     days: pick("scorecard_days", isLinkDays, DEFAULT_SCORECARDS.days),
+    channel: pick("scorecard_channel", isSendBy, DEFAULT_SCORECARDS.channel),
   };
 }
 
@@ -130,16 +134,18 @@ export function nextOut(cards: Scorecard[], now: number): Scorecard[] {
 export type Channel = "text" | "email";
 
 /**
- * A text when texting works and there's a phone, else an email. An organization that collects only email is never
- * texted. Null: they can't be reached.
+ * The ways one person's card goes. Text: a text, or an email for someone with no phone. Email: never a text. Both: each
+ * they have. Texting not set up, or an organization that collects only email, means no text. None: they can't be reached.
  */
-export function channelFor(
+export function channelsFor(
+  by: SendBy,
   contact: { phone: string | null; email: string | null } | undefined,
   textsReady: boolean,
   rule: string,
-): Channel | null {
-  if (textsReady && rule !== "email" && contact?.phone) return "text";
-  return contact?.email ? "email" : null;
+): Channel[] {
+  const text = by !== "email" && textsReady && rule !== "email" && !!contact?.phone;
+  const email = !!contact?.email && (by !== "text" || !text);
+  return [...(text ? ["text" as const] : []), ...(email ? ["email" as const] : [])];
 }
 
 /** "Tue Jan 5" */
@@ -152,8 +158,8 @@ export const shortNight = (night: string) =>
 export const clockTime = (at: number | string, timeZone: string) =>
   new Date(at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone }).replace(/\s/g, " ");
 
-/** "Tue Jan 5, 6:15 PM: 8 captains, 2 with no phone or email" */
-export function nextOutLine(cards: Scorecard[], unreachable: number, timeZone: string, textsReady: boolean): string {
+/** "Tue Jan 5, 6:15 PM, by text: 8 captains, 2 with no phone or email". `textsReady`: this organization can text. */
+export function nextOutLine(cards: Scorecard[], unreachable: number, timeZone: string, by: SendBy, textsReady: boolean): string {
   if (!cards.length) return "Nothing coming up.";
   const count = (role: Scorecard["role"]) => {
     const n = new Set(cards.filter((c) => c.role === role).map((c) => c.playerId)).size;
@@ -162,8 +168,10 @@ export function nextOutLine(cards: Scorecard[], unreachable: number, timeZone: s
   const at = cards[0].sendAt;
   const day = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(at));
   const who = [count("captain"), count("player"), count("ref")].filter(Boolean).join(", ");
-  const missing = unreachable ? `, ${unreachable} with no ${textsReady ? "phone or email" : "email"}` : "";
-  return `${shortNight(day)}, ${clockTime(at, timeZone)}: ${who}${missing}`;
+  const texts = textsReady && by !== "email";
+  const how = !texts ? "email" : by === "both" ? "text and email" : "text";
+  const missing = unreachable ? `, ${unreachable} with no ${texts ? "phone or email" : "email"}` : "";
+  return `${shortNight(day)}, ${clockTime(at, timeZone)}, by ${how}: ${who}${missing}`;
 }
 
 /** Plain letters only: one emoji or ł would more than double what a text costs. */

@@ -36,6 +36,7 @@ export async function SendLog({
   if (error && error.code !== "PGRST205") throw new Error(`Couldn't load scorecards: ${error.message}`);
   const rows = (data ?? []) as unknown as Row[];
   if (!rows.length) return null;
+  const by = (r: Row) => (r.channel ? ` by ${r.channel}` : "");
   const failed = rows.filter((r) => r.status === "failed").length;
   const when = (at: string) =>
     new Date(at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone });
@@ -61,13 +62,14 @@ export async function SendLog({
                 </p>
               ) : r.status === "failed" ? (
                 <p className="text-red-600 dark:text-red-400">
-                  Not sent ({when(r.claimed_at)}
+                  Not sent{by(r)} ({when(r.claimed_at)}
                   {r.attempts > 0 && `, ${r.attempts} ${r.attempts === 1 ? "try" : "tries"}`}): {r.error ?? "waiting to try again"}
                 </p>
               ) : (
                 // No clear answer, or the run stopped mid-send: it isn't sent again
                 <p className="text-amber-700 dark:text-amber-400">
-                  {MAYBE_SENT} ({when(r.claimed_at)})
+                  {MAYBE_SENT}
+                  {by(r)} ({when(r.claimed_at)})
                 </p>
               )}
             </li>

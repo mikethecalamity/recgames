@@ -43,12 +43,14 @@ export function PrivacySettings({
     <Card title="Privacy">
       <AutoSaveForm action={action} className="space-y-5">
         <Segmented
+          chips={!!org}
           name="captains_see_contact"
           label="Captains see"
           defaultValue={see ?? (org ? "" : "both")}
           options={org ? [followed(orgSee), ...SEE] : SEE}
         />
         <Segmented
+          chips={!!org}
           name="captains_see_all_contacts"
           label="Contact info for captains"
           defaultValue={all == null ? (org ? "" : "team") : all ? "all" : "team"}

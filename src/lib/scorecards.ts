@@ -3,7 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { accountName } from "./account-name";
 import { leagueSender, noticeEmail, sendEmail } from "./email";
 import {
-  channelFor,
+  channelsFor,
   clockTime,
   dueNow,
   nextOut,
@@ -13,6 +13,7 @@ import {
   shortNight,
   type Channel,
   type Scorecard,
+  type SendBy,
 } from "./games/scorecard-send";
 import { oneLine } from "./one-line";
 import { chunks, everyRow } from "./paged";
@@ -66,13 +67,25 @@ export async function nextScorecards(eventId: string): Promise<string> {
   const ctx = await seasonContext(db, eventId);
   if (!ctx || ctx.archived) return "Nothing coming up.";
   const { cards, rule, textsReady } = await upcoming(db, ctx);
+  const by = ctx.settings.channel;
   const next = nextOut(cards, Date.now());
   const contacts = await contactsOf(
     db,
     next.map((c) => c.playerId),
   );
-  const unreachable = new Set(next.filter((c) => !channelFor(contacts.get(c.playerId), textsReady, rule)).map((c) => c.playerId));
-  return nextOutLine(next, unreachable.size, ctx.league.timezone, textsReady && rule !== "email");
+  const unreachable = new Set(
+    next.filter((c) => !channelsFor(by, contacts.get(c.playerId), textsReady, rule).length).map((c) => c.playerId),
+  );
+  return nextOutLine(next, unreachable.size, ctx.league.timezone, by, textsReady && rule !== "email");
+}
+
+/** Why nobody in this organization can be texted, or null when they can. */
+export async function textsBlocked(contactRule: string): Promise<string | null> {
+  if (contactRule === "email")
+    return "This organization collects only email, so nobody is texted. Change that under Player contact info in the organization's settings.";
+  return (await textingStatus()).ready
+    ? null
+    : "Texting isn't set up yet, so everything goes by email. The site admin's console shows why.";
 }
 
 async function send(
@@ -102,29 +115,27 @@ const EMAIL_GAP_MS = 600;
 async function sendOne(
   ctx: SeasonContext,
   origin: string,
-  card: Scorecard,
+  { card, channel }: Job,
   season: Awaited<ReturnType<typeof upcoming>>,
   names: Names,
   contact: Contact | undefined,
   run: Run,
 ) {
   const db = createAdminClient();
-  const channel = channelFor(contact, season.textsReady, season.rule);
   if (channel === "email" && run.emailBusy) return;
-  const { data: claim, error } = await db.rpc("claim_scorecard", {
-    p_event: ctx.eventId,
-    p_player: card.playerId,
-    p_kind: card.kind,
-    p_night: card.night,
-    p_game: card.game,
-  });
+  const by = ctx.settings.channel;
+  const args = { p_event: ctx.eventId, p_player: card.playerId, p_kind: card.kind, p_night: card.night, p_game: card.game };
+  let { data: claim, error } = await db.rpc("claim_scorecard", { ...args, p_channel: channel, p_both: by === "both" });
+  // The channel's migration hasn't landed (nor has the setting, so it's one message each)
+  if (error?.code === "PGRST202") ({ data: claim, error } = await db.rpc("claim_scorecard", args));
   if (error) throw new Error(`Couldn't claim a scorecard: ${error.message}`);
   if (!claim) return;
 
   let result: SendResult = {};
   try {
     if (!channel) {
-      result.error = season.textsReady && season.rule !== "email" ? "No phone or email on file." : "No email on file.";
+      const canText = by !== "email" && season.textsReady && season.rule !== "email";
+      result.error = canText ? "No phone or email on file." : "No email on file.";
     } else {
       const who = card.officialId ? { officialId: card.officialId } : { playerId: card.playerId };
       const token = await nightLink(ctx.eventId, who, card.night, card.matchId);
@@ -210,24 +221,37 @@ async function loadNames(db: Db, ctx: SeasonContext, cards: Scorecard[], courtId
   };
 }
 
+/** One message to send. Null channel: nobody to reach, which is logged as a failure. */
+interface Job {
+  card: Scorecard;
+  channel: Channel | null;
+}
+
 /** The due ones with nothing recorded yet, or a clear failure left to retry. claim_scorecard has the last word. */
-async function unsent(db: Db, ctx: SeasonContext, due: Scorecard[]) {
-  const key = (player: string, kind: string, night: string, game: string) => [player, kind, night, game].join("|");
-  const from = due.map((c) => c.night).sort()[0];
-  const rows = await everyRow<{ player_id: string; kind: string; plays_on: string; game: string; status: string; attempts: number }>(
-    (a, b) =>
-      db
-        .from("scorecard_sends")
-        .select("player_id, kind, plays_on, game, status, attempts")
-        .eq("event_id", ctx.eventId)
-        .gte("plays_on", from)
-        .order("id")
-        .range(a, b),
+async function unsent(db: Db, ctx: SeasonContext, jobs: Job[]) {
+  const key = (...parts: (string | null)[]) => parts.join("|");
+  const from = jobs.map((j) => j.card.night).sort()[0];
+  const rows = await everyRow<{
+    player_id: string;
+    kind: string;
+    plays_on: string;
+    game: string;
+    channel: string | null;
+    status: string;
+    attempts: number;
+  }>((a, b) =>
+    db
+      .from("scorecard_sends")
+      .select("player_id, kind, plays_on, game, channel, status, attempts")
+      .eq("event_id", ctx.eventId)
+      .gte("plays_on", from)
+      .order("id")
+      .range(a, b),
   );
   const done = new Set(
-    rows.filter((r) => r.status !== "failed" || r.attempts >= 3).map((r) => key(r.player_id, r.kind, r.plays_on, r.game)),
+    rows.filter((r) => r.status !== "failed" || r.attempts >= 3).map((r) => key(r.player_id, r.kind, r.plays_on, r.game, r.channel)),
   );
-  return due.filter((c) => !done.has(key(c.playerId, c.kind, c.night, c.game)));
+  return jobs.filter((j) => !done.has(key(j.card.playerId, j.card.kind, j.card.night, j.card.game, j.channel)));
 }
 
 /** One run of the scheduler: sends what's due for every season with sending on, until `stopAt`. */
@@ -247,23 +271,28 @@ export async function runScorecards(origin: string, stopAt: number) {
       const ctx = await seasonContext(db, id);
       if (!ctx) continue;
       const season = await upcoming(db, ctx);
-      let due = dueNow(season.cards, Date.now());
-      if (due.length) due = await unsent(db, ctx, due);
+      const due = dueNow(season.cards, Date.now());
       if (!due.length) continue;
-      const names = await loadNames(
-        db,
-        ctx,
-        due,
-        season.data.games.flatMap((g) => g.courtId ?? []),
-      );
       const contacts = await contactsOf(
         db,
         due.map((c) => c.playerId),
       );
+      const all = due.flatMap((card): Job[] => {
+        const ways = channelsFor(ctx.settings.channel, contacts.get(card.playerId), season.textsReady, season.rule);
+        return (ways.length ? ways : [null]).map((channel) => ({ card, channel }));
+      });
+      const jobs = await unsent(db, ctx, all);
+      if (!jobs.length) continue;
+      const names = await loadNames(
+        db,
+        ctx,
+        jobs.map((j) => j.card),
+        season.data.games.flatMap((g) => g.courtId ?? []),
+      );
       // One at a time, claimed just before it goes, so a run that's out of time leaves the rest for the next one
-      for (const card of due) {
+      for (const job of jobs) {
         if (Date.now() >= run.stopAt) return;
-        await sendOne(ctx, origin, card, season, names, contacts.get(card.playerId), run);
+        await sendOne(ctx, origin, job, season, names, contacts.get(job.card.playerId), run);
       }
     } catch (e) {
       console.error("Scorecards failed for a season", e);
@@ -272,10 +301,10 @@ export async function runScorecards(origin: string, stopAt: number) {
 }
 
 /**
- * A made-up scorecard to the signed-in admin and nobody else: to their account's own email, and by text too only if
- * that account has a verified phone of its own. One a minute, ten a day.
+ * A made-up scorecard to the signed-in admin and nobody else, sent the way the season sends: to their account's own
+ * email, and to a verified phone of the account's own. One a minute, ten a day.
  */
-export async function testScorecard(eventId: string, user: User, origin: string): Promise<{ error: string } | { sent: "email" | "both" }> {
+export async function testScorecard(eventId: string, user: User, origin: string): Promise<{ error: string } | { sent: SendBy }> {
   const db = await createClient();
   const ctx = await seasonContext(db, eventId);
   if (!ctx) return { error: "That season isn't there." };
@@ -307,8 +336,8 @@ export async function testScorecard(eventId: string, user: User, origin: string)
     url,
     key: `scorecard-test-${user.id}-${Date.now()}`,
   };
-  const texts = !!phone && texting.ready && rule !== "email";
-  const sent = await Promise.all([send(ctx, "email", contact, message), ...(texts ? [send(ctx, "text", contact, message)] : [])]);
+  const ways = channelsFor(ctx.settings.channel, contact, texting.ready, rule);
+  const sent = await Promise.all(ways.map((way) => send(ctx, way, contact, message)));
   const failed = sent.find((r) => r.error);
-  return failed ? { error: failed.error! } : { sent: texts ? "both" : "email" };
+  return failed ? { error: failed.error! } : { sent: ways.length > 1 ? "both" : ways[0] };
 }

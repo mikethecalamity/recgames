@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PrivacySettings } from "@/components/privacy-settings";
 import { Page } from "@/components/ui";
 import { leagueAdminPath } from "@/lib/organizations";
+import { textsBlocked } from "@/lib/scorecards";
 import { adminLeague } from "../../../admin-league";
 import { LogoCard, SponsorsCard } from "../../../brand/cards";
 import { saveLeaguePrivacy } from "../actions";
@@ -28,7 +29,7 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[org]/admin/leagues
       </p>
       {/* With one league, the organization's settings hold the logo and sponsors */}
       {org.multiple_leagues && <LogoCard level="league" id={league.id} logoPath={league.logo_path ?? null} inherited={org.logo_path} />}
-      <LeagueSettings league={league} />
+      <LeagueSettings league={league} textsOff={await textsBlocked(org.contact_rule)} />
       {org.multiple_leagues && <PrivacySettings action={saveLeaguePrivacy.bind(null, league.id)} values={league} org={org} />}
       {org.multiple_leagues && <SponsorsCard orgId={org.id} leagueId={league.id} />}
     </Page>

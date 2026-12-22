@@ -30,16 +30,12 @@ export async function saveLeagueSettings(leagueId: string, _: FormState, formDat
 
   let { error } = await supabase.from("leagues").update(parsed.settings).eq("id", league.id);
   if (error?.code === "PGRST204") {
-    // The score_entry or scorecard columns haven't landed yet: save the rest
+    // The scorecard_channel column hasn't landed yet: save the rest
+    if (parsed.settings.scorecard_channel && parsed.settings.scorecard_channel !== "text")
+      return { error: "Sending by email or both isn't available yet. Try again later." };
     ({ error } = await supabase
       .from("leagues")
-      .update({
-        ...parsed.settings,
-        score_entry: undefined,
-        scorecard_lead: undefined,
-        scorecard_refs: undefined,
-        scorecard_days: undefined,
-      })
+      .update({ ...parsed.settings, scorecard_channel: undefined })
       .eq("id", league.id));
   }
   if (error) return { error: "Couldn't save settings." };

@@ -14,13 +14,34 @@ const WHEN = [
   { value: "120", label: "2 hours" },
 ].map((o) => (o.value === "0" ? o : { ...o, hint: "Before their first game." }));
 
-/** The scorecard settings, the same on the league and on a season that changes them. */
-export function ScorecardFields({ defaultValue }: { defaultValue: ScorecardSettings }) {
+const HOW = [
+  { value: "text", label: "Text", hint: "A text. Anyone with no phone gets an email." },
+  { value: "email", label: "Email", hint: "Email only, never a text." },
+  { value: "both", label: "Both", hint: "A text and an email, each to whoever has that contact." },
+];
+
+/** The scorecard settings, the same on the league and on a season that changes them. `textsOff`: why nobody can be texted. */
+export function ScorecardFields({ defaultValue, textsOff }: { defaultValue: ScorecardSettings; textsOff: string | null }) {
   const [entry, setEntry] = useState(defaultValue.entry);
   return (
     <>
       <ScoreEntry defaultValue={defaultValue.entry} onPick={setEntry} />
-      <Segmented name="scorecard_lead" label="When it goes out" options={WHEN} defaultValue={String(defaultValue.lead)} />
+      <Segmented chips name="scorecard_lead" label="When it goes out" options={WHEN} defaultValue={String(defaultValue.lead)} />
+      {textsOff ? (
+        <div className="space-y-1.5">
+          {/* What's saved is kept for when texting is possible; meanwhile everything goes by email */}
+          <input type="hidden" name="scorecard_channel" value={defaultValue.channel} />
+          <Segmented
+            name="scorecard_channel_off"
+            label="How it's sent"
+            options={HOW.map((o) => ({ value: o.value, label: o.label, disabled: o.value !== "email" }))}
+            defaultValue="email"
+          />
+          <p className="text-xs text-neutral-500">{textsOff}</p>
+        </div>
+      ) : (
+        <Segmented name="scorecard_channel" label="How it's sent" options={HOW} defaultValue={defaultValue.channel} />
+      )}
       {entry.includes("refs") ? (
         <Segmented
           name="scorecard_refs"

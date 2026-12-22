@@ -41,6 +41,7 @@ export interface League extends PrivacyColumns {
   scorecard_lead?: number;
   scorecard_refs?: "night" | "game";
   scorecard_days?: number;
+  scorecard_channel?: "text" | "email" | "both";
   tiebreakers: string[];
   /** Null (or not there yet) = the sport's default columns */
   standings_columns?: string[] | null;
