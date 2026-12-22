@@ -35,6 +35,7 @@
 
 import { annealByRule, lexLess } from "./anneal";
 import { byeCounts } from "./byes";
+import { FLIP_MOVES, solveFlipped } from "./flipped-half";
 import { solveCalendar, type Calendar } from "./multi-day";
 import { recourt, solveFullNights } from "./full-nights";
 import { solvePartialNights } from "./partial-nights";
@@ -1228,6 +1229,8 @@ function solveTogether(p: Problem, r: Rng, moves: number, from: Laid): Laid {
 /** Runs of solveTogether, each from another of the best schedules so far, and each one's moves for every move per rule. */
 const TOGETHER = 3;
 const TOGETHER_MOVES = 25;
+/** Moves for the flipped halves, for each of solveTogether's: they take a fraction of the time */
+const FLIPS = 6;
 /** Searches the usual moves are split into when teams sit out every week: who sits out when hardly changes after that. */
 const STARTS = 6;
 /** Quick full-nights searches, when each draws its own week 1 for the final week to mirror: moves per rule for one, and its effort. */
@@ -1321,8 +1324,18 @@ export function solveSeason(input: SolverInput): SolverResult {
       }
     }
   }
+  // A season that can be two flipped halves gets that search instead of a new search of all the rules at once
+  const from = best as { L: Laid; v: number[] } | null;
+  const flipMoves = movesPerRule * TOGETHER * TOGETHER_MOVES * FLIPS;
+  let flipped = false;
+  for (let left = from && from.v[0] === 0 ? flipMoves : 0; left > 0; left -= FLIP_MOVES) {
+    const L = solveFlipped(p, r, Math.min(FLIP_MOVES, left), from!.L);
+    if (!L) break;
+    flipped = true;
+    keep(L, -1);
+  }
   const starts = [...top];
-  for (let i = 0; i < TOGETHER && starts.length; i++) {
+  for (let i = 0; i < (flipped && !current ? 1 : TOGETHER) && starts.length; i++) {
     const L = solveTogether(p, r, movesPerRule * TOGETHER_MOVES, starts[i % starts.length].L);
     keep(L, layoutOf(p, L));
   }
