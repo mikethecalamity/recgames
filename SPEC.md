@@ -25,7 +25,8 @@ Never tried for real yet: a scorecard text or email to a real person, and saving
 - **Mike imports BVLA's real seasons himself.** Never import, change or delete them for him.
 - **Plain words** on every page: short labels, no jargon. Settings save as you go; the schedule's games have a Save button.
 - **Schedule order:** every team plays every other once before any rematch, and rematches come at least half a round
-  robin later, counting bye weeks (4 weeks with 8 teams, 6 with 10 teams on 2 courts × 2 times).
+  robin later, counting bye weeks and rounding down (3 weeks with 8 teams, 5 with 10 teams on 2 courts × 2 times; Mike, Dec 22:
+  rounding up cost too many same-time weeks in a row).
 - **Repeats are the softest rules.** The same time, court or weekday in a row is never on the admin's list and never
   outranks anything on it.
 - **The generator isn't needed for January 5.** The 2027 plan: import the teams, import weeks 1 and 14 (they come in
@@ -98,7 +99,7 @@ RecDraft's sister app or talk about drafting.
 - **Repeats are implicit and softest.** First no 3 weeks running at the same time, court or weekday, then the fewest 2. Both
   are needed: 6:30, 6:30, 6:30, 8:00 and 6:30, 6:30, 8:00, 8:00 both have two back-to-backs, but only the first has a team
   stuck three weeks. The kind whose even split ranks higher goes first.
-- **Rematches:** at least half a round robin apart, never less than 2 weeks, counting weeks lost to byes. A closer
+- **Rematches:** at least half a round robin apart (rounded down), never less than 2 weeks, counting weeks lost to byes. A closer
   one counts for more the closer it is. Locked games can force one closer; the search then loosens as little as it can.
 - **A search per kind of season:** `full-nights.ts` when every spot is used, `partial-nights.ts` when teams sit out,
   `multi-day.ts` for several game days a week. The best result by rule order wins.
@@ -216,7 +217,7 @@ All pure, all tested (`npx vitest run`).
 
 - **Schedule generator** (`season-solver.ts`): meets the league's scheduling rules one at a time, in priority order,
   after BVLA's playbook (`docs/bvla-scheduler/`). Default order: rematches well apart (at least half a round robin, byes included, after the
-  first game: 4 weeks with 8 teams; closer ones count as worse); byes shared evenly;
+  first game, rounded down: 3 weeks with 8 teams; closer ones count as worse); byes shared evenly;
   a team's requested byes; no byes back to back; byes spread over the season (one per half or third) and as far apart
   as possible; even early/late and court splits; team conflicts (two teams never at the same time, unless they play each other); home/away; requests for a night (early or late); requests for the season. A rule
   never gives way to one ranked below it. Softest of all, and not on the admin's list: no 3 weeks running at the same time,
