@@ -23,6 +23,9 @@ export function weekday(date: string): number {
   return new Date(`${date}T00:00:00Z`).getUTCDay();
 }
 
+/** The Monday of a date's week: calendar weeks run Monday to Sunday. */
+export const mondayOf = (date: string) => addDays(date, -((weekday(date) + 6) % 7));
+
 /**
  * The next `count` play dates from `start`, every `everyDays` days (7 = weekly), skipping blackout dates.
  * A skipped night pushes the rest of the season back a week rather than doubling up.

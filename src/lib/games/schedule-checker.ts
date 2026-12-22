@@ -1,5 +1,5 @@
 /** Team-by-something grids of game counts, with what's uneven marked. Pure. */
-import { addDays, weekday } from "./dates";
+import { mondayOf, weekday } from "./dates";
 import type { Game, Setup, Team } from "./season-build";
 
 export interface Cell {
@@ -25,7 +25,6 @@ export interface Grid {
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /** 0 = Monday */
 const dayOf = (date: string) => (weekday(date) + 6) % 7;
-const mondayOf = (date: string) => addDays(date, -dayOf(date));
 const shortDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const clock = (t: string) => {

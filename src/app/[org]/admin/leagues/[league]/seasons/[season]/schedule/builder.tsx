@@ -12,7 +12,9 @@ import {
   issuesOf,
   keepIds,
   meetingsLine,
+  multiDay,
   nextGame,
+  PER_WEEK,
   planSeason,
   sortGames,
   unevenLine,
@@ -268,9 +270,13 @@ export function ScheduleBuilder({
     setSwap(null);
     setStatus({ state: "idle" });
   };
-  const move = (i: number, by: number) => {
-    const rules = [...settings.rules];
-    [rules[i], rules[i + by]] = [rules[i + by], rules[i]];
+  // Games per week and the split of days only mean something with several game nights a week
+  const severalDays = !setup.hasDivisions && multiDay(setup.nights);
+  const ranked = settings.rules.filter((r) => severalDays || r !== "day_split");
+  /** Moves a rule above the one shown before it */
+  const moveUp = (i: number) => {
+    const rules = settings.rules.filter((r) => r !== ranked[i]);
+    rules.splice(rules.indexOf(ranked[i - 1]), 0, ranked[i]);
     setSettings({ ...settings, rules });
   };
 
@@ -434,6 +440,25 @@ export function ScheduleBuilder({
                 ))}
               </Select>
             </Field>
+            {severalDays && (
+              <div className="space-y-1">
+                <p className="text-sm font-medium">Games per week for each team</p>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Games per week for each team">
+                  {[null, ...PER_WEEK].map((k) => (
+                    <button
+                      key={k ?? "auto"}
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={settings.perWeek === k}
+                      className={settings.perWeek === k ? chipOn : chipOff}
+                      onClick={() => setSettings({ ...settings, perWeek: k })}
+                    >
+                      {k ?? "Automatic"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             <Switch
               label="Final week repeats week 1"
               hint="Same matchups, with home and away swapped"
@@ -445,7 +470,7 @@ export function ScheduleBuilder({
               <summary className="cursor-pointer text-sm font-medium">Rule order</summary>
               <p className="mt-2 text-xs text-neutral-500">A rule never gives way to one below it.</p>
               <ol className="mt-2 space-y-1">
-                {settings.rules.map((r, i) => (
+                {ranked.map((r, i) => (
                   <li key={r} className="flex items-center justify-between gap-2 text-sm">
                     <span>
                       {i + 1}. {RULE_LABELS[r]}
@@ -454,7 +479,7 @@ export function ScheduleBuilder({
                       type="button"
                       className={chipOff}
                       disabled={busy || i === 0}
-                      onClick={() => move(i, -1)}
+                      onClick={() => moveUp(i)}
                       aria-label={`Move up: ${RULE_LABELS[r]}`}
                     >
                       ↑
