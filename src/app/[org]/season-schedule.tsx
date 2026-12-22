@@ -1,12 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { diagramGames } from "@/lib/games/diagram";
 import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
 import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
 import { standingsMatches, type PlayedMatch } from "@/lib/games/season-playoffs";
 import { columnValue, standings, type StandingsMatch, type Tiebreaker } from "@/lib/games/standings";
 import { ScrollRow } from "@/components/scroll-row";
 import { disputableSeason, GameDispute } from "./game-dispute";
-import { BracketDiagram, type DiagramGame, type DiagramSide } from "./bracket-diagram";
+import { BracketDiagram } from "./bracket-diagram";
 import { createClient } from "@/lib/supabase/server";
 import type { League } from "@/lib/types";
 
@@ -61,7 +62,6 @@ const STATUS: Partial<Record<MatchRow["status"], string>> = {
   postponed: "Postponed",
   cancelled: "Cancelled",
 };
-const PART: Record<BracketMatch["part"], number> = { winners: 0, losers: 1, final: 2 };
 
 /** One table per division (teams without one last), each ranked as playoff seeds are: on the games among its own teams. */
 function Standings({
@@ -280,60 +280,17 @@ export async function SeasonSchedule({
       .map((s) => `${s.home_points}–${s.away_points}`)
       .join(", ");
 
-  /** One bracket's games for the drawing: numbered in play order; a line stands for "winner of" inside the bracket. */
-  const diagram = (own: MatchRow[]): DiagramGame[] => {
-    const sorted = [...own].sort(
-      (a, c) =>
-        (a.starts_at ?? "~").localeCompare(c.starts_at ?? "~") ||
-        PART[a.part!] - PART[c.part!] ||
-        a.bracket_round! - c.bracket_round! ||
-        a.position! - c.position!,
-    );
-    const number = new Map(sorted.map((r, i) => [r.bracket_key!, i + 1]));
-    // The bracket's winner: the last decided final (a second final when it was needed), else the last winners' round
-    const finals = own.filter((r) => r.part === "final" && !r.bracket_key!.endsWith(":3RD"));
-    const lastWinners = Math.max(0, ...own.filter((r) => r.part === "winners").map((r) => r.bracket_round!));
-    const deciding = finals.length ? finals : own.filter((r) => r.part === "winners" && r.bracket_round === lastWinners);
-    const champion =
-      [...deciding].sort((a, c) => c.bracket_round! - a.bracket_round!).find((r) => r.winner_team_id)?.winner_team_id ?? null;
-    return sorted.map((g) => {
-      const sideOf = (s: "home" | "away"): DiagramSide => {
-        const id = g[`${s}_team_id`];
-        const src = g[`${s}_source`];
-        const inside = src && (src.kind === "winner" || src.kind === "loser") && number.has(src.match) ? src : null;
-        const played = g.status === "final" || g.status === "forfeit";
-        return {
-          label: id
-            ? (teamName.get(id) ?? "Team")
-            : inside
-              ? `${inside.kind === "winner" ? "Winner" : "Loser"} of ${number.get(inside.match)}`
-              : src
-                ? describeSource(src, everything, bracketName)
-                : "To be set",
-          pending: !id,
-          href: id ? `${teamBase}/${id}` : undefined,
-          score: played ? g[`${s}_sets`] : null,
-          won: !!id && g.winner_team_id === id,
-          lost: played && !!id && !!g.winner_team_id && g.winner_team_id !== id,
-          champion: !!id && id === champion,
-          from: inside?.kind === "winner" ? inside.match : null,
-        };
-      };
-      return {
-        key: g.bracket_key!,
-        part: g.part!,
-        round: g.bracket_round!,
-        number: number.get(g.bracket_key!)!,
-        ifNecessary: g.if_necessary,
-        when: g.starts_at
+  const diagram = (own: MatchRow[]) =>
+    diagramGames(own, {
+      team: (id) => teamName.get(id) ?? "Team",
+      href: (id) => `${teamBase}/${id}`,
+      source: (src) => describeSource(src, everything, bracketName),
+      when: (g) =>
+        g.starts_at
           ? `${new Date(g.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}, ${time(g.starts_at)}`
           : null,
-        court: where(g),
-        home: sideOf("home"),
-        away: sideOf("away"),
-      };
+      court: where,
     });
-  };
 
   const nights = days ?? [];
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());

@@ -7,6 +7,7 @@ import type { Tiebreaker } from "@/lib/games/standings";
 import { leagueAdminPath } from "@/lib/organizations";
 import type { KnownPlayer } from "@/lib/player-match";
 import { RESERVED_SEASON_SLUGS } from "@/lib/reserved";
+import { importView, type ImportView } from "@/lib/season-import-preview";
 import { importPayload, planImport, type Answers, type KnownVenue, type Plan } from "@/lib/season-import";
 import { isSiteAdmin } from "@/lib/site-admin";
 import { slugify } from "@/lib/slug";
@@ -27,8 +28,8 @@ export interface Preview extends Omit<Plan, "games" | "nights" | "slots" | "venu
   counts: { games: number; results: number; playoffResults: number; players: number; newPlayers: number; nights: number };
   times: string[];
   placeNames: string[];
-  /** The first few nights, to check the reading */
-  sample: { date: string; games: { time: string; place: string; home: string; away: string; result: string }[] }[];
+  /** The schedule, brackets and flags for the review step; null until it can be reviewed */
+  view: ImportView | null;
 }
 
 type Admin = Awaited<ReturnType<typeof requireLeagueAdmin>>;
@@ -117,11 +118,11 @@ export async function previewImport(leagueId: string, files: Files, answers: Ans
     const court = courts.find((c) => c.key === courtKey);
     return court ? `${venues.find((v) => v.key === court.venue)!.name}, ${court.name}` : "";
   };
-  const dates = [...new Set(games.map((g) => g.date))].sort();
   const people = rest.teams.flatMap((t) => t.players);
   const { save, ...shown } = playoffs;
   return {
     ...rest,
+    view: r.plan.ready ? importView(r.plan, sportOf(league.sport)) : null,
     playoffs: shown,
     errors: rest.errors.slice(0, 50),
     warnings: rest.warnings.slice(0, 50),
@@ -137,21 +138,6 @@ export async function previewImport(leagueId: string, files: Files, answers: Ans
     },
     times: slots[0]?.times ?? [],
     placeNames: [...venues.filter((v) => !courts.some((c) => c.venue === v.key)).map((v) => v.name), ...courts.map((c) => placeOf(c.key))],
-    sample: dates.slice(0, 3).map((date) => ({
-      date,
-      games: games
-        .filter((g) => g.date === date)
-        .sort((a, b) => a.time.localeCompare(b.time))
-        .map((g) => ({
-          time: g.time,
-          place: placeOf(g.courtKey),
-          home: g.home,
-          away: g.away,
-          result: g.forfeitWinner
-            ? `${g.forfeitWinner === "home" ? g.away : g.home} forfeited`
-            : g.sets.map((s) => `${s.home}-${s.away}`).join(", ") || (g.status === "scheduled" ? "" : g.status),
-        })),
-    })),
   };
 }
 
