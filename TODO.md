@@ -6,16 +6,11 @@ Open work, roughly in order. The plan is `docs/handoff.md`; the product as built
 
 The season starts January 5, 2027, and its schedule is already made (Mike has it as a CSV).
 
-1. In progress: season import, schedule builder, scores (admin page, personal links, disputes).
+1. [x] Season import, schedule builder (with games added by hand), scores, Referees, privacy settings, team pages and
+   calendar feeds, CSV export (LeagueLobster's format too), scorecard sending.
 2. Before January 5: get the 2027 schedule into the season Mike already set up (the import only makes new seasons);
-   contact visibility (item 12); the Referees block below; carrier registration for texting.
-   - [ ] **Referees block on each season** (Mike, Dec 21): a tile and page listing this season's refs, picked from the
-         organization's players or added new; the usual ref per court or for every game; swaps for a night, a court or
-         one game ("no ref" too); each ref's scorecard link. "Copy from <last season>" brings over the ref list and
-         usual courts (only courts this season uses), never the swaps or links. Starts once the scores branch lands:
-         `ref_assignments`, `officials`, `refFor` and season-long ref links are there already.
-3. After: coaches (item 8), team pages and calendar feeds, schedule export with LeagueLobster's format, reminders,
-   reschedule requests.
+   check the Twilio campaign covers RecGames' texts (docs/scores.md); a real test night with one season switched on.
+3. After: coaches (item 8), reminders and change notices, reschedule requests.
 4. Not needed by January 5: matching the 2027 schedule with the generator. Target, measured from Mike's file: 0
    three-week streaks on time or court, 20 time and 28 court back-to-backs. About 70 s of restarts ties the times but
    leaves 3 court streaks and 40 court back-to-backs.
@@ -58,14 +53,14 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 - [ ] Bigger full nights are far too slow: 12 teams on 2 times × 3 courts over 22 weeks took 17 minutes (44 before
       the Dec 20 full-nights changes) at a quarter of the default effort. Likely the round robin searches (6 teams a
       time, budgets of 50,000 and 3,000,000 steps per check); exact courts also stop at 2 courts a time.
-- [ ] Run the generator in a browser worker with a progress bar; the admin picks the effort (low, medium, high, extra
+- [x] Run the generator in a browser worker with a progress bar; the admin picks the effort (low, medium, high, extra
       high, max: `EFFORTS`), locks games, and presses Improve as often as they like (a new seed each time).
-- [ ] Generator time limits: extra high finishes in 5 minutes or less (in the admin's browser); max warns up front that
+- [x] Generator time limits: extra high finishes in 5 minutes or less (in the admin's browser); max warns up front that
       it may take a long time. At any effort the admin can press "This is good" mid-run: the generator wraps up at once
       with a complete, valid schedule (every hard rule met), the best it has found so far, even if not every ranked rule
       is as good as it could get. Needs the search to keep its best complete schedule at all times and stop cleanly
       between moves.
-- [ ] CSV export (and the LeagueLobster format during the switch).
+- [x] CSV export (and the LeagueLobster format during the switch).
 
 ## Friday Dec 25 list (Mike, Dec 22) — do these first, then items 7–16 below
 
@@ -80,7 +75,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 8. [x] Move "Fill playoff seeds" to the season dashboard.
 9. [x] Time slots, venues and courts per game day: same as the season unless changed (rows with a `weekday` in
        `event_slots`, `event_venues`, `event_courts`; null = every day; a day with none of its own uses the season's).
-   - [ ] The schedule builder must read these per weekday when it's wired up. Playoff nights use the season's.
+   - [x] The schedule builder must read these per weekday when it's wired up. Playoff nights use the season's.
 10. [x] Team CSV: no phone or email columns. Players link to the organization's players (fuzzy match, ask when unsure);
         players not found are added and flagged for updating (missing contact info warning on the season).
 11. [x] Standings at the very top of the public schedule page. A standings setting (league default, season override)
@@ -107,14 +102,14 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
        coaches see their team's contacts.
 9. [x] Privacy, terms and texting pages from RecDraft. Before registering texting with the carriers: say on /sms that
        admins get dispute texts too (and how they agree), and set the STOP/START/HELP replies in Twilio.
-10. [ ] Scores (with the schedule pages): who enters is a multi-select (Refs, Coaches, Captains, All players); counts
+10. [x] Scores (with the schedule pages): who enters is a multi-select (Refs, Coaches, Captains, All players); counts
         right away; the same role on the other team gets a review text; public disputes (name + corrected scores) go
         to admins by email and text to approve or deny. Scores can be entered or changed any time after the game, not
         only on game night (rescheduled games, mostly outdoors): the same link or login works until the season ends.
 11. [ ] Venues on the organization, inherited by its leagues and seasons: name, address, notes and zero or more courts. A game is at a court, or at a venue with no courts (a
         park). Parks need no special times: a park season just has one time slot. The scheduler plans by "places"
         (a court, or a court-less venue).
-12. [ ] Contact visibility: per role (captain, coach, player) pick who they see (nobody, their team, their team plus
+12. [x] Contact visibility: per role (captain, coach, player) pick who they see (nobody, their team, their team plus
         the others in that role, everyone in the season) and which fields (phone, email, both). League default with a
         season override. Public last names: full, initial or first name only. Starting settings: players see nobody;
         captains see their team and the other captains; coaches see their team and the other coaches; phone and
@@ -123,20 +118,20 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 13. [x] Adding a player to a roster by hand: ask "same person?" when a new name looks like an existing player, as the
         team import now does (`linkPlayer` in `src/lib/player-match.ts`).
 14. [x] Settings parity: match RecDraft screen by screen. What's left is in docs/recdraft-parity.md.
-15. [ ] Import a season (next, after Dec 25; Mike, Dec 22). Like RecDraft (`/home/user/mikethecalamity/recdraft`
+15. [x] Import a season (next, after Dec 25; Mike, Dec 22). Like RecDraft (`/home/user/mikethecalamity/recdraft`
         `src/lib/season-import.ts` and `src/app/[league]/admin/seasons/import/`): read as much as possible from the CSVs,
         then ask only for what's missing (e.g. the season's name). Two files: a teams CSV (teams, divisions, rosters)
         and a schedule CSV (dates, times, venues/courts, teams, then scores, whose columns depend on the sport). Works
         for current seasons too (to try the app mid-season): an imported season whose end date has passed goes to
         Past seasons automatically (it can be unarchived).
-    - [ ] Seasons card like RecDraft's: "+ New season" and "+ Import" next to "Active seasons"; the import button can
+    - [x] Seasons card like RecDraft's: "+ New season" and "+ Import" next to "Active seasons"; the import button can
           also sit by "Past seasons".
 16. [ ] Season setup, next (Dec 22, see docs/season-setup.md): Playoffs editor and Fill playoff seeds are done; the
         **public schedule page** (nights, times, courts, teams, scores, playoff games, brackets with placeholders at the bottom).
-    - [ ] A game at a park with no courts doesn't record which park (`matches` has `court_id` only): add the venue to
+    - [x] A game at a park with no courts doesn't record which park (`matches` has `court_id` only): add the venue to
           the game, for the schedule builder, the import and the public page.
     - [ ] Two brackets on the same night are placed separately and can overlap on courts.
-    - [ ] When the schedule builder is wired up, take dates from the season's saved nights (event_days: chosen weekdays,
+    - [x] When the schedule builder is wired up, take dates from the season's saved nights (event_days: chosen weekdays,
           weeks and skipped dates), not `playDates`' start + every N days in `src/lib/games/schedule.ts`.
     - [ ] `saveSeason` can't change the season's address; `saveVenue` doesn't return new court ids (the page reloads).
     - [ ] A playoff config saved straight through the database isn't shape-checked there; read it leniently.
@@ -145,7 +140,7 @@ Organization follow-ups:
 
 - [ ] Last-owner checks (org and league admins) count then write: two owners demoting each other at once can leave
       none. Move the check into one database statement.
-- [ ] Officials rows (ids only) are readable for any public organization, even for a private league's refs.
+- [x] Officials rows (ids only) are readable for any public organization, even for a private league's refs.
 - [ ] Organization versions of the console actions (owners, add or remove) in `/system`.
 - [ ] Sign-in activity log: `signIn` logs one `admin_login` per league-admin row only, not for org admins.
 - [ ] Refs who aren't on a roster aren't named publicly yet; decide how refs show on public pages.
@@ -156,14 +151,14 @@ Organization follow-ups:
 - [x] Create a league; league settings (scorecard mode, tiebreakers, set format and scoring).
 - [ ] Players, contacts, conflict rules, officials.
 - [ ] Seasons: divisions, teams by hand or CSV (`parseTeamCsv`), rosters and captains.
-- [ ] Import a past season (higher priority): its teams, schedule and results (from a CSV, and LeagueLobster's
+- [x] Import a past season (higher priority): its teams, schedule and results (from a CSV, and LeagueLobster's
       export), shown with standings and brackets like any season. Lets Mike see how a real season looks in RecGames
       before running the next one. Same shape as RecDraft's past season import: settings worked out from the file,
       "same team?" matching, then review.
 - [ ] Venues, courts, time slots, nights and blackouts.
-- [ ] Schedule builder: generate, drag to adjust, clash flags, save with `save_schedule`.
-- [ ] Ref assignments and week overrides; texted ref scorecard (mockup in the handoff) with Twilio.
-- [ ] Captain and player links and score entry (`decideEntry`).
+- [x] Schedule builder: generate, drag to adjust, clash flags, save with `save_schedule`.
+- [x] Ref assignments and week overrides; texted ref scorecard (mockup in the handoff) with Twilio.
+- [x] Captain and player links and score entry (`decideEntry`).
 - [ ] Standings, team pages, schedule, brackets, TV view, calendar feed per team.
 - [ ] Playoffs: build brackets from standings (`buildBrackets` → `save_brackets`), seeds into the first round.
 - [x] Activity log page.
@@ -190,7 +185,7 @@ Organization follow-ups:
 - [ ] Drafts under organizations (RecDraft's features), so players are shared across draft, league and tournament.
 
 - [ ] Import teams and rosters from RecDraft.
-- [ ] Captains see teammates' contacts per league privacy settings.
+- [x] Captains see teammates' contacts per league privacy settings.
 - [ ] Invited site admins (RecDraft's phone + code flow).
 - [ ] Email the league or a team; alerts on the schedule; reminders and change notices.
 - [ ] Reschedule requests between captains, approved by an admin.
