@@ -87,7 +87,8 @@ describe("solveSeason hard rules", () => {
     it(`holds the hard rules for ${name}`, () => {
       const r = solveSeason({ ...input, seed: 3, movesPerRule: 4000 });
       expectHardRules(input, r);
-      expect(r.scores.map((s) => s.rule)).toEqual([...RULES]);
+      // One night a week: no days to split
+      expect(r.scores.map((s) => s.rule)).toEqual(RULES.filter((x) => x !== "day_split"));
       expect(r.firstWeekLayout).toBeNull();
     }, 15_000);
   }

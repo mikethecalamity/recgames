@@ -18,6 +18,7 @@
  *   bye_requests      a team's own request to sit out a given week (by priority)
  *   bye_halves        byes spread over the season: one in each half (or third…)
  *   bye_spacing       a team's byes as far apart as possible
+ *   day_split         each team's games spread evenly over the weekdays (seasons with more than one game day a week)
  *   time_split        each team's games spread evenly over the time slots (7/7 over 14 weeks)
  *   court_split       …and over the courts
  *   keep_apart        team conflicts: two teams (a shared coach, or players who can't play at the same time) playing at the
@@ -35,6 +36,7 @@
 
 import { annealByRule, lexLess } from "./anneal";
 import { byeCounts } from "./byes";
+import { solveCalendar, type Calendar } from "./multi-day";
 import { recourt, solveFullNights } from "./full-nights";
 import { solvePartialNights } from "./partial-nights";
 
@@ -45,6 +47,7 @@ export const RULES = [
   "bye_requests",
   "bye_halves",
   "bye_spacing",
+  "day_split",
   "time_split",
   "court_split",
   "keep_apart",
@@ -65,6 +68,7 @@ export const RULE_LABELS: Record<Rule, string> = {
   bye_requests: "Requested byes",
   bye_halves: "Byes spread over the season",
   bye_spacing: "Byes as far apart as possible",
+  day_split: "Even split of days",
   time_split: "Even early and late games",
   court_split: "Even games on each court",
   keep_apart: "Team conflicts",
@@ -130,6 +134,11 @@ export interface SolverInput {
   movesPerRule?: number;
   /** Independent starts; the best by rule order is kept (default 1). */
   restarts?: number;
+  /**
+   * More than one game night in a week (multi-day.ts): `weeks` is then the number of nights, a game's `week` is its
+   * night, and `slots` and `courts` aren't used.
+   */
+  calendar?: Calendar;
 }
 
 export interface SolvedGame {
@@ -146,6 +155,8 @@ export interface SolverResult {
   byes: { week: number; team: string }[];
   /** Each rule's count (0 = fully met), in rule order */
   scores: { rule: Rule; value: number }[];
+  /** Counts that come before every rule (multi-day.ts) */
+  first?: number[];
   /** Index of the week 1 lineup used */
   firstWeekLayout: number | null;
 }
@@ -155,7 +166,7 @@ export interface SolverResult {
 // ---------------------------------------------------------------------------
 export type Rng = ReturnType<typeof rng>;
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let a = seed >>> 0;
   const next = () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -214,6 +225,21 @@ function circleRounds(v: number): [number, number][][] {
     ring = [ring[ring.length - 1], ...ring.slice(0, -1)];
   }
   return rounds;
+}
+
+/**
+ * Lexicographic by priority: one unmet request outweighs every request ranked below it. Season-long requests count once
+ * per game, so they can miss up to a season's worth (`units`).
+ */
+export function requestWeights(group: TeamRequest[], units: number) {
+  const weightOf = new Map<number, number>();
+  let below = 0;
+  for (const pr of [...new Set(group.map((r) => r.priority ?? 1))].sort((a, b) => b - a)) {
+    const w = below + 1;
+    weightOf.set(pr, w);
+    below += w * units * group.filter((r) => (r.priority ?? 1) === pr).length;
+  }
+  return weightOf;
 }
 
 function prepare(input: SolverInput): Problem {
@@ -307,23 +333,11 @@ function prepare(input: SolverInput): Problem {
   const dated: Problem["dated"] = [];
   const season: Problem["season"] = [];
   const reqs = input.requests ?? [];
-  // Lexicographic by priority: one unmet request outweighs every request ranked below it. Season-long requests count
-  // once per game, so they can miss up to a season's worth.
-  const weightsBy = (group: TeamRequest[], units: number) => {
-    const weightOf = new Map<number, number>();
-    let below = 0;
-    for (const pr of [...new Set(group.map((r) => r.priority ?? 1))].sort((a, b) => b - a)) {
-      const w = below + 1;
-      weightOf.set(pr, w);
-      below += w * units * group.filter((r) => (r.priority ?? 1) === pr).length;
-    }
-    return weightOf;
-  };
-  const datedWeight = weightsBy(
+  const datedWeight = requestWeights(
     reqs.filter((r) => r.week !== undefined),
     1,
   );
-  const seasonWeight = weightsBy(
+  const seasonWeight = requestWeights(
     reqs.filter((r) => r.week === undefined),
     input.weeks,
   );
@@ -364,7 +378,8 @@ function prepare(input: SolverInput): Problem {
     }),
     dated,
     season,
-    rules: input.rules ?? [...RULES],
+    // With one night a week there are no days to split: left out, so the search is the same without it
+    rules: (input.rules ?? [...RULES]).filter((r) => r !== "day_split"),
     counts: new Int16Array(input.slots + input.courts),
     byeMemo: new Map(),
   };
@@ -1205,6 +1220,7 @@ const WINDOW = 6;
 const WINDOWS = 8;
 
 export function solveSeason(input: SolverInput): SolverResult {
+  if (input.calendar) return solveCalendar(input, input.movesPerRule ?? EFFORT_MOVES[input.effort ?? "max"]);
   const p = prepare(input);
   const r = rng(input.seed ?? 1);
   const movesPerRule = input.movesPerRule ?? EFFORT_MOVES[input.effort ?? "max"];
