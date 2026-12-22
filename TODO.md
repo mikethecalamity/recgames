@@ -7,7 +7,7 @@ Open work, roughly in order. The plan is `docs/handoff.md`; the product as built
 The season starts January 5, 2027, and its schedule is already made (Mike has it as a CSV).
 
 1. [x] Season import, schedule builder (with games added by hand), scores, Referees, privacy settings, team pages and
-   calendar feeds, CSV export (LeagueLobster's format too), scorecard sending.
+       calendar feeds, CSV export (LeagueLobster's format too), scorecard sending.
 2. Before January 5, Mike: import the 2027 teams, then weeks 1 and 14 with **Import schedule**; add the team conflict;
    **Generate** and save (the season must skip March 16). Add contacts, refs and who enters scores. Press **Send me a
    test**. Check the Twilio campaign covers RecGames' texts, admin dispute texts and STOP/START/HELP included

@@ -1233,7 +1233,7 @@ function solveTogether(p: Problem, r: Rng, moves: number, from: Laid): Laid {
 /** Runs of solveTogether, each from another of the best schedules so far, and each one's moves for every move per rule. */
 const TOGETHER = 3;
 const TOGETHER_MOVES = 25;
-/** Draws of the first and last weeks tried before giving up on an exact answer */
+/** Most draws of the first and last weeks in one run, and how many extra may fail before the other searches take over */
 const DRAWS = 4;
 /** Searches the usual moves are split into when teams sit out every week: who sits out when hardly changes after that. */
 const STARTS = 6;
@@ -1272,7 +1272,7 @@ export function solveSeason(input: SolverInput): SolverResult {
   let proven = false;
   let exact = false;
   if (twoHalvesFit(p)) {
-    const tries = Math.max(1, Math.round(movesPerRule / EFFORT_MOVES.low));
+    const tries = Math.min(DRAWS, Math.max(1, Math.round(movesPerRule / EFFORT_MOVES.low)));
     for (let i = 0; !proven && i < (exact ? tries : tries + DRAWS); i++) {
       const found = solveTwoHalves(p, r);
       proven = found.proven;
