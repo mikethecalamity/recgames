@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { StatusText, type RowStatus } from "@/components/autosave";
-import { Card, Field, Select, Switch } from "@/components/ui";
+import { Card, Field, Select } from "@/components/ui";
 import {
   DEFAULT_SETTINGS,
   EFFORT_LABELS,
@@ -471,13 +471,6 @@ export function ScheduleBuilder({
                 </div>
               </div>
             )}
-            <Switch
-              label="Final week repeats week 1"
-              hint="Same matchups, with home and away swapped"
-              checked={settings.mirror}
-              disabled={busy}
-              onChange={(e) => changeSettings({ ...settings, mirror: e.target.checked })}
-            />
             <details>
               <summary className="cursor-pointer text-sm font-medium">Rule order</summary>
               <p className="mt-2 text-xs text-neutral-500">

@@ -153,23 +153,6 @@ describe("two game nights a week", () => {
     expect(r.scores.find((x) => x.rule === "keep_apart")?.value).toBe(1);
   });
 
-  it("mirrors week 1 night by night in the final week", () => {
-    const s = setup(8, 7);
-    const games = build(s, { mirror: true });
-    check(s, games);
-    const on = (d: string, flip: boolean) =>
-      games
-        .filter((g) => g.night === d)
-        .map((g) => {
-          const time = flip ? (g.slot === "18:00" ? "19:00" : "18:00") : g.slot;
-          const place = flip ? (g.place === "c1" ? "c2" : "c1") : g.place;
-          return `${time} ${place} ${flip ? g.away : g.home} ${flip ? g.home : g.away}`;
-        })
-        .sort();
-    expect(on("d12", true)).toEqual(on("d0", false));
-    expect(on("d13", true)).toEqual(on("d1", false));
-  });
-
   it("gives the same schedule for the same seed", () => {
     const teams = setup(8, 3).teams.map((t) => t.id);
     const nights = Array.from({ length: 6 }, (_, i) => ({ week: i >> 1, day: i % 2, times: ["18:00", "19:00"], courts: ["c1", "c2"] }));

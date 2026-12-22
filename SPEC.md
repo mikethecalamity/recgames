@@ -82,6 +82,8 @@ RecDraft's sister app or talk about drafting.
   are errors.
 - **Brackets** look like LeagueLobster's: game cards with court and time, score boxes with the winner in green, the
   loser struck through, and placeholders ("1st seed", "Winner of game 3") until teams are known.
+- Every button, and links and file pickers that look like one, flashes a green ring when pressed (`globals.css`, one rule for
+  the whole site; Mike, Dec 22).
 
 ## Design decisions: algorithms
 
@@ -178,12 +180,14 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
 
 - **Games by hand:** add, move, swap, remove or lock any game. **Import schedule** loads a CSV into the season (Date, Time,
   Court, Type, Team 1, Team 2): its games come in locked, and names that don't match are asked about.
-- **Generate** fills in the rest around locked games. The admin sets how many games, "Final week repeats week 1", the
+- **Generate** fills in the rest around locked games. The admin sets how many games, the
   rule order, team conflicts, games per week (several game days) and how long to try. **This is good** stops early with the
   best so far; **Improve** works from the schedule on the page.
 - **Rule order** is a list the admin rearranges; "Usual order" puts it back. An order saved before repeats left the list
   becomes today's usual order if it was never changed, and otherwise keeps the admin's choices.
-- **Team conflicts:** two teams that never play at the same time, unless they play each other: added here, or found
+- A final week that repeats week 1 has no setting of its own (Mike, Dec 22): enter or import those games and lock them.
+- **Team conflicts:** two teams that never play at the same time, unless they play each other: added here with **+ Conflict** (two boxes appear, and the pair saves once both
+  are picked and focus leaves them, no Add button), or found
   from the players' own rules. For someone on two teams, or two people who can't play at once.
 - **Schedule checker** (beside the games; a tab on a phone): grids of each team's games by time, court, opponent and week.
 - **The generator's settings save as they change**, effort included, with no games needed. **Save schedule** saves the

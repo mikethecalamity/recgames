@@ -136,17 +136,6 @@ describe("generate", { timeout: 30_000 }, () => {
     valid(s, games);
   });
 
-  it("repeats week 1 in the final week when placing night by night", () => {
-    const s = setup(8, nights, 2);
-    const games = run(s, { ...DEFAULT_SETTINGS, mirror: true });
-    const pairs = (d: string) =>
-      games
-        .filter((g) => g.night === d)
-        .map((g) => [g.home, g.away].sort().join())
-        .sort();
-    expect(pairs("d13")).toEqual(pairs("d0"));
-  });
-
   it("has byes when there isn't room for everyone", () => {
     const s = setup(10, nights);
     const games = run(s);
@@ -269,11 +258,6 @@ describe("nights of different sizes", { timeout: 30_000 }, () => {
     valid(s, games);
   });
 
-  it("says before generating that week 1 can't repeat when teams sit out", () => {
-    const s = setup(10, big);
-    expect(planSeason(s, { ...DEFAULT_SETTINGS, mirror: true }).problems[0].text).toMatch("can't be used");
-  });
-
   it("says who plays a different number", () => {
     const s = setup(3, [night(0)]);
     const g = (home: string, away: string): Game => ({ night: "d0", slot: "s18:30", place: "c1", home, away });
@@ -380,18 +364,12 @@ describe("games added by hand, then generated around", { timeout: 60_000 }, () =
     valid(s, games);
   });
 
-  it.each([
-    [12, 4],
-    [14, 4],
-    [12, 1],
-    [14, 2],
-  ])("ends on week 1 flipped when the final week mirrors it (%i weeks, %i locked)", (weeks, entered) => {
-    const s = setup(8, nights(weeks));
-    const locked = week1.slice(0, entered);
-    const games = run(s, { ...DEFAULT_SETTINGS, mirror: true }, locked);
-    expect(games).toHaveLength(weeks * 4);
+  it("fills in around week 1 and its flip in the final week", () => {
+    const s = setup(8, nights(14));
+    const locked = [...week1, ...week1.map((g) => flip(g, 13))];
+    const games = run(s, DEFAULT_SETTINGS, locked);
+    expect(games).toHaveLength(56);
     for (const g of locked) expect(has(games, g)).toBe(true);
-    for (const g of games.filter((x) => x.night === "d0")) expect(has(games, flip(g, weeks - 1))).toBe(true);
     valid(s, games);
   });
 
@@ -413,16 +391,6 @@ describe("games added by hand, then generated around", { timeout: 60_000 }, () =
     // Week 1 forces 6 v 7, which is also locked in week 2: no round robin holds both
     const impossible = [game(0, "18:30", 1, 0, 1), game(0, "18:30", 2, 2, 3), game(0, "20:00", 1, 4, 5), game(1, "18:30", 1, 6, 7)];
     expect(() => run(s, DEFAULT_SETTINGS, impossible)).toThrow("Couldn't keep every locked game");
-  });
-
-  it("improves without moving a game locked only in the final week of a mirrored season", () => {
-    const s = setup(8, nights(12));
-    const settings = { ...DEFAULT_SETTINGS, mirror: true };
-    const lock = flip(week1[0], 11);
-    let games = run(s, settings, [lock]);
-    expect(games).toContainEqual(lock);
-    improve(s, settings, games, "low", (next) => (games = next ?? games), 5);
-    expect(games).toContainEqual(expect.objectContaining(lock));
   });
 
   it("fills in around locked games in divisions", () => {
@@ -522,7 +490,10 @@ describe("searching for a set time", { timeout: 60_000 }, () => {
 
   it("shows a schedule first even with nothing to draft from", () => {
     const steps: number[] = [];
-    generate(s, { ...DEFAULT_SETTINGS, mirror: true }, [], "low", (g) => g && steps.push(g.length), clock(1_000));
+    const g0 = s.nights[0];
+    const [home, away] = s.teams.map((t) => t.id);
+    const lock = { night: g0.dayId, slot: g0.slots[0].id, place: g0.places[0].key, home, away, locked: true };
+    generate(s, DEFAULT_SETTINGS, [lock], "low", (g) => g && steps.push(g.length), clock(1_000));
     expect(steps[0]).toBe(56);
   });
 });

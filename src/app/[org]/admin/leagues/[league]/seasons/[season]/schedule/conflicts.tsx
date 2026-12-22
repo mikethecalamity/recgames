@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { AddButton, focusLeft, StatusText, type RowStatus } from "@/components/autosave";
 import { Field, Select } from "@/components/ui";
 import type { Team } from "@/lib/games/season-build";
 
@@ -25,28 +26,49 @@ export function TeamConflicts({
   save: (a: string, b: string, on: boolean) => Promise<{ error?: string }>;
   onChange: (pairs: [string, string][]) => void;
 }) {
+  const [adding, setAdding] = useState(false);
+  const boxes = useRef<HTMLDivElement>(null);
   const [a, setA] = useState("");
   const [b, setB] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<RowStatus>({ state: "idle" });
   const [pending, start] = useTransition();
   const name = (id: string) => teams.find((t) => t.id === id)?.name ?? "A team";
 
-  const set = (pair: [string, string], on: boolean) =>
+  // The page counts the pair right away, so pressing Improve straight from the boxes uses it; it's put back if the save fails
+  const set = (pair: [string, string], on: boolean) => {
+    const others = pairs.filter((p) => !same(p, pair));
+    onChange(on ? [...others, pair] : others);
     start(async () => {
-      setError(null);
+      let error: string | undefined;
       try {
-        const r = await save(pair[0], pair[1], on);
-        if (r.error) return setError(r.error);
-        const others = pairs.filter((p) => !same(p, pair));
-        onChange(on ? [...others, pair] : others);
-        if (on) {
-          setA("");
-          setB("");
-        }
+        ({ error } = await save(pair[0], pair[1], on));
       } catch {
-        setError("Couldn't reach the server. Check your connection and try again.");
+        error = "Couldn't reach the server. Check your connection and try again.";
+      }
+      setStatus(error ? { state: "error", error } : { state: "saved" });
+      if (!error) return;
+      onChange(pairs);
+      if (on) {
+        setA(pair[0]);
+        setB(pair[1]);
+        setAdding(true);
       }
     });
+  };
+  const leave = () => {
+    if (!a || !b || pending) return;
+    setAdding(false);
+    setA("");
+    setB("");
+    set([a, b], true);
+  };
+  // Safari doesn't move focus when a button is tapped, so a tap outside the boxes counts as leaving them too
+  useEffect(() => {
+    if (!adding) return;
+    const tap = (e: PointerEvent) => !boxes.current?.contains(e.target as Node) && leave();
+    document.addEventListener("pointerdown", tap);
+    return () => document.removeEventListener("pointerdown", tap);
+  });
   const pick = (label: string, value: string, other: string, change: (v: string) => void) => (
     <Field label={label}>
       <Select value={value} disabled={disabled || pending} onChange={(e) => change(e.target.value)}>
@@ -89,14 +111,28 @@ export function TeamConflicts({
             </li>
           ))}
         </ul>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {pick("First team", a, b, setA)}
-          {pick("Second team", b, a, setB)}
+        {adding ? (
+          <div ref={boxes} className="grid gap-3 sm:grid-cols-2" onBlur={(e) => focusLeft(e) && leave()}>
+            {pick("First team", a, b, setA)}
+            {pick("Second team", b, a, setB)}
+          </div>
+        ) : (
+          !disabled &&
+          !pending && (
+            <AddButton
+              onClick={() => {
+                setStatus({ state: "idle" });
+                setAdding(true);
+              }}
+            >
+              Conflict
+            </AddButton>
+          )
+        )}
+        {adding && a && b && !pending && <p className="text-xs text-neutral-500">Tap anywhere outside the boxes to save.</p>}
+        <div role="status">
+          <StatusText status={pending ? { state: "saving" } : status} />
         </div>
-        <button type="button" className={chip} disabled={disabled || pending || !a || !b} onClick={() => set([a, b], true)}>
-          {pending ? "Saving…" : "Add"}
-        </button>
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       </div>
     </details>
   );
