@@ -226,6 +226,7 @@ reset role;
 -- ---------------------------------------------------------------------------
 insert into players (id, org_id, slug, first_name) values ('50000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000001', 'riley', 'Riley');
 insert into officials (id, org_id, player_id) values ('60000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000009');
+insert into league_officials (league_id, official_id) select league_id, '60000000-0000-0000-0000-000000000001' from events where id = '30000000-0000-0000-0000-000000000001';
 insert into ref_assignments (event_id, official_id) values ('30000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001');
 select pg_temp.expect_error($$insert into ref_assignments (event_id, official_id)
   values ('30000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001')$$, '%duplicate key%');

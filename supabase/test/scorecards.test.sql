@@ -114,8 +114,8 @@ select pg_temp.check(pg_temp.link('51000000-0000-0000-0000-0000000000c2', null, 
   = 'asked-token-00000000000000', 'the admin asked');
 
 -- A send is claimed once; nothing while the switch is off
-create function pg_temp.claim(p_match uuid default null) returns uuid language sql as $$
-  select public.claim_scorecard((select event from ids), '51000000-0000-0000-0000-0000000000c1', 'team', '2027-03-09', p_match);
+create function pg_temp.claim(p_game text default '', p_kind text default 'team') returns uuid language sql as $$
+  select public.claim_scorecard((select event from ids), '51000000-0000-0000-0000-0000000000c1', p_kind, '2027-03-09', p_game);
 $$;
 select pg_temp.check(pg_temp.claim() is null, 'off: nothing to claim');
 reset role;
@@ -131,6 +131,67 @@ update scorecard_sends set status = 'failed';
 select pg_temp.check(pg_temp.claim() is null, 'three tries in all');
 update scorecard_sends set status = 'sent';
 select pg_temp.check(pg_temp.claim() is null, 'sent is sent');
+update scorecard_sends set status = 'unknown', attempts = 1;
+select pg_temp.check(pg_temp.claim() is null, 'one that may have gone is never sent again');
+update scorecard_sends set status = 'sending';
+select release_scorecard((select id from scorecard_sends));
+select pg_temp.check((select status = 'failed' and attempts = 0 from scorecard_sends), 'too fast: not a try');
+select pg_temp.check(pg_temp.claim() is not null, 'and claimed again');
+update scorecard_sends set status = 'sent';
+
+-- A ref sent the night's card isn't sent per-game ones after the setting changes (and the other way round)
+select pg_temp.check(pg_temp.claim('', 'ref') is not null, 'the night''s card');
+select pg_temp.check(pg_temp.claim('a:b#1', 'ref') is null, 'no per-game one after it');
+update scorecard_sends set status = 'failed' where kind = 'ref';
+select pg_temp.check(pg_temp.claim('a:b#1', 'ref') is not null, 'unless the night''s card failed');
+select pg_temp.check(pg_temp.claim('a:b#2', 'ref') is not null, 'the other game');
+select pg_temp.check(pg_temp.claim('', 'ref') is null, 'no night card after per-game ones');
+select pg_temp.check(pg_temp.claim('a:b#1', 'ref') is null, 'the same two teams again: not twice, whatever the match''s id');
+reset role;
+delete from scorecard_sends where kind = 'ref';
+
+-- A deleted game leaves its per-game link covering that night
+insert into matches (id, event_id, home_team_id, away_team_id, format, sets, starts_at)
+  select '71000000-0000-0000-0000-0000000000a9', event, '41000000-0000-0000-0000-0000000000b1',
+    '41000000-0000-0000-0000-0000000000b2', 'fixed', 1, '2027-03-10 00:30+00' from ids;
+delete from matches where id = '71000000-0000-0000-0000-0000000000a2';
+select pg_temp.check((select private.link_covers(id, '71000000-0000-0000-0000-0000000000a9')
+  and not private.link_covers(id, '71000000-0000-0000-0000-0000000000a3')
+  from access_links where token = 'ref-game-token-00000000000'), 'the remade game, and only that night');
+
+-- Merging players moves what they were sent; where both had one, the sent one stays
+insert into scorecard_sends (event_id, player_id, kind, plays_on, status)
+  select event, '51000000-0000-0000-0000-0000000000c4', 'team', d::date, s from ids,
+    (values ('2027-03-09', 'failed'), ('2027-03-16', 'sent')) v(d, s);
+insert into scorecard_sends (event_id, player_id, kind, plays_on, status)
+  select event, '51000000-0000-0000-0000-0000000000c1', 'team', '2027-03-16', 'failed' from ids;
+select pg_temp.act('service_role');
+select merge_players('51000000-0000-0000-0000-0000000000c1', '51000000-0000-0000-0000-0000000000c4');
+reset role;
+select pg_temp.check((select string_agg(plays_on || ' ' || status, ', ' order by plays_on) from scorecard_sends
+  where player_id = '51000000-0000-0000-0000-0000000000c1') = '2027-03-09 sent, 2027-03-16 sent', 'the sent ones are kept');
+select pg_temp.check((select count(*) from scorecard_sends) = 2, 'and nothing else');
+delete from scorecard_sends where plays_on = '2027-03-16';
+
+-- A ref the league deactivated: their link stops saving, and no new one is made
+insert into league_officials (league_id, official_id, active) select league, '61000000-0000-0000-0000-0000000000d1', false from ids;
+select pg_temp.check(not (select private.link_covers(id, '71000000-0000-0000-0000-0000000000a9')
+  from access_links where token = 'ref-game-token-00000000000'), 'deactivated: covers nothing');
+select pg_temp.act('service_role');
+select pg_temp.err($q$select pg_temp.link(null, '61000000-0000-0000-0000-0000000000d1', '2027-03-16', null, 'x-token-000000000000000000')$q$,
+  '%Not a ref%');
+reset role;
+
+-- Test scorecards: one a minute, ten a day
+select pg_temp.act('service_role');
+select pg_temp.check(claim_scorecard_test('00000000-0000-0000-0000-0000000000c1'), 'a test');
+select pg_temp.check(not claim_scorecard_test('00000000-0000-0000-0000-0000000000c1'), 'not again within a minute');
+reset role;
+update scorecard_tests set at = now() - interval '2 minutes';
+insert into scorecard_tests select '00000000-0000-0000-0000-0000000000c1', now() - interval '1 hour' from generate_series(1, 9);
+select pg_temp.act('service_role');
+select pg_temp.check(not claim_scorecard_test('00000000-0000-0000-0000-0000000000c1'), 'ten a day');
+reset role;
 reset role;
 update seasons set archived_at = now() where id = (select season from ids);
 select pg_temp.act('service_role');

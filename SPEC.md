@@ -125,6 +125,11 @@ All pure, all tested (`npx vitest run`).
 
 ## Database (`supabase/migrations`)
 
+- Privacy settings (organization; a league may follow or override each, nothing per season): captains see phone,
+  email or both (default both); captains see all players, or their own team plus the other captains (default); public
+  pages show last names or last initials (default: initials, for anyone who isn't a league admin or captain). Captains
+  see contacts on their personal link as soon as people are on a roster; player and ref links never do. The public and
+  signed-in strangers can't read player rows at all: names come from `public_roster`.
 - RLS on every table. The public reads public leagues and seasons; private ones are admins only. Contact info,
   conflict rules, team requests, links and the activity log are admins only.
 - `save_schedule`, `save_brackets` and `save_match_result` each do their work in one transaction. Results can't be

@@ -41,7 +41,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - A dispute sent from a personal link freezes that game for all links until an admin decides. A public one doesn't,
   so a stranger can't stop a team confirming.
 - Approving is refused if the score or the teams changed since the dispute was sent.
-- Limits are checked in the database: per public visitor an hour, open ones per game and per link.
+- Limits are checked in the database: per public visitor an hour, open ones per game and per link, 20 open public ones a season.
 - "Check this score" goes out when a score starts waiting, then at most once per game every 3 hours.
 - Nothing is emailed or texted unless `SITE_URL` is set: links never use the address a request claims.
 
@@ -54,6 +54,9 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
   Changing the days moves every link that hasn't expired. It also stops when the season is archived or an admin turns
   it off, and taking someone off the roster stops it at once. A link never signs anyone in and never opens admin pages.
   The page isn't indexed and sends no referrer.
+- Ref scorecards go only to this season's refs, as `refFor` picks them ("no ref" means none). Removing a ref from the
+  season, or deactivating them in the league, stops what's unsent and their open links. "Turn off" on the Referees
+  page turns off all of that ref's nights.
 - A night that's moved: the old link shows no games, and the new date gets its own scorecard and link.
 - "Check this score" messages carry the receiver's link for that game's night, made if needed. A link the admin turned
   off isn't replaced by anything automatic.
@@ -64,15 +67,20 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - Settings (league, season can change them): who gets one (the "who enters scores" chips), when (at their first game,
   or 15, 30, 60 or 120 minutes before; default 15), what refs get (one for the night, or one per game), and how long the
   link works. Captains and players always get one a night with all their team's games.
-- **Send scorecards automatically** is a switch on the season, off until an admin turns it on. "Send me a test" goes to
-  the signed-in admin only, with made-up games.
+- **Send scorecards automatically** is a switch on the season, off until an admin turns it on. Emails about a score
+  someone entered ("check this score", disputes) go out either way. "Send me a test" emails the signed-in account's own
+  address, and texts it too only if that account has its own verified phone; one a minute, ten a day.
 - By text when texting is ready (`textingStatus()`: Twilio campaign approved) and they have a phone, else by email. An
   organization that collects only email is never texted. "Check this score" and dispute texts follow the same two
-  gates: approved, and the season's switch.
-- Never sent: more than 2 hours late, for archived seasons, cancelled or postponed games, games without both teams or
-  without a time, or to people off the roster.
-- Each goes once per person per night (claimed in `scorecard_sends` first). A failed send is retried on later runs,
-  three tries in all. One stuck at "Not confirmed" (the run died mid-send) is not retried. The Scores page lists them.
+  gates: approved, and the season's switch. Scorecard texts start with the person's first name.
+- Never sent: more than 2 hours late, for archived seasons, cancelled, postponed, finished or forfeited games, games
+  without both teams or without a time, or to people off the roster.
+- Each goes once per person per night (claimed in `scorecard_sends` first). A clear refusal is retried on later runs,
+  three tries in all. A timeout, network error or 5xx (or a run that died mid-send) shows as "May not have arrived" and
+  is never sent again. "Too many" (429) isn't a try, and that run stops emailing. A run starts no new send after 35 s;
+  the next one carries on. The Scores page lists them.
+- A ref sent the night's card isn't sent per-game ones for that night after the setting changes, or the reverse. A game
+  deleted and made again for the same two teams that night isn't sent again (its old link shows that night).
 - Rules: `src/lib/games/scorecard-send.ts`. Sending: `src/lib/scorecards.ts`.
 
 ### Scheduler (one-time setup)
@@ -81,12 +89,13 @@ Supabase calls `/api/scorecards` every 5 minutes (Vercel's free cron only runs d
 
 1. In Vercel, set `SCORECARDS_SECRET` (`openssl rand -hex 32`) and `SITE_URL=https://www.recgames.app`, check
    `SUPABASE_SECRET_KEY`, `RESEND_API_KEY` and the three `TWILIO_…` settings, then redeploy.
-2. In the Supabase SQL editor (not a migration: it holds the secret), with the same value:
+2. In the Supabase dashboard, open **Vault** (Integrations → Vault) → **Add new secret**: name `scorecards_secret`,
+   value the same secret. Don't type it into the SQL editor, where it would be saved with the snippet.
+3. In the SQL editor:
 
 ```sql
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
-select vault.create_secret('<SCORECARDS_SECRET>', 'scorecards_secret');
 select cron.schedule('scorecards', '*/5 * * * *', $$
   select net.http_post(
     url := 'https://www.recgames.app/api/scorecards',

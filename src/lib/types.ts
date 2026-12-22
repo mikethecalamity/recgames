@@ -1,3 +1,5 @@
+import type { PrivacyColumns } from "./privacy";
+
 /** What a server action reports back to its form. */
 export type FormState = { error?: string; message?: string } | undefined;
 
@@ -6,7 +8,7 @@ export type AdminRole = "owner" | "admin";
 /** What a player needs on file: a phone or an email, only one of them, or both. */
 export type ContactRule = "phone" | "email" | "both";
 
-export interface Organization {
+export interface Organization extends PrivacyColumns {
   id: string;
   slug: string;
   name: string;
@@ -21,7 +23,7 @@ export interface Organization {
   created_at: string;
 }
 
-export interface League {
+export interface League extends PrivacyColumns {
   id: string;
   org_id: string;
   /** The organization's main league (exactly one each) */

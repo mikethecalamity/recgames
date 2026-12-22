@@ -49,6 +49,8 @@ export interface SendGame {
   away: string | null;
   /** Cancelled or postponed */
   off: boolean;
+  /** Finished or forfeited */
+  done?: boolean;
 }
 
 export interface SendPeople {
@@ -67,13 +69,16 @@ export interface Scorecard {
   night: string;
   /** Set on a per-game ref scorecard */
   matchId: string | null;
+  /** What a per-game one is for, so a game deleted and made again isn't sent twice: the two teams and which of their
+   * games that night. "" for a night's. */
+  game: string;
   /** Its games, in time order */
   gameIds: string[];
   /** When it goes out (ms) */
   sendAt: number;
 }
 
-/** Every scorecard these games call for. A game with no time, a missing team or called off is left out. */
+/** Every scorecard these games call for. A game with no time, a missing team, called off or finished is left out. */
 export function scorecards(settings: ScorecardSettings, games: SendGame[], people: SendPeople): Scorecard[] {
   const playable = games
     .filter((g): g is SendGame & { night: string; startsAt: string } => !!(g.night && g.startsAt && g.home && g.away && !g.off))
@@ -87,18 +92,25 @@ export function scorecards(settings: ScorecardSettings, games: SendGame[], peopl
     else cards.set(key, { ...card, gameIds: [g.id], sendAt: Date.parse(g.startsAt) - settings.lead * 60_000 });
   };
   const gets = (isCaptain: boolean) => settings.entry.includes("players") || (isCaptain && settings.entry.includes("captains"));
+  // How many times each pair has met that night, finished games included, so a number doesn't move as they're played
+  const met = new Map<string, number>();
   for (const g of playable) {
+    const pair = `${[g.home, g.away].sort().join(":")}`;
+    const nth = (met.get(`${g.night}|${pair}`) ?? 0) + 1;
+    met.set(`${g.night}|${pair}`, nth);
+    if (g.done) continue;
     for (const p of people.roster) {
       if ((p.teamId !== g.home && p.teamId !== g.away) || !gets(p.isCaptain)) continue;
       const role = p.isCaptain ? "captain" : "player";
-      add({ playerId: p.playerId, officialId: null, kind: "team", role, night: g.night, matchId: null }, g);
+      add({ playerId: p.playerId, officialId: null, kind: "team", role, night: g.night, matchId: null, game: "" }, g);
     }
     if (!settings.entry.includes("refs")) continue;
     const officialId = refFor(g, people.assignments);
     const ref = people.officials.find((o) => o.officialId === officialId);
     if (ref) {
       const matchId = settings.refs === "game" ? g.id : null;
-      add({ playerId: ref.playerId, officialId, kind: "ref", role: "ref", night: g.night, matchId }, g);
+      const game = matchId ? `${pair}#${nth}` : "";
+      add({ playerId: ref.playerId, officialId, kind: "ref", role: "ref", night: g.night, matchId, game }, g);
     }
   }
   return [...cards.values()];
@@ -154,16 +166,20 @@ export function nextOutLine(cards: Scorecard[], unreachable: number, timeZone: s
   return `${shortNight(day)}, ${clockTime(at, timeZone)}: ${who}${missing}`;
 }
 
+/** Plain letters only: one emoji or ł would more than double what a text costs. */
 const clip = (s: string, n: number) => {
   const t = s
     .replace(/[\u2018\u2019]/g, "'")
+    .normalize("NFKD")
     .replace(/\s+/g, " ")
+    .replace(/[^ -~]/g, "")
     .trim();
   return t.length > n ? `${t.slice(0, n - 3)}...` : t;
 };
 
-/** What a scorecard says. Kept short and plain so a text is one or two segments with the link. */
+/** What a scorecard says. It starts with their first name (two people can share a phone). One or two SMS segments. */
 export function scorecardText(p: {
+  name: string;
   league: string;
   night: string;
   first: string;
@@ -173,10 +189,12 @@ export function scorecardText(p: {
   match?: { home: string; away: string };
   url: string;
 }): string {
+  const team = (s: string) => clip(s, 20) || "a team";
   const what = p.match
-    ? `you're reffing ${clip(p.match.home, 20)} vs ${clip(p.match.away, 20)}, ${shortNight(p.night)} ${p.first}.`
+    ? `you're reffing ${team(p.match.home)} vs ${team(p.match.away)}, ${shortNight(p.night)} ${p.first}.`
     : `${p.ref ? "you're reffing" : "your games"} ${shortNight(p.night)}, ${p.games === 1 ? "at" : `${p.games} games from`} ${p.first}.`;
-  return `${clip(p.league, 40)}: ${what} Scores: ${p.url} Reply STOP to opt out.`;
+  const name = clip(p.name, 15);
+  return `${name ? `${name}, ` : ""}${clip(p.league, 40)}: ${what} Scores: ${p.url} Reply STOP to opt out.`;
 }
 
 /** The nights to offer an admin's link for: coming ones first, then past ones, latest first. */

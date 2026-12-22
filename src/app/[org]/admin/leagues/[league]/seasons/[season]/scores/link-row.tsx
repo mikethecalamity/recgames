@@ -5,11 +5,12 @@ import { inputClass } from "@/components/autosave";
 import { CopyIcon } from "@/components/copy-icon";
 import { getScoreLink, sendScoreLink, turnOffScoreLink } from "./actions";
 
-/** One captain's or player's link for the picked night: show and copy it, email it, or turn it off. */
+/** One person's link: a captain's or player's for the picked night, a ref's for their next one. Show, copy, email or turn off. */
 export function LinkRow({
   leagueId,
   seasonId,
   playerId,
+  officialId,
   night,
   name,
   captain,
@@ -18,13 +19,17 @@ export function LinkRow({
 }: {
   leagueId: string;
   seasonId: string;
-  playerId: string;
-  night: string;
+  /** A captain or player, or (with officialId) a ref */
+  playerId?: string;
+  officialId?: string;
+  /** Left out: their next night */
+  night?: string;
   name: string;
-  captain: boolean;
+  captain?: boolean;
   linkId: string | null;
   hasEmail: boolean;
 }) {
+  const who = officialId ? { officialId } : { playerId: playerId! };
   const [url, setUrl] = useState("");
   const [note, setNote] = useState<{ error?: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -53,7 +58,7 @@ export function LinkRow({
             className={link}
             onClick={() =>
               run(async () => {
-                const r = await getScoreLink(leagueId, seasonId, { playerId }, night);
+                const r = await getScoreLink(leagueId, seasonId, who, night);
                 if ("error" in r) setNote({ error: true, text: r.error });
                 else setUrl(r.url);
               })
@@ -68,7 +73,7 @@ export function LinkRow({
               className={link}
               onClick={() =>
                 run(async () => {
-                  const r = await sendScoreLink(leagueId, seasonId, { playerId }, night);
+                  const r = await sendScoreLink(leagueId, seasonId, who, night);
                   setNote(r.error ? { error: true, text: r.error } : { text: "Emailed." });
                 })
               }

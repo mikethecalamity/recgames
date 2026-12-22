@@ -1,4 +1,5 @@
 import "server-only";
+import { MAYBE_SENT, type SendResult } from "./send-result";
 
 /**
  * Text messages through Twilio (a registered A2P 10DLC campaign on a Messaging
@@ -76,7 +77,7 @@ export function toE164(phone: string): string | null {
 }
 
 /** Sends one text. Returns a plain-words error, or nothing when Twilio accepted it. */
-export async function sendText(to: string, body: string): Promise<{ error?: string }> {
+export async function sendText(to: string, body: string): Promise<SendResult> {
   const s = settings();
   if (!s) return { error: "Texting isn't set up." };
   const number = toE164(to);
@@ -90,11 +91,13 @@ export async function sendText(to: string, body: string): Promise<{ error?: stri
       signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return {};
+    if (res.status >= 500) return { error: `${MAYBE_SENT} (Twilio error ${res.status}).`, unknown: true };
+    if (res.status === 429) return { error: "Twilio is busy.", busy: true };
     const err = (await res.json().catch(() => ({}))) as { code?: number; message?: string };
     if (err.code === 21610) return { error: "They replied STOP, so they can't be texted." };
     if (err.code === 21211 || err.code === 21614) return { error: "That isn't a mobile number that can get texts." };
     return { error: err.message ? `Twilio: ${err.message}` : `Couldn't send (error ${res.status}).` };
   } catch {
-    return { error: "Couldn't reach Twilio." };
+    return { error: `${MAYBE_SENT}: no answer from Twilio.`, unknown: true };
   }
 }

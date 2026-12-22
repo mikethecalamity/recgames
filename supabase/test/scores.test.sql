@@ -242,4 +242,11 @@ select pg_temp.err($q$select save_match_result('70000000-0000-0000-0000-00000000
   '40000000-0000-0000-0000-0000000000b2', '90000000-0000-0000-0000-000000000002')$q$, '%link isn''t working%');
 reset role;
 
+-- 20 open public disputes in a season stop the next one, whoever sends it and whichever game it's about
+insert into score_disputes (match_id, sets, name, sender_key)
+  select '70000000-0000-0000-0000-0000000000e2', '[]', 'Someone', 'far' || i from generate_series(1, 20) i;
+select pg_temp.act('service_role');
+select pg_temp.err($q$select open_score_dispute('70000000-0000-0000-0000-0000000000e1', '[]', null, 'x', null, null, null, 'new')$q$, 'Too many');
+reset role;
+
 rollback;

@@ -59,7 +59,7 @@ export async function saveSeasonOverrides(seasonId: string, overrides: unknown):
 }
 
 /** A made-up scorecard to the admin asking, nobody else. */
-export async function sendTestScorecard(seasonId: string): Promise<{ error: string } | { sent: "text" | "email" }> {
+export async function sendTestScorecard(seasonId: string): Promise<{ error: string } | { sent: "email" | "both" }> {
   const { league, user, event, season } = await adminOfSeason(seasonId);
   const origin = await outboundOrigin();
   if (!origin) return { error: NO_SITE_URL };

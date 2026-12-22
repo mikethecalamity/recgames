@@ -74,7 +74,13 @@ export default function PrivacyPage() {
           <ul className="list-disc space-y-1 pl-5">
             <li>
               <span className="font-medium">Anyone</span> can see a public season: player names, teams, captains, schedules and playoff
-              brackets. Private organizations, leagues and seasons are only visible to their admins.
+              brackets. Last names are shown as initials unless the organization or league chooses to show them. Private organizations,
+              leagues and seasons are only visible to their admins.
+            </li>
+            <li>
+              <span className="font-medium">Captains</span> see contact info on their personal link for their own team and the other
+              captains, or for everyone in the season, as the organization or league chooses: phone numbers, emails or both. Players who
+              aren&apos;t captains see no one&apos;s.
             </li>
             <li>
               <span className="font-medium">A score dispute</span> (name, note and scores) is seen only by that league&apos;s and
@@ -91,8 +97,9 @@ export default function PrivacyPage() {
               address can open, even when the season is private.
             </li>
             <li>
-              <span className="font-medium">Phone numbers, emails and extra player fields</span> are never public. Only the
-              organization&apos;s admins and its league admins can see them (and our staff, as below).
+              <span className="font-medium">Phone numbers, emails and extra player fields</span> are never public. The organization&apos;s
+              admins and its league admins can see them (and our staff, as below); captains see phone numbers and emails as described above,
+              and never the extra fields.
             </li>
             <li>
               <span className="font-medium">RecGames staff</span> can see any organization&apos;s information when needed to help or keep

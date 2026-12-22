@@ -18,8 +18,8 @@ alter table events
 -- Links are for one night (or one game, for a ref sent one per game). Season-long ones are turned off.
 -- ---------------------------------------------------------------------------
 update access_links set revoked_at = now() where revoked_at is null and plays_on is null;
-alter table access_links add column match_id uuid references matches on delete cascade;
-create index on access_links (match_id);
+-- No foreign key: a per-game link outlives its game (a schedule saved again) and then covers that night
+alter table access_links add column match_id uuid;
 alter table access_links add constraint access_links_night check (revoked_at is not null or plays_on is not null);
 alter table access_links add constraint access_links_match_ref check (match_id is null or kind = 'ref');
 drop index access_links_live_player;
@@ -86,7 +86,10 @@ language sql stable security definer set search_path = public, private as $$
     join matches m on m.id = p_match and m.event_id = k.event_id
     join events e on e.id = m.event_id join leagues l on l.id = e.league_id
     left join event_days d on d.id = m.day_id
-    where k.id = p_link and case when k.match_id is not null then k.match_id = m.id
+    where k.id = p_link
+      -- A ref the league has deactivated is done
+      and not exists (select 1 from league_officials x where x.league_id = l.id and x.official_id = k.official_id and not x.active)
+      and case when exists (select 1 from matches x where x.id = k.match_id) then k.match_id = m.id
       else k.plays_on = coalesce(d.plays_on, (m.starts_at at time zone l.timezone)::date) end
   );
 $$;
@@ -165,6 +168,7 @@ begin
   elsif not exists (
     select 1 from events e join leagues l on l.id = e.league_id join officials o on o.org_id = l.org_id
     where e.id = p_event and o.id = p_official and o.active
+      and not exists (select 1 from league_officials x where x.league_id = l.id and x.official_id = o.id and not x.active)
   ) then
     raise exception 'Not a ref here' using errcode = 'P0002';
   end if;
@@ -202,25 +206,27 @@ create table scorecard_sends (
   player_id uuid not null references players on delete cascade,
   kind text not null check (kind in ('team', 'ref')),
   plays_on date not null,
-  match_id uuid references matches on delete cascade,
-  status text not null default 'sending' check (status in ('sending', 'sent', 'failed')),
+  -- Per-game ref ones: the two teams and which of their games that night (kept when a game is made again); else ''
+  game text not null default '',
+  -- unknown: no clear answer from the provider, so it may have gone
+  status text not null default 'sending' check (status in ('sending', 'sent', 'failed', 'unknown')),
   channel text check (channel in ('text', 'email')),
   attempts int not null default 1,
   error text check (length(error) <= 300),
   claimed_at timestamptz not null default now(),
   sent_at timestamptz,
-  unique nulls not distinct (event_id, player_id, kind, plays_on, match_id)
+  unique (event_id, player_id, kind, plays_on, game)
 );
 create index on scorecard_sends (player_id);
-create index on scorecard_sends (match_id);
 alter table scorecard_sends enable row level security;
 revoke all on scorecard_sends from anon, authenticated;
 grant select on scorecard_sends to authenticated;
 create policy "admin read" on scorecard_sends for select using (private.is_league_admin(private.event_league(event_id)));
 
--- Taken before sending, so two runs can't both send. A failed one is retried, three tries in all. One left "sending"
--- (the run died mid-send) is never retried: it may have gone.
-create function public.claim_scorecard(p_event uuid, p_player uuid, p_kind text, p_night date, p_match uuid) returns uuid
+-- Taken before sending, so two runs can't both send. Only a clearly failed one is retried, three tries in all; one
+-- left "sending" (the run died mid-send) or "unknown" never is: it may have gone. A ref who has had the night's card
+-- isn't sent per-game ones for that night, or the other way round.
+create function public.claim_scorecard(p_event uuid, p_player uuid, p_kind text, p_night date, p_game text) returns uuid
 language plpgsql security definer set search_path = public, private as $$
 declare
   sid uuid;
@@ -232,13 +238,81 @@ begin
   ) then
     return null;
   end if;
-  insert into scorecard_sends (event_id, player_id, kind, plays_on, match_id) values (p_event, p_player, p_kind, p_night, p_match)
-    on conflict (event_id, player_id, kind, plays_on, match_id) do update
+  perform pg_advisory_xact_lock(hashtextextended(concat('send:', p_event, p_player, p_kind, p_night), 0));
+  if exists (
+    select 1 from scorecard_sends where event_id = p_event and player_id = p_player and kind = p_kind and plays_on = p_night
+      and (game = '') <> (p_game = '') and status <> 'failed'
+  ) then
+    return null;
+  end if;
+  insert into scorecard_sends (event_id, player_id, kind, plays_on, game) values (p_event, p_player, p_kind, p_night, p_game)
+    on conflict (event_id, player_id, kind, plays_on, game) do update
       set status = 'sending', attempts = scorecard_sends.attempts + 1, claimed_at = now(), error = null
       where scorecard_sends.status = 'failed' and scorecard_sends.attempts < 3
     returning id into sid;
   return sid;
 end;
 $$;
-revoke all on function public.claim_scorecard(uuid, uuid, text, date, uuid) from public, anon, authenticated;
-grant execute on function public.claim_scorecard(uuid, uuid, text, date, uuid) to service_role;
+revoke all on function public.claim_scorecard(uuid, uuid, text, date, text) from public, anon, authenticated;
+grant execute on function public.claim_scorecard(uuid, uuid, text, date, text) to service_role;
+
+-- Refused for sending too fast: put it back without counting the try
+create function public.release_scorecard(p_send uuid) returns void
+language plpgsql security definer set search_path = public, private as $$
+begin
+  if not private.is_service_role() then raise exception 'Server only' using errcode = '42501'; end if;
+  update scorecard_sends set status = 'failed', attempts = attempts - 1, error = null where id = p_send and status = 'sending';
+end;
+$$;
+revoke all on function public.release_scorecard(uuid) from public, anon, authenticated;
+grant execute on function public.release_scorecard(uuid) to service_role;
+
+-- Merging two players moves what they were sent, so the kept one isn't sent it again. Where both had one for the same
+-- night, the one that got furthest stays. The merge itself is unchanged (now private.merge_players_rows).
+alter function public.merge_players(uuid, uuid) rename to merge_players_rows;
+alter function public.merge_players_rows(uuid, uuid) set schema private;
+revoke all on function private.merge_players_rows(uuid, uuid) from public, anon, authenticated, service_role;
+
+create function public.merge_players(p_keep uuid, p_dupe uuid) returns text
+language plpgsql security definer set search_path = public, private as $$
+begin
+  if p_keep <> p_dupe then
+    delete from scorecard_sends x using scorecard_sends y
+    where x.player_id in (p_keep, p_dupe) and y.player_id in (p_keep, p_dupe) and x.player_id <> y.player_id
+      and (x.event_id, x.kind, x.plays_on, x.game) = (y.event_id, y.kind, y.plays_on, y.game)
+      and (case x.status when 'sent' then 2 when 'failed' then 0 else 1 end, x.player_id = p_keep)
+        < (case y.status when 'sent' then 2 when 'failed' then 0 else 1 end, y.player_id = p_keep);
+    update scorecard_sends set player_id = p_keep where player_id = p_dupe;
+  end if;
+  -- A refused merge raises, which undoes the lines above too
+  return private.merge_players_rows(p_keep, p_dupe);
+end;
+$$;
+revoke all on function public.merge_players(uuid, uuid) from public, anon, authenticated;
+grant execute on function public.merge_players(uuid, uuid) to service_role;
+
+-- Test scorecards: one a minute and ten a day for each admin
+create table scorecard_tests (
+  user_id uuid not null references auth.users on delete cascade,
+  at timestamptz not null default now()
+);
+create index on scorecard_tests (user_id, at);
+alter table scorecard_tests enable row level security;
+revoke all on scorecard_tests from anon, authenticated;
+
+create function public.claim_scorecard_test(p_user uuid) returns boolean
+language plpgsql security definer set search_path = public, private as $$
+begin
+  if not private.is_service_role() then raise exception 'Server only' using errcode = '42501'; end if;
+  perform pg_advisory_xact_lock(hashtextextended('scorecard-test:' || p_user::text, 0));
+  delete from scorecard_tests where user_id = p_user and at <= now() - interval '1 day';
+  if exists (select 1 from scorecard_tests where user_id = p_user and at > now() - interval '1 minute')
+    or (select count(*) from scorecard_tests where user_id = p_user) >= 10 then
+    return false;
+  end if;
+  insert into scorecard_tests (user_id) values (p_user);
+  return true;
+end;
+$$;
+revoke all on function public.claim_scorecard_test(uuid) from public, anon, authenticated;
+grant execute on function public.claim_scorecard_test(uuid) to service_role;

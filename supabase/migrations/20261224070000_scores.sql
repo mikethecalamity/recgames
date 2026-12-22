@@ -138,6 +138,14 @@ begin
   if p_link is null and p_sender is null then raise exception 'No sender' using errcode = '22023'; end if;
   perform 1 from matches where id = p_match for update;
   if not found then raise exception 'No such match' using errcode = 'P0002'; end if;
+  -- Someone with many addresses still can't bury the admins: a season has 20 public disputes open at most
+  if p_link is null then
+    perform pg_advisory_xact_lock(hashtextextended('disputes:' || (select event_id from matches where id = p_match)::text, 0));
+    if (select count(*) from score_disputes d join matches m on m.id = d.match_id
+        where m.event_id = (select event_id from matches where id = p_match) and d.status = 'open' and d.link_id is null) >= 20 then
+      raise exception 'Too many' using errcode = '54000';
+    end if;
+  end if;
   perform pg_advisory_xact_lock(hashtextextended(coalesce('link:' || p_link::text, p_sender), 0));
   if p_link is not null then
     if exists (select 1 from score_disputes where match_id = p_match and status = 'open' and link_id = p_link) then

@@ -70,6 +70,15 @@ describe("scorecards", () => {
     expect(scorecards(settings({ entry: ["refs"] }), night, { ...people, officials: [] })).toEqual([]);
   });
 
+  it("takes the ref from refFor: no ref on a court or a game means none", () => {
+    const games = [game("g1", "2027-01-05", "18:30"), game("g2", "2027-01-05", "19:30", { courtId: "c2" })];
+    const refs = (assignments: SendPeople["assignments"]) =>
+      scorecards(settings({ entry: ["refs"] }), games, { ...people, assignments }).flatMap((c) => c.gameIds);
+    expect(refs([{ officialId: "o1" }, { officialId: null, courtId: "c2" }])).toEqual(["g1"]);
+    expect(refs([{ officialId: "o1" }, { officialId: null, matchId: "g1" }])).toEqual(["g2"]);
+    expect(refs([{ officialId: null, courtId: "c1" }])).toEqual([]);
+  });
+
   it("leaves out games that are off, short a team or have no time", () => {
     const bad = [
       game("a", "2027-01-05", "18:00", { off: true }),
@@ -107,6 +116,25 @@ describe("scorecards", () => {
   });
 });
 
+describe("what isn't sent again", () => {
+  it("leaves finished and forfeited games out, so the next one is the first", () => {
+    const games = [game("g1", "2027-01-05", "18:30", { done: true }), game("g2", "2027-01-05", "19:30")];
+    expect(scorecards(settings(), games, people)[0]).toMatchObject({ gameIds: ["g2"], sendAt: Date.parse(at("2027-01-05", "19:15")) });
+    expect(scorecards(settings(), [games[0]], people)).toEqual([]);
+  });
+
+  it("names a per-game ref scorecard by its teams, so a game made again is the same one", () => {
+    const perGame = (ids: string[]) =>
+      scorecards(
+        settings({ entry: ["refs"], refs: "game" }),
+        ids.map((id, i) => game(id, "2027-01-05", `${18 + i}:30`)),
+        people,
+      ).map((c) => c.game);
+    expect(perGame(["a", "b"])).toEqual(["kites:terns#1", "kites:terns#2"]);
+    expect(perGame(["new-a", "new-b"])).toEqual(perGame(["a", "b"]));
+  });
+});
+
 describe("settings, channels and words", () => {
   it("takes the season's, then the league's, then the defaults", () => {
     const league = { score_entry: ["refs"], scorecard_lead: 30, scorecard_refs: "game", scorecard_days: 10 };
@@ -137,6 +165,7 @@ describe("settings, channels and words", () => {
 
   it("keeps a text to two plain segments", () => {
     const body = scorecardText({
+      name: "Maximiliana-Józefina",
       league: "Riverside Park Recreational Volleyball Association of the North",
       night: "2027-01-05",
       first: clockTime(at("2027-01-05", "18:15"), ZONE),
@@ -148,6 +177,7 @@ describe("settings, channels and words", () => {
     expect(body.length).toBeLessThanOrEqual(306);
     expect([...body].every((c) => c.charCodeAt(0) < 128)).toBe(true);
     expect(body).toContain("Reply STOP");
+    expect(body.startsWith("Maximiliana-..., Riverside Park")).toBe(true);
   });
 
   it("offers the next night first", () => {

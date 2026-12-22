@@ -1,12 +1,13 @@
 import { Card } from "@/components/ui";
 import { shortNight } from "@/lib/games/scorecard-send";
+import { MAYBE_SENT } from "@/lib/send-result";
 import type { createClient } from "@/lib/supabase/server";
 
 interface Row {
   id: string;
   kind: "team" | "ref";
   plays_on: string;
-  status: "sending" | "sent" | "failed";
+  status: "sending" | "sent" | "failed" | "unknown";
   channel: "text" | "email" | null;
   attempts: number;
   error: string | null;
@@ -60,10 +61,14 @@ export async function SendLog({
                 </p>
               ) : r.status === "failed" ? (
                 <p className="text-red-600 dark:text-red-400">
-                  Not sent ({when(r.claimed_at)}, {r.attempts} {r.attempts === 1 ? "try" : "tries"}): {r.error}
+                  Not sent ({when(r.claimed_at)}
+                  {r.attempts > 0 && `, ${r.attempts} ${r.attempts === 1 ? "try" : "tries"}`}): {r.error ?? "waiting to try again"}
                 </p>
               ) : (
-                <p className="text-amber-700 dark:text-amber-400">Not confirmed: started {when(r.claimed_at)}</p>
+                // No clear answer, or the run stopped mid-send: it isn't sent again
+                <p className="text-amber-700 dark:text-amber-400">
+                  {MAYBE_SENT} ({when(r.claimed_at)})
+                </p>
               )}
             </li>
           ))}

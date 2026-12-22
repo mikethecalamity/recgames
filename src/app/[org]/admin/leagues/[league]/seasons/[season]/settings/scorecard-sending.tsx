@@ -13,7 +13,7 @@ export function ScorecardSending({ seasonId, on, archived, next }: { seasonId: s
       <Switch
         name="scorecards_auto"
         label="Send scorecards automatically"
-        hint="Nothing goes to captains, players or refs until this is on."
+        hint="Turns on automatic scorecards. Emails about a score someone entered go out either way."
         defaultChecked={on}
         disabled={archived}
       />
@@ -31,7 +31,11 @@ export function ScorecardSending({ seasonId, on, archived, next }: { seasonId: s
           start(async () => {
             try {
               const r = await sendTestScorecard(seasonId);
-              setNote("error" in r ? { error: true, text: r.error } : { text: r.sent === "text" ? "Texted to you." : "Emailed to you." });
+              setNote(
+                "error" in r
+                  ? { error: true, text: r.error }
+                  : { text: r.sent === "both" ? "Emailed and texted to you." : "Emailed to you." },
+              );
             } catch {
               setNote({ error: true, text: "Couldn't send it. Check your connection, then try again." });
             }

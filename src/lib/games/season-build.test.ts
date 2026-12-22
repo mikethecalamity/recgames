@@ -3,9 +3,12 @@ import {
   buildNights,
   checkGames,
   DEFAULT_SETTINGS,
+  dropChangedIds,
   generate,
   improve,
   issuesOf,
+  meetingsLine,
+  nextGame,
   planSeason,
   readSettings,
   reportOf,
@@ -307,5 +310,130 @@ describe("parks", () => {
         .sort(),
     ).toEqual(["elm", "oak"]);
     expect(issuesOf(s, games)).toEqual([]);
+  });
+});
+
+describe("which saved game a game is", () => {
+  const s = setup(
+    8,
+    Array.from({ length: 7 }, (_, i) => night(i)),
+  );
+  it.each([0, 2])("improve keeps each game's id with its two teams (%i divisions)", { timeout: 30_000 }, (divisions) => {
+    const d = setup(8, s.nights, divisions);
+    const games = run(d).map((g, i) => ({ ...g, id: `m${i}` }));
+    let out: Game[] = [];
+    improve(d, DEFAULT_SETTINGS, games, "low", (g) => (out = g ?? out));
+    const teams = (list: Game[]) => list.map((g) => `${g.id} ${[g.home, g.away].sort().join()}`).sort();
+    expect(teams(out)).toEqual(teams(games));
+  });
+
+  it("keeps the id through a flip and a move, and drops it for other teams", () => {
+    const g: Game = { id: "m1", night: "d0", slot: "s18:30", place: "c1", home: "t0", away: "t1" };
+    expect(dropChangedIds([g], [{ ...g, home: "t1", away: "t0", night: "d1" }])[0].id).toBe("m1");
+    expect(dropChangedIds([g], [{ ...g, away: "t2" }])[0].id).toBeUndefined();
+  });
+});
+
+describe("games added by hand, then generated around", { timeout: 60_000 }, () => {
+  const nights = (n: number) => Array.from({ length: n }, (_, i) => night(i));
+  const game = (d: number, time: string, court: number, home: number, away: number): Game => ({
+    night: `d${d}`,
+    slot: `s${time}`,
+    place: `c${court}`,
+    home: `t${home}`,
+    away: `t${away}`,
+    locked: true,
+  });
+  const week1 = [game(0, "18:30", 1, 0, 1), game(0, "18:30", 2, 2, 3), game(0, "20:00", 1, 4, 5), game(0, "20:00", 2, 6, 7)];
+  const has = (games: Game[], g: Game) =>
+    games.some((x) => x.night === g.night && x.slot === g.slot && x.place === g.place && x.home === g.home && x.away === g.away);
+  const flip = (g: Game, last: number): Game => ({
+    ...g,
+    night: `d${last}`,
+    slot: g.slot === "s18:30" ? "s20:00" : "s18:30",
+    place: g.place === "c1" ? "c2" : "c1",
+    home: g.away,
+    away: g.home,
+  });
+
+  it.each([12, 14])("keeps week 1 and the final week entered by hand (%i weeks)", (weeks) => {
+    const s = setup(8, nights(weeks));
+    const locked = [...week1.map((g, i) => ({ ...g, id: `m${i}` })), ...week1.map((g) => flip(g, weeks - 1))];
+    const games = run(s, DEFAULT_SETTINGS, locked);
+    expect(games).toHaveLength(weeks * 4);
+    for (const g of locked) expect(games).toContainEqual(g);
+    valid(s, games);
+  });
+
+  it.each([
+    [12, 4],
+    [14, 4],
+    [12, 1],
+    [14, 2],
+  ])("ends on week 1 flipped when the final week mirrors it (%i weeks, %i locked)", (weeks, entered) => {
+    const s = setup(8, nights(weeks));
+    const locked = week1.slice(0, entered);
+    const games = run(s, { ...DEFAULT_SETTINGS, mirror: true }, locked);
+    expect(games).toHaveLength(weeks * 4);
+    for (const g of locked) expect(has(games, g)).toBe(true);
+    for (const g of games.filter((x) => x.night === "d0")) expect(has(games, flip(g, weeks - 1))).toBe(true);
+    valid(s, games);
+  });
+
+  it("fills in around a partly locked night, with sit-outs for lack of room too", () => {
+    for (const teams of [8, 10]) {
+      const s = setup(teams, nights(12));
+      const locked = [game(3, "18:30", 1, 0, 1), game(3, "20:00", 2, 2, 3)];
+      const games = run(s, DEFAULT_SETTINGS, locked);
+      expect(games).toHaveLength(48);
+      for (const g of locked) expect(games).toContainEqual(g);
+      valid(s, games);
+    }
+  });
+
+  it("says why when locked games can't stand", () => {
+    const s = setup(8, nights(12));
+    expect(() => run(s, DEFAULT_SETTINGS, [game(0, "18:30", 1, 0, 1), game(3, "18:30", 1, 1, 0)])).toThrow("locked twice in weeks 1–7");
+    expect(() => run(s, DEFAULT_SETTINGS, [game(0, "18:30", 1, 0, 1), game(0, "20:00", 1, 0, 2)])).toThrow("share a team");
+    // Week 1 forces 6 v 7, which is also locked in week 2: no round robin holds both
+    const impossible = [game(0, "18:30", 1, 0, 1), game(0, "18:30", 2, 2, 3), game(0, "20:00", 1, 4, 5), game(1, "18:30", 1, 6, 7)];
+    expect(() => run(s, DEFAULT_SETTINGS, impossible)).toThrow("Couldn't keep every locked game");
+  });
+
+  it("improves without moving a game locked only in the final week of a mirrored season", () => {
+    const s = setup(8, nights(12));
+    const settings = { ...DEFAULT_SETTINGS, mirror: true };
+    const lock = flip(week1[0], 11);
+    let games = run(s, settings, [lock]);
+    expect(games).toContainEqual(lock);
+    improve(s, settings, games, "low", (next) => (games = next ?? games), 5);
+    expect(games).toContainEqual(expect.objectContaining(lock));
+  });
+
+  it("fills in around locked games in divisions", () => {
+    const s = setup(8, nights(6), 2);
+    const locked = [game(0, "18:30", 1, 0, 2), game(2, "20:00", 2, 5, 7)];
+    const games = run(s, { ...DEFAULT_SETTINGS, meetings: 2 }, locked);
+    expect(games).toHaveLength(24);
+    for (const g of locked) expect(games).toContainEqual(g);
+    valid(s, games);
+  });
+
+  it("states how often teams meet", () => {
+    const line = (n: number, weeks: number) => meetingsLine(planSeason(setup(n, nights(weeks)), DEFAULT_SETTINGS));
+    expect(line(8, 12)).toBe("12 weeks: each team plays 5 teams twice and 2 teams once.");
+    expect(line(8, 14)).toBe("14 weeks: each team plays every other team twice.");
+    expect(line(8, 5)).toBe("5 weeks: each team plays 5 teams once and misses 2 teams.");
+    expect(line(7, 12)).toMatch("every pair of teams meets once or twice");
+    const s = setup(8, nights(12));
+    expect(planSeason(s, DEFAULT_SETTINGS).problems).toEqual([]);
+    expect(issuesOf(s, run(s)).filter((i) => i.level === "error")).toEqual([]);
+  });
+
+  it("offers the next open spot and teams not yet playing", () => {
+    const s = setup(8, nights(2));
+    expect(nextGame(s, [])).toEqual(game(0, "18:30", 1, 0, 1));
+    expect(nextGame(s, week1.slice(0, 1))).toEqual(game(0, "18:30", 2, 2, 3));
+    expect(nextGame(s, week1, "d0")).toMatchObject({ night: "d1", place: "c1" });
   });
 });

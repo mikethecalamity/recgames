@@ -44,7 +44,7 @@ export default function SmsPage() {
 
         <LegalSection title="What the texts will look like">
           <p className={box}>
-            Riverside Rec: your games Tue Jan 5, 2 games from 6:15 PM. Scores: https://www.recgames.app/s/… Reply STOP to opt out.
+            Sam, Riverside Rec: your games Tue Jan 5, 2 games from 6:15 PM. Scores: https://www.recgames.app/s/… Reply STOP to opt out.
           </p>
           <p>Message frequency varies with how many games you have.</p>
         </LegalSection>

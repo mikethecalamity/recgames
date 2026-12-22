@@ -1,6 +1,8 @@
 /** One side of a game: who (a team, or what it waits on) and their sets once it's played. */
 export interface DiagramSide {
   label: string;
+  /** The team's page */
+  href?: string;
   /** Grey: a placeholder rather than a team */
   pending: boolean;
   score: number | null;
@@ -159,18 +161,20 @@ export function BracketDiagram({ games }: { games: DiagramGame[] }) {
                     <rect x={x} y={y} width={CARD} height={H} className="fill-amber-300 dark:fill-amber-500" rx={i ? 8 : 0} />
                   )}
                   {i === 1 && <line x1={x} y1={y} x2={x + CARD} y2={y} stroke="currentColor" strokeOpacity={0.15} />}
-                  <text
-                    x={x + 7}
-                    y={y + 16}
-                    fontSize={12.5}
-                    fontWeight={side.won ? 600 : 400}
-                    fill="currentColor"
-                    textDecoration={side.lost ? "line-through" : undefined}
-                    opacity={side.pending || side.lost ? 0.5 : 1}
-                    className={side.champion ? "fill-neutral-900" : undefined}
-                  >
-                    {cut(side.label)}
-                  </text>
+                  <a href={side.href}>
+                    <text
+                      x={x + 7}
+                      y={y + 16}
+                      fontSize={12.5}
+                      fontWeight={side.won ? 600 : 400}
+                      fill="currentColor"
+                      textDecoration={side.lost ? "line-through" : undefined}
+                      opacity={side.pending || side.lost ? 0.5 : 1}
+                      className={side.champion ? "fill-neutral-900" : undefined}
+                    >
+                      {cut(side.label)}
+                    </text>
+                  </a>
                   {side.score !== null && (
                     <>
                       <rect

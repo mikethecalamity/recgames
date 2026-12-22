@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { linkGames } from "@/lib/scores";
+import { Contacts } from "./contacts";
 import { LinkGames } from "./link-games";
 
 /** No name or token in the title; never indexed; sends no referrer (next.config.ts also sets the headers). */
@@ -24,6 +25,7 @@ async function Games({ params }: { params: PageProps<"/s/[token]">["params"] }) 
   return (
     <>
       <LinkGames token={data ? token : ""} data={data} />
+      {data?.person.role === "captain" && <Contacts token={token} />}
     </>
   );
 }
