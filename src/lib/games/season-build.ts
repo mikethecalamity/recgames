@@ -67,6 +67,8 @@ export interface Settings {
   rules: RankedRule[];
   /** Games a week for each team, with more than one game night a week; null = whatever the room gives */
   perWeek: number | null;
+  /** How long to try */
+  effort: Effort;
 }
 /** A game by id: night = event_days, slot = event_slots, place = Place.key ("" = not set) */
 export interface Game {
@@ -80,7 +82,7 @@ export interface Game {
   locked?: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { meetings: null, mirror: false, rules: [...RANKED], perWeek: null };
+export const DEFAULT_SETTINGS: Settings = { meetings: null, mirror: false, rules: [...RANKED], perWeek: null, effort: "high" };
 export const PER_WEEK = [1, 2, 3];
 
 /** events.schedule_rules → settings; anything odd falls back to the default. */
@@ -104,6 +106,7 @@ export function readSettings(json: unknown): Settings {
     mirror: o.mirror === true,
     rules,
     perWeek: PER_WEEK.includes(o.perWeek as number) ? (o.perWeek as number) : null,
+    effort: EFFORTS.includes(o.effort as Effort) ? (o.effort as Effort) : DEFAULT_SETTINGS.effort,
   };
 }
 

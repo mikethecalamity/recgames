@@ -23,7 +23,7 @@ Never tried for real yet: a scorecard text or email to a real person, and saving
 - **Made-up names only** in code, tests, examples and docs: no real teams, players, refs or venues. Example venue:
   Riverside Park ("RP").
 - **Mike imports BVLA's real seasons himself.** Never import, change or delete them for him.
-- **Plain words** on every page: short labels, no jargon. Settings save as you go; the schedule has Save buttons.
+- **Plain words** on every page: short labels, no jargon. Settings save as you go; the schedule's games have a Save button.
 - **Schedule order:** every team plays every other once before any rematch, and rematches come at least half a round
   robin later, counting bye weeks (4 weeks with 8 teams, 6 with 10 teams on 2 courts × 2 times).
 - **Repeats are the softest rules.** The same time, court or weekday in a row is never on the admin's list and never
@@ -67,7 +67,7 @@ RecDraft's sister app or talk about drafting.
   what needs fixing.
 - **Say little.** One short line of help, only where it's needed; longer explanations go behind an ⓘ tip. Say what to
   do next, not how it works inside.
-- **Settings save as you go**, with a "Saved" note. The schedule doesn't: a wrong move there touches everyone's
+- **Settings save as you go**, with a "Saved" note. The schedule's games don't: a wrong move there touches everyone's
   season, so it has Save and Discard, and a warning before leaving with unsaved changes.
 - **Undo rather than "Are you sure?"** where a delete can wait (RecDraft's trash can with Undo).
 - **Chips** for a few short choices, dropdowns for many, side by side when they fit. Weekdays are two letters, in one row.
@@ -184,8 +184,8 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
 - **Team conflicts:** two teams that never play at the same time, unless they play each other: added here, or found
   from the players' own rules. For someone on two teams, or two people who can't play at once.
 - **Schedule checker** (beside the games; a tab on a phone): grids of each team's games by time, court, opponent and week.
-- **Save settings** saves the generator's settings with no games needed. **Save schedule** saves the games and locks,
-  and the settings if they were changed too. Someone else's newer schedule is never overwritten, and a schedule with
+- **The generator's settings save as they change**, effort included, with no games needed. **Save schedule** saves the
+  games and locks. Someone else's newer schedule is never overwritten, and a schedule with
   results can't be replaced.
 
 ## Season engine (`src/lib/games`)

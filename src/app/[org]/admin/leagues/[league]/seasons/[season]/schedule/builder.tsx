@@ -50,8 +50,7 @@ const clock = (t: string) => {
 const day = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const pack = (games: Game[], settings: Settings) =>
-  JSON.stringify([games.map((g) => [g.night, g.slot, g.place, g.home, g.away, !!g.locked]).sort(), settings]);
+const pack = (games: Game[]) => JSON.stringify(games.map((g) => [g.night, g.slot, g.place, g.home, g.away, !!g.locked]).sort());
 
 export function ScheduleBuilder({
   setup: loaded,
@@ -80,12 +79,7 @@ export function ScheduleBuilder({
   /** The schedule's version as loaded, so a save can't overwrite someone else's */
   loadedVersion: number | null;
   links: Record<"teams" | "venues" | "settings", string>;
-  save: (input: {
-    games: Game[];
-    /** Only when changed here, so an old page can't undo someone else's */
-    settings?: Settings;
-    version: number | null;
-  }) => Promise<{ error?: string; version?: number | null; games?: Game[] }>;
+  save: (input: { games: Game[]; version: number | null }) => Promise<{ error?: string; version?: number | null; games?: Game[] }>;
   /** Saves the settings alone, leaving the saved games as they are */
   saveSettings: (settings: Settings) => Promise<{ error?: string }>;
 }) {
@@ -93,8 +87,9 @@ export function ScheduleBuilder({
   const setup = { ...loaded, apart: [...pairs, ...fromPlayers] };
   const [games, setGames] = useState(savedGames);
   const [settings, setSettings] = useState(savedSettings);
-  const [saved, setSaved] = useState(() => ({ games: savedGames, settings: savedSettings }));
-  const [effort, setEffort] = useState<Effort>("high");
+  const [saved, setSaved] = useState(savedGames);
+  const [settingsStatus, setSettingsStatus] = useState<RowStatus>({ state: "idle" });
+  const settingsSave = useRef(0);
   const [run, setRun] = useState<{ ms: number; got: boolean; found: number } | null>(null);
   /** The newest schedule of the run, not yet on the page (it changes at most once a second) */
   const pending = useRef<Game[] | null>(null);
@@ -121,9 +116,8 @@ export function ScheduleBuilder({
   const added = useRef<number | null>(null);
   const [importing, setImporting] = useState(false);
 
-  const gamesDirty = pack(games, settings) !== pack(saved.games, settings);
-  const settingsDirty = pack([], settings) !== pack([], saved.settings);
-  const dirty = gamesDirty || settingsDirty;
+  const dirty = pack(games) !== pack(saved);
+  const settingsUnsaved = settingsStatus.state === "saving" || settingsStatus.state === "error";
   const busy = !!run || status.state === "saving";
   const plan = planSeason(setup, settings);
   const issues = issuesOf(setup, games);
@@ -159,11 +153,11 @@ export function ScheduleBuilder({
     added.current = null;
   }, [games]);
   useEffect(() => {
-    if (!dirty) return;
+    if (!dirty && !settingsUnsaved) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  }, [dirty, settingsUnsaved]);
 
   function start(kind: Job["kind"]) {
     stop();
@@ -219,7 +213,7 @@ export function ScheduleBuilder({
       stop();
     };
     // A safety net well past the level's own time, for seasons too big to finish a run in it
-    const cap = Math.max(300, EFFORT_SECONDS[effort] * 1.5) * 1000;
+    const cap = Math.max(300, EFFORT_SECONDS[settings.effort] * 1.5) * 1000;
     timer.current = setTimeout(() => {
       setNote({ text: "Stopped at the time limit. Any schedule shown is the best found by then; Improve can carry on." });
       stop();
@@ -229,7 +223,7 @@ export function ScheduleBuilder({
       setup,
       settings,
       games: kind === "generate" ? games.filter((g) => g.locked) : games,
-      effort,
+      effort: settings.effort,
       seed: seed.current++,
     };
     w.postMessage(job);
@@ -242,14 +236,13 @@ export function ScheduleBuilder({
 
   async function onSave() {
     setStatus({ state: "saving" });
-    const sent = { games, settings };
     try {
-      const r = await save({ games, settings: settingsDirty ? settings : undefined, version: version.current });
+      const r = await save({ games, version: version.current });
       if (r.version !== undefined) version.current = r.version;
       // Editing is off while saving, so the saved games (now with ids) can replace what's shown
       if (r.games) setGames(r.games);
       if (r.error) return setStatus({ state: "error", error: r.error });
-      setSaved({ ...sent, games: r.games ?? sent.games });
+      setSaved(r.games ?? games);
       setNote(null);
       setStatus({ state: "saved" });
     } catch {
@@ -257,16 +250,17 @@ export function ScheduleBuilder({
     }
   }
 
-  async function onSaveSettings() {
-    setStatus({ state: "saving" });
-    try {
-      const r = await saveSettings(settings);
-      if (r.error) return setStatus({ state: "error", error: r.error });
-      setSaved((s) => ({ ...s, settings }));
-      setStatus({ state: "saved" });
-    } catch {
-      setStatus({ state: "error", error: "Couldn't reach the server. Check your connection and try again." });
-    }
+  /** Settings save on their own as they change, whatever the games are doing */
+  async function changeSettings(next: Settings) {
+    setSettings(next);
+    const mine = ++settingsSave.current;
+    setSettingsStatus({ state: "saving" });
+    const error = await saveSettings(next).then(
+      (r) => r.error,
+      () => "Couldn't reach the server, so this isn't saved. Check your connection.",
+    );
+    // A later change has its own save
+    if (mine === settingsSave.current) setSettingsStatus(error ? { state: "error", error } : { state: "saved" });
   }
 
   const change = (i: number, patch: Partial<Game>) => {
@@ -295,7 +289,7 @@ export function ScheduleBuilder({
   const moveUp = (i: number) => {
     const rules = settings.rules.filter((r) => r !== ranked[i]);
     rules.splice(rules.indexOf(ranked[i - 1]), 0, ranked[i]);
-    setSettings({ ...settings, rules });
+    changeSettings({ ...settings, rules });
   };
 
   const next = nextGame(setup, games, lastNight);
@@ -317,7 +311,7 @@ export function ScheduleBuilder({
     setStatus({ state: "idle" });
   };
   const load = (list: Game[]) => {
-    setGames(sortGames(setup, keepIds(setup, saved.games, list)));
+    setGames(sortGames(setup, keepIds(setup, saved, list)));
     setImporting(false);
     setOpen(null);
     setSwap(null);
@@ -448,7 +442,7 @@ export function ScheduleBuilder({
               <Select
                 value={settings.meetings ?? ""}
                 disabled={busy}
-                onChange={(e) => setSettings({ ...settings, meetings: e.target.value ? Number(e.target.value) : null })}
+                onChange={(e) => changeSettings({ ...settings, meetings: e.target.value ? Number(e.target.value) : null })}
               >
                 <option value="">Fill every night</option>
                 {[1, 2, 3, 4, 5, 6].map((n) => (
@@ -469,7 +463,7 @@ export function ScheduleBuilder({
                       disabled={busy}
                       aria-pressed={settings.perWeek === k}
                       className={settings.perWeek === k ? chipOn : chipOff}
-                      onClick={() => setSettings({ ...settings, perWeek: k })}
+                      onClick={() => changeSettings({ ...settings, perWeek: k })}
                     >
                       {k ?? "Automatic"}
                     </button>
@@ -482,7 +476,7 @@ export function ScheduleBuilder({
               hint="Same matchups, with home and away swapped"
               checked={settings.mirror}
               disabled={busy}
-              onChange={(e) => setSettings({ ...settings, mirror: e.target.checked })}
+              onChange={(e) => changeSettings({ ...settings, mirror: e.target.checked })}
             />
             <details>
               <summary className="cursor-pointer text-sm font-medium">Rule order</summary>
@@ -512,7 +506,7 @@ export function ScheduleBuilder({
                 type="button"
                 className={`${chipOff} mt-2`}
                 disabled={busy}
-                onClick={() => setSettings({ ...settings, rules: DEFAULT_SETTINGS.rules })}
+                onClick={() => changeSettings({ ...settings, rules: DEFAULT_SETTINGS.rules })}
               >
                 Usual order
               </button>
@@ -528,7 +522,11 @@ export function ScheduleBuilder({
               />
             )}
             <Field label="Effort" hint="More effort gives a fairer schedule and takes longer.">
-              <Select value={effort} disabled={busy} onChange={(e) => setEffort(e.target.value as Effort)}>
+              <Select
+                value={settings.effort}
+                disabled={busy}
+                onChange={(e) => changeSettings({ ...settings, effort: e.target.value as Effort })}
+              >
                 {EFFORTS.map((e) => (
                   <option key={e} value={e}>
                     {EFFORT_LABELS[e]} · {length(EFFORT_SECONDS[e])}
@@ -536,6 +534,9 @@ export function ScheduleBuilder({
                 ))}
               </Select>
             </Field>
+            <div role="status">
+              <StatusText status={settingsStatus} />
+            </div>
 
             <div className="flex flex-wrap items-center gap-3">
               {run ? (
@@ -701,13 +702,15 @@ export function ScheduleBuilder({
       {run && (
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 border-t border-neutral-200 bg-white py-3 dark:border-neutral-800 dark:bg-neutral-950">
           <span className="text-sm" role="status">
-            {run.ms < EFFORT_SECONDS[effort] * 1000 ? `${elapsed(EFFORT_SECONDS[effort] * 1000 - run.ms)} left` : "Finishing up"}
+            {run.ms < EFFORT_SECONDS[settings.effort] * 1000
+              ? `${elapsed(EFFORT_SECONDS[settings.effort] * 1000 - run.ms)} left`
+              : "Finishing up"}
             {run.got && ` · Better schedule found ${Math.round((run.ms - run.found) / 1000)} s ago`}
           </span>
           <progress
             className="h-2 w-32 accent-emerald-600"
-            value={Math.min(run.ms / 1000, EFFORT_SECONDS[effort])}
-            max={EFFORT_SECONDS[effort]}
+            value={Math.min(run.ms / 1000, EFFORT_SECONDS[settings.effort])}
+            max={EFFORT_SECONDS[settings.effort]}
           />
           <button type="button" onClick={stop} className={run.got ? primary : secondary}>
             {run.got ? "This is good" : "Cancel"}
@@ -717,9 +720,7 @@ export function ScheduleBuilder({
 
       {!run && !hasResults && (dirty || status.state !== "idle") && (
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-white py-3 dark:border-neutral-800 dark:bg-neutral-950">
-          <span className={`text-sm font-medium ${dirty ? amber : ""}`}>
-            {gamesDirty ? "Unsaved changes" : settingsDirty ? "Unsaved settings" : ""}
-          </span>
+          <span className={`text-sm font-medium ${dirty ? amber : ""}`}>{dirty ? "Unsaved changes" : ""}</span>
           <div className="flex flex-wrap items-center gap-3">
             <StatusText status={dirty && status.state === "saved" ? { state: "idle" } : status} />
             {dirty && (
@@ -728,8 +729,7 @@ export function ScheduleBuilder({
                   type="button"
                   disabled={busy}
                   onClick={() => {
-                    setGames(saved.games);
-                    setSettings(saved.settings);
+                    setGames(saved);
                     setOpen(null);
                     setSwap(null);
                     setNote(null);
@@ -739,16 +739,9 @@ export function ScheduleBuilder({
                 >
                   Discard
                 </button>
-                {settingsDirty && (
-                  <button type="button" disabled={busy} onClick={onSaveSettings} className={gamesDirty ? secondary : primary}>
-                    Save settings
-                  </button>
-                )}
-                {gamesDirty && (
-                  <button type="button" disabled={busy || !games.length} onClick={onSave} className={primary}>
-                    Save schedule
-                  </button>
-                )}
+                <button type="button" disabled={busy || !games.length} onClick={onSave} className={primary}>
+                  Save schedule
+                </button>
               </>
             )}
           </div>
