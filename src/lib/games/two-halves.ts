@@ -86,7 +86,6 @@ export const twoHalvesFit = (p: Problem) =>
   p.weeks % 2 === 0 &&
   p.weeks > ROUND + 2 &&
   p.weeks <= 2 * ROUND &&
-  p.rules.slice(-4).every((x) => x.endsWith("streaks") || x.endsWith("b2b")) &&
   !p.mirror &&
   !p.layouts.length &&
   !p.dated.length &&
@@ -177,7 +176,7 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
     if (found >= MOST) proven = false;
   };
 
-  const timeFirst = p.rules.indexOf("time_split") < p.rules.indexOf("court_split");
+  const timeFirst = p.rules.indexOf("time_b2b") < p.rules.indexOf("court_b2b");
   const second = new Map<number, Half[]>();
   list(
     Array.from({ length: W - ROUND }, (_, i) => W - 1 - i),

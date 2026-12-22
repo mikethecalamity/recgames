@@ -188,7 +188,7 @@ describe("solveSeason BVLA Spring 2027 setup", () => {
 });
 
 describe("withSoft", () => {
-  it("puts repeats last, in the order of the even splits", () => {
+  it("puts repeats last, in the order of the even splits, then home and away", () => {
     expect(withSoft(RANKED).slice(RANKED.length)).toEqual([
       "day_streaks",
       "time_streaks",
@@ -196,15 +196,17 @@ describe("withSoft", () => {
       "day_b2b",
       "time_b2b",
       "court_b2b",
-    ]);
-    expect(withSoft(["court_split", "home_away", "time_split"])).toEqual([
-      "court_split",
       "home_away",
+    ]);
+    expect(withSoft(["court_split", "keep_apart", "time_split"])).toEqual([
+      "court_split",
+      "keep_apart",
       "time_split",
       "court_streaks",
       "time_streaks",
       "court_b2b",
       "time_b2b",
+      "home_away",
     ]);
   });
 });

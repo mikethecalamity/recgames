@@ -32,7 +32,7 @@ it("solves one-night-a-week seasons as before", () => {
   `);
 });
 
-// Recorded again Dec 22, when the default rule order changed
+// Recorded again Dec 22, when the default rule order changed (home and away last)
 it("builds and improves a one-night-a-week season as before", () => {
   const setup: Setup = {
     teams: ids(8).map((name) => ({ id: name, name, division: null })),
@@ -56,8 +56,8 @@ it("builds and improves a one-night-a-week season as before", () => {
   improve(setup, DEFAULT_SETTINGS, games, "low", keep);
   expect([first, hash(games)]).toMatchInlineSnapshot(`
     [
-      "8884b133f1c7",
-      "8884b133f1c7",
+      "5d1e41e7a587",
+      "5d1e41e7a587",
     ]
   `);
 });

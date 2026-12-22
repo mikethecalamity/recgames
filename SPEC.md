@@ -27,8 +27,10 @@ Never tried for real yet: a scorecard text or email to a real person, and saving
 - **Schedule order:** every team plays every other once before any rematch, and rematches come at least half a round
   robin later, counting bye weeks and rounding down (3 weeks with 8 teams, 5 with 10 teams on 2 courts × 2 times; Mike, Dec 22:
   rounding up cost too many same-time weeks in a row).
-- **Repeats are the softest rules.** The same time, court or weekday in a row is never on the admin's list and never
-  outranks anything on it.
+- **Repeats, then home/away, are the softest rules**, never on the admin's list and never outranking anything on it. In order:
+  no 3 weeks running at the same time, none on the same court, the fewest 2 at the same time, the fewest 2 on the same court,
+  then even home and away (Mike, Dec 22). With several game days a week, the weekday comes before the time, and the time before the
+  court. Team conflicts stay on the list.
 - **The generator isn't needed for January 5.** The 2027 plan: import the teams, import weeks 1 and 14 (they come in
   locked; week 14 is week 1 flipped), add the one team conflict, then generate the rest.
 - **Past seasons keep their logo and sponsors** when the league's or organization's change.
@@ -219,9 +221,9 @@ All pure, all tested (`npx vitest run`).
   after BVLA's playbook (`docs/bvla-scheduler/`). Default order: rematches well apart (at least half a round robin, byes included, after the
   first game, rounded down: 3 weeks with 8 teams; closer ones count as worse); byes shared evenly;
   a team's requested byes; no byes back to back; byes spread over the season (one per half or third) and as far apart
-  as possible; even early/late and court splits; team conflicts (two teams never at the same time, unless they play each other); home/away; requests for a night (early or late); requests for the season. A rule
+  as possible; even early/late and court splits; team conflicts (two teams never at the same time, unless they play each other); requests for a night (early or late); requests for the season. A rule
   never gives way to one ranked below it. Softest of all, and not on the admin's list: no 3 weeks running at the same time,
-  on the same court or on the same day, then the fewest 2, in the order the admin ranked the even splits. Hard rules hold by construction: every team once a
+  on the same court or on the same day, then the fewest 2, in the order the admin ranked the even splits, then even home and away. Hard rules hold by construction: every team once a
   week, every pair once before any rematch, an optional locked week 1 lineup (from a few the admin gives) and a
   final week that mirrors it. Seeded, so the same setup gives the same schedule; `scheduleReport` gives each team's
   splits, streaks and patterns.

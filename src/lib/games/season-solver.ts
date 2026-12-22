@@ -23,12 +23,12 @@
  *   court_split       …and over the courts
  *   keep_apart        team conflicts: two teams (a shared coach, or players who can't play at the same time) playing at the
  *                     same time, except when they play each other
- *   home_away         home and away within one of even
  *   dated_requests    requests for one night: an early or a late game (by priority)
  *   season_requests   requests for the whole season: early or late games
- * After those, not on the admin's list (withSoft):
+ * After those, not on the admin's list, in this order (withSoft):
  *   *_streaks         three weeks running at the same time, on the same court or on the same weekday
  *   *_b2b             two weeks running
+ *   home_away         home and away within one of even
  *
  * Pure and seeded: the same input and seed give the same schedule. Runs in a browser worker or on the server.
  */
@@ -52,21 +52,21 @@ export const RANKED = [
   "time_split",
   "court_split",
   "keep_apart",
-  "home_away",
   "dated_requests",
   "season_requests",
 ] as const;
 export type RankedRule = (typeof RANKED)[number];
 type Softened = "day" | "time" | "court";
-export type Rule = RankedRule | `${Softened}_streaks` | `${Softened}_b2b`;
+export type Rule = RankedRule | "home_away" | `${Softened}_streaks` | `${Softened}_b2b`;
 
 /**
  * An admin's order with the softest rules after it, which aren't on their list: no 3 weeks running on the same day, at
- * the same time or on the same court, then the fewest 2. Of the three, the one whose even split ranks higher goes first.
+ * the same time or on the same court, the fewest 2, then even home and away. Of day, time and court, the one whose even
+ * split ranks higher goes first.
  */
 export function withSoft(ranked: readonly RankedRule[]): Rule[] {
   const kinds = ranked.flatMap((r) => (/^(day|time|court)_split$/.test(r) ? [r.slice(0, -"_split".length) as Softened] : []));
-  return [...ranked, ...kinds.map((k) => `${k}_streaks` as const), ...kinds.map((k) => `${k}_b2b` as const)];
+  return [...ranked, ...kinds.map((k) => `${k}_streaks` as const), ...kinds.map((k) => `${k}_b2b` as const), "home_away"];
 }
 export const RULES: readonly Rule[] = withSoft(RANKED);
 
@@ -81,7 +81,6 @@ export const RULE_LABELS: Record<RankedRule, string> = {
   time_split: "Even early and late games",
   court_split: "Even games on each court",
   keep_apart: "Team conflicts",
-  home_away: "Even home and away",
   dated_requests: "Requests for a night",
   season_requests: "Requests for the season",
 };
@@ -1277,14 +1276,14 @@ export function solveSeason(input: SolverInput): SolverResult {
       const found = solveTwoHalves(p, r);
       proven = found.proven;
       if (!found.L) continue;
-      if (
-        judge(found.L)
-          .slice(0, -4)
-          .some((x) => x > 0)
-      ) {
+      // Repeats are what it minimizes. Home teams the locks leave uneven rank below them; anything else unmet needs the other searches.
+      const v = judge(found.L);
+      const unmet = p.rules.filter((_, i) => v[i + 1] > 0);
+      if (unmet.some((x) => !x.endsWith("_b2b") && x !== "home_away")) {
         proven = false;
         break;
       }
+      proven &&= !unmet.includes("home_away");
       exact = true;
       keep(found.L, -1);
     }
