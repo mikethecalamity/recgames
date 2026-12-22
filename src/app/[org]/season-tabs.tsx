@@ -5,30 +5,45 @@ import { useEffect, useState, useSyncExternalStore, type KeyboardEvent, type Rea
 import { ScrollRow } from "@/components/scroll-row";
 import { Switch } from "@/components/ui";
 
-const LABELS = { schedule: "Schedule", standings: "Standings", playoffs: "Playoffs", teams: "Teams", checker: "Schedule checker" };
+const LABELS = { standings: "Standings", schedule: "Schedule", playoffs: "Playoffs", teams: "Teams", checker: "Schedule checker" };
 type Tab = keyof typeof LABELS;
-const CHECKER_KEY = "season-checker";
-
-const stored = () => {
-  try {
-    return localStorage.getItem(CHECKER_KEY) === "1";
-  } catch {
-    return false;
-  }
-};
 const noChanges = () => () => {};
+
+/** A switch remembered on this device. */
+export function useStoredSwitch(key: string): [boolean, (on: boolean) => void] {
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const saved = useSyncExternalStore(
+    noChanges,
+    () => {
+      try {
+        return localStorage.getItem(key) === "1";
+      } catch {
+        return false;
+      }
+    },
+    () => false,
+  );
+  const set = (on: boolean) => {
+    setPicked(on);
+    try {
+      localStorage.setItem(key, on ? "1" : "0");
+    } catch {
+      // Storage blocked: the switch still works for this visit
+    }
+  };
+  return [picked ?? saved, set];
+}
 
 /**
  * The season page's parts, all rendered by the server. Phones show the tab picked in the address (?tab=, the schedule
- * first); desktops show them all, schedule beside standings, with the checker behind a switch.
+ * without one); desktops show them all, schedule beside standings, with the checker behind a switch.
  */
 export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
   const params = useSearchParams();
   const tabs = (Object.keys(LABELS) as Tab[]).filter((t) => panels[t]);
   const tab = tabs.find((t) => t === params.get("tab")) ?? "schedule";
-  const [picked, setPicked] = useState<boolean | null>(null);
-  const saved = useSyncExternalStore(noChanges, stored, () => false);
-  const checker = !!panels.checker && (picked ?? saved);
+  const [switchedOn, toggle] = useStoredSwitch("season-checker");
+  const checker = !!panels.checker && switchedOn;
 
   // A tab picked by a link or Back may be off the edge of the strip: scroll the strip only, never the page
   useEffect(() => {
@@ -56,15 +71,6 @@ export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
     open(next);
     document.getElementById(`tab-${next}`)?.focus();
   };
-  const toggle = (on: boolean) => {
-    setPicked(on);
-    try {
-      localStorage.setItem(CHECKER_KEY, on ? "1" : "0");
-    } catch {
-      // Storage blocked: the switch still works for this visit
-    }
-  };
-
   const panel = (t: Tab, className = "") =>
     panels[t] && (
       <div

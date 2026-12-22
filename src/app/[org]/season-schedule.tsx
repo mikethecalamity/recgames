@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { diagramGames } from "@/lib/games/diagram";
 import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
+import { getUser } from "@/lib/auth";
+import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
+import { setRulesFor, type ResultStatus } from "@/lib/games/scorecard";
 import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
 import { standingsMatches, type PlayedMatch } from "@/lib/games/season-playoffs";
 import { columnValue, standings, type StandingsMatch, type Tiebreaker } from "@/lib/games/standings";
@@ -12,6 +15,8 @@ import { BracketDiagram } from "./bracket-diagram";
 import { createClient } from "@/lib/supabase/server";
 import { publicSetup } from "@/lib/games/public-setup";
 import { ScheduleChecker } from "./admin/leagues/[league]/seasons/[season]/schedule/schedule-checker";
+import { ScheduleList, type ListGame, type ListSide } from "./schedule-list";
+import { ScoreButton } from "./score-button";
 import { SeasonTabs } from "./season-tabs";
 import type { League } from "@/lib/types";
 
@@ -36,6 +41,7 @@ interface MatchRow {
   home_source: Source | null;
   away_source: Source | null;
   if_necessary: boolean;
+  result_status: ResultStatus;
   format: "fixed" | "best_of";
   sets: number;
   match_sets: { set_number: number; home_points: number; away_points: number }[];
@@ -43,6 +49,7 @@ interface MatchRow {
 interface Team {
   id: string;
   name: string;
+  color?: string | null;
   division_id: string | null;
 }
 interface DayRow {
@@ -61,11 +68,18 @@ interface Venue {
 /** "RP Court 1": the venue's nickname (else its name) and the court; a court-less venue is just the nickname/name. */
 const place = (v: Venue | null | undefined, court?: string) => [v?.nickname || v?.name, court].filter(Boolean).join(" ");
 
-const STATUS: Partial<Record<MatchRow["status"], string>> = {
-  forfeit: "Forfeit",
-  postponed: "Postponed",
-  cancelled: "Cancelled",
-};
+/** Whether to offer this visitor score buttons: the league's or organization's admin, on a season that isn't archived. */
+async function canScore(supabase: Awaited<ReturnType<typeof createClient>>, league: League, seasonId: string) {
+  const user = await getUser();
+  if (!user) return false;
+  // saveGameScore checks again; this only decides what's drawn
+  const [{ data: admin }, { data: orgAdmin }, { data: season }] = await Promise.all([
+    supabase.from("league_admins").select("role").eq("league_id", league.id).eq("user_id", user.id).maybeSingle(),
+    supabase.from("org_admins").select("role").eq("org_id", league.org_id).eq("user_id", user.id).maybeSingle(),
+    supabase.from("seasons").select("*").eq("id", seasonId).maybeSingle<{ archived_at?: string | null }>(),
+  ]);
+  return !!(admin || orgAdmin) && !!season && !season.archived_at;
+}
 
 /** One table per division (teams without one last), each ranked as playoff seeds are: on the games among its own teams. */
 function Standings({
@@ -181,7 +195,7 @@ export async function SeasonSchedule({
   children?: ReactNode;
 }) {
   const supabase = await createClient();
-  const disputable = await disputableSeason(seasonId);
+  const [disputable, scoring] = await Promise.all([disputableSeason(seasonId), canScore(supabase, league, seasonId)]);
   const { data: event } = await supabase
     .from("events")
     .select("*") // tolerates columns that haven't landed yet
@@ -262,25 +276,8 @@ export async function SeasonSchedule({
   };
   const side = (id: string | null, s: Source | null) =>
     id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName) : "To be set";
-  const sideLink = (id: string | null, s: Source | null) =>
-    id ? (
-      <Link href={`${teamBase}/${id}`} className="hover:underline">
-        {side(id, s)}
-      </Link>
-    ) : (
-      side(id, s)
-    );
   const time = (iso: string | null) =>
     iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }) : "Time to be set";
-  const dayTitle = (d: string) =>
-    new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" });
-  const scoreOf = (r: MatchRow) => (r.status === "final" || r.status === "forfeit" ? `${r.home_sets}–${r.away_sets}` : null);
-  const setScores = (r: MatchRow) =>
-    [...r.match_sets]
-      .sort((a, b) => a.set_number - b.set_number)
-      .map((s) => `${s.home_points}–${s.away_points}`)
-      .join(", ");
-
   const diagram = (own: MatchRow[]) =>
     diagramGames(own, {
       team: (id) => teamName.get(id) ?? "Team",
@@ -294,8 +291,7 @@ export async function SeasonSchedule({
     });
 
   const nights = days ?? [];
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
-  const nextId = nights.find((d) => d.plays_on >= today)?.id;
+  const today = todayIn(tz);
   const byDay = Map.groupBy(
     rows.filter((r) => r.day_id),
     (r) => r.day_id!,
@@ -319,73 +315,102 @@ export async function SeasonSchedule({
       timeZone: tz,
     });
 
+  const sport = sportOf(league.sport);
+  const color = new Map(teams.map((t) => [t.id, t.color]));
+  const sideOf = (id: string | null, source: Source | null): ListSide => ({
+    name: side(id, source),
+    href: id ? `${teamBase}/${id}` : undefined,
+    color: id ? color.get(id) : null,
+  });
+  const listGame = (g: MatchRow, dated: boolean): ListGame => {
+    const sets = [...g.match_sets].sort((a, b) => a.set_number - b.set_number).map((s): [number, number] => [s.home_points, s.away_points]);
+    const played = g.status === "final" || g.status === "forfeit";
+    // A single-score sport shows its points, not "1–0" in sets
+    const points = sport.scoring !== "sets" && g.status === "final" ? sets[0] : undefined;
+    const home = side(g.home_team_id, g.home_source);
+    const away = side(g.away_team_id, g.away_source);
+    const canEnter = scoring && !!g.home_team_id && !!g.away_team_id;
+    const format = formatOf(league.sport, g);
+    return {
+      id: g.id,
+      status: g.status,
+      time: dated || g.starts_at ? time(g.starts_at) : null,
+      where: where(g),
+      label: label(g),
+      ifNeeded: g.if_necessary,
+      home: sideOf(g.home_team_id, g.home_source),
+      away: sideOf(g.away_team_id, g.away_source),
+      score: played ? (points ?? [g.home_sets, g.away_sets]) : null,
+      winner: !played || !g.winner_team_id ? null : g.winner_team_id === g.home_team_id ? "home" : "away",
+      sets: played && !points ? sets : [],
+      refName: refs.get(g.id),
+      actions: (canEnter || (disputable && played)) && (
+        <>
+          {disputable && <GameDispute game={g} home={home} away={away} sport={league.sport} />}
+          {canEnter && (
+            <ScoreButton
+              // A score changed elsewhere starts the box over
+              key={JSON.stringify([g.status, g.winner_team_id, sets, g.result_status])}
+              scored={g.status !== "scheduled"}
+              leagueId={league.id}
+              matchId={g.id}
+              // The time, court and ref are on the card above
+              when=""
+              home={home}
+              away={away}
+              format={format}
+              rules={setRulesFor(sport.key, format)}
+              setWord={sport.set.toLowerCase()}
+              saved={scoreOf(g as unknown as ScoredMatch)}
+              result={g.result_status}
+            />
+          )}
+        </>
+      ),
+    };
+  };
+  const listNights = nights.flatMap((d) => {
+    const games = (byDay.get(d.id) ?? []).sort(
+      (a, b) =>
+        (a.starts_at ?? "").localeCompare(b.starts_at ?? "") ||
+        (where(a) ?? "").localeCompare(where(b) ?? "", undefined, { numeric: true }),
+    );
+    if (!d.is_blackout && !games.length) return [];
+    return [
+      {
+        id: d.id,
+        date: d.plays_on,
+        blackout: d.is_blackout,
+        note: d.note,
+        playoffs: d.is_playoffs,
+        games: d.is_blackout ? [] : games.map((g) => listGame(g, true)),
+      },
+    ];
+  });
+  const bracketOrder = [...bracketName.keys()];
+  const undated = bracketRows
+    .filter((r) => !r.day_id)
+    .sort((a, b) => {
+      const [x, y] = [asMatchOf.get(a.id)!, asMatchOf.get(b.id)!];
+      return (
+        bracketOrder.indexOf(x.bracket) - bracketOrder.indexOf(y.bracket) ||
+        ["winners", "losers", "final"].indexOf(x.part) - ["winners", "losers", "final"].indexOf(y.part) ||
+        x.round - y.round ||
+        x.position - y.position
+      );
+    })
+    .map((g) => listGame(g, false));
+
   const schedule = (
-    <section className="space-y-4">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-lg font-semibold">Schedule</h2>
-        {hasGames && nextId && (
-          <a href="#next-night" className="text-sm text-emerald-700 hover:underline dark:text-emerald-400">
-            Jump to next night
-          </a>
-        )}
-      </div>
-      {!hasGames && noGames}
-      {hasGames &&
-        nights.map((d) => {
-          const games = (byDay.get(d.id) ?? []).sort(
-            (a, b) =>
-              (a.starts_at ?? "").localeCompare(b.starts_at ?? "") ||
-              (where(a) ?? "").localeCompare(where(b) ?? "", undefined, { numeric: true }),
-          );
-          if (!d.is_blackout && !games.length) return null;
-          return (
-            <div key={d.id} id={d.id === nextId ? "next-night" : undefined} className="scroll-mt-4 space-y-2">
-              <h3 className="font-semibold">
-                {dayTitle(d.plays_on)}
-                {d.is_playoffs && <span className="ml-2 text-xs font-normal text-amber-600 dark:text-amber-400">Playoffs</span>}
-                {d.id === nextId && <span className="ml-2 text-xs font-normal text-emerald-700 dark:text-emerald-400">Next</span>}
-              </h3>
-              {d.is_blackout ? (
-                <p className="rounded-xl border border-neutral-200 p-3 text-sm text-neutral-500 dark:border-neutral-800">
-                  No games{d.note ? `: ${d.note}` : ""}
-                </p>
-              ) : (
-                <ul className="divide-y divide-neutral-200 rounded-xl border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-                  {games.map((g) => {
-                    const score = scoreOf(g);
-                    const sets = score ? setScores(g) : "";
-                    const note = [label(g), g.if_necessary ? "If needed" : null, STATUS[g.status]].filter(Boolean).join(" · ");
-                    return (
-                      <li key={g.id} className="space-y-0.5 p-3">
-                        <p className="text-xs text-neutral-500">
-                          {time(g.starts_at)}
-                          {where(g) ? ` · ${where(g)}` : ""}
-                        </p>
-                        <p className="flex items-baseline justify-between gap-3">
-                          <span className="min-w-0">
-                            {sideLink(g.home_team_id, g.home_source)} <span className="text-neutral-500">vs</span>{" "}
-                            {sideLink(g.away_team_id, g.away_source)}
-                          </span>
-                          {score && <span className="shrink-0 font-semibold tabular-nums">{score}</span>}
-                        </p>
-                        {(note || sets) && <p className="text-xs text-neutral-500">{[note, sets].filter(Boolean).join(" · ")}</p>}
-                        {refs.has(g.id) && <p className="text-xs text-neutral-500">Ref: {refs.get(g.id)}</p>}
-                        {disputable && (
-                          <GameDispute
-                            game={g}
-                            home={side(g.home_team_id, g.home_source)}
-                            away={side(g.away_team_id, g.away_source)}
-                            sport={league.sport}
-                          />
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          );
-        })}
+    <section>
+      {!hasGames && !undated.length ? (
+        <div className="space-y-4">
+          <h2 className="text-lg font-semibold">Schedule</h2>
+          {noGames}
+        </div>
+      ) : (
+        <ScheduleList nights={hasGames ? listNights : []} undated={undated} today={today} />
+      )}
     </section>
   );
   const playoffs = (brackets ?? []).length > 0 && (
