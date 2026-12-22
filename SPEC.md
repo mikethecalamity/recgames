@@ -72,6 +72,8 @@ RecDraft's sister app or talk about drafting.
 - **Undo rather than "Are you sure?"** where a delete can wait (RecDraft's trash can with Undo).
 - **Chips** for a few short choices, dropdowns for many, side by side when they fit. Weekdays are two letters, in one row.
 - **Inherit until changed:** organization → league → season. A season shows the league's value and a way back to it.
+- **Buttons in a list stay in the same place on every row**; long names wrap instead. A game's lock is just an icon: green 🔒 or
+  outlined 🔓.
 - **Two things to compare sit side by side** on desktop and become tabs on a phone: games and checker, schedule and
   standings.
 - **Teams are listed alphabetically** everywhere, within their division if there are any; standings go by rank.

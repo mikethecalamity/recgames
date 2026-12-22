@@ -643,8 +643,8 @@ export function ScheduleBuilder({
                 <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {list.map(({ g, i }) => (
                     <li key={i} id={`game-${i}`} className={`py-2 ${flagged.has(i) ? "border-l-4 border-amber-500 pl-2" : ""}`}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
                           <p className="text-xs text-neutral-500">
                             {n?.slots.some((s) => s.id === g.slot) ? clock(n.slots.find((s) => s.id === g.slot)!.time) : "No time"} ·{" "}
                             {n?.places.find((p) => p.key === g.place)?.label ?? "No court"}
@@ -654,15 +654,17 @@ export function ScheduleBuilder({
                           </p>
                         </div>
                         {!hasResults && (
-                          <div className="flex gap-1">
+                          <div className="flex shrink-0 gap-1">
                             <button
                               type="button"
                               className={g.locked ? chipOn : chipOff}
                               disabled={busy}
                               aria-pressed={!!g.locked}
+                              aria-label="Lock this game"
+                              title={g.locked ? "Locked: Generate won't move it" : "Lock"}
                               onClick={() => change(i, { locked: !g.locked })}
                             >
-                              {g.locked ? "🔒 Locked" : "Lock"}
+                              {g.locked ? "🔒" : "🔓"}
                             </button>
                             <button
                               type="button"
@@ -670,7 +672,7 @@ export function ScheduleBuilder({
                               disabled={busy}
                               onClick={() => (swap === null ? setSwap(i) : swap === i ? setSwap(null) : swapWith(i))}
                             >
-                              {swap === null ? "Swap" : swap === i ? "Cancel swap" : "Swap here"}
+                              {swap === null ? "Swap" : swap === i ? "Cancel" : "Swap here"}
                             </button>
                             <button
                               type="button"
