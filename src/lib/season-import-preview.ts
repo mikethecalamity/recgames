@@ -220,10 +220,6 @@ const WHY = {
 
 function playoffs(plan: Plan): Flag[] {
   const { leftOut, notes, seeding, standings, seeds } = plan.playoffs;
-  const lost = new Map<string, Set<string>>();
-  for (const b of plan.playoffs.summary) {
-    lost.set(b.name.toLowerCase(), new Set(b.games.filter((g) => g.round === "Semifinal").flatMap((g) => [g.home, g.away])));
-  }
   const flags = leftOut.map(
     (g): Flag => ({
       level: g.why === "misfit" ? "error" : "look",
