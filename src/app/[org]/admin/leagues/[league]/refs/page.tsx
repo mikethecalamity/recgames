@@ -36,21 +36,23 @@ async function Refs({ params }: { params: Params }) {
         <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
           {refs.map((r) => (
             <li key={r.id} className="flex flex-wrap items-center gap-x-2 py-1">
+              <div className="min-w-0 flex-1">
+                <p className={`truncate ${r.active ? "" : "text-neutral-400"}`}>
+                  {r.name}
+                  {!r.active && " · Inactive"}
+                </p>
+                <p className="text-xs break-words text-neutral-500">
+                  {[r.phone, r.email].filter(Boolean).join(" · ") || "No contact info"}
+                </p>
+                {r.active && r.needs && <p className="text-xs text-amber-700 dark:text-amber-400">{r.needs}</p>}
+              </div>
               <Link
                 href={`/${org.slug}/admin/players/${r.playerId}`}
-                className={`min-w-0 flex-1 truncate hover:underline ${r.active ? "" : "text-neutral-400"}`}
+                aria-label={`Edit ${r.name}`}
+                className="rounded-lg px-2 py-2 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
               >
-                {r.name}
-                {!r.active && " · Inactive"}
+                Edit
               </Link>
-              {r.active && r.needs && (
-                <Link
-                  href={`/${org.slug}/admin/players/${r.playerId}`}
-                  className="shrink-0 text-xs text-amber-700 hover:underline dark:text-amber-400"
-                >
-                  {r.needs}
-                </Link>
-              )}
               <ActionButton action={setRefActive.bind(null, league.id, r.id, !r.active)}>
                 {r.active ? "Mark inactive" : "Mark active"}
               </ActionButton>

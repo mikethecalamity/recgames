@@ -75,6 +75,7 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
       {(g.playoff || STATUS[g.status] || g.sets) && (
         <p className="text-xs text-neutral-500">{[g.playoff, STATUS[g.status], g.sets].filter(Boolean).join(" · ")}</p>
       )}
+      {g.ref && <p className="text-xs text-neutral-500">Ref: {g.ref}</p>}
     </>
   );
   const box = "rounded-xl border border-neutral-200 dark:border-neutral-800";

@@ -8,6 +8,7 @@ import { sportOf } from "@/lib/games/sports";
 import { normalizeName } from "@/lib/name-match";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
+import { publicRefs } from "@/lib/public-refs";
 import { formatOf, scoreOf, todayIn, type MatchRow } from "@/lib/scores";
 import { loadSeason } from "../../load";
 import { DisputeButtons } from "./dispute-buttons";
@@ -113,6 +114,7 @@ async function Scores({ params }: { params: Params }) {
       .then((r) => must<{ id: string; player_id: string; plays_on: string }[]>(r)),
   ]);
 
+  const refs = await publicRefs(supabase, season.id);
   const sport = sportOf(league.sport);
   const zone = league.timezone;
   const team = new Map(teams.map((t) => [t.id, t.name]));
@@ -251,6 +253,7 @@ async function Scores({ params }: { params: Params }) {
                   leagueId={league.id}
                   matchId={m.id}
                   when={when(m)}
+                  refName={refs.get(m.id)}
                   {...sides(m)}
                   format={format}
                   rules={setRulesFor(sport.key, format)}

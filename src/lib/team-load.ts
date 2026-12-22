@@ -5,6 +5,7 @@ import { standingsMatches, type PlayedMatch } from "./games/season-playoffs";
 import { sportOf } from "./games/sports";
 import { standings, type StandingRow, type Tiebreaker } from "./games/standings";
 import { matchMinutes, publicName } from "./games/team-schedule";
+import { publicRefs } from "./public-refs";
 import type { League, Organization } from "./types";
 
 export interface TeamGame {
@@ -27,6 +28,8 @@ export interface TeamGame {
   score: string | null;
   sets: string;
   minutes: number;
+  /** Their name as this visitor may see it */
+  ref?: string;
 }
 
 interface MatchRow {
@@ -143,6 +146,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
       ])
     : [[], [], [], []];
 
+  const refs = await publicRefs(db, season.id);
   const mine = matches.filter((m) => m.home_team_id === team.id || m.away_team_id === team.id);
   const ids = (list: (string | null | undefined)[]) => [...new Set(list.filter((x): x is string => !!x))];
   const courtIds = ids(mine.map((m) => m.court_id));
@@ -187,6 +191,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     }
     return {
       id: m.id,
+      ref: refs.get(m.id),
       date: (m.day_id ? dayOf.get(m.day_id) : undefined) ?? (m.starts_at ? localDate.format(new Date(m.starts_at)) : null),
       startsAt: m.starts_at,
       opponentId,

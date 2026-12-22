@@ -37,6 +37,7 @@ import {
 import type { MatchFormat, SetScore } from "./games/sets";
 import { sportOf } from "./games/sports";
 import { oneLine } from "./one-line";
+import { linkRefNames } from "./public-refs";
 import { everyRow } from "./paged";
 import { leagueAdminPath } from "./organizations";
 import { senderKey } from "./sender-key";
@@ -375,6 +376,11 @@ export async function linkGames(token: unknown): Promise<LinkPageData | null> {
     ]),
   );
   const theirs = new Set(must<{ match_id: string }[]>(asked).map((d) => d.match_id));
+  const refs = await linkRefNames(
+    db,
+    person.league,
+    mine.map((m) => [m.id, m.status === "cancelled" || m.status === "postponed" ? null : entryMatch(person, m, x).ref]),
+  );
   const actor = actorOf(person);
   const sport = sportOf(person.league.sport);
   const zone = person.league.timezone;
@@ -396,6 +402,7 @@ export async function linkGames(token: unknown): Promise<LinkPageData | null> {
         date: m.event_days?.plays_on ?? (start ? new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(start) : null),
         time: start ? start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone }) : null,
         court: (m.court_id && courtName.get(m.court_id)) || null,
+        ref: refs.get(m.id),
         playoffs: !!m.bracket_id,
         home: teamName.get(m.home_team_id!) ?? "Team",
         away: teamName.get(m.away_team_id!) ?? "Team",

@@ -7,6 +7,7 @@ import { parsePlayoffs } from "@/lib/games/playoffs";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { missingContacts } from "@/lib/missing-contacts";
 import { leagueAdminPath } from "@/lib/organizations";
+import { ScorecardGaps } from "../../../../scorecard-gaps";
 import { Tile } from "../../../../seasons-card";
 import { SeasonPrivacyButton } from "../../../../privacy-buttons";
 import { dateRange } from "../format";
@@ -102,6 +103,8 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
           </span>
         )}
       </div>
+
+      <ScorecardGaps supabase={supabase} org={org} seasonId={season.id} />
 
       <div className="grid gap-3 sm:grid-cols-2">
         <Tile href={`${base}/settings`} title="Settings" icon="⚙️">

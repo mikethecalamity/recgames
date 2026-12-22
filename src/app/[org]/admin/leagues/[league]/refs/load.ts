@@ -18,9 +18,12 @@ export interface Ref {
   /** "Needs a phone number"… when the organization asks for contact info they don't have */
   needs: string | null;
   hasEmail: boolean;
+  /** For the league's Referees page only: never passed to a browser component */
+  phone: string | null;
+  email: string | null;
 }
 
-/** The league's refs, by name. For admins: only what's missing goes to the browser, never the contact info. */
+/** The league's refs, by name. For admins only. */
 export async function leagueRefs(db: Db, leagueId: string, rule: ContactRule): Promise<Ref[]> {
   const rows = must<
     {
@@ -45,6 +48,8 @@ export async function leagueRefs(db: Db, leagueId: string, rule: ContactRule): P
       active,
       needs: contactNeed(rule, o.players?.player_contacts ?? { email: null, phone: null }),
       hasEmail: !!o.players?.player_contacts?.email,
+      phone: o.players?.player_contacts?.phone ?? null,
+      email: o.players?.player_contacts?.email ?? null,
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
