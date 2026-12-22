@@ -199,7 +199,7 @@ describe("saving", () => {
     expect(() => checkGames(s, [{ ...game, slot: "nope" }])).toThrow("needs a time");
     expect(() => checkGames(s, [{ ...game, place: "c9" }])).toThrow("needs a venue");
     expect(() => checkGames(s, [{ ...game, away: "other" }])).toThrow("isn't in this season");
-    expect(() => checkGames(s, [game, { ...game, home: "t2", away: "t3" }])).toThrow("same court");
+    expect(() => checkGames(s, [game, { ...game, home: "t2", away: "t3" }])).toThrow("same venue");
   });
 
   it("reads stored settings, ignoring junk", () => {
