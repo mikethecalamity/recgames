@@ -243,8 +243,11 @@ export function requestWeights(group: TeamRequest[], units: number) {
   return weightOf;
 }
 
-/** Fewest weeks from a pair's game to its rematch: half a round robin (4 weeks with 8 teams), and never the next week. */
-export const rematchGap = (rounds: number) => Math.max(2, Math.ceil(rounds / 2));
+/**
+ * Fewest weeks from a pair's game to its rematch: half the weeks everyone takes to play everyone, byes included (4 with
+ * 8 teams, 6 with 10 teams and 4 games a week), and never the next week.
+ */
+export const rematchGap = (weeksToMeetAll: number) => Math.max(2, Math.ceil(weeksToMeetAll / 2));
 /** What a rematch `weeks` later counts: the closer, the worse by more. */
 export const rematchCost = (gap: number, weeks: number) => Math.max(0, gap - weeks) ** 2;
 
@@ -370,7 +373,7 @@ function prepare(input: SolverInput): Problem {
     games,
     partial,
     rounds,
-    gap: rematchGap(rounds),
+    gap: rematchGap((n * (n - 1)) / 2 / games),
     circle: circleRounds(v),
     weekCycle,
     cycles,

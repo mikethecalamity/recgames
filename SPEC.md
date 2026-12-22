@@ -68,7 +68,7 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
 All pure, all tested (`npx vitest run`).
 
 - **Schedule generator** (`season-solver.ts`): meets the league's scheduling rules one at a time, in priority order,
-  after BVLA's playbook (`docs/bvla-scheduler/`). Default order: rematches well apart (at least half a round robin after the
+  after BVLA's playbook (`docs/bvla-scheduler/`). Default order: rematches well apart (at least half a round robin, byes included, after the
   first game: 4 weeks with 8 teams; closer ones count as worse); byes shared evenly
   and never back to back; a team's requested byes; byes spread over the season (one per half or third) and as far apart
   as possible; even early/late and court splits; team conflicts (two teams never at the same time, unless they play each other); time streaks, then time back-to-backs; court

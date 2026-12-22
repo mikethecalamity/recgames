@@ -186,13 +186,14 @@ describe("solveSeason BVLA Spring 2027 setup", () => {
 });
 
 describe("solveSeason rematches", () => {
-  // Half a round robin: 4 weeks with 8 teams, 5 with 10, 3 with 6
+  // Half a round robin: 4 weeks with 8 teams, 5 with 10 (6 when byes stretch it to 12 weeks), 3 with 6
   for (const [n, slots, courts, weeks, gap] of [
     [8, 2, 2, 14, 4],
     [8, 2, 2, 10, 4],
     [7, 2, 2, 14, 4],
     [6, 3, 1, 10, 3],
     [10, 5, 1, 14, 5],
+    [10, 2, 2, 24, 6],
   ])
     it(`keeps ${n} teams' rematches ${gap} weeks apart over ${weeks} weeks`, () => {
       const r = solveSeason({ teams: teams(n), weeks, slots, courts, seed: 3, movesPerRule: 2000 });
