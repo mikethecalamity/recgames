@@ -24,6 +24,10 @@ Never tried for real yet: a scorecard text or email to a real person, and saving
   Riverside Park ("RP").
 - **Mike imports BVLA's real seasons himself.** Never import, change or delete them for him.
 - **Plain words** on every page: short labels, no jargon. Settings save as you go; the schedule's games have a Save button.
+- **"Venue", never "court"** (Mike, Dec 22: a court is one sport's word). A game's venue is one label everywhere, built from the
+  venue's nickname and its place: "RP Court 1" (`venue-label.ts`). The CSV export has one Venue column with it, and imports read
+  that or separate columns. On the Venues page each venue lists its **places to play**, named freely (Court 1, Field 2, Rink A).
+  LeagueLobster's file keeps the place alone, to match the names there. The code and database still say `courts`.
 - **Schedule order:** every team plays every other once before any rematch, and rematches come at least half a round
   robin later, counting bye weeks and rounding down (3 weeks with 8 teams, 5 with 10 teams on 2 courts × 2 times; Mike, Dec 22:
   rounding up cost too many same-time weeks in a row).
@@ -148,7 +152,7 @@ RecDraft's sister app or talk about drafting.
   Scores and Referees; **View schedule** opens the public page.
 - **Players** belong to the organization: contacts, photos, extra fields, history, merge duplicates, CSV in and out.
   Adding someone to a roster (by hand or CSV) links them by name and asks when unsure. Seasons flag missing contacts.
-- **Seasons:** name, start date, weekdays, weeks and skipped dates; times, venues and courts for all days or per weekday.
+- **Seasons:** name, start date, weekdays, weeks and skipped dates; times, venues and places to play for all days or per weekday.
   Any league setting can be changed for one season (blank = the league's). Seasons archive by hand or a month after they
   end. Archiving fixes the logo and sponsors; a season archived with no logo shows whatever is added later.
 - **Import a season** (`season-import.ts`): a schedule CSV and an optional teams CSV make a new season, scores and
@@ -198,7 +202,7 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
 ## Schedule page
 
 - **Games by hand:** add, move, swap, remove or lock any game. **Import schedule** loads a CSV into the season (Date, Time,
-  Court, Type, Team 1, Team 2): its games come in locked, and names that don't match are asked about.
+  Venue, Type, Team 1, Team 2): its games come in locked, and names that don't match are asked about.
 - **Generate** fills in the rest around locked games. The admin sets how many games, the
   rule order, team conflicts, games per week (several game days) and how long to try. **This is good** stops early with the
   best so far; **Improve** works from the schedule on the page.
@@ -208,7 +212,7 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
 - **Team conflicts:** two teams that never play at the same time, unless they play each other: added here with **+ Conflict** (two boxes appear, and the pair saves once both
   are picked and focus leaves them, no Add button), or found
   from the players' own rules. For someone on two teams, or two people who can't play at once.
-- **Schedule checker** (beside the games; a tab on a phone): grids of each team's games by time, court, opponent and week. The week grid only shows when the counts differ (a bye, a missing or extra game).
+- **Schedule checker** (beside the games; a tab on a phone): grids of each team's games by time, venue, opponent and week. The week grid only shows when the counts differ (a bye, a missing or extra game).
 - **The generator's settings save as they change**, effort included, with no games needed. **Save schedule** saves the
   games and locks. Someone else's newer schedule is never overwritten, and a schedule with
   results can't be replaced.

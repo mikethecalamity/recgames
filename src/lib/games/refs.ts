@@ -8,12 +8,12 @@ export function courtsCovered(courtIds: string[], assignments: RefAssignment[]):
   return courtIds.filter((courtId) => refFor({ id: "", dayId: null, courtId }, usual)).length;
 }
 
-/** "3 refs · 2 courts covered" */
+/** "3 refs · 2 venues covered" */
 export function refsSummary(refs: number, courtIds: string[], assignments: RefAssignment[]): string {
   const count = `${refs} ref${refs === 1 ? "" : "s"}`;
   if (!refs || !courtIds.length) return count;
   const n = courtsCovered(courtIds, assignments);
-  return `${count} · ${n} court${n === 1 ? "" : "s"} covered`;
+  return `${count} · ${n} venue${n === 1 ? "" : "s"} covered`;
 }
 
 export interface RefGame {
@@ -48,7 +48,7 @@ export function refWarnings(
     const atOnce = games.filter((o) => o.startsAt && Math.abs(Date.parse(o.startsAt) - Date.parse(g.startsAt!)) < minutes * 60_000);
     const team = teamOf.get(g.ref);
     const list: string[] = [];
-    if (atOnce.some((o) => o.id !== g.id && o.ref === g.ref)) list.push(`${nameOf(g.ref)} is on two courts at once.`);
+    if (atOnce.some((o) => o.id !== g.id && o.ref === g.ref)) list.push(`${nameOf(g.ref)} is at two venues at once.`);
     if (team && atOnce.some((o) => o.teamIds.includes(team))) list.push(`${nameOf(g.ref)} is playing at this time.`);
     if (list.length) out.set(g.id, list);
   }

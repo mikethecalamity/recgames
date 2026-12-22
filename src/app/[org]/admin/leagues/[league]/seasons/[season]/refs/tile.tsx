@@ -12,7 +12,7 @@ export async function SeasonRefsTile({ href, supabase, eventId }: { href: string
         ? "Couldn't load refs"
         : data.ids.length
           ? refsSummary(data.ids.length, data.courtIds, data.assignments)
-          : "Who refs each court"}
+          : "Who refs each venue"}
     </Tile>
   );
 }

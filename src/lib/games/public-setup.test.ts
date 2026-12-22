@@ -25,8 +25,8 @@ const input = {
     { id: "d3", plays_on: "2027-03-15", is_blackout: false },
   ],
   courts: new Map([
-    ["c1", { name: "Court 1", venue: "RP" }],
-    ["c2", { name: "Court 2", venue: "RP" }],
+    ["c1", "RP Court 1"],
+    ["c2", "RP Court 2"],
   ]),
   parks: new Map([["v2", "Elm Park"]]),
   timeZone: "America/Chicago",
@@ -57,8 +57,8 @@ describe("publicSetup", () => {
           { id: "20:00", time: "20:00" },
         ],
         places: [
-          { key: "c1", courtId: "c1", label: "Court 1" },
-          { key: "c2", courtId: "c2", label: "Court 2" },
+          { key: "c1", courtId: "c1", label: "RP Court 1" },
+          { key: "c2", courtId: "c2", label: "RP Court 2" },
         ],
       },
     ]);

@@ -40,8 +40,13 @@ describe("loading a CSV into a season", () => {
     expect(plan.games).toMatchObject([{ home: "t0", away: "t1" }]);
   });
 
-  it("preselects a court named differently", () => {
+  it("knows a venue and court written as one", () => {
     const rows = clean.map((r) => r.replace("Court ", "Northside Gym Court "));
+    expect(loadCsv(setup, csv(rows), sport)).toMatchObject({ places: [], ready: true });
+  });
+
+  it("preselects a court named differently", () => {
+    const rows = clean.map((r) => r.replace("Court ", "Ct "));
     const plan = loadCsv(setup, csv(rows), sport);
     expect(plan.places.map((q) => q.choice)).toEqual(["c1", "c2"]);
     expect(plan.ready).toBe(true);

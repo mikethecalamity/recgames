@@ -1,3 +1,4 @@
+import { venueLabel } from "@/lib/venue-label";
 import { loadSeason } from "../../../load";
 import { leagueLobsterCsv, scheduleCsv, type ExportGame } from "@/lib/games/schedule-export";
 import type { GameStatus } from "@/lib/games/schedule-import";
@@ -40,15 +41,15 @@ export async function GET(request: Request, { params }: { params: Promise<{ org:
     supabase.from("teams").select("id, name, division_id", count).eq("season_id", season.id),
     supabase.from("divisions").select("id, name", count).eq("season_id", season.id),
     supabase.from("brackets").select("id, name", count).eq("event_id", event.data.id),
-    supabase.from("venues").select("id, name, courts(id, name)", count).eq("org_id", org.id),
+    supabase.from("venues").select("id, name, nickname, courts(id, name)", count).eq("org_id", org.id),
   ]);
 
   const team = new Map(all<{ id: string; name: string; division_id: string | null }>(teams).map((t) => [t.id, t]));
   const division = new Map(all<{ id: string; name: string }>(divisions).map((d) => [d.id, d.name]));
   const bracket = new Map(all<{ id: string; name: string }>(brackets).map((b) => [b.id, b.name]));
-  const places = all<{ id: string; name: string; courts: { id: string; name: string }[] }>(venues);
-  const court = new Map(places.flatMap((v) => v.courts.map((c) => [c.id, { venue: v.name, court: c.name }] as const)));
-  const park = new Map(places.map((v) => [v.id, v.name]));
+  const places = all<{ id: string; name: string; nickname: string | null; courts: { id: string; name: string }[] }>(venues);
+  const court = new Map(places.flatMap((v) => v.courts.map((c) => [c.id, { venue: venueLabel(v, c.name), court: c.name }] as const)));
+  const park = new Map(places.map((v) => [v.id, venueLabel(v)]));
   const local = new Intl.DateTimeFormat("en-CA", {
     timeZone: league.timezone,
     hourCycle: "h23",

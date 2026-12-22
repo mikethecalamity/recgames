@@ -98,29 +98,15 @@ export function scheduleGrids(setup: Setup, games: Game[]): Grid[] {
       )
     : [opponents("Opponents", setup.teams)];
 
-  // A court can be named with its venue on a night that has two, and without it on a night that has one
-  const places = new Map<string, { label: string; days: Set<number> }>();
-  for (const n of setup.nights) {
-    for (const p of n.places) {
-      const seen = places.get(p.key) ?? { label: p.label, days: new Set<number>() };
-      if (p.label.length > seen.label.length) seen.label = p.label;
-      seen.days.add(dayOf(n.date));
-      places.set(p.key, seen);
-    }
-  }
-  const labels = [...places.values()].map((p) => p.label);
-  const courts = [...places].map(([key, { label, days }]) => ({
-    key,
-    // shortcut: two venues on different weekdays share court names, told apart by day; use the venue once Place carries it
-    label: labels.filter((l) => l === label).length > 1 ? `${label} (${[...days].map((d) => WEEKDAYS[d]).join(", ")})` : label,
-  }));
+  const places = new Map(setup.nights.flatMap((n) => n.places.map((p) => [p.key, p.label] as const)));
+  const venues = [...places].map(([key, label]) => ({ key, label }));
   const times = [...new Set(setup.nights.flatMap((n) => n.slots.map((s) => s.time)))].sort();
   const weeks = [...new Set(setup.nights.map((n) => mondayOf(n.date)))].sort();
   const days = [...new Set(setup.nights.map((n) => dayOf(n.date)))].sort();
 
   return [
     ...opponentGrids,
-    ...spread("Courts", courts, (g) => g.place),
+    ...spread("Venues", venues, (g) => g.place),
     ...spread(
       "Times",
       times.map((t) => ({ key: t, label: clock(t) })),

@@ -74,7 +74,7 @@ export function ImportCard({
     <Card title="Import a schedule">
       <FileBox
         label="Schedule (CSV)"
-        hint="One row per game: Date, Time, Court, Home, Away. This page's own export works too."
+        hint="One row per game: Date, Time, Venue, Home, Away. This page's own export works too."
         example={exampleScheduleCsv(sport.scoring)}
         exampleName="schedule-example.csv"
         value={text}
@@ -108,12 +108,12 @@ export function ImportCard({
             </ul>
           )}
           {questions("Teams", "teams", plan.teams)}
-          {questions("Courts", "places", plan.places)}
+          {questions("Venues", "places", plan.places)}
           <ul className={`space-y-1 text-sm ${amber}`}>
             {missing("Teams", plan.missing.teams, "teams", "Teams")}
             {missing("Dates", plan.missing.dates, "settings", "Season settings")}
             {missing("Times", plan.missing.times, "venues", "Venues")}
-            {missing("Courts", plan.missing.courts, "venues", "Venues")}
+            {missing("Venues", plan.missing.courts, "venues", "Venues")}
           </ul>
           {plan.playoffs > 0 && <p className="text-sm text-neutral-500">{count(plan.playoffs, "playoff game")} left out.</p>}
           {plan.scored > 0 && (

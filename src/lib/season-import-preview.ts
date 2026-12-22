@@ -2,6 +2,7 @@
  * What the import's review step shows before anything is saved: the schedule as the season would have it, each bracket
  * filled in from the same rows the save sends, and what looks wrong. None of the flags blocks the import. Pure.
  */
+import { venueLabel } from "./venue-label";
 import type { DiagramGame } from "@/app/[org]/bracket-diagram";
 import { describeSource, type BracketMatch } from "./games/brackets";
 import { checkSchedule, describeIssue, type CheckMatch } from "./games/check-schedule";
@@ -41,9 +42,8 @@ const off = (status: string) => status === "cancelled" || status === "postponed"
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function schedule(plan: Plan) {
-  const many = plan.venues.length > 1;
   const venue = new Map(plan.venues.map((v) => [v.key, v.name]));
-  const court = new Map(plan.courts.map((c) => [c.key, many ? `${venue.get(c.venue)} ${c.name}` : c.name]));
+  const court = new Map(plan.courts.map((c) => [c.key, venueLabel({ name: venue.get(c.venue)! }, c.name)]));
   const placeOf = (g: Plan["games"][number]) => g.courtKey ?? g.venueKey ?? "";
   const label = (key: string) => court.get(key) ?? venue.get(key) ?? "";
   const rows = [...plan.games].sort(
@@ -93,7 +93,9 @@ function brackets(plan: Plan): ImportView["brackets"] {
     format: { kind: m.format, sets: m.sets },
     ...(m.if_necessary && { ifNecessary: true }),
   }));
-  const courtName = new Map(plan.courts.map((c) => [c.key, c.name]));
+  const courtName = new Map(
+    plan.courts.map((c) => [c.key, venueLabel({ name: plan.venues.find((v) => v.key === c.venue)!.name }, c.name)]),
+  );
   const venueName = new Map(plan.venues.map((v) => [v.key, v.name]));
   const rows = save.matches.map((m) => {
     const home = seats.get(m.key)?.home ?? m.home_team_id;
@@ -251,7 +253,7 @@ export function importView(plan: Plan, sport: Sport): ImportView {
     ...scores(plan, sport, rows),
     // The file's other warnings; shared courts are already a clash above
     ...plan.warnings
-      .filter((w) => !ofPlayoffs.has(`${w.line} ${w.message}`) && !w.message.startsWith("Same court and time"))
+      .filter((w) => !ofPlayoffs.has(`${w.line} ${w.message}`) && !w.message.startsWith("Same venue and time"))
       .map((w): Flag => ({ level: "look", type: "file", text: `Line ${w.line}: ${w.message}` })),
   ].sort((a, b) => Number(a.level === "look") - Number(b.level === "look"));
   return { setup, games, results, brackets: brackets(plan), flags };

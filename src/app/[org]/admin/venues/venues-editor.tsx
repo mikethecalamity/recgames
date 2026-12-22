@@ -104,7 +104,7 @@ function VenueCard({
       return;
     }
     if (next.courts.some((c) => !c.name.trim())) {
-      setStatus({ state: "error", error: "Name every court or remove it." });
+      setStatus({ state: "error", error: "Name every place to play or remove it." });
       return;
     }
     setStatus({ state: "saving" });
@@ -198,8 +198,8 @@ function VenueCard({
         className={`${inputClass} w-full`}
       />
       <div className="space-y-2">
-        <p className="text-sm font-medium">Courts</p>
-        {courts.length === 0 && <p className="text-xs text-neutral-500">No courts. Fine for a park with one field.</p>}
+        <p className="text-sm font-medium">Places to play</p>
+        {courts.length === 0 && <p className="text-xs text-neutral-500">None listed. Fine when there&apos;s only one.</p>}
         {courts.map((c) => (
           <div key={c.key} className="flex items-center gap-2">
             <input
@@ -208,13 +208,13 @@ function VenueCard({
                 setCourts(courts.map((x) => (x.key === c.key ? { ...x, name: e.target.value } : x)));
                 setDirty(true);
               }}
-              placeholder="Court name, like Court 1"
-              aria-label="Court name"
+              placeholder="Like Court 1, Field 2 or Rink A"
+              aria-label="Place to play"
               autoComplete="off"
               autoFocus={focus === c.key}
               className={`${inputClass} min-w-0 flex-1`}
             />
-            <TrashButton label={`Remove ${c.name || "court"}`} onClick={() => removeCourt(c.key)} />
+            <TrashButton label={`Remove ${c.name || "place to play"}`} onClick={() => removeCourt(c.key)} />
           </div>
         ))}
         <div className="flex items-center justify-between gap-2">
@@ -225,7 +225,7 @@ function VenueCard({
               setFocus(key);
             }}
           >
-            Add court
+            Add place to play
           </AddButton>
           <StatusText status={status} />
         </div>

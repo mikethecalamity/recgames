@@ -54,7 +54,7 @@ describe("the import's preview", () => {
     expect(v.games).toHaveLength(6);
     expect(v.setup.nights.map((n) => n.dayId)).toEqual([date(0), date(1), date(2)]);
     expect(v.games[0]).toMatchObject({ night: date(0), slot: "18:30", home: "Net Gains", away: "Spike Lee" });
-    expect(v.setup.nights[0].places.map((p) => p.label)).toEqual(["Court 1", "Court 2"]);
+    expect(v.setup.nights[0].places.map((p) => p.label)).toEqual(["Northside Gym Court 1", "Northside Gym Court 2"]);
     expect(v.results[0]).toBe("25-20, 25-18");
     const final = v.brackets[0].games.find((g) => g.round === 2)!;
     expect(final.home).toMatchObject({ label: "Net Gains", score: 2, won: true, champion: true });

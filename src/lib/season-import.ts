@@ -187,6 +187,19 @@ export function matchCourt(fileCourt: string, venue: KnownVenue): { court: Known
   return { court: fits.length === 1 ? fits[0] : null, exact: false };
 }
 
+const NUMBERED = /^(?:(.+?)[\s,·-]+)?((?:court|field|rink|lane|table|pitch|diamond)\s*#?\s*[\p{L}\p{N}]{1,3})$/iu;
+/** One column holding both, like "RP Court 1": a known venue in front, or else a numbered court or field at the end. */
+export function splitVenue(written: string, known: KnownVenue[]): { venue: string; court: string } {
+  const low = written.toLowerCase();
+  const names = known.flatMap((v) => [v.name, ...(v.nickname ? [v.nickname] : [])].map((n) => ({ v, n: n.toLowerCase() })));
+  if (names.some(({ n }) => n === low)) return { venue: written, court: "" };
+  // The longest name first, so "RP North Court 1" isn't RP's "North Court 1"
+  const at = names.filter(({ n }) => low.startsWith(`${n} `)).sort((a, b) => b.n.length - a.n.length)[0];
+  if (at) return { venue: at.v.name, court: written.slice(at.n.length).trim() };
+  const m = NUMBERED.exec(written);
+  return m ? { venue: m[1] ?? "", court: m[2] } : { venue: written, court: "" };
+}
+
 const sorted = <T extends string | number>(set: Iterable<T>) => [...new Set(set)].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
 /** "2027 Spring" (January to May), Summer (June to August), Fall (September to December) */
@@ -403,6 +416,7 @@ export function planImport(input: {
   }
 
   // ------------------------------------------------------------------------------------------------ venues and courts
+  for (const g of allGames) if (g.venue && !g.court) Object.assign(g, splitVenue(g.venue, known));
   const fileVenues = new Map<string, string>(); // lowercase → as written
   for (const g of allGames) if (g.venue || g.court) fileVenues.set(g.venue.toLowerCase(), g.venue);
   const venueQuestions: Question[] = [];
@@ -503,7 +517,7 @@ export function planImport(input: {
     if (!court) continue;
     const key = `${g.date} ${g.time} ${court}`;
     if (taken.has(key) && !g.bracket)
-      warnings.push({ file: "schedule", line: g.line, message: `Same court and time as line ${taken.get(key)}.` });
+      warnings.push({ file: "schedule", line: g.line, message: `Same venue and time as line ${taken.get(key)}.` });
     else taken.set(key, g.line);
   }
 

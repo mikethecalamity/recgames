@@ -62,7 +62,7 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   venue_deleted: "Deleted a venue",
   league_venues_saved: "Changed the league's default venues",
   season_overrides_saved: "Changed a season's own settings",
-  season_venues_saved: "Changed a season's venues and courts",
+  season_venues_saved: "Changed a season's venues",
   season_slots_saved: "Changed a season's time slots",
   season_dates_saved: "Changed a season's dates",
   league_playoffs_saved: "Changed the league's playoffs",

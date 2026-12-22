@@ -100,7 +100,7 @@ export function ImportSeason({
           label="Schedule and scores (CSV)"
           hint={
             <>
-              One row per game: Date, Time, Venue, Court, Type, Home, Away, Division, Status, then{" "}
+              One row per game: Date, Time, Venue, Type, Home, Away, Division, Status, then{" "}
               {scoring === "sets" ? 'one column per set holding "17-25" (home first)' : "Home score, Away score"}. A file without a header
               row works too. Type &quot;Match&quot; is the regular season; a bracket&apos;s name is a playoff game. Games without scores are
               still to play. A forfeit is Status &quot;Home forfeit&quot; or &quot;Away forfeit&quot; (the side that forfeited).
@@ -276,7 +276,7 @@ export function ImportSeason({
               </Field>
             ))}
           {preview.needsVenueName && (
-            <Field label="Venue name" hint="The schedule has courts but doesn't say where.">
+            <Field label="Venue name" hint="The schedule says which court or field, but not where.">
               <Input
                 maxLength={100}
                 defaultValue={answers.venueName}
@@ -285,7 +285,7 @@ export function ImportSeason({
             </Field>
           )}
           <Questions
-            title="Courts"
+            title="Places to play"
             list={preview.courtQuestions}
             disabled={pending}
             onAnswer={(k, v) => answer({ ...answers, courts: { ...answers.courts, [k]: v } })}
@@ -352,7 +352,7 @@ export function ImportSeason({
               ["Plays", `${preview.weekdays.map((d) => DAYS[d]).join(", ")}, ${plural(preview.weeks, "week")}`],
               ["Times", preview.times.map(clock).join(", ")],
               ["Places", preview.placeNames.join("; ") || "None in the file"],
-              ["New venues and courts", preview.newPlaces.join("; ") || "None"],
+              ["New venues", preview.newPlaces.join("; ") || "None"],
               [
                 "Format",
                 scoring === "score"
@@ -495,7 +495,7 @@ function Questions({
       <h3 className="font-semibold">{title}</h3>
       {list.map((q) => (
         <label key={q.key} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{q.label || "Courts with no venue"}</span>
+          <span>{q.label || "No venue given"}</span>
           <Select
             value={q.choice ?? ""}
             disabled={disabled}

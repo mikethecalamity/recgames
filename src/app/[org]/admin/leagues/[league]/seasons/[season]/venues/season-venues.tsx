@@ -49,7 +49,7 @@ export function SeasonVenues({
 }) {
   return (
     <>
-      <Card title="Venues and courts">
+      <Card title="Venues">
         {venues.length === 0 ? (
           <p className="text-sm text-neutral-500">
             No venues yet.{" "}
@@ -74,7 +74,7 @@ export function SeasonVenues({
       </Card>
       {days.length > 0 && (
         <Card title="By game day">
-          <p className="-mt-2 text-sm text-neutral-500">Each day uses the times and courts above unless you change it here.</p>
+          <p className="-mt-2 text-sm text-neutral-500">Each day uses the times and venues above unless you change it here.</p>
           <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {days.map((d) => (
               <Day key={d.weekday} seasonId={seasonId} day={d} venues={venues} season={{ venues: picked, courts: pickedCourts, slots }} />
@@ -123,7 +123,7 @@ function Day({
         <SlotEditor seasonId={seasonId} weekday={day.weekday} initial={day.slots.length ? day.slots : season.slots} />
       </SameOrOwn>
       <SameOrOwn
-        what="Courts"
+        what="Venues"
         own={day.venues.length > 0}
         summary={places.join(" · ") || "none yet"}
         reset={() => setSeasonVenues(seasonId, { venueIds: [], courtIds: [] }, day.weekday)}
@@ -286,7 +286,7 @@ function PlacePicker({
                 ))}
               </div>
             ) : (
-              <p className="pl-3 text-xs text-neutral-500">No courts</p>
+              <p className="pl-3 text-xs text-neutral-500">Nothing more to pick</p>
             ))}
         </div>
       ))}

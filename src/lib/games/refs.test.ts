@@ -7,7 +7,7 @@ describe("courtsCovered", () => {
     expect(courtsCovered(["c1", "c2"], [night])).toBe(0);
     expect(courtsCovered(["c1", "c2"], [{ officialId: "a", courtId: "c1" }])).toBe(1);
     expect(courtsCovered(["c1", "c2"], [{ officialId: "a" }])).toBe(2);
-    expect(refsSummary(3, ["c1", "c2"], [{ officialId: "a" }])).toBe("3 refs · 2 courts covered");
+    expect(refsSummary(3, ["c1", "c2"], [{ officialId: "a" }])).toBe("3 refs · 2 venues covered");
     expect(refsSummary(1, [], [])).toBe("1 ref");
   });
 });
@@ -21,7 +21,7 @@ describe("refWarnings", () => {
       { id: "2", startsAt: at, teamIds: ["z", "w"], ref: "a" },
     ];
     expect(refWarnings(games, new Map([["a", "w"]]), name).get("1")).toEqual([
-      "Ann is on two courts at once.",
+      "Ann is at two venues at once.",
       "Ann is playing at this time.",
     ]);
   });

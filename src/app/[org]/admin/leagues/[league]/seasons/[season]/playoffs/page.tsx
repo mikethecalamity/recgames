@@ -1,3 +1,4 @@
+import { venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
@@ -84,13 +85,15 @@ async function Playoffs({ params }: { params: Params }) {
       .returns<Row[]>(),
     supabase
       .from("event_courts")
-      .select("court:courts(id, name)")
+      .select("court:courts(id, name, venue:venues(name, nickname))")
       .eq("event_id", event?.id ?? "")
-      .returns<{ court: { id: string; name: string } | null }[]>(),
+      .returns<{ court: { id: string; name: string; venue: { name: string; nickname: string | null } | null } | null }[]>(),
   ]);
   const refs = await publicRefs(supabase, season.id);
   const teamName = new Map((teams ?? []).map((t) => [t.id, t.name]));
-  const courtName = new Map((courts ?? []).flatMap(({ court }) => (court ? [[court.id, court.name] as const] : [])));
+  const courtName = new Map(
+    (courts ?? []).flatMap(({ court }) => (court ? [[court.id, venueLabel(court.venue, court.name)] as const] : [])),
+  );
   const bracketName = new Map((brackets ?? []).map((b) => [b.key, b.name]));
   const asMatch = (r: Row): BracketMatch => ({
     key: r.bracket_key,

@@ -65,8 +65,8 @@ describe("scheduleGrids", () => {
   const games = gamesOf(eight);
 
   it("calls 8 teams over 14 weeks even", () => {
-    expect(off(eight, games)).toMatchObject({ Opponents: 0, Courts: 0, Times: 0 });
-    expect(titles(eight, games)).toEqual(["Opponents", "Courts", "Times"]);
+    expect(off(eight, games)).toMatchObject({ Opponents: 0, Venues: 0, Times: 0 });
+    expect(titles(eight, games)).toEqual(["Opponents", "Venues", "Times"]);
     const opponents = grid(eight, games, "Opponents");
     expect(opponents.rows[0].cells.map((c) => c.n)).toEqual([14, 2, 2, 2, 2, 2, 2, 2]);
     expect(opponents.rows[0].cells[0].self).toBe(true);
@@ -89,7 +89,7 @@ describe("scheduleGrids", () => {
 
   it("flags a team stuck on one court and time", () => {
     const changed = games.map((g) => (g.home === "Otters" || g.away === "Otters" ? { ...g, slot: "early", place: "c1" } : g));
-    expect(grid(eight, changed, "Courts").rows[0].cells.map((c) => c.flag)).toEqual(["more", "fewer"]);
+    expect(grid(eight, changed, "Venues").rows[0].cells.map((c) => c.flag)).toEqual(["more", "fewer"]);
     expect(grid(eight, changed, "Times").rows[0].cells.map((c) => c.flag)).toEqual(["more", "fewer"]);
   });
 
@@ -124,12 +124,12 @@ describe("scheduleGrids", () => {
     const made = games.map((g) => ({ ...g, slot: "early", place: "c1" }));
     expect(titles(one, made)).toEqual(["Opponents"]);
     const missing = made.map((g, i) => (i ? g : { ...g, place: "" }));
-    expect(grid(one, missing, "Courts").cols.map((c) => c.label)).toEqual(["Court 1", "Not set"]);
+    expect(grid(one, missing, "Venues").cols.map((c) => c.label)).toEqual(["Court 1", "Not set"]);
   });
 
   it("puts a game missing its court under Not set, still in the total", () => {
     const changed = games.map((g, i) => (i ? g : { ...g, place: "" }));
-    const courts = grid(eight, changed, "Courts");
+    const courts = grid(eight, changed, "Venues");
     expect(courts.cols.map((c) => c.label)).toEqual(["Court 1", "Court 2", "Not set"]);
     expect(courts.rows.find((r) => r.id === games[0].home)!.cells[2].n).toBe(1);
     expect(grid(eight, changed, "Opponents").rows.map((r, i) => r.cells[i].n)).toEqual(Array(8).fill(14));

@@ -1,5 +1,6 @@
 "use server";
 
+import { venueLabel } from "@/lib/venue-label";
 import { refresh } from "next/cache";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/accounts";
@@ -125,9 +126,10 @@ export async function copyRefs(leagueId: string, eventId: string, fromEventId: s
   const report = data as CopyReport;
   const { data: courts } = await admin.supabase
     .from("courts")
-    .select("id, name")
-    .in("id", [...report.copied, ...report.unused, ...report.chosen]);
-  const names = new Map((courts ?? []).map((c) => [c.id as string, c.name as string]));
+    .select("id, name, venues(name, nickname)")
+    .in("id", [...report.copied, ...report.unused, ...report.chosen])
+    .returns<{ id: string; name: string; venues: { name: string; nickname: string | null } | null }[]>();
+  const names = new Map((courts ?? []).map((c) => [c.id, venueLabel(c.venues, c.name)]));
   await done(admin, { copied_from: fromEventId });
-  return { message: copyMessage(report, (id) => names.get(id) ?? "a court") };
+  return { message: copyMessage(report, (id) => names.get(id) ?? "a venue") };
 }

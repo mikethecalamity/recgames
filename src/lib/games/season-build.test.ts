@@ -197,7 +197,7 @@ describe("saving", () => {
 
   it("refuses ids from elsewhere and double-booked courts", () => {
     expect(() => checkGames(s, [{ ...game, slot: "nope" }])).toThrow("needs a time");
-    expect(() => checkGames(s, [{ ...game, place: "c9" }])).toThrow("needs a court");
+    expect(() => checkGames(s, [{ ...game, place: "c9" }])).toThrow("needs a venue");
     expect(() => checkGames(s, [{ ...game, away: "other" }])).toThrow("isn't in this season");
     expect(() => checkGames(s, [game, { ...game, home: "t2", away: "t3" }])).toThrow("same court");
   });

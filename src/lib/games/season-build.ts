@@ -5,6 +5,7 @@
  * solver's slot 0 and court 0, whatever the clock says that day). Divisions, or nights too different to share a shape,
  * take the simpler way: round-robin pairings, then games placed into each night's own times and places.
  */
+import { venueLabel } from "../venue-label";
 import { lexLess } from "./anneal";
 import { checkSchedule, describeIssue, type CheckMatch, type ScheduleIssue } from "./check-schedule";
 import { mondayOf, weekday } from "./dates";
@@ -170,13 +171,11 @@ export function buildNights(rows: NightRows): Night[] {
       const places = venues.flatMap(({ venue_id }): Place[] => {
         const v = venueById.get(venue_id);
         if (!v) return [];
-        const name = v.nickname || v.name;
         const names = [v.name, ...(v.nickname ? [v.nickname] : [])];
-        if (!v.courts.length) return [{ key: `park:${v.id}`, courtId: null, label: name, venue: names }];
+        if (!v.courts.length) return [{ key: `park:${v.id}`, courtId: null, label: venueLabel(v), venue: names }];
         return courts.flatMap(({ court_id }) => {
           const c = v.courts.find((x) => x.id === court_id);
-          const label = venues.length > 1 ? `${name} ${c?.name}` : c?.name;
-          return c ? [{ key: c.id, courtId: c.id, label: label!, venue: names, court: c.name }] : [];
+          return c ? [{ key: c.id, courtId: c.id, label: venueLabel(v, c.name), venue: names, court: c.name }] : [];
         });
       });
       return { dayId: day.id, date: day.plays_on, slots, places };
@@ -323,7 +322,7 @@ export function planSeason(setup: Setup, settings: Settings): Plan {
   const { nights } = setup;
   if (!nights.length) problems.push({ text: "No game nights yet: set the season's dates.", page: "settings" });
   if (nights.some((n) => !n.slots.length)) problems.push({ text: "Add time slots.", page: "venues" });
-  if (nights.some((n) => !n.places.length)) problems.push({ text: "Pick a venue and its courts.", page: "venues" });
+  if (nights.some((n) => !n.places.length)) problems.push({ text: "Pick a venue and its places to play.", page: "venues" });
   const ready = !problems.length;
 
   const cap = (n: Night) => n.slots.length * n.places.length;
@@ -338,7 +337,7 @@ export function planSeason(setup: Setup, settings: Settings): Plan {
   let groups = lists.map((teams) => ({ teams, weeks: 0, perNight: Math.floor(teams.length / 2) }));
   const short = (w: number) =>
     problems.push({
-      text: `That takes ${w > nights.length ? "more" : w} nights than the season's ${nights.length} have room for. Add nights, times or courts, or have pairs play fewer times.`,
+      text: `That takes ${w > nights.length ? "more" : w} nights than the season's ${nights.length} have room for. Add nights, times or venues, or have pairs play fewer times.`,
       page: "settings",
     });
 
@@ -356,7 +355,7 @@ export function planSeason(setup: Setup, settings: Settings): Plan {
       problems.push({ text: `Teams can't play ${k} games a week: there are only ${most} game nights a week.` });
     } else if (k !== null && Math.floor((n * k) / 2) > room1) {
       problems.push({
-        text: `${n} teams playing ${k} game${k === 1 ? "" : "s"} a week needs ${Math.floor((n * k) / 2)} games, and a week has room for ${room1}. Add times or courts, or lower games per week.`,
+        text: `${n} teams playing ${k} game${k === 1 ? "" : "s"} a week needs ${Math.floor((n * k) / 2)} games, and a week has room for ${room1}. Add times or venues, or lower games per week.`,
         page: "venues",
       });
     }
@@ -420,7 +419,7 @@ export function planSeason(setup: Setup, settings: Settings): Plan {
     if (weeks > nights.length) short(weeks);
     if (minCap < need) {
       problems.push({
-        text: `Divisions need ${need} games a night, and a night only has room for ${minCap}. Add times or courts.`,
+        text: `Divisions need ${need} games a night, and a night only has room for ${minCap}. Add times or venues.`,
         page: "venues",
       });
     }
@@ -946,7 +945,7 @@ export function issuesOf(setup: Setup, games: Game[]): Issue[] {
     const missing = [
       !night && "a night",
       !night?.slots.some((s) => s.id === g.slot) && "a time",
-      !night?.places.some((p) => p.key === g.place) && "a court",
+      !night?.places.some((p) => p.key === g.place) && "a venue",
     ].filter(Boolean);
     return [
       ...(missing.length ? [bad("unplaced", `${who} needs ${missing[0]}.`)] : []),
@@ -995,7 +994,7 @@ export function checkGames(setup: Setup, raw: unknown): Game[] {
     const night = nights.get(g.night as string);
     if (!night) throw new Error("A game is on a date that isn't a game night. Reload and try again.");
     if (!night.slots.some((s) => s.id === g.slot)) throw new Error(`A game on ${night.date} needs a time.`);
-    if (!night.places.some((p) => p.key === g.place)) throw new Error(`A game on ${night.date} needs a court.`);
+    if (!night.places.some((p) => p.key === g.place)) throw new Error(`A game on ${night.date} needs a venue.`);
     const home = teams.get(g.home as string);
     const away = teams.get(g.away as string);
     if (!home || !away) throw new Error("A game has a team that isn't in this season.");

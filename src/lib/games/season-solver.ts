@@ -79,7 +79,7 @@ export const RULE_LABELS: Record<RankedRule, string> = {
   bye_spacing: "Byes as far apart as possible",
   day_split: "Even split of days",
   time_split: "Even early and late games",
-  court_split: "Even games on each court",
+  court_split: "Even games at each venue",
   keep_apart: "Team conflicts",
   dated_requests: "Requests for a night",
   season_requests: "Requests for the season",

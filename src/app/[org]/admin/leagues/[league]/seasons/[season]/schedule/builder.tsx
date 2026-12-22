@@ -39,7 +39,7 @@ const ENDED: Record<Ended, string> = {
   best: "Done. This is the best schedule possible for these teams, locked games and rules.",
   quiet: "Done early: nothing better had turned up for a while.",
   time: "Done.",
-  timesOnly: "Done. Only times and courts were moved.",
+  timesOnly: "Done. Only times and venues were moved.",
 };
 const elapsed = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const btn = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";
@@ -386,7 +386,7 @@ export function ScheduleBuilder({
           (v) => change(i, { slot: v }),
         )}
         {pick(
-          "Court",
+          "Venue",
           g.place,
           (n?.places ?? []).map((p) => [p.key, p.label]),
           (v) => change(i, { place: v }),
@@ -483,7 +483,7 @@ export function ScheduleBuilder({
               <summary className="cursor-pointer text-sm font-medium">Rule order</summary>
               <p className="mt-2 text-xs text-neutral-500">
                 A rule never gives way to one below it. After all of these, teams get as few repeats of the same time
-                {severalDays ? ", court or day" : " or court"} in a row as possible.
+                {severalDays ? ", venue or day" : " or venue"} in a row as possible.
               </p>
               <ol className="mt-2 space-y-1">
                 {ranked.map((r, i) => (
@@ -656,7 +656,7 @@ export function ScheduleBuilder({
                         <div className="min-w-0">
                           <p className="text-xs text-neutral-500">
                             {n?.slots.some((s) => s.id === g.slot) ? clock(n.slots.find((s) => s.id === g.slot)!.time) : "No time"} ·{" "}
-                            {n?.places.find((p) => p.key === g.place)?.label ?? "No court"}
+                            {n?.places.find((p) => p.key === g.place)?.label ?? "No venue"}
                           </p>
                           <p className="text-sm">
                             {name(g.home)} <span className="text-neutral-500">vs</span> {name(g.away)}

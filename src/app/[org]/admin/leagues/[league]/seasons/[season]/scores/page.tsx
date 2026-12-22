@@ -1,3 +1,4 @@
+import { venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
@@ -87,9 +88,9 @@ async function Scores({ params }: { params: Params }) {
       .then((r) => must<{ id: string; name: string }[]>(r)),
     supabase
       .from("courts")
-      .select("id, name, venues!inner(org_id)")
+      .select("id, name, venues!inner(org_id, name, nickname)")
       .eq("venues.org_id", org.id)
-      .then((r) => must<{ id: string; name: string }[]>(r)),
+      .then((r) => must<{ id: string; name: string; venues: { name: string; nickname: string | null } }[]>(r as never)),
     supabase
       .from("score_disputes")
       .select("id, match_id, sets, forfeit_winner, name, note, player_id, created_at, matches!inner(event_id)")
@@ -118,7 +119,7 @@ async function Scores({ params }: { params: Params }) {
   const sport = sportOf(league.sport);
   const zone = league.timezone;
   const team = new Map(teams.map((t) => [t.id, t.name]));
-  const court = new Map(courts.map((c) => [c.id, c.name]));
+  const court = new Map(courts.map((c) => [c.id, venueLabel(c.venues, c.name)]));
   const sides = (m: Game) => ({ home: team.get(m.home_team_id!) ?? "Team", away: team.get(m.away_team_id!) ?? "Team" });
   const dateOf = (m: Game) =>
     m.event_days?.plays_on ?? (m.starts_at ? new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(m.starts_at)) : null);

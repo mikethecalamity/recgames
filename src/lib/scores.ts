@@ -1,4 +1,5 @@
 import "server-only";
+import { venueLabel } from "./venue-label";
 import { effectivePrivacy, shortName, type PrivacyColumns } from "./privacy";
 import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
@@ -377,7 +378,7 @@ export async function linkGames(token: unknown): Promise<LinkPageData | null> {
   const courtName = new Map(
     must<{ id: string; name: string; venues: { name: string; nickname: string | null } | null }[]>(courts).map((c) => [
       c.id,
-      [c.venues?.nickname || c.venues?.name, c.name].filter(Boolean).join(" "),
+      venueLabel(c.venues, c.name),
     ]),
   );
   const theirs = new Set(must<{ match_id: string }[]>(asked).map((d) => d.match_id));

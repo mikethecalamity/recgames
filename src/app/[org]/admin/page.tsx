@@ -95,8 +95,8 @@ async function OrgDashboard({
         )}
         <Tile href={`${base}/venues`} title="Venues" icon="📍">
           {venues.length
-            ? `${plural(venues.length, "venue")} · ${plural(courtCount, "court")}`
-            : "Parks and gyms, their courts and addresses"}
+            ? `${plural(venues.length, "venue")} · ${plural(courtCount, "place")} to play`
+            : "Parks and gyms, their addresses and places to play"}
         </Tile>
         {/* One league: this dashboard is its home, so its playoffs are here too (last, like the season dashboard) */}
         {!org.multiple_leagues && main && (

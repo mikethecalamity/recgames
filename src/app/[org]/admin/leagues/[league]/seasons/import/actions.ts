@@ -96,7 +96,7 @@ async function read(admin: Admin, files: Files, answers: Answers) {
   });
   const blocked =
     plan.newPlaces.length && !canAddPlaces
-      ? `Only an organization admin can add venues and courts (${plan.newPlaces.slice(0, 5).join(", ")}). Pick existing ones above, or ask an organization admin to add them first.`
+      ? `Only an organization admin can add venues (${plan.newPlaces.slice(0, 5).join(", ")}). Pick existing ones above, or ask an organization admin to add them first.`
       : null;
   return { plan, blocked };
 }

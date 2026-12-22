@@ -1,4 +1,5 @@
 /** A CSV into a season that's already set up: matches the file's teams, nights, times and courts to the season's. Pure. */
+import { venueLabel } from "../venue-label";
 import { closeName, matchCourt, squash, type Question } from "../season-import";
 import { parseScheduleCsv, type ImportedGame, type Issue } from "./schedule-import";
 import { issuesOf, sortGames, type Game, type Place, type Setup } from "./season-build";
@@ -39,6 +40,10 @@ const placeKey = (g: ImportedGame) => lower(`${g.venue}|${g.court}`);
 
 /** The season's place a file's venue and court mean; sure = nothing to show the admin. */
 function findPlace(places: Place[], venue: string, court: string): { key: string | null; sure: boolean } {
+  // One column with both, as our own export writes it
+  const whole = lower([venue, court].filter(Boolean).join(" "));
+  const same = whole ? places.filter((p) => p.venue?.some((name) => lower(venueLabel({ name }, p.court)) === whole)) : [];
+  if (same.length === 1) return { key: same[0].key, sure: true };
   const named = venue ? places.filter((p) => p.venue?.some((n) => lower(n) === lower(venue))) : places;
   const near = named.length ? named : places.filter((p) => p.venue?.some((n) => closeName(n, venue)));
   const among = near.length ? near : places;
@@ -120,7 +125,7 @@ export function loadCsv(setup: Setup, text: string, sport: Sport, answers: LoadA
     const choice = valid ? answer! : (found.key ?? (places.length === 1 || g.court ? NONE : null));
     place.set(k, choice);
     if (found.sure && !valid) continue;
-    const label = [g.venue, g.court].filter(Boolean).join(" ") || "No court in the file";
+    const label = [g.venue, g.court].filter(Boolean).join(" ") || "No venue in the file";
     out.places.push({
       key: k,
       label,

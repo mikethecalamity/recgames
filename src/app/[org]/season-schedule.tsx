@@ -1,3 +1,4 @@
+import { venueLabel } from "@/lib/venue-label";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { diagramGames } from "@/lib/games/diagram";
@@ -65,8 +66,6 @@ interface Venue {
   name: string;
   nickname: string | null;
 }
-/** "RP Court 1": the venue's nickname (else its name) and the court; a court-less venue is just the nickname/name. */
-const place = (v: Venue | null | undefined, court?: string) => [v?.nickname || v?.name, court].filter(Boolean).join(" ");
 
 /** Whether to offer this visitor score buttons: the league's or organization's admin, on a season that isn't archived. */
 async function canScore(supabase: Awaited<ReturnType<typeof createClient>>, league: League, seasonId: string) {
@@ -248,8 +247,10 @@ export async function SeasonSchedule({
 
   const tz = league.timezone;
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
-  const courtName = new Map((courts ?? []).flatMap(({ court }) => (court ? [[court.id, place(court.venue, court.name)] as const] : [])));
-  const parkName = new Map((venues ?? []).flatMap(({ venue }) => (venue ? [[venue.id, place(venue)] as const] : [])));
+  const courtName = new Map(
+    (courts ?? []).flatMap(({ court }) => (court ? [[court.id, venueLabel(court.venue, court.name)] as const] : [])),
+  );
+  const parkName = new Map((venues ?? []).flatMap(({ venue }) => (venue ? [[venue.id, venueLabel(venue)] as const] : [])));
   /** Where a game is: its court, else the park it names */
   const where = (g: MatchRow) => (g.court_id ? courtName.get(g.court_id) : parkName.get(g.venue_id ?? "")) ?? null;
   const bracketName = new Map((brackets ?? []).map((b) => [b.key, b.name]));
@@ -308,9 +309,7 @@ export async function SeasonSchedule({
       hasDivisions: divisions.length > 0,
       days: nights,
       matches: rows,
-      courts: new Map(
-        (courts ?? []).flatMap(({ court }) => (court ? [[court.id, { name: court.name, venue: place(court.venue) }] as const] : [])),
-      ),
+      courts: new Map((courts ?? []).flatMap(({ court }) => (court ? [[court.id, venueLabel(court.venue, court.name)] as const] : []))),
       parks: parkName,
       timeZone: tz,
     });

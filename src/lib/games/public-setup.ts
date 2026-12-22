@@ -29,8 +29,8 @@ export function publicSetup({
   hasDivisions: boolean;
   days: { id: string; plays_on: string; is_blackout: boolean }[];
   matches: Row[];
-  /** By court id */
-  courts: Map<string, { name: string; venue: string }>;
+  /** Where a game is ("RP Court 1") by court id */
+  courts: Map<string, string>;
   /** Venue names by id, for games at a park (no court) */
   parks: Map<string, string>;
   timeZone: string;
@@ -38,11 +38,9 @@ export function publicSetup({
   const clock = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone });
   const open = new Set(days.filter((d) => !d.is_blackout).map((d) => d.id));
   const own = matches.filter((m) => !m.bracket_id && !m.bracket_key && open.has(m.day_id ?? ""));
-  const manyVenues =
-    new Set(own.map((m) => (m.court_id ? courts.get(m.court_id)?.venue : parks.get(m.venue_id ?? ""))).filter(Boolean)).size > 1;
   const placeOf = (m: Row) => {
     const court = m.court_id ? courts.get(m.court_id) : undefined;
-    if (court) return { key: m.court_id!, courtId: m.court_id, label: manyVenues ? `${court.venue} ${court.name}` : court.name };
+    if (court) return { key: m.court_id!, courtId: m.court_id, label: court };
     const park = parks.get(m.venue_id ?? "");
     return park ? { key: `park:${m.venue_id}`, courtId: null, label: park } : null;
   };

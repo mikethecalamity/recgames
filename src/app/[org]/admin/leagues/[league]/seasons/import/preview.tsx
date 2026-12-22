@@ -81,7 +81,7 @@ export function ImportPreview({ view }: { view: ImportView }) {
                   g.night !== n.dayId ? null : (
                     <li key={i} className="py-2">
                       <p className="text-xs text-neutral-500">
-                        {clock(g.slot)} · {n.places.find((p) => p.key === g.place)?.label ?? "No court"}
+                        {clock(g.slot)} · {n.places.find((p) => p.key === g.place)?.label ?? "No venue"}
                       </p>
                       <p className="text-sm">
                         {names.get(g.home)} <span className="text-neutral-500">vs</span> {names.get(g.away)}

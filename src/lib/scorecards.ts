@@ -1,3 +1,4 @@
+import { venueLabel } from "./venue-label";
 import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { accountName } from "./account-name";
@@ -209,15 +210,15 @@ interface Names {
 
 async function loadNames(db: Db, ctx: SeasonContext, cards: Scorecard[], courtIds: string[]): Promise<Names> {
   const teams = must<{ id: string; name: string }[]>(await db.from("teams").select("id, name").eq("season_id", ctx.seasonId));
-  const courts: { id: string; name: string }[] = [];
+  const courts: { id: string; name: string; venues: { name: string; nickname: string | null } | null }[] = [];
   for (const ids of chunks([...new Set(courtIds)]))
-    courts.push(...must<typeof courts>(await db.from("courts").select("id, name").in("id", ids)));
+    courts.push(...must<typeof courts>(await db.from("courts").select("id, name, venues(name, nickname)").in("id", ids)));
   const players: { id: string; first_name: string }[] = [];
   for (const ids of chunks([...new Set(cards.map((c) => c.playerId))]))
     players.push(...must<typeof players>(await db.from("players").select("id, first_name").in("id", ids)));
   return {
     teams: new Map(teams.map((t) => [t.id, t.name])),
-    courts: new Map(courts.map((c) => [c.id, c.name])),
+    courts: new Map(courts.map((c) => [c.id, venueLabel(c.venues, c.name)])),
     players: new Map(players.map((p) => [p.id, oneLine(p.first_name)])),
   };
 }

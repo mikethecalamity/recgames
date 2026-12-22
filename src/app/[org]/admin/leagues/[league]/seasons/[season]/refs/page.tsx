@@ -1,3 +1,4 @@
+import { venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -111,7 +112,7 @@ async function Refs({ params }: { params: Params }) {
       .then((r) => must<{ id: string; name: string; venues: { name: string; nickname: string | null } | null }[]>(r)),
   ]);
 
-  const courtName = new Map(courts.map((c) => [c.id, [c.venues?.nickname || c.venues?.name, c.name].filter(Boolean).join(" ")]));
+  const courtName = new Map(courts.map((c) => [c.id, venueLabel(c.venues, c.name)]));
   const seasonCourts = [...courtName].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }));
   const parks = [...new Set(venues.flatMap(({ venues: v }) => (v && !v.courts.length ? [v.nickname || v.name] : [])))];
   const byId = new Map(all.map((r) => [r.id, r]));
@@ -264,19 +265,17 @@ async function Refs({ params }: { params: Params }) {
       </Card>
 
       {!season.archived_at && mine.length === 0 && (
-        <Card title="Who refs each court">
-          <p className="text-sm text-neutral-500">Add this season&apos;s refs above, then set one for each court here.</p>
+        <Card title="Who refs each venue">
+          <p className="text-sm text-neutral-500">Add this season&apos;s refs above, then set one for each venue here.</p>
         </Card>
       )}
       {!season.archived_at && mine.length > 0 && (
-        <Card title="Who refs each court">
-          <p className="text-sm text-neutral-500">
-            Set each court&apos;s ref here. They stay with that court every night unless you swap below.
-          </p>
+        <Card title="Who refs each venue">
+          <p className="text-sm text-neutral-500">Set each venue&apos;s ref here. They stay there every night unless you swap below.</p>
           {usualText && <p className="text-sm">{usualText}.</p>}
           {parks.length > 0 && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
-              {parks.join(", ")}: no courts, so no ref of its own yet. Use &quot;Every game&quot;, or swap single games.
+              {parks.join(", ")}: no places to play listed, so no ref of its own yet. Use &quot;Every game&quot;, or swap single games.
             </p>
           )}
           {rule("Every game", {})}

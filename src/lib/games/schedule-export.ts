@@ -7,7 +7,9 @@ export interface ExportGame {
   /** YYYY-MM-DD and 24-hour HH:MM where the league plays */
   date: string;
   time: string;
+  /** "RP Court 1" */
   venue: string;
+  /** The place to play alone: LeagueLobster's venue */
   court: string;
   /** The playoff bracket's name; null = regular season */
   bracket: string | null;
@@ -22,13 +24,13 @@ export interface ExportGame {
 }
 
 const byTime = (a: ExportGame, b: ExportGame) =>
-  a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.court.localeCompare(b.court, undefined, { numeric: true });
+  a.date.localeCompare(b.date) || a.time.localeCompare(b.time) || a.venue.localeCompare(b.venue, undefined, { numeric: true });
 
 export function scheduleCsv(games: ExportGame[], scoring: "sets" | "score", setCount: number): string {
   const n = Math.max(1, setCount, ...games.map((g) => g.sets.length));
   const scoreHeads = scoring === "sets" ? Array.from({ length: n }, (_, i) => `Set ${i + 1}`) : ["Home score", "Away score"];
   return toCsv([
-    ["Date", "Time", "Venue", "Court", "Type", "Home", "Away", "Division", "Status", ...scoreHeads],
+    ["Date", "Time", "Venue", "Type", "Home", "Away", "Division", "Status", ...scoreHeads],
     ...[...games].sort(byTime).map((g) => {
       // A playoff winner with no points is written 1-0, as the import reads it
       const sets =
@@ -39,7 +41,7 @@ export function scheduleCsv(games: ExportGame[], scoring: "sets" | "score", setC
           : { scheduled: "", final: "Final", cancelled: "Cancelled", postponed: "Postponed" }[g.status];
       const scores =
         scoring === "sets" ? scoreHeads.map((_, i) => (sets[i] ? `${sets[i].home}-${sets[i].away}` : "")) : [sets[0]?.home, sets[0]?.away];
-      return [g.date, g.time, g.venue, g.court, g.bracket ?? "Match", g.home, g.away, g.division, status, ...scores];
+      return [g.date, g.time, g.venue, g.bracket ?? "Match", g.home, g.away, g.division, status, ...scores];
     }),
   ]);
 }

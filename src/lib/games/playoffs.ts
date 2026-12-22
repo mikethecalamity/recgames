@@ -316,7 +316,7 @@ export function placePlayoffGames(
     );
     const at = Math.max(free[d][court], ready);
     const finish = at + minutesPerSet * m.format.sets;
-    if (finish > 24 * 60) fail("The playoff games run past midnight: add a date, start earlier or use more courts.");
+    if (finish > 24 * 60) fail("The playoff games run past midnight: add a date, start earlier or use more venues.");
     free[d][court] = finish;
     end.set(m.key, finish);
     out.set(m.key, { date: dates[d], startsAt: hhmm(at), court });

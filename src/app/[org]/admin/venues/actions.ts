@@ -32,11 +32,11 @@ export async function saveVenue(orgId: string, input: VenueInput): Promise<Resul
   if (notes === null) return { error: "Those notes are too long." };
   if (input.id !== undefined && !isUuid(input.id)) return { error: "Couldn't save that." };
   const courts = Array.isArray(input.courts) ? input.courts : null;
-  if (!courts || courts.length > 50) return { error: "A venue can have up to 50 courts." };
+  if (!courts || courts.length > 50) return { error: "A venue can have up to 50 places to play." };
   const cleanCourts: { id?: string; name: string }[] = [];
   for (const c of courts) {
     const n = short(c?.name, 60);
-    if (!n || (c.id !== undefined && !isUuid(c.id))) return { error: "Every court needs a name (60 characters at most)." };
+    if (!n || (c.id !== undefined && !isUuid(c.id))) return { error: "Every place to play needs a name (60 characters at most)." };
     cleanCourts.push(c.id ? { id: c.id, name: n } : { name: n });
   }
   const { data, error } = await supabase.rpc("save_venue", {
@@ -49,7 +49,7 @@ export async function saveVenue(orgId: string, input: VenueInput): Promise<Resul
   });
   if (error) {
     if (error.code === "22023") return { error: error.message };
-    return { error: error.code === "23505" ? "Two courts have the same name." : "Couldn't save the venue." };
+    return { error: error.code === "23505" ? "Two places to play have the same name." : "Couldn't save the venue." };
   }
   // shortcut: a second write after save_venue, not one transaction; a failure here keeps the old nickname and says so
   const { error: nickError } = await supabase

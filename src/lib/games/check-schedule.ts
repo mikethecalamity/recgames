@@ -120,7 +120,7 @@ export function describeIssue(issue: ScheduleIssue, name: (team: string) => stri
   const [a, b] = issue.teams.map(name);
   switch (issue.kind) {
     case "court_double_booked":
-      return "Two games on the same court at the same time.";
+      return "Two games at the same venue at the same time.";
     case "team_double_booked":
       return `${a} is in two games at the same time.`;
     case "team_twice_in_round":

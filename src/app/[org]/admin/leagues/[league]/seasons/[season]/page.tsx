@@ -112,7 +112,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         </Tile>
         <Tile href={`${base}/venues`} title="Venues" icon="📍">
           {venueCount
-            ? `${plural(venueCount, "venue")} · ${plural(courtCount ?? 0, "court")} · ${plural(slotCount ?? 0, "time slot")}`
+            ? `${plural(venueCount, "venue")} · ${plural(courtCount ?? 0, "place")} to play · ${plural(slotCount ?? 0, "time slot")}`
             : "Where and when you play"}
         </Tile>
         <Tile href={`${base}/teams`} title="Teams" icon="👥">

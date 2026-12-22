@@ -572,7 +572,7 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
 
     const venue = value("venue");
     const court = value("court");
-    if (venue.length > 100 || court.length > 60) return fail(line, "That venue or court name is too long.");
+    if (venue.length > 100 || court.length > 60) return fail(line, "That venue name is too long.");
     const game = {
       line,
       date,
@@ -629,11 +629,11 @@ export function exampleScheduleCsv(scoring: Sport["scoring"]): string {
   const lost = scoring === "sets" ? "21-25,17-25,25-23" : "0,2";
   const none = scoring === "sets" ? ",," : ",";
   return [
-    `Date,Time,Venue,Court,Type,Home,Away,${scores}`,
-    `2027-01-05,7:00 PM,Northside Gym,Court 1,Match,Net Gains,Spike Lee,${won}`,
-    `2027-01-05,8:15 PM,Northside Gym,Court 1,Match,Sand Crabs,Block Party,${lost}`,
-    `2027-01-12,7:00 PM,Northside Gym,Court 1,Match,Net Gains,Sand Crabs,${none}`,
-    `2027-01-12,8:15 PM,Northside Gym,Court 1,Match,Spike Lee,Block Party,${none}`,
+    `Date,Time,Venue,Type,Home,Away,${scores}`,
+    `2027-01-05,7:00 PM,Northside Gym Court 1,Match,Net Gains,Spike Lee,${won}`,
+    `2027-01-05,8:15 PM,Northside Gym Court 1,Match,Sand Crabs,Block Party,${lost}`,
+    `2027-01-12,7:00 PM,Northside Gym Court 1,Match,Net Gains,Sand Crabs,${none}`,
+    `2027-01-12,8:15 PM,Northside Gym Court 1,Match,Spike Lee,Block Party,${none}`,
     "",
   ].join("\n");
 }
