@@ -66,6 +66,10 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 
 - [ ] 8-team seasons can still have a few cases of three weeks running on one court (about 6 in short tests with weeks 1
       and 14 locked).
+- [ ] A team **must** play at a certain time on a certain date, on a certain weekday, or both (Mike, Dec 22; not needed
+      now). A must, not a preference: nothing on the rule list outranks it, and the page says so when it can't fit.
+- [ ] A page to enter team requests (byes, early or late, for one night or the season). The generator already follows them
+      and they're on the rule list, but nothing in the app saves any yet. Build it with the item above.
 - [ ] A park with no courts can't have its own usual ref.
 - [ ] Not yet clicked through on the live site while signed in: most admin screens, the ref screens above all.
 

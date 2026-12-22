@@ -3,12 +3,17 @@ import { createHash } from "node:crypto";
 import { expect, it } from "vitest";
 import { addDays } from "./dates";
 import { DEFAULT_SETTINGS, generate, improve, type Game, type Setup } from "./season-build";
-import { solveSeason, type SolverInput } from "./season-solver";
+import { solveSeason, type Rule, type SolverInput } from "./season-solver";
 
 const hash = (x: unknown) => createHash("sha1").update(JSON.stringify(x)).digest("hex").slice(0, 12);
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `Otter ${i + 1}`);
+// The order these were recorded with, from when repeats were on the list
+const rules: Rule[] = [
+  ...(["no_rematch_b2b", "bye_balance", "bye_b2b", "bye_requests", "bye_halves", "bye_spacing", "time_split", "court_split"] as const),
+  ...(["keep_apart", "time_streaks", "time_b2b", "court_streaks", "court_b2b", "home_away", "dated_requests", "season_requests"] as const),
+];
 const solved = (input: Partial<SolverInput> & { teams: string[] }) =>
-  solveSeason({ weeks: 7, slots: 2, courts: 2, seed: 5, movesPerRule: 200, ...input }).games;
+  solveSeason({ weeks: 7, slots: 2, courts: 2, seed: 5, movesPerRule: 200, rules, ...input }).games;
 
 it("solves one-night-a-week seasons as before", () => {
   const full = solved({ teams: ids(8), weeks: 8, mirrorFinalWeek: true, requests: [{ team: "Otter 2", kind: "early" }] });
@@ -27,6 +32,7 @@ it("solves one-night-a-week seasons as before", () => {
   `);
 });
 
+// Recorded again Dec 22, when the default rule order changed
 it("builds and improves a one-night-a-week season as before", () => {
   const setup: Setup = {
     teams: ids(8).map((name) => ({ id: name, name, division: null })),
@@ -50,8 +56,8 @@ it("builds and improves a one-night-a-week season as before", () => {
   improve(setup, DEFAULT_SETTINGS, games, "low", keep);
   expect([first, hash(games)]).toMatchInlineSnapshot(`
     [
-      "df0821863806",
-      "df0821863806",
+      "8884b133f1c7",
+      "8884b133f1c7",
     ]
   `);
 });
