@@ -85,7 +85,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 
 ### Scheduler (one-time setup)
 
-Supabase calls `/api/scorecards` every 5 minutes (Vercel's free cron only runs daily).
+Supabase calls `/api/scorecards` every minute (Vercel's free cron only runs daily).
 
 1. In Vercel, set `SCORECARDS_SECRET` (`openssl rand -hex 32`) and `SITE_URL=https://www.recgames.app`, check
    `SUPABASE_SECRET_KEY`, `RESEND_API_KEY` and the three `TWILIO_…` settings, then redeploy.
@@ -96,7 +96,7 @@ Supabase calls `/api/scorecards` every 5 minutes (Vercel's free cron only runs d
 ```sql
 create extension if not exists pg_cron;
 create extension if not exists pg_net;
-select cron.schedule('scorecards', '*/5 * * * *', $$
+select cron.schedule('scorecards', '* * * * *', $$
   select net.http_post(
     url := 'https://www.recgames.app/api/scorecards',
     headers := jsonb_build_object('Authorization',

@@ -8,7 +8,7 @@ export const maxDuration = 60;
 const SENDING_MS = 35_000;
 
 /**
- * The scheduler's call, every 5 minutes (setup in docs/scores.md): "Authorization: Bearer <SCORECARDS_SECRET>". Anything
+ * The scheduler's call, every minute (setup in docs/scores.md): "Authorization: Bearer <SCORECARDS_SECRET>". Anything
  * else gets "not found" and nothing happens. It answers first and sends afterwards.
  */
 export async function POST(request: Request) {
