@@ -7,8 +7,9 @@
  * - every team plays once a week (or sits out once a cycle, with an odd team count),
  * - strict round robin: every pair meets once per cycle before any rematch (a short last cycle has no repeats),
  * - week 1 uses one of the locked lineups, and the final week is its mirror (time, court and home/away flipped).
- * Leagues where teams sit out every week (more teams than courts and times) use partial-nights.ts; full nights also
- * try full-nights.ts. The best schedule by rule order wins.
+ * Leagues where teams sit out every week (more teams than courts and times) use partial-nights.ts; full nights use
+ * full-nights.ts. solveTogether then works on the best of those with all the rules at once. The best schedule by rule
+ * order wins.
  *
  * Ranked rules (default order, after BVLA's playbook):
  *   no_rematch_b2b    the same two teams in back-to-back weeks (across cycles)
@@ -196,6 +197,10 @@ export interface Problem {
   dated: { team: number; kind: "bye" | "early" | "late"; week: number; weight: number }[];
   season: { team: number; kind: "early" | "late"; weight: number }[];
   rules: Rule[];
+  /** Scratch space for teamScore: games per time, then per court */
+  counts: Int16Array;
+  /** Bye rules by the weeks a team sits out (see teamScore) */
+  byeMemo: Map<number, ReturnType<typeof byeCounts>>;
 }
 
 function circleRounds(v: number): [number, number][][] {
@@ -360,6 +365,8 @@ function prepare(input: SolverInput): Problem {
     dated,
     season,
     rules: input.rules ?? [...RULES],
+    counts: new Int16Array(input.slots + input.courts),
+    byeMemo: new Map(),
   };
 }
 
@@ -405,13 +412,50 @@ const pinnedRow = (p: Problem, row: number) => (row === 0 && (!!p.pinned || p.mi
 /** Week 1 with a locked lineup, and the mirrored final week: places come from the lineup or week 1. */
 const placedRow = (p: Problem, row: number) => (row === 0 && p.layouts.length > 0) || (p.mirror && row === lastWeek(p));
 
-/** A circle-method round robin, relabeled at random so its first round is week 1's matchups (if locked). */
+/**
+ * A round robin drawn at random. The circle method alone won't do: with 6, 8, 12 or 14 teams, any two of its rounds link
+ * every team in one ring, so kempe() could never turn it into a different round robin.
+ */
+function randomRounds(p: Problem, r: Rng): [number, number][][] {
+  for (let tries = 0; tries < 200; tries++) {
+    const left = new Uint8Array(p.v * p.v).fill(1);
+    const rounds: [number, number][][] = [];
+    let nodes = 0;
+    const fill = (free: number[], pairs: [number, number][]): [number, number][] | null => {
+      if (!free.length) return pairs;
+      if (++nodes > 2000) return null;
+      const [a, ...rest] = free;
+      for (const b of rest) {
+        if (!left[a * p.v + b]) continue;
+        const done = fill(
+          rest.filter((x) => x !== b),
+          [...pairs, [a, b]],
+        );
+        if (done) return done;
+      }
+      return null;
+    };
+    while (rounds.length < p.rounds) {
+      const order = Array.from({ length: p.v }, (_, i) => i);
+      shuffle(order, r);
+      const round = fill(order, []);
+      if (!round) break;
+      for (const [a, b] of round) left[a * p.v + b] = left[b * p.v + a] = 0;
+      rounds.push(round);
+    }
+    if (rounds.length === p.rounds) return rounds;
+  }
+  return p.circle;
+}
+
+/** A random round robin, relabeled at random so its first round is week 1's matchups (if locked). */
 function randomCycle(p: Problem, r: ReturnType<typeof rng>, first: [number, number][] | null): Int16Array[] {
+  const rounds = randomRounds(p, r);
   const label = new Int16Array(p.v);
   if (first) {
     const pairs = first.map((x) => [...x] as [number, number]);
     shuffle(pairs, r);
-    p.circle[0].forEach(([a, b], i) => {
+    rounds[0].forEach(([a, b], i) => {
       const [x, y] = r.next() < 0.5 ? pairs[i] : [pairs[i][1], pairs[i][0]];
       label[a] = x;
       label[b] = y;
@@ -421,7 +465,7 @@ function randomCycle(p: Problem, r: ReturnType<typeof rng>, first: [number, numb
     shuffle(all, r);
     all.forEach((t, i) => (label[i] = t));
   }
-  return p.circle.map((round) => {
+  return rounds.map((round) => {
     const partner = new Int16Array(p.v);
     for (const [a, b] of round) {
       partner[label[a]] = label[b];
@@ -541,104 +585,113 @@ function lay(p: Problem, s: State, out?: Laid): Laid {
   return L;
 }
 
-/** Spread over k buckets: games past the even share (the ceiling of games / k) in any bucket. */
-function excess(counts: number[], played: number, k: number): number {
-  const cap = Math.ceil(played / k);
-  let e = 0;
-  for (const c of counts) if (c > cap) e += c - cap;
-  return e;
-}
+const RULE: Record<Rule, number> = Object.fromEntries(RULES.map((rule, i) => [rule, i])) as Record<Rule, number>;
 
-/** Same value in back-to-back played weeks (b2b), and three in a row (streaks). */
-function runs(p: Problem, arr: Int16Array | Int8Array, t: number): [number, number] {
-  let prev2 = -2;
-  let prev = -2;
-  let b2b = 0;
-  let streaks = 0;
-  for (let w = 0; w < p.weeks; w++) {
-    const x = arr[w * p.n + t];
-    if (x < 0) continue; // a bye doesn't break or extend a run
-    if (x === prev) {
-      b2b++;
-      if (x === prev2) streaks++;
+/**
+ * One team's part of every rule's count (in RULES order, into `out`), except kept-apart teams, which take two. A bye
+ * doesn't break or extend a run of weeks at one time or on one court. Called millions of times: no allocation.
+ */
+function teamScore(p: Problem, L: Laid, t: number, out: Float64Array) {
+  const { n, weeks: W, counts } = p;
+  counts.fill(0);
+  let played = 0;
+  let home = 0;
+  let rematches = 0;
+  let [timeB2b, timeStreaks, courtB2b, courtStreaks] = [0, 0, 0, 0];
+  let [slot1, slot2, court1, court2] = [-1, -1, -1, -1]; // the last two games' times and courts
+  let byes = 0; // the weeks sat out, as a sum of powers of two
+  for (let w = 0; w < W; w++) {
+    const i = w * n + t;
+    const slot = L.slot[i];
+    const court = L.court[i];
+    if (slot < 0) {
+      byes += 2 ** w;
+      continue;
     }
-    prev2 = prev;
-    prev = x;
+    played++;
+    counts[slot]++;
+    counts[p.slots + court]++;
+    home += L.home[i];
+    if (w > 0 && L.opp[i] === L.opp[i - n] && t < L.opp[i]) rematches++;
+    if (slot === slot1) {
+      timeB2b++;
+      if (slot === slot2) timeStreaks++;
+    }
+    if (court === court1) {
+      courtB2b++;
+      if (court === court2) courtStreaks++;
+    }
+    slot2 = slot1;
+    slot1 = slot;
+    court2 = court1;
+    court1 = court;
   }
-  return [b2b, streaks];
-}
-
-function score(p: Problem, L: Laid): Record<Rule, number> {
-  const sc: Record<Rule, number> = {
-    no_rematch_b2b: 0,
-    bye_balance: 0,
-    bye_b2b: 0,
-    bye_requests: 0,
-    bye_halves: 0,
-    bye_spacing: 0,
-    time_split: 0,
-    court_split: 0,
-    keep_apart: 0,
-    time_streaks: 0,
-    time_b2b: 0,
-    court_streaks: 0,
-    court_b2b: 0,
-    home_away: 0,
-    dated_requests: 0,
-    season_requests: 0,
+  // Games past the even share (rounded up) at any time, on any court, and at home or away
+  const over = (from: number, k: number) => {
+    const cap = Math.ceil(played / k);
+    let e = 0;
+    for (let i = from; i < from + k; i++) if (counts[i] > cap) e += counts[i] - cap;
+    return e;
   };
-  const n = p.n;
-  const slotCount = new Array(p.slots);
-  const courtCount = new Array(p.courts);
-  for (let t = 0; t < n; t++) {
-    slotCount.fill(0);
-    courtCount.fill(0);
-    let played = 0;
-    let home = 0;
-    for (let w = 0; w < p.weeks; w++) {
-      const i = w * n + t;
-      if (L.slot[i] < 0) continue;
-      played++;
-      slotCount[L.slot[i]]++;
-      courtCount[L.court[i]]++;
-      home += L.home[i];
-      if (w > 0 && L.opp[i] >= 0 && L.opp[i] === L.opp[i - n] && t < L.opp[i]) sc.no_rematch_b2b++;
-    }
-    sc.time_split += excess(slotCount, played, p.slots);
-    sc.court_split += excess(courtCount, played, p.courts);
-    sc.home_away += excess([home, played - home], played, 2);
-    const [tb, ts] = runs(p, L.slot, t);
-    const [cb, cs] = runs(p, L.court, t);
-    sc.time_b2b += tb;
-    sc.time_streaks += ts;
-    sc.court_b2b += cb;
-    sc.court_streaks += cs;
-  }
-  for (const [a, b] of p.apart) {
-    for (let w = 0; w < p.weeks; w++) {
-      const sa = L.slot[w * n + a];
-      if (sa >= 0 && sa === L.slot[w * n + b] && L.opp[w * n + a] !== b) sc.keep_apart++;
-    }
-  }
+  out.fill(0);
+  out[RULE.no_rematch_b2b] = rematches;
+  out[RULE.time_split] = over(0, p.slots);
+  out[RULE.court_split] = over(p.slots, p.courts);
+  out[RULE.home_away] = Math.max(0, Math.max(home, played - home) - Math.ceil(played / 2));
+  out[RULE.time_b2b] = timeB2b;
+  out[RULE.time_streaks] = timeStreaks;
+  out[RULE.court_b2b] = courtB2b;
+  out[RULE.court_streaks] = courtStreaks;
   const lastSlot = p.slots - 1;
   for (const r of p.dated) {
-    const sl = L.slot[r.week * n + r.team];
+    if (r.team !== t) continue;
+    const sl = L.slot[r.week * n + t];
     if (r.kind === "bye") {
-      if (sl >= 0) sc.bye_requests += r.weight;
-    } else if (sl < 0 || (r.kind === "early" ? sl !== 0 : sl !== lastSlot)) sc.dated_requests += r.weight;
+      if (sl >= 0) out[RULE.bye_requests] += r.weight;
+    } else if (sl < 0 || (r.kind === "early" ? sl !== 0 : sl !== lastSlot)) out[RULE.dated_requests] += r.weight;
   }
   for (const r of p.season) {
+    if (r.team !== t) continue;
     for (let w = 0; w < p.weeks; w++) {
-      const sl = L.slot[w * n + r.team];
-      if (sl >= 0 && (r.kind === "early" ? sl !== 0 : sl !== lastSlot)) sc.season_requests += r.weight;
+      const sl = L.slot[w * n + t];
+      if (sl >= 0 && (r.kind === "early" ? sl !== 0 : sl !== lastSlot)) out[RULE.season_requests] += r.weight;
     }
   }
-  if (p.bye >= 0 || p.partial) {
-    const byes: number[][] = Array.from({ length: n }, () => []);
-    for (let w = 0; w < p.weeks; w++) for (let t = 0; t < n; t++) if (L.slot[w * n + t] < 0) byes[t].push(w);
-    Object.assign(sc, byeCounts(p.weeks, byes));
+  if (byes) {
+    let c = p.byeMemo.get(byes);
+    if (!c) {
+      const sat: number[] = [];
+      for (let w = 0; w < W; w++) if (L.slot[w * n + t] < 0) sat.push(w);
+      c = byeCounts(W, [sat]);
+      p.byeMemo.set(byes, c);
+    }
+    out[RULE.bye_balance] = Math.max(0, W - played - Math.ceil((W * (n - 2 * p.games)) / n));
+    out[RULE.bye_b2b] = c.bye_b2b;
+    out[RULE.bye_halves] = c.bye_halves;
+    out[RULE.bye_spacing] = c.bye_spacing;
   }
-  return sc;
+}
+
+function apartScore(p: Problem, L: Laid): number {
+  let shared = 0;
+  for (const [a, b] of p.apart) {
+    for (let w = 0; w < p.weeks; w++) {
+      const sa = L.slot[w * p.n + a];
+      if (sa >= 0 && sa === L.slot[w * p.n + b] && L.opp[w * p.n + a] !== b) shared++;
+    }
+  }
+  return shared;
+}
+
+function score(p: Problem, L: Laid): Float64Array {
+  const total = new Float64Array(RULES.length);
+  const one = new Float64Array(RULES.length);
+  for (let t = 0; t < p.n; t++) {
+    teamScore(p, L, t, one);
+    for (let i = 0; i < total.length; i++) total[i] += one[i];
+  }
+  total[RULE.keep_apart] = apartScore(p, L);
+  return total;
 }
 
 // ---------------------------------------------------------------------------
@@ -659,7 +712,7 @@ function snapshot(s: State, rows: number[]): Undo {
 
 /**
  * Swaps an alternating chain of games between two rounds of the same cycle (a Kempe chain): both stay full rounds,
- * and between them they hold the same games, so the round robin still holds. Any round robin can be reached this way.
+ * and between them they hold the same games, so the round robin still holds.
  */
 function kempe(p: Problem, s: State, a: number, b: number, start: number, r: ReturnType<typeof rng>) {
   const pa = s.partner[a];
@@ -771,7 +824,7 @@ function move(p: Problem, s: State, r: ReturnType<typeof rng>): Undo | null {
 // ---------------------------------------------------------------------------
 // The search
 // ---------------------------------------------------------------------------
-const vector = (p: Problem, sc: Record<Rule, number>) => p.rules.map((k) => sc[k]);
+const vector = (p: Problem, sc: Float64Array) => p.rules.map((k) => sc[RULE[k]]);
 
 /** Locked games not where they were locked. */
 function lockMisses(p: Problem, L: Laid): number {
@@ -801,6 +854,352 @@ function solveOnce(
   });
 }
 
+/** solveTogether's settings, tuned on 8 and 10 teams, 2 times × 2 courts: how much each rule outweighs the next, and temperatures */
+const RULE_STEP = 1.3;
+const HOT = 5;
+const COLD = 0.4;
+
+/**
+ * All the rules at once: anneals a finished schedule on a weighted sum of the rules, times, courts, matchups and byes
+ * together, and keeps the best by rule order. Working rule by rule settles the times before it looks at the courts.
+ * Keeps the hard rules, the locked games and week 1's matchups as they are in `from`.
+ */
+function solveTogether(p: Problem, r: Rng, moves: number, from: Laid): Laid {
+  const { n, weeks: W, courts: C } = p;
+  const last = W - 1;
+  // Weeks past the season hold the matchups a short last cycle leaves out
+  const spare = p.partial ? null : stateFrom(p, from, -1, r);
+  const rows = spare ? rowsOf(p) : W;
+  const size = rows * n;
+  const L: Laid = {
+    slot: new Int16Array(size).fill(-1),
+    court: new Int16Array(size).fill(-1),
+    home: new Int8Array(size).fill(-1),
+    opp: new Int16Array(size).fill(-1),
+  };
+  L.slot.set(from.slot);
+  L.court.set(from.court);
+  L.home.set(from.home);
+  L.opp.set(from.opp);
+  for (let w = W; w < rows; w++)
+    for (let t = 0; t < n; t++) {
+      const o = spare!.partner[w][t];
+      if (o === p.bye) continue;
+      const i = w * n + t;
+      L.opp[i] = o;
+      L.slot[i] = Math.floor(spare!.cell[w][t] / C);
+      L.court[i] = spare!.cell[w][t] % C;
+      L.home[i] = spare!.home[w][t];
+    }
+
+  // Which round robin each game belongs to (a week can hold the end of one and the start of the next)
+  const cycle = new Int16Array(size).fill(-1);
+  const met = new Int16Array(n * n);
+  let lastCycle = 0;
+  for (let w = 0; w < rows; w++)
+    for (let t = 0; t < n; t++) {
+      const o = L.opp[w * n + t];
+      if (o < 0) continue;
+      cycle[w * n + t] = met[t * n + o]++;
+      lastCycle = Math.max(lastCycle, cycle[w * n + t]);
+    }
+  /** Pairs with a game in the last round robin (only for swapping in one that has none) */
+  const used = new Uint8Array(n * n);
+  if (p.partial) for (let i = 0; i < W * n; i++) if (cycle[i] === lastCycle) used[(i % n) * n + L.opp[i]] = 1;
+
+  const stuck = new Uint8Array(size);
+  for (const g of p.locks) stuck[g.week * n + g.home] = stuck[g.week * n + g.away] = 1;
+  const pinned = (w: number) => (w === 0 && (!!p.pinned || p.mirror)) || (p.mirror && w === last);
+  const placed = (w: number) => (w === 0 && p.layouts.length > 0) || (p.mirror && w === last);
+
+  const k = RULES.length;
+  const rank = p.rules.map((rule) => RULE[rule]);
+  const weight = new Float64Array(k);
+  const pivot = Math.max(0, p.rules.indexOf("court_b2b"));
+  const heaviest = (rs: { weight: number }[]) => Math.max(1, ...rs.map((x) => x.weight));
+  p.rules.forEach((rule, i) => {
+    // Requests already weigh their priorities: scaled back so the most important one counts like one of any other rule
+    const scale = rule === "season_requests" ? heaviest(p.season) : /^(dated|bye)_requests$/.test(rule) ? heaviest(p.dated) : 1;
+    weight[RULE[rule]] = Math.max(0.5, Math.pow(RULE_STEP, pivot - i)) / scale;
+  });
+  const per = Array.from({ length: n }, () => new Float64Array(k));
+  const total = score(p, L);
+  for (let t = 0; t < n; t++) teamScore(p, L, t, per[t]);
+  const fresh = Array.from({ length: n }, () => new Float64Array(k));
+  const next = new Float64Array(k);
+  const sum = (v: Float64Array) => {
+    let c = 0;
+    for (let i = 0; i < k; i++) c += v[i] * weight[i];
+    return c;
+  };
+  const less = (a: Float64Array, b: Float64Array) => {
+    for (const i of rank) if (a[i] !== b[i]) return a[i] < b[i];
+    return false;
+  };
+
+  // The move being tried: what it changed, and the teams it touched
+  const log: number[] = [];
+  let touched = 0;
+  const put = (i: number, opp: number, slot: number, court: number, home: number, cyc: number) => {
+    log.push(i, L.opp[i], L.slot[i], L.court[i], L.home[i], cycle[i]);
+    L.opp[i] = opp;
+    L.slot[i] = slot;
+    L.court[i] = court;
+    L.home[i] = home;
+    cycle[i] = cyc;
+    if (i < W * n) touched |= 1 << (i % n);
+  };
+  const undo = () => {
+    for (let j = log.length - 6; j >= 0; j -= 6) {
+      const i = log[j];
+      L.opp[i] = log[j + 1];
+      L.slot[i] = log[j + 2];
+      L.court[i] = log[j + 3];
+      L.home[i] = log[j + 4];
+      cycle[i] = log[j + 5];
+    }
+  };
+  const put2 = (w: number, a: number, b: number, slot: number, court: number, home: number, cyc: number) => {
+    put(w * n + a, b, slot, court, home, cyc);
+    put(w * n + b, a, slot, court, 1 - home, cyc);
+  };
+  /** Moves a game's place or home side; the mirrored final week follows week 1. */
+  const rePlace = (w: number, a: number, slot: number, court: number, home: number) => {
+    const i = w * n + a;
+    put2(w, a, L.opp[i], slot, court, home, cycle[i]);
+    if (p.mirror && w === 0) put2(last, a, L.opp[i], p.slots - 1 - slot, C - 1 - court, 1 - home, cycle[last * n + a]);
+  };
+
+  const inChain = new Uint8Array(n);
+  const chain: number[] = [];
+  /** Adds the teams linked to `start` by the games of weeks a and b; how many more games week a has among them, or null. */
+  const link = (a: number, b: number, start: number): number | null => {
+    let more = 0;
+    let ok = true;
+    const from = chain.length;
+    chain.push(start);
+    inChain[start] = 1;
+    for (let j = from; j < chain.length; j++) {
+      const t = chain[j];
+      for (const w of [a, b]) {
+        const o = L.opp[w * n + t];
+        if (o < 0) continue;
+        if (stuck[w * n + t] || cycle[w * n + t] !== cycle[a * n + (L.opp[a * n + start] < 0 ? L.opp[b * n + start] : start)]) ok = false;
+        more += w === a ? 0.5 : -0.5;
+        if (!inChain[o]) {
+          inChain[o] = 1;
+          chain.push(o);
+        }
+      }
+    }
+    return ok ? more : null;
+  };
+  const places: number[][] = [[], []];
+  const oppA: number[] = [];
+  const kempe = (a: number, b: number): boolean => {
+    chain.length = 0;
+    inChain.fill(0);
+    const more = link(a, b, r.int(n));
+    if (more === null || (chain.length === 1 && more === 0)) return false;
+    // With teams sitting out, a chain can hold a game more in one week: find another the other way round
+    if (more !== 0) {
+      const at = r.int(n);
+      let found = false;
+      for (let j = 0; j < n && !found; j++) {
+        const t = (at + j) % n;
+        if (inChain[t]) continue;
+        const keep = chain.length;
+        found = link(a, b, t) === -more;
+        if (!found) chain.length = keep;
+      }
+      if (!found) return false;
+    }
+    const ca = Math.max(...chain.map((t) => cycle[a * n + t]));
+    const cb = Math.max(...chain.map((t) => cycle[b * n + t]));
+    if (ca !== cb) return false;
+    for (const [x, w] of [a, b].entries()) {
+      places[x].length = 0;
+      for (const t of chain) if (t < L.opp[w * n + t]) places[x].push(L.slot[w * n + t] * C + L.court[w * n + t]);
+      shuffle(places[x], r);
+    }
+    oppA.length = 0;
+    for (const t of chain) oppA.push(L.opp[a * n + t]);
+    const oppB = chain.map((t) => L.opp[b * n + t]);
+    for (const [x, w, opps] of [
+      [0, a, oppB],
+      [1, b, oppA],
+    ] as const) {
+      let at = 0;
+      chain.forEach((t, j) => {
+        const o = opps[j];
+        if (o < 0) put(w * n + t, -1, -1, -1, -1, -1);
+        else if (t < o) {
+          const cell = places[x][at++];
+          put2(w, t, o, Math.floor(cell / C), cell % C, r.int(2), ca);
+        }
+      });
+    }
+    return true;
+  };
+
+  /** Two teams trade all their games in one round robin (matchups pinned to a week stay). */
+  const trade = (c: number): boolean => {
+    const from = c * p.rounds;
+    const weeks: number[] = [];
+    let pin = -1;
+    for (let w = from; w < from + p.rounds; w++) {
+      if (pinned(w)) {
+        if (pin >= 0) return false;
+        pin = w;
+      } else weeks.push(w);
+    }
+    const x = r.int(n);
+    const y = r.int(n);
+    if (x === y) return false;
+    const swaps = [[x, y]];
+    if (pin >= 0) {
+      const [ox, oy] = [L.opp[pin * n + x], L.opp[pin * n + y]];
+      if (ox < 0 || oy < 0) return false;
+      if (ox !== y) swaps.push([ox, oy]);
+    }
+    for (const [a, b] of swaps)
+      for (const w of weeks) {
+        const i = w * n + a;
+        const j = w * n + b;
+        const [oa, ob] = [L.opp[i], L.opp[j]];
+        if (oa === b) continue;
+        if (stuck[i] || stuck[j]) return false;
+        const A = [L.slot[i], L.court[i], L.home[i], cycle[i]] as const;
+        const B = [L.slot[j], L.court[j], L.home[j], cycle[j]] as const;
+        if (ob < 0) put(i, -1, -1, -1, -1, -1);
+        else put2(w, a, ob, ...B);
+        if (oa < 0) put(j, -1, -1, -1, -1, -1);
+        else put2(w, b, oa, ...A);
+      }
+    return true;
+  };
+
+  const tryMove = (): boolean => {
+    if (!p.partial && r.next() < 0.03) return trade(r.int(p.cycles));
+    const roll = r.next();
+    if (roll < 0.45) {
+      const a = r.int(rows);
+      const b = r.int(rows);
+      if (a === b || pinned(a) || pinned(b) || (a >= W && b >= W)) return false;
+      if (roll < 0.38) return kempe(a, b);
+      // Two whole weeks trade places
+      const c = Math.max(...cycle.subarray(a * n, a * n + n));
+      for (let t = 0; t < n; t++) {
+        const i = a * n + t;
+        const j = b * n + t;
+        if (stuck[i] || stuck[j] || (cycle[i] >= 0 && cycle[i] !== c) || (cycle[j] >= 0 && cycle[j] !== c)) return false;
+      }
+      for (let t = 0; t < n; t++) {
+        const i = a * n + t;
+        const j = b * n + t;
+        const was = [L.opp[i], L.slot[i], L.court[i], L.home[i], cycle[i]] as const;
+        put(i, L.opp[j], L.slot[j], L.court[j], L.home[j], cycle[j]);
+        put(j, ...was);
+      }
+      return true;
+    }
+    const w = r.int(W);
+    const t = r.int(n);
+    const i = w * n + t;
+    const o = L.opp[i];
+    if (o < 0 || stuck[i]) return false;
+    if (p.partial && roll < 0.6) {
+      // A game in the last round robin gives way to one it hasn't played, with a team sitting out
+      if (cycle[i] !== lastCycle) return false;
+      const x = r.int(n);
+      if (L.opp[w * n + x] >= 0 || x === t || used[t * n + x]) return false;
+      const [slot, court] = [L.slot[i], L.court[i]];
+      put(w * n + o, -1, -1, -1, -1, -1);
+      put2(w, t, x, slot, court, r.int(2), lastCycle);
+      return true;
+    }
+    if (placed(w)) return false;
+    if (roll < 0.93) {
+      const slot = r.int(p.slots);
+      const court = r.int(C);
+      const [s0, c0] = [L.slot[i], L.court[i]];
+      if (slot === s0 && court === c0) return false;
+      for (let u = 0; u < n; u++) {
+        const j = w * n + u;
+        if (L.slot[j] !== slot || L.court[j] !== court) continue;
+        if (stuck[j]) return false;
+        rePlace(w, u, s0, c0, L.home[j]);
+        break;
+      }
+      rePlace(w, t, slot, court, L.home[i]);
+      return true;
+    }
+    rePlace(w, t, L.slot[i], L.court[i], 1 - L.home[i]);
+    return true;
+  };
+  const cut = (): Laid => ({
+    slot: L.slot.slice(0, W * n),
+    court: L.court.slice(0, W * n),
+    home: Int8Array.from(L.home.subarray(0, W * n)),
+    opp: L.opp.slice(0, W * n),
+  });
+  let best = total.slice();
+  const save = () => [L.slot, L.court, L.home, L.opp, cycle, used].map((x) => x.slice());
+  let saved = save();
+  const polish = Math.round(moves * 0.85);
+  let cur = sum(total);
+  for (let it = 0; it < moves; it++) {
+    const temp = HOT * Math.pow(COLD / HOT, it / moves);
+    if (it === polish) {
+      // From the best so far, by rule order alone: finishes the rules too light to matter in the weighted sum
+      [L.slot, L.court, L.home, L.opp, cycle, used].forEach((x, i) => x.set(saved[i]));
+      total.set(best);
+      for (let t = 0; t < n; t++) teamScore(p, L, t, per[t]);
+    }
+    log.length = 0;
+    touched = 0;
+    if (!tryMove()) {
+      undo();
+      continue;
+    }
+    next.set(total);
+    for (let t = 0; t < n; t++) {
+      if (!(touched & (1 << t))) continue;
+      teamScore(p, L, t, fresh[t]);
+      for (let i = 0; i < k; i++) next[i] += fresh[t][i] - per[t][i];
+    }
+    if (p.apart.length) next[RULE.keep_apart] = apartScore(p, L);
+    const c = sum(next);
+    if (it >= polish ? less(total, next) : c > cur && r.next() >= Math.exp((cur - c) / temp)) {
+      undo();
+      continue;
+    }
+    if (p.partial) {
+      // The pairs swapped out of and into the last round robin
+      for (let j = 0; j < log.length; j += 6) if (log[j + 5] === lastCycle) used[(log[j] % n) * n + log[j + 1]] = 0;
+      for (let j = 0; j < log.length; j += 6) if (cycle[log[j]] === lastCycle) used[(log[j] % n) * n + L.opp[log[j]]] = 1;
+    }
+    cur = c;
+    total.set(next);
+    for (let t = 0; t < n; t++) if (touched & (1 << t)) [per[t], fresh[t]] = [fresh[t], per[t]];
+    if (less(total, best)) {
+      best = total.slice();
+      saved = save();
+    }
+  }
+  [L.slot, L.court, L.home, L.opp].forEach((x, i) => x.set(saved[i]));
+  return cut();
+}
+
+/** Runs of solveTogether, each from another of the best schedules so far, and each one's moves for every move per rule. */
+const TOGETHER = 3;
+const TOGETHER_MOVES = 25;
+/** Searches the usual moves are split into when teams sit out every week: who sits out when hardly changes after that. */
+const STARTS = 6;
+/** Quick full-nights searches, when each draws its own week 1 for the final week to mirror: moves per rule for one, and its effort. */
+const QUICK_EVERY = 750;
+const QUICK_EFFORT = 5000;
+
 /** Weeks re-solved at a time when improving a full-nights schedule, and how many times. */
 const WINDOW = 6;
 const WINDOWS = 8;
@@ -813,11 +1212,16 @@ export function solveSeason(input: SolverInput): SolverResult {
   const judge = (L: Laid) => [lockMisses(p, L), ...vector(p, score(p, L))];
   // The best schedule so far, by rule order
   let best: { L: Laid; v: number[]; layout: number } | null = null;
+  // ...and the best few (different on some rule), to start solveTogether from
+  const top: { L: Laid; v: number[] }[] = [];
   const keep = (L: Laid, layout: number) => {
     const v = judge(L);
     if (!best || lexLess(v, best.v)) best = { L, v, layout };
+    if (v[0] > 0 || top.some((x) => x.v.join() === v.join())) return;
+    top.push({ L, v });
+    top.sort((a, b) => (lexLess(a.v, b.v) ? -1 : 1)).splice(TOGETHER);
   };
-  const full = p.bye < 0 && p.games === p.cells;
+  const full = p.bye < 0 && !p.partial && p.games === p.cells;
   const current = input.current ? laidFrom(p, input.teams, input.current) : null;
   if (current && lockMisses(p, current))
     throw new Error("A locked game isn't where the schedule to improve has it. Move it there first, or start over.");
@@ -859,8 +1263,10 @@ export function solveSeason(input: SolverInput): SolverResult {
   } else {
     for (let i = 0; i < Math.max(1, input.restarts ?? 1); i++) {
       if (p.partial) {
-        const run = solvePartialNights(p, r, movesPerRule, judge);
-        if (run) keep(run.L, -1);
+        for (let k = 0; k < STARTS; k++) {
+          const run = solvePartialNights(p, r, movesPerRule / STARTS, judge);
+          if (run) keep(run.L, -1);
+        }
         continue;
       }
       // Full nights (every court at every time, nobody sitting out) also get a search of their own; keep the better
@@ -868,9 +1274,22 @@ export function solveSeason(input: SolverInput): SolverResult {
         const L = solveFullNights(p, r, movesPerRule * 4, judge);
         if (L) keep(L, layoutOf(p, L));
       }
-      const run = solveOnce(p, r, movesPerRule, judge);
-      keep(lay(p, run.state), run.state.layout);
+      if (full && best) {
+        if (p.mirror && !p.layouts.length)
+          for (let q = 0; q < movesPerRule / QUICK_EVERY; q++) {
+            const L = solveFullNights(p, r, QUICK_EFFORT, judge);
+            if (L) keep(L, -1);
+          }
+      } else {
+        const run = solveOnce(p, r, movesPerRule, judge);
+        keep(lay(p, run.state), run.state.layout);
+      }
     }
+  }
+  const starts = [...top];
+  for (let i = 0; i < TOGETHER && starts.length; i++) {
+    const L = solveTogether(p, r, movesPerRule * TOGETHER_MOVES, starts[i % starts.length].L);
+    keep(L, layoutOf(p, L));
   }
   if (!best) throw new Error("Couldn't fit the games without a team playing twice in a week. Try more weeks, or more courts or times.");
   const { L, v, layout } = best as { L: Laid; v: number[]; layout: number };
@@ -957,6 +1376,8 @@ function laidFrom(p: Problem, teams: string[], games: SolvedGame[]): Laid {
         if (p.bye >= 0 && !p.partial) games.push([t, p.bye]);
       } else if (t < o) games.push([t, o]);
     }
+    // A week can end one round robin and start the next: its first meetings count first
+    games.sort((x, y) => met[x[0] * p.v + x[1]] - met[y[0] * p.v + y[1]]);
     for (const [a, b] of games) {
       const k = met[a * p.v + b]++;
       met[b * p.v + a]++;

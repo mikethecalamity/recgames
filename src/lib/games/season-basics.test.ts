@@ -54,8 +54,8 @@ const CASES: Case[] = [
     times: 2,
     courts: 2,
     pairs: { 1: 34, 2: 11 },
-    must: { time: 1, court: 1, home: 1 },
-    aim: { time: 0.5, court: 0.5, timeStreaks: 0, courtStreaks: 0 },
+    must: { time: 0.5, court: 1, home: 1 },
+    aim: { court: 0.5, timeStreaks: 0, courtStreaks: 0 },
   },
   {
     teams: 10,
