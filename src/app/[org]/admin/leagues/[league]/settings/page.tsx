@@ -8,11 +8,11 @@ import { LogoCard, SponsorsCard } from "../../../brand/cards";
 import { saveLeaguePrivacy } from "../actions";
 import { LeagueSettings } from "./league-settings";
 
-export const metadata: Metadata = { title: "Settings" };
+export const metadata: Metadata = { title: "League settings" };
 
 export default function LeagueSettingsPage({ params }: PageProps<"/[org]/admin/leagues/[league]/settings">) {
   return (
-    <Suspense fallback={<Page title="Settings">Loading…</Page>}>
+    <Suspense fallback={<Page title="League settings">Loading…</Page>}>
       <LeagueAdmin params={params} />
     </Suspense>
   );
@@ -22,7 +22,15 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[org]/admin/leagues
   const { org: orgSlug, league: leagueSlug } = await params;
   const { league, org } = await adminLeague(orgSlug, leagueSlug);
   return (
-    <Page title="Settings" back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}>
+    <Page
+      title="League settings"
+      // With one league, the organization's dashboard is its home
+      back={
+        org.multiple_leagues
+          ? { href: leagueAdminPath(org.slug, league.slug), label: league.name }
+          : { href: `/${org.slug}/admin`, label: org.name }
+      }
+    >
       <p className="text-sm text-neutral-500">
         These are the league&apos;s defaults. Each new season starts with them and can change them for that season.
       </p>

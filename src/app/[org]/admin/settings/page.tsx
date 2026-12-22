@@ -6,13 +6,12 @@ import { PrivacySettings } from "@/components/privacy-settings";
 import { Segmented } from "@/components/segmented";
 import { Card, Field, Input, Page, Switch } from "@/components/ui";
 import { requireOrgAdmin } from "@/lib/auth";
-import { loadLeagueBySlugs, loadOrg } from "@/lib/org-load";
+import { loadOrg } from "@/lib/org-load";
 import type { ContactRule, CustomField } from "@/lib/types";
 import { LogoCard, SponsorsCard } from "../brand/cards";
 import { FieldsEditor } from "./fields-editor";
-import { LeagueSettings } from "../leagues/[league]/settings/league-settings";
 
-export const metadata: Metadata = { title: "Settings" };
+export const metadata: Metadata = { title: "Organization settings" };
 
 const CONTACT_OPTIONS: { value: ContactRule; label: string; hint: string }[] = [
   { value: "phone", label: "Phone", hint: "Players need a phone number, so they can get texts." },
@@ -27,7 +26,7 @@ const SORT_OPTIONS = [
 
 export default function OrgSettingsPage({ params }: PageProps<"/[org]/admin/settings">) {
   return (
-    <Suspense fallback={<Page title="Settings">Loading…</Page>}>
+    <Suspense fallback={<Page title="Organization settings">Loading…</Page>}>
       <OrgSettings params={params} />
     </Suspense>
   );
@@ -43,18 +42,10 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
     .eq("org_id", org.id)
     .order("sort_order")
     .returns<CustomField[]>();
-  // With one league its settings sit here too
-  const main = org.multiple_leagues ? null : (await loadLeagueBySlugs(org.slug)).league;
 
   return (
-    <Page title="Settings" back={{ href: `/${org.slug}/admin`, label: org.name }}>
-      {main && (
-        <p className="text-sm text-neutral-500">
-          These are the league&apos;s defaults. Each new season starts with them and can change them for that season.
-        </p>
-      )}
+    <Page title="Organization settings" back={{ href: `/${org.slug}/admin`, label: org.name }}>
       <LogoCard level="org" id={org.id} logoPath={org.logo_path ?? null} />
-      {main && <LeagueSettings league={main} />}
       <AutoSaveForm action={saveOrgSettings.bind(null, org.id)} className="space-y-6">
         <Card title="Organization">
           <Field label="Organization name">
