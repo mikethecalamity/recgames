@@ -123,7 +123,7 @@ describe("two game nights a week", () => {
         better = g ?? better;
         steps.push(step);
       }),
-    ).toBe(true);
+    ).toBe("time");
     expect(steps).toEqual([1, 2, 3]);
     expect(better).toContainEqual(locked[0]);
     check(s, better);

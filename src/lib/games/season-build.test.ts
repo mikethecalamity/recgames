@@ -180,7 +180,7 @@ describe("improve after a swap across nights", () => {
     games[0] = { ...a, night: b.night };
     games[4] = { ...b, night: a.night };
     let out: Game[] = [];
-    expect(improve(s, DEFAULT_SETTINGS, games, "low", (g) => (out = g ?? out))).toBe(false);
+    expect(improve(s, DEFAULT_SETTINGS, games, "low", (g) => (out = g ?? out))).toBe("timesOnly");
     expect(out).toHaveLength(28);
   });
 });
@@ -472,7 +472,7 @@ describe("team conflicts", { timeout: 60_000 }, () => {
 describe("searching for a set time", { timeout: 60_000 }, () => {
   const s = setup(
     8,
-    Array.from({ length: 14 }, (_, i) => night(i)),
+    Array.from({ length: 10 }, (_, i) => night(i)),
   );
   /** Each look at the clock is a second later */
   const clock = (ms: number) => {
@@ -501,6 +501,6 @@ describe("searching for a set time", { timeout: 60_000 }, () => {
     const [home, away] = s.teams.map((t) => t.id);
     const lock = { night: g0.dayId, slot: g0.slots[0].id, place: g0.places[0].key, home, away, locked: true };
     generate(s, DEFAULT_SETTINGS, [lock], "low", (g) => g && steps.push(g.length), clock(1_000));
-    expect(steps[0]).toBe(56);
+    expect(steps[0]).toBe(40);
   });
 });

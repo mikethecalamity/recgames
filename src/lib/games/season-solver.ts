@@ -38,6 +38,7 @@ import { byeCounts } from "./byes";
 import { solveCalendar, type Calendar } from "./multi-day";
 import { recourt, solveFullNights } from "./full-nights";
 import { solvePartialNights } from "./partial-nights";
+import { solveTwoHalves, twoHalvesFit } from "./two-halves";
 
 /** The rules the admin puts in order, in the default order. */
 export const RANKED = [
@@ -121,6 +122,8 @@ export interface SolverInput {
   /** Team pairs that shouldn't play at the same time (from player conflict rules) */
   keepApart?: [string, string][];
   requests?: TeamRequest[];
+  /** Fewest weeks from a pair's game to its rematch. Default: rematchGap (half of a round). */
+  gap?: number;
   /** Rule order; rules left out aren't worked on. Default: RULES. */
   rules?: Rule[];
   seed?: number;
@@ -163,6 +166,8 @@ export interface SolverResult {
   first?: number[];
   /** Index of the week 1 lineup used */
   firstWeekLayout: number | null;
+  /** No schedule for this season does better */
+  proven: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -377,7 +382,7 @@ function prepare(input: SolverInput): Problem {
     games,
     partial,
     rounds,
-    gap: rematchGap((n * (n - 1)) / 2 / games),
+    gap: input.gap ?? rematchGap((n * (n - 1)) / 2 / games),
     circle: circleRounds(v),
     weekCycle,
     cycles,
@@ -1228,6 +1233,8 @@ function solveTogether(p: Problem, r: Rng, moves: number, from: Laid): Laid {
 /** Runs of solveTogether, each from another of the best schedules so far, and each one's moves for every move per rule. */
 const TOGETHER = 3;
 const TOGETHER_MOVES = 25;
+/** Most draws of the first and last weeks in one run, and how many extra may fail before the other searches take over */
+const DRAWS = 4;
 /** Searches the usual moves are split into when teams sit out every week: who sits out when hardly changes after that. */
 const STARTS = 6;
 /** Quick full-nights searches, when each draws its own week 1 for the final week to mirror: moves per rule for one, and its effort. */
@@ -1260,8 +1267,32 @@ export function solveSeason(input: SolverInput): SolverResult {
   const current = input.current ? laidFrom(p, input.teams, input.current) : null;
   if (current && lockMisses(p, current))
     throw new Error("A locked game isn't where the schedule to improve has it. Move it there first, or start over.");
-  if (current) {
-    keep(current, layoutOf(p, current));
+  if (current) keep(current, layoutOf(p, current));
+  // A season small enough to compare every schedule there is needs no other search, once one meets every rule
+  let proven = false;
+  let exact = false;
+  if (twoHalvesFit(p)) {
+    const tries = Math.min(DRAWS, Math.max(1, Math.round(movesPerRule / EFFORT_MOVES.low)));
+    for (let i = 0; !proven && i < (exact ? tries : tries + DRAWS); i++) {
+      const found = solveTwoHalves(p, r);
+      proven = found.proven;
+      if (!found.L) continue;
+      if (
+        judge(found.L)
+          .slice(0, -4)
+          .some((x) => x > 0)
+      ) {
+        proven = false;
+        break;
+      }
+      exact = true;
+      keep(found.L, -1);
+    }
+    proven &&= exact;
+  }
+  if (exact) {
+    // nothing else to try
+  } else if (current) {
     if (full) {
       // Re-solve a few weeks at a time with the rest of the schedule locked, keeping only what's better
       for (let k = 0; k < WINDOWS; k++) {
@@ -1321,7 +1352,7 @@ export function solveSeason(input: SolverInput): SolverResult {
       }
     }
   }
-  const starts = [...top];
+  const starts = exact ? [] : [...top];
   for (let i = 0; i < TOGETHER && starts.length; i++) {
     const L = solveTogether(p, r, movesPerRule * TOGETHER_MOVES, starts[i % starts.length].L);
     keep(L, layoutOf(p, L));
@@ -1345,6 +1376,7 @@ export function solveSeason(input: SolverInput): SolverResult {
     byes,
     scores: p.rules.map((rule, i) => ({ rule, value: v[i + 1] })),
     firstWeekLayout: layout >= 0 ? layout : null,
+    proven,
   };
 }
 

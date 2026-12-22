@@ -102,8 +102,14 @@ RecDraft's sister app or talk about drafting.
   one counts for more the closer it is. Locked games can force one closer; the search then loosens as little as it can.
 - **A search per kind of season:** `full-nights.ts` when every spot is used, `partial-nights.ts` when teams sit out,
   `multi-day.ts` for several game days a week. The best result by rule order wins.
+- **Small seasons are solved, not searched** (`two-halves.ts`; Mike asked for better schedules over faster ones, Dec 22): 8 teams
+  on 2 times × 2 courts over 10, 12 or 14 weeks. One 7-week round is small enough to list every way to play it with no 3-week
+  runs, so the season is the best of all the pairs of halves that fit. With the first and last weeks locked that's proven the
+  best possible, in seconds; otherwise those weeks are drawn at random, again and again. With team requests, or when no
+  such season meets every rule, the usual searches run. A separate solver (CP-SAT) agrees on the best.
 - **It runs in the admin's browser**, in a worker: no server cost or time limit. Effort is a time (30 seconds to 10
-  minutes), the best so far is always complete and valid, and the admin can stop at any point.
+  minutes), the best so far is always complete and valid, and the admin can stop at any point. It stops itself when the
+  schedule is proven the best possible, or after a third of the time with nothing better, and says which.
 - **Quality is measured, not assumed.** Any change to rules or weights is compared before and after over several seeds, for 7,
   8 and 10 teams and for two days a week. Tests keep firm limits for what must hold and print targets for the rest.
 - **Standings are never stored**; they're worked out from results, so a corrected score fixes everything.
