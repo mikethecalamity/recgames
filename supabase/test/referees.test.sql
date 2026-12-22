@@ -116,49 +116,89 @@ select pg_temp.err(format('select set_ref(%L, %L, p_match => %L)', spring, refs.
   from ids, refs;
 -- ...and so does a row written straight to the table
 select pg_temp.err(format('insert into ref_assignments (event_id, official_id) values (%L, %L)', spring,
-  '60000000-0000-0000-0000-000000000009'), '%isn''t part of this season%') from ids;
+  '60000000-0000-0000-0000-000000000009'), '%aren''t one of this league%') from ids;
 
--- "Every game", then one court changes and the other keeps it
+-- "Every game" and a court's ref sit side by side, so a game with no court keeps the every-game ref
 select set_ref(spring, refs.ann) from ids, refs;
-select set_ref(spring, refs.bo, p_court => c2) from ids, refs;
-select pg_temp.check((select count(*) from ref_assignments, ids where event_id = spring and court_id is null and day_id is null
-  and match_id is null) = 0, 'every game became per court');
-select pg_temp.check((select official_id from ref_assignments, ids where event_id = spring and court_id = c1) = (select ann from refs),
-  'court 1 keeps the ref');
+select set_ref(spring, refs.bo, p_court => c1) from ids, refs;
+select set_ref(spring, null, p_court => c2) from ids;
+select pg_temp.check((select official_id from ref_assignments, ids where event_id = spring and court_id is null and day_id is null
+  and match_id is null) = (select ann from refs), 'every game stays');
+select pg_temp.check((select count(*) from ref_assignments, ids where event_id = spring and court_id = c2 and official_id is null) = 1,
+  'no ref on a court is a row');
 select set_ref(spring, null, p_day => '30000000-0000-0000-0000-000000000009') from ids;
 
--- Copy: the list and court 1 (fall doesn't use court 2), no swaps, and it says so
-select pg_temp.check(copy_refs(fall, spring) = jsonb_build_object('refs', 2, 'inactive', 0, 'copied', jsonb_build_array(c1),
-  'unused', jsonb_build_array(c2), 'chosen', '[]'::jsonb), 'copy report') from ids;
+-- Copy: the list, every game and court 1 (fall doesn't use court 2), no swaps, and it says so
+select pg_temp.check(copy_refs(fall, spring) = jsonb_build_object('refs', 2, 'inactive', 0, 'copied',
+  jsonb_build_array(c1, '00000000-0000-0000-0000-000000000000'), 'unused', jsonb_build_array(c2), 'chosen', '[]'::jsonb), 'copy report')
+  from ids;
 select pg_temp.check((select count(*) from ref_assignments, ids where event_id = fall and day_id is not null) = 0, 'no swaps copied');
+-- The past game had no ref when the first one was set, and still has none
+select pg_temp.check((select count(*) from ref_assignments where match_id = '70000000-0000-0000-0000-000000000001'
+  and official_id is null) = 1, 'past game pinned with no ref');
+select set_ref(fall, null, p_court => c1) from ids;
+select pg_temp.check((copy_refs(fall, spring) -> 'chosen') ? c1::text, 'no ref on a court is never overwritten') from ids;
+select pg_temp.check((select official_id is null from ref_assignments, ids where event_id = fall and court_id = c1 and day_id is null),
+  'still no ref on court 1');
 select set_ref(fall, refs.bo, p_court => c1) from ids, refs;
-select pg_temp.check((copy_refs(fall, spring) -> 'chosen') = jsonb_build_array(c1), 'a choice is never overwritten') from ids;
-select pg_temp.check((select official_id from ref_assignments, ids where event_id = fall and court_id = c1 and day_id is null) =
-  (select bo from refs), 'bo still on court 1');
 
--- Changing the usual ref leaves the played game with who had it
-select pg_temp.check((select official_id from ref_assignments where match_id = '70000000-0000-0000-0000-000000000001') =
-  (select ann from refs), 'the past game stays with ann');
+-- A night swap, then a game that night is scored: changing the swap or removing its ref leaves that game alone.
+-- Also a game that started a minute ago today, with no score.
 reset role;
-delete from ref_assignments where match_id = '70000000-0000-0000-0000-000000000001';
+insert into event_days (id, event_id, plays_on) select '30000000-0000-0000-0000-000000000003'::uuid, fall, current_date + 1 from ids;
+insert into matches (id, event_id, day_id, court_id, format, sets)
+  select ('70000000-0000-0000-0000-00000000000' || n)::uuid, fall, '30000000-0000-0000-0000-000000000003'::uuid, c1,
+    'fixed'::set_format, 1 from ids, generate_series(3, 5) n;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
+select set_ref(fall, refs.ann, p_day => '30000000-0000-0000-0000-000000000003') from ids, refs;
+reset role;
+update matches set result_status = 'confirmed', status = 'final' where id = '70000000-0000-0000-0000-000000000003';
+update matches set starts_at = now() - interval '1 minute' where id = '70000000-0000-0000-0000-000000000004';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
+select set_ref(fall, refs.bo, p_day => '30000000-0000-0000-0000-000000000003') from ids, refs;
+select pg_temp.check((select count(*) from ref_assignments, refs where match_id in
+  ('70000000-0000-0000-0000-000000000003', '70000000-0000-0000-0000-000000000004') and official_id = refs.ann) = 2,
+  'the scored and the started game keep ann');
+select remove_season_ref(fall, refs.ann) from ids, refs;
+select pg_temp.check((select count(*) from ref_assignments, refs where match_id in
+  ('70000000-0000-0000-0000-000000000003', '70000000-0000-0000-0000-000000000004') and official_id = refs.ann) = 2,
+  'removing ann leaves them too');
+select pg_temp.check((select count(*) from ref_assignments where match_id = '70000000-0000-0000-0000-000000000005') = 0,
+  'the unplayed game is not pinned');
 
--- Removing: past games keep the ref, future ones open up, links stop
+-- Removing: future games open up, links stop
 select pg_temp.act('service_role');
 insert into access_links (token, kind, event_id, official_id) select 'ref-token-000000000000000', 'ref', fall, refs.bo from ids, refs;
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
 select set_ref(fall, refs.bo, p_match => '70000000-0000-0000-0000-000000000002') from ids, refs;
 select remove_season_ref(fall, refs.bo) from ids, refs;
-select pg_temp.check((select array_agg(match_id::text) from ref_assignments, ids, refs where event_id = fall and official_id = refs.bo)
-  = array['70000000-0000-0000-0000-000000000001'], 'only the past game is still theirs');
+select pg_temp.check((select count(*) from ref_assignments, refs where official_id = refs.bo and event_id = (select fall from ids)) = 0,
+  'nothing left for bo');
 reset role;
 select pg_temp.check((select revoked_at is not null from access_links where token = 'ref-token-000000000000000'), 'link turned off');
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
 select pg_temp.err(format('select remove_season_ref(%L, %L)', fall, refs.bo), '%aren''t one of this season%') from ids, refs;
 
--- Inactive refs can't be added to a season or copied
+-- Inactive refs can't be added, copied or newly assigned, by function or straight to the table
 select set_ref_active(lg, refs.bo, false) from ids, refs;
 select pg_temp.err(format('select add_season_ref(%L, %L)', fall, refs.bo), '%aren''t one of this league%') from ids, refs;
+select pg_temp.err(format('select set_ref(%L, %L, p_court => %L)', spring, refs.bo, c2), '%active refs%') from ids, refs;
+select pg_temp.err(format('insert into ref_assignments (event_id, official_id, court_id) values (%L, %L, %L)', fall, refs.bo, c1),
+  '%aren''t one of this league%') from ids, refs;
 select pg_temp.check((copy_refs(fall, spring) ->> 'inactive') = '1', 'inactive skipped') from ids;
+-- Another league's admin can't put this league's ref on their own season
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a3');
+select pg_temp.err(format('insert into ref_assignments (event_id, official_id) values (%L, %L)', kids, refs.ann),
+  '%aren''t one of this league%') from ids, refs;
+-- A public season shows visitors no refs
+reset role;
+update seasons set is_private = false where slug = 'fall';
+select pg_temp.act('anon');
+select pg_temp.check((select count(*) from events, ids where events.id = fall) = 1, 'the season itself is public');
+select pg_temp.check((select count(*) from officials) = 0, 'anon reads no officials');
+select pg_temp.check((select count(*) from ref_assignments) = 0, 'anon reads no assignments');
+select pg_temp.check((select count(*) from league_officials) = 0, 'anon reads no league refs');
+select pg_temp.check((select count(*) from event_officials) = 0, 'anon reads no season refs');
 
 reset role;
 update seasons set archived_at = now() where slug = 'fall';

@@ -22,15 +22,29 @@ export interface RefGame {
   ref: string | null;
 }
 
+/** How long a game is taken to last: the closest two of the season's time slots, at most an hour. */
+export function gameMinutes(slots: { weekday: number | null; starts_at: string }[]): number {
+  const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  const gaps = slots.flatMap((a) =>
+    slots.flatMap((b) => (a.weekday === b.weekday && mins(b.starts_at) > mins(a.starts_at) ? [mins(b.starts_at) - mins(a.starts_at)] : [])),
+  );
+  return Math.min(60, ...gaps);
+}
+
 /**
- * Things to warn about (never block): a ref with two games starting at once, or reffing while their own team plays.
+ * Things to warn about (never block): a ref with two games that overlap, or reffing while their own team plays.
  * `teamOf` is the team each ref plays on this season. Keyed by game id.
  */
-export function refWarnings(games: RefGame[], teamOf: Map<string, string>, nameOf: (officialId: string) => string): Map<string, string[]> {
+export function refWarnings(
+  games: RefGame[],
+  teamOf: Map<string, string>,
+  nameOf: (officialId: string) => string,
+  minutes = 60,
+): Map<string, string[]> {
   const out = new Map<string, string[]>();
   for (const g of games) {
     if (!g.ref || !g.startsAt) continue;
-    const atOnce = games.filter((o) => o.startsAt && Date.parse(o.startsAt) === Date.parse(g.startsAt!));
+    const atOnce = games.filter((o) => o.startsAt && Math.abs(Date.parse(o.startsAt) - Date.parse(g.startsAt!)) < minutes * 60_000);
     const team = teamOf.get(g.ref);
     const list: string[] = [];
     if (atOnce.some((o) => o.id !== g.id && o.ref === g.ref)) list.push(`${nameOf(g.ref)} is on two courts at once.`);

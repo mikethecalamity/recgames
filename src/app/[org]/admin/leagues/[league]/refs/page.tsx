@@ -3,11 +3,12 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { leagueAdminPath } from "@/lib/organizations";
+import { allPlayers } from "@/lib/roster";
 import { adminLeague } from "../../../admin-league";
 import { setRefActive } from "./actions";
 import { AddRef } from "./add-ref";
 import { ActionButton } from "./controls";
-import { leagueRefs, must } from "./load";
+import { leagueRefs } from "./load";
 
 export const metadata: Metadata = { title: "Referees" };
 
@@ -24,17 +25,8 @@ export default function RefsPage({ params }: { params: Params }) {
 async function Refs({ params }: { params: Params }) {
   const { org: orgSlug, league: leagueSlug } = await params;
   const { league, org, supabase } = await adminLeague(orgSlug, leagueSlug);
-  const [refs, players] = await Promise.all([
-    leagueRefs(supabase, league.id, org.contact_rule),
-    supabase
-      .from("players")
-      .select("id, first_name, last_name")
-      .eq("org_id", org.id)
-      .eq("active", true)
-      .order("first_name")
-      .order("last_name")
-      .then((r) => must<{ id: string; first_name: string; last_name: string }[]>(r)),
-  ]);
+  const [refs, players] = await Promise.all([leagueRefs(supabase, league.id, org.contact_rule), allPlayers(supabase, org.id)]);
+  if (!players) throw new Error("Couldn't load your players");
   const taken = new Set(refs.map((r) => r.playerId));
 
   return (
@@ -69,9 +61,10 @@ async function Refs({ params }: { params: Params }) {
           <AddRef
             leagueId={league.id}
             eventId={null}
-            players={(players ?? [])
-              .filter((p) => !taken.has(p.id))
-              .map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}`.trim() }))}
+            players={players
+              .filter((p) => p.active && !taken.has(p.id))
+              .map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name}`.trim() }))
+              .sort((a, b) => a.name.localeCompare(b.name))}
           />
         </div>
       </Card>

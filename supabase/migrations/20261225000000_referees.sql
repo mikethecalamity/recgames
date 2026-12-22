@@ -1,6 +1,7 @@
 -- Referees: each league's list of refs and each season's. officials stays the organization's one row per person;
 -- usual refs and swaps stay in ref_assignments (src/lib/games/scorecard.ts refFor). Writes only through the functions
--- below, so every id is checked against the league. Admin eyes only: refs aren't named publicly.
+-- below, so every id is checked against the league. Refs aren't shown publicly, so assignments, officials and these
+-- lists are readable by staff only (personal links read with the secret key).
 
 create table league_officials (
   league_id uuid not null references leagues on delete cascade,
@@ -27,20 +28,46 @@ insert into event_officials (event_id, official_id)
 insert into league_officials (league_id, official_id)
   select distinct e.league_id, x.official_id from event_officials x join events e on e.id = x.event_id;
 
--- An assignment written any way at all stays inside its event and organization
+drop policy "read" on officials;
+create policy "staff read" on officials for select using (private.is_org_staff(org_id));
+drop policy "read" on ref_assignments;
+create policy "admin read" on ref_assignments for select using (private.is_league_admin(private.event_league(event_id)));
+
+/** Played: it has a score, or it has started (a game with no time: its night has passed where the league plays). */
+create function private.played(p_match uuid) returns boolean
+language sql stable security definer set search_path = public, private as $$
+  select m.result_status <> 'none' or (m.status not in ('cancelled', 'postponed')
+    and coalesce(m.starts_at <= now(), d.plays_on < (now() at time zone l.timezone)::date, false))
+  from matches m
+  join events e on e.id = m.event_id
+  join leagues l on l.id = e.league_id
+  left join event_days d on d.id = m.day_id
+  where m.id = p_match;
+$$;
+
+-- An assignment written any way at all stays inside its event, and names one of that league's refs. An inactive
+-- ref only goes onto a played game (keeping what was already so).
 create function private.check_ref_assignment() returns trigger
 language plpgsql security definer set search_path = public, private as $$
 declare
   org uuid;
+  lg uuid;
 begin
-  select l.org_id into org from events e join leagues l on l.id = e.league_id where e.id = new.event_id;
-  if (new.official_id is not null and not exists (select 1 from officials where id = new.official_id and org_id = org))
-    or (new.match_id is not null and not exists (select 1 from matches where id = new.match_id and event_id = new.event_id))
+  select l.org_id, l.id into org, lg from events e join leagues l on l.id = e.league_id where e.id = new.event_id;
+  if (new.match_id is not null and not exists (select 1 from matches where id = new.match_id and event_id = new.event_id))
     or (new.day_id is not null and not exists (select 1 from event_days where id = new.day_id and event_id = new.event_id))
     or (new.court_id is not null and not exists (
       select 1 from courts c join venues v on v.id = c.venue_id where c.id = new.court_id and v.org_id = org))
   then
     raise exception 'That isn''t part of this season' using errcode = '22023';
+  end if;
+  if new.official_id is not null
+    and (tg_op = 'INSERT' or new.official_id is distinct from old.official_id or new.event_id <> old.event_id)
+    and not exists (
+      select 1 from league_officials where league_id = lg and official_id = new.official_id
+        and (active or coalesce(private.played(new.match_id), false)))
+  then
+    raise exception 'They aren''t one of this league''s refs' using errcode = '22023';
   end if;
   return new;
 end;
@@ -74,35 +101,24 @@ end;
 $$;
 
 /**
- * Before a season's usual refs change or one is removed: games already played keep the ref a season-wide rule gave
- * them, as a rule of their own. p_official limits it to one ref's games.
+ * Before any ref rule or swap changes: every played game gets what it has now (a ref, or no ref) as a rule of its own,
+ * the same way refFor (src/lib/games/scorecard.ts) picks it.
  */
-create function private.keep_past_refs(p_event uuid, p_official uuid default null) returns void
+create function private.keep_past_refs(p_event uuid) returns void
 language sql security definer set search_path = public, private as $$
   insert into ref_assignments (event_id, match_id, official_id)
-  select p_event, m.id, r.official_id
-  from matches m
-  join events e on e.id = m.event_id
-  join leagues l on l.id = e.league_id
-  left join event_days d on d.id = m.day_id
-  cross join lateral (
+  select p_event, m.id, (
     select a.official_id from ref_assignments a
-    where a.event_id = p_event and a.match_id is null and a.day_id is null and (a.court_id is null or a.court_id = m.court_id)
-    order by a.court_id nulls last limit 1
-  ) r
-  where m.event_id = p_event
-    and m.status not in ('cancelled', 'postponed')
-    and (m.result_status <> 'none'
-      or coalesce(d.plays_on, (m.starts_at at time zone l.timezone)::date) < (now() at time zone l.timezone)::date)
-    and r.official_id is not null and (p_official is null or r.official_id = p_official)
-    and not exists (select 1 from ref_assignments a where a.event_id = p_event and a.match_id = m.id)
-    -- a night's swap already says who it was
-    and not exists (select 1 from ref_assignments a where a.event_id = p_event and a.match_id is null and a.day_id = m.day_id
-      and (a.court_id is null or a.court_id = m.court_id));
+    where a.event_id = p_event and a.match_id is null
+      and (a.day_id is null or a.day_id = m.day_id) and (a.court_id is null or a.court_id = m.court_id)
+    order by (a.day_id is not null) desc, (a.court_id is not null) desc limit 1)
+  from matches m
+  where m.event_id = p_event and private.played(m.id)
+    and not exists (select 1 from ref_assignments a where a.event_id = p_event and a.match_id = m.id);
 $$;
 
-revoke all on function private.check_ref_assignment(), private.season_courts(uuid), private.ref_event(uuid),
-  private.keep_past_refs(uuid, uuid) from public, anon, authenticated;
+revoke all on function private.played(uuid), private.check_ref_assignment(), private.season_courts(uuid), private.ref_event(uuid),
+  private.keep_past_refs(uuid) from public, anon, authenticated;
 
 /** Adds someone of the organization to the league's refs (active again if they were not), and to a season's. */
 create function public.add_ref(p_league uuid, p_player uuid, p_event uuid default null) returns uuid
@@ -165,22 +181,19 @@ declare
 begin
   delete from event_officials where event_id = p_event and official_id = p_official;
   if not found then raise exception 'They aren''t one of this season''s refs' using errcode = '22023'; end if;
-  perform private.keep_past_refs(p_event, p_official);
+  perform private.keep_past_refs(p_event);
   delete from ref_assignments a where a.event_id = p_event and a.official_id = p_official and (
     (a.match_id is null and a.day_id is null)
     or exists (select 1 from event_days d where d.id = a.day_id and d.plays_on >= today)
-    or exists (
-      select 1 from matches m join leagues l on l.id = lg left join event_days d on d.id = m.day_id
-      where m.id = a.match_id and m.result_status = 'none' and (m.status in ('cancelled', 'postponed')
-        or coalesce(d.plays_on, (m.starts_at at time zone l.timezone)::date, today) >= today))
-  );
+    or not private.played(a.match_id));
   update access_links set revoked_at = now() where event_id = p_event and official_id = p_official and revoked_at is null;
 end;
 $$;
 
 /**
- * One usual ref or swap. No day and no game: the season's usual ref (one court, or with no court every game).
- * A day (with or without a court) or a game: a swap. p_official null = no ref; p_usual removes the swap.
+ * One usual ref or swap. No day and no game: the season's usual ref (one court, or with no court every game; the two
+ * sit side by side). A day (with or without a court) or a game: a swap. p_official null = no ref; p_usual removes the
+ * rule, leaving whatever is less specific. Played games keep what they had unless named with p_match.
  */
 create function public.set_ref(
   p_event uuid,
@@ -193,7 +206,6 @@ create function public.set_ref(
 language plpgsql security definer set search_path = public, private as $$
 declare
   lg uuid := private.ref_event(p_event);
-  season_wide boolean := p_day is null and p_match is null;
 begin
   if (p_match is not null and (p_day is not null or p_court is not null))
     or (p_match is not null and not exists (select 1 from matches where id = p_match and event_id = p_event))
@@ -202,30 +214,19 @@ begin
   then
     raise exception 'That isn''t part of this season' using errcode = '22023';
   end if;
-  if p_official is not null and not exists (select 1 from event_officials where event_id = p_event and official_id = p_official) then
-    raise exception 'They aren''t one of this season''s refs' using errcode = '22023';
+  if p_official is not null and not exists (
+    select 1 from event_officials x join league_officials lo on lo.official_id = x.official_id and lo.league_id = lg and lo.active
+    where x.event_id = p_event and x.official_id = p_official)
+  then
+    raise exception 'They aren''t one of this season''s active refs' using errcode = '22023';
   end if;
 
-  if season_wide then
-    perform private.keep_past_refs(p_event);
-    if p_court is null then
-      delete from ref_assignments where event_id = p_event and match_id is null and day_id is null;
-    else
-      -- "Every game" becomes one rule per court, so the other courts keep their ref
-      insert into ref_assignments (event_id, court_id, official_id)
-        select p_event, c, a.official_id from ref_assignments a, private.season_courts(p_event) c
-        where a.event_id = p_event and a.match_id is null and a.day_id is null and a.court_id is null
-        on conflict (event_id, match_id, day_id, court_id) do nothing;
-      delete from ref_assignments where event_id = p_event and match_id is null and day_id is null
-        and (court_id is null or court_id = p_court);
-    end if;
-    if p_official is null then return; end if;
-  else
-    delete from ref_assignments where event_id = p_event and match_id is not distinct from p_match
-      and day_id is not distinct from p_day and court_id is not distinct from p_court;
-    if p_usual then return; end if;
+  perform private.keep_past_refs(p_event);
+  delete from ref_assignments where event_id = p_event and match_id is not distinct from p_match
+    and day_id is not distinct from p_day and court_id is not distinct from p_court;
+  if not coalesce(p_usual, false) then
+    insert into ref_assignments (event_id, official_id, day_id, court_id, match_id) values (p_event, p_official, p_day, p_court, p_match);
   end if;
-  insert into ref_assignments (event_id, official_id, day_id, court_id, match_id) values (p_event, p_official, p_day, p_court, p_match);
 end;
 $$;
 
@@ -260,11 +261,13 @@ begin
 
   perform private.keep_past_refs(p_event);
   has_every := exists (select 1 from ref_assignments where event_id = p_event and match_id is null and day_id is null and court_id is null);
-  -- Court rules first: each is checked against what this season had chosen before the copy
+  -- Court rules first: each is checked against what this season had chosen before the copy. "No ref" is a choice too.
   for r in
     select a.court_id, a.official_id from ref_assignments a
-    where a.event_id = p_from and a.match_id is null and a.day_id is null and a.official_id is not null
-      and a.official_id in (select official_id from event_officials where event_id = p_event)
+    where a.event_id = p_from and a.match_id is null and a.day_id is null
+      and (a.official_id is null or exists (
+        select 1 from event_officials x join league_officials lo on lo.official_id = x.official_id and lo.league_id = lg and lo.active
+        where x.event_id = p_event and x.official_id = a.official_id))
     order by a.court_id nulls last
   loop
     if r.court_id is not null and r.court_id not in (select private.season_courts(p_event)) then

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyMessage, courtsCovered, refsSummary, refWarnings } from "./refs";
+import { copyMessage, courtsCovered, gameMinutes, refsSummary, refWarnings } from "./refs";
 
 describe("courtsCovered", () => {
   it("counts usual refs, not swaps", () => {
@@ -33,6 +33,21 @@ describe("refWarnings", () => {
       { id: "4", startsAt: at, teamIds: ["v"], ref: null },
     ];
     expect(refWarnings(games, new Map([["a", "w"]]), name).size).toBe(0);
+  });
+});
+
+describe("overlaps", () => {
+  const slot = (starts_at: string, weekday: number | null = null) => ({ weekday, starts_at });
+  it("takes a game's length from the closest time slots, at most an hour", () => {
+    expect(gameMinutes([])).toBe(60);
+    expect(gameMinutes([slot("18:00:00"), slot("18:45:00"), slot("18:50:00", 2)])).toBe(45);
+    expect(gameMinutes([slot("18:00"), slot("21:00")])).toBe(60);
+  });
+  it("warns when games overlap, not when one follows the other", () => {
+    const at = (t: string) => ({ id: t, startsAt: `2027-01-05T${t}:00Z`, teamIds: [], ref: "a" });
+    const warned = (a: string, b: string) => refWarnings([at(a), at(b)], new Map(), () => "Ann", 60).size;
+    expect(warned("18:00", "18:30")).toBe(2);
+    expect(warned("18:00", "19:00")).toBe(0);
   });
 });
 

@@ -8,7 +8,11 @@ export async function SeasonRefsTile({ href, supabase, eventId }: { href: string
   const data = await seasonRefs(supabase, eventId).catch(() => null);
   return (
     <Tile href={href} title="Referees" icon="🧑‍⚖️">
-      {data?.ids.length ? refsSummary(data.ids.length, data.courtIds, data.assignments) : "Who refs each game"}
+      {!data
+        ? "Couldn't load refs"
+        : data.ids.length
+          ? refsSummary(data.ids.length, data.courtIds, data.assignments)
+          : "Who refs each game"}
     </Tile>
   );
 }

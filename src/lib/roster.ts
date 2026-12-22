@@ -83,16 +83,16 @@ export async function createPlayer(db: Db, orgId: string, c: Contact): Promise<{
 }
 
 /** Every player in the organization, a page at a time (one read returns 1,000 at most). Null if any page fails. */
-export async function allPlayers(supabase: Db, orgId: string): Promise<KnownPlayer[] | null> {
-  const out: KnownPlayer[] = [];
+export async function allPlayers(supabase: Db, orgId: string): Promise<(KnownPlayer & { active: boolean })[] | null> {
+  const out: (KnownPlayer & { active: boolean })[] = [];
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from("players")
-      .select("id, slug, first_name, last_name")
+      .select("id, slug, first_name, last_name, active")
       .eq("org_id", orgId)
       .order("id")
       .range(from, from + 999)
-      .returns<KnownPlayer[]>();
+      .returns<(KnownPlayer & { active: boolean })[]>();
     if (error) return null;
     out.push(...data);
     if (data.length < 1000) return out;

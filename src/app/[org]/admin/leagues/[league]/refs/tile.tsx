@@ -9,7 +9,7 @@ export async function LeagueRefsTile({ href, supabase, leagueId }: { href: strin
     .eq("active", true);
   return (
     <Tile href={href} title="Referees" icon="🧑‍⚖️">
-      {!error && count ? `${count} ref${count === 1 ? "" : "s"}` : "Who refs your games"}
+      {error ? "Couldn't load refs" : count ? `${count} ref${count === 1 ? "" : "s"}` : "Who refs your games"}
     </Tile>
   );
 }

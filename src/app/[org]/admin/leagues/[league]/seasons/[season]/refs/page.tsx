@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { dayLabel } from "@/lib/games/link-page";
-import { refWarnings } from "@/lib/games/refs";
+import { gameMinutes, refWarnings } from "@/lib/games/refs";
 import { refFor } from "@/lib/games/scorecard";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
@@ -15,7 +15,6 @@ import { leagueRefs, must } from "../../../refs/load";
 import { loadSeason } from "../../load";
 import { LinkRow } from "../scores/link-row";
 import { seasonRefs } from "./load";
-import { UsualRefs } from "./usual-refs";
 
 export const metadata: Metadata = { title: "Referees" };
 
@@ -31,7 +30,7 @@ export default function SeasonRefsPage({ params }: { params: Params }) {
 
 interface Game {
   id: string;
-  day_id: string;
+  day_id: string | null;
   court_id: string | null;
   starts_at: string | null;
   home_team_id: string | null;
@@ -47,7 +46,7 @@ async function Refs({ params }: { params: Params }) {
   const eid = event.id;
   const zone = league.timezone;
 
-  const [data, all, days, teams, spots, links, others] = await Promise.all([
+  const [data, all, days, teams, spots, links, others, slots] = await Promise.all([
     seasonRefs(supabase, eid),
     leagueRefs(supabase, league.id, org.contact_rule),
     supabase
@@ -82,15 +81,17 @@ async function Refs({ params }: { params: Params }) {
       .eq("events.league_id", league.id)
       .neq("event_id", eid)
       .then((r) => must<{ event_id: string; events: { seasons: { name: string; starts_on: string | null } | null } }[]>(r)),
+    supabase
+      .from("event_slots")
+      .select("weekday, starts_at")
+      .eq("event_id", eid)
+      .then((r) => must<{ weekday: number | null; starts_at: string }[]>(r)),
   ]);
   const [games, courts] = await Promise.all([
     supabase
       .from("matches")
       .select("id, day_id, court_id, starts_at, home_team_id, away_team_id")
-      .in(
-        "day_id",
-        days.map((d) => d.id),
-      )
+      .or(["day_id.is.null", ...(days.length ? [`day_id.in.(${days.map((d) => d.id).join(",")})`] : [])].join(","))
       .not("status", "in", "(cancelled,postponed)")
       .order("starts_at")
       .order("court_id")
@@ -119,7 +120,7 @@ async function Refs({ params }: { params: Params }) {
     teamIds: [g.home_team_id, g.away_team_id],
     ref: refFor({ id: g.id, dayId: g.day_id, courtId: g.court_id }, data.assignments),
   }));
-  const warnings = refWarnings(reffed, teamOf, nameOf);
+  const warnings = refWarnings(reffed, teamOf, nameOf, gameMinutes(slots));
 
   // The last season with refs before this one, else the latest
   const earlier = others
@@ -127,9 +128,12 @@ async function Refs({ params }: { params: Params }) {
     .sort((a, b) => (b.starts_on ?? "").localeCompare(a.starts_on ?? ""));
   const from = earlier.find((s) => !season.starts_on || (s.starts_on ?? "") <= season.starts_on) ?? earlier[0];
 
-  const choices = [...mine.map((r) => ({ value: r.id, label: r.name })), { value: "none", label: "No ref" }];
-  const swapChoices = [{ value: "usual", label: "Usual" }, ...choices];
   const save = (target: RefTarget) => setRef.bind(null, league.id, eid, target);
+  /** Active refs, plus an inactive one only where they're already the choice */
+  const choicesFor = (value: string) => [
+    ...mine.filter((r) => r.active || r.id === value).map((r) => ({ value: r.id, label: r.active ? r.name : `${r.name} (inactive)` })),
+    { value: "none", label: "No ref" },
+  ];
   /** The rule saved for exactly this target, "" when there's none */
   const ruleAt = (t: RefTarget) => {
     const a = data.assignments.find(
@@ -137,14 +141,49 @@ async function Refs({ params }: { params: Params }) {
     );
     return a ? (a.officialId ?? "none") : "";
   };
-  const everyRule = ruleAt({});
-  const noCourtRules = seasonCourts.every(([id]) => !ruleAt({ courtId: id }));
+  /** One rule's chips; `unset` is the chip for having no rule of its own */
+  const rule = (label: string, target: RefTarget, unset?: string) => {
+    const value = ruleAt(target) || (unset ? "usual" : "");
+    const options = [...(unset ? [{ value: "usual", label: unset }] : []), ...choicesFor(value)];
+    return (
+      <div className="space-y-1">
+        <p className="text-xs text-neutral-500">{label}</p>
+        <Chips label={label} options={options} value={value} save={save(target)} />
+      </div>
+    );
+  };
+  const swap = (label: string, target: RefTarget) => rule(label, target, "Usual");
+  const said = (v: string) => (v === "none" ? "No ref" : v ? nameOf(v) : "");
+  const usualText = [
+    said(ruleAt({})) && `Every game: ${said(ruleAt({}))}`,
+    ...seasonCourts.map(([id, name]) => said(ruleAt({ courtId: id })) && `${name}: ${said(ruleAt({ courtId: id }))}`),
+  ]
+    .filter(Boolean)
+    .join(". ");
 
-  const swap = (label: string, target: RefTarget) => (
-    <div className="space-y-1">
-      <p className="text-xs text-neutral-500">{label}</p>
-      <Chips label={label} options={swapChoices} value={ruleAt(target) || "usual"} save={save(target)} />
-    </div>
+  const game = (g: (typeof reffed)[number]) => (
+    <li key={g.id} className="py-2">
+      <details>
+        <summary className="cursor-pointer text-sm">
+          {[
+            g.starts_at && new Date(g.starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone }),
+            g.court_id && courtName.get(g.court_id),
+            `${teamName.get(g.home_team_id ?? "") ?? "TBD"} vs ${teamName.get(g.away_team_id ?? "") ?? "TBD"}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          <span className={`ml-2 font-medium ${g.ref ? "" : "text-amber-700 dark:text-amber-400"}`}>
+            {g.ref ? nameOf(g.ref) : "No ref"}
+          </span>
+        </summary>
+        {mine.length > 0 && <div className="pt-2">{swap("Swap this game", { matchId: g.id })}</div>}
+      </details>
+      {warnings.get(g.id)?.map((w) => (
+        <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
+          ⚠ {w}
+        </p>
+      ))}
+    </li>
   );
 
   return (
@@ -219,25 +258,22 @@ async function Refs({ params }: { params: Params }) {
 
       {!season.archived_at && mine.length > 0 && (
         <Card title="Usual ref">
-          <UsualRefs
-            options={choices}
-            every={{
-              label: "Every game",
-              value: everyRule || (noCourtRules ? "none" : seasonCourts.length === 1 ? ruleAt({ courtId: seasonCourts[0][0] }) : ""),
-              save: save({}),
-            }}
-            courts={seasonCourts.map(([id, name]) => ({
-              id,
-              label: name,
-              value: ruleAt({ courtId: id }) || everyRule || "none",
-              save: save({ courtId: id }),
-            }))}
-          />
+          <p className="text-sm text-neutral-500">{usualText || "Not set yet. A court's own ref wins over the one for every game."}</p>
+          {rule("Every game", {})}
+          {seasonCourts.map(([id, name]) => (
+            <div key={id}>{rule(name, { courtId: id }, "Same as every game")}</div>
+          ))}
         </Card>
       )}
 
       {!season.archived_at && (
         <Card title="Upcoming nights">
+          {reffed.some((g) => !g.day_id) && (
+            <details open={days.length === 0}>
+              <summary className="cursor-pointer font-medium">Games without a night</summary>
+              <ul className="divide-y divide-neutral-200 pt-2 dark:divide-neutral-800">{reffed.filter((g) => !g.day_id).map(game)}</ul>
+            </details>
+          )}
           {days.length === 0 && <p className="text-sm text-neutral-500">No nights coming up.</p>}
           {days.map((d, i) => {
             const night = reffed.filter((g) => g.day_id === d.id);
@@ -260,33 +296,7 @@ async function Refs({ params }: { params: Params }) {
                   {mine.length > 0 &&
                     courtsTonight.length > 1 &&
                     courtsTonight.map(([id, name]) => <div key={id}>{swap(`Swap on ${name}`, { dayId: d.id, courtId: id })}</div>)}
-                  <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
-                    {night.map((g) => (
-                      <li key={g.id} className="py-2">
-                        <details>
-                          <summary className="cursor-pointer text-sm">
-                            {[
-                              g.starts_at &&
-                                new Date(g.starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone }),
-                              g.court_id && courtName.get(g.court_id),
-                              `${teamName.get(g.home_team_id ?? "") ?? "TBD"} vs ${teamName.get(g.away_team_id ?? "") ?? "TBD"}`,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ")}
-                            <span className={`ml-2 font-medium ${g.ref ? "" : "text-amber-700 dark:text-amber-400"}`}>
-                              {g.ref ? nameOf(g.ref) : "No ref"}
-                            </span>
-                          </summary>
-                          {mine.length > 0 && <div className="pt-2">{swap("Swap this game", { matchId: g.id })}</div>}
-                        </details>
-                        {warnings.get(g.id)?.map((w) => (
-                          <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
-                            ⚠ {w}
-                          </p>
-                        ))}
-                      </li>
-                    ))}
-                  </ul>
+                  <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">{night.map(game)}</ul>
                 </div>
               </details>
             );
