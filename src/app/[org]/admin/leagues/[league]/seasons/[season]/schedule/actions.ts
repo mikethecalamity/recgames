@@ -11,11 +11,11 @@ import { loadSchedule } from "./load";
 /**
  * Saves the regular-season schedule. League admins only: the season is looked up by id, then its league is checked with
  * requireLeagueAdmin. Every night, time, court and team is checked against what the season has. Playoff games are never
- * touched, and nothing is saved once a game has a result. save_schedule does the change in one transaction and logs it.
+ * touched, and nothing is saved once a game has a result. Settings are left as saved unless they're sent. save_schedule does the change in one transaction and logs it.
  */
 export async function saveSchedule(
   seasonId: string,
-  input: { games: unknown; settings: unknown; version: unknown },
+  input: { games: unknown; settings?: unknown; version: unknown },
 ): Promise<{ error?: string; version?: number | null; games?: Game[] }> {
   if (!isUuid(seasonId)) notFound();
   const { data: season } = await (await createClient())
@@ -56,7 +56,7 @@ export async function saveSchedule(
 
   const { error: rulesError } = await supabase
     .from("events")
-    .update({ schedule_rules: { ...data.stored, ...readSettings(input.settings), locked: [...locked] } })
+    .update({ schedule_rules: { ...data.stored, ...(input.settings ? readSettings(input.settings) : {}), locked: [...locked] } })
     .eq("id", data.eventId);
   // Read back so the page has the new games' ids for its next save
   const fresh = await loadSchedule(supabase, league.org_id, season.id).catch(() => null);
@@ -67,6 +67,37 @@ export async function saveSchedule(
   refresh();
   if (rulesError) return { ...saved, error: "The games are saved, but the settings and locks aren't. Save again." };
   return saved;
+}
+
+/** Saves the generator's settings alone, keeping the saved games and their locks. League admins only, as above. */
+export async function saveScheduleSettings(seasonId: string, settings: unknown): Promise<{ error?: string }> {
+  if (!isUuid(seasonId)) notFound();
+  const { data: season } = await (await createClient())
+    .from("seasons")
+    .select("*")
+    .eq("id", seasonId)
+    .maybeSingle<{ id: string; league_id: string; archived_at?: string | null }>();
+  if (!season) notFound();
+  const { supabase } = await requireLeagueAdmin(season.league_id);
+  if (season.archived_at) return { error: "This season is archived, so it can't be changed." };
+
+  const failed = { error: "Couldn't save the settings. Try again." };
+  const event = await supabase
+    .from("events")
+    .select("id, schedule_rules")
+    .eq("season_id", season.id)
+    .single<{ id: string; schedule_rules: Record<string, unknown> | null }>();
+  if (!event.data) return failed;
+  const { data, error } = await supabase
+    .from("events")
+    .update({ schedule_rules: { ...event.data.schedule_rules, ...readSettings(settings) } })
+    .eq("id", event.data.id)
+    // Only if nothing (such as a game's lock) was saved since it was read
+    .eq("schedule_rules", JSON.stringify(event.data.schedule_rules))
+    .select("id");
+  if (error || !data?.length) return failed;
+  refresh();
+  return {};
 }
 
 /**

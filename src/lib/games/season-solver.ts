@@ -14,8 +14,8 @@
  * Ranked rules (default order, after BVLA's playbook):
  *   no_rematch_b2b    a pair's second game too soon after its first: closer than half a round robin (across cycles)
  *   bye_balance       byes shared evenly (when teams sit out: an odd count, or more teams than courts and times)
- *   bye_b2b           a team sitting out back-to-back weeks
  *   bye_requests      a team's own request to sit out a given week (by priority)
+ *   bye_b2b           a team sitting out back-to-back weeks
  *   bye_halves        byes spread over the season: one in each half (or third…)
  *   bye_spacing       a team's byes as far apart as possible
  *   day_split         each team's games spread evenly over the weekdays (seasons with more than one game day a week)
@@ -23,13 +23,12 @@
  *   court_split       …and over the courts
  *   keep_apart        team conflicts: two teams (a shared coach, or players who can't play at the same time) playing at the
  *                     same time, except when they play each other
- *   time_streaks      three weeks running in the same time slot
- *   time_b2b          two weeks running in the same time slot
- *   court_streaks     three weeks running on the same court
- *   court_b2b         two weeks running on the same court
  *   home_away         home and away within one of even
  *   dated_requests    requests for one night: an early or a late game (by priority)
  *   season_requests   requests for the whole season: early or late games
+ * After those, not on the admin's list (withSoft):
+ *   *_streaks         three weeks running at the same time, on the same court or on the same weekday
+ *   *_b2b             two weeks running
  *
  * Pure and seeded: the same input and seed give the same schedule. Runs in a browser worker or on the server.
  */
@@ -40,42 +39,47 @@ import { solveCalendar, type Calendar } from "./multi-day";
 import { recourt, solveFullNights } from "./full-nights";
 import { solvePartialNights } from "./partial-nights";
 
-export const RULES = [
+/** The rules the admin puts in order, in the default order. */
+export const RANKED = [
   "no_rematch_b2b",
   "bye_balance",
-  "bye_b2b",
   "bye_requests",
+  "bye_b2b",
   "bye_halves",
   "bye_spacing",
   "day_split",
   "time_split",
   "court_split",
   "keep_apart",
-  "time_streaks",
-  "time_b2b",
-  "court_streaks",
-  "court_b2b",
   "home_away",
   "dated_requests",
   "season_requests",
 ] as const;
-export type Rule = (typeof RULES)[number];
+export type RankedRule = (typeof RANKED)[number];
+type Softened = "day" | "time" | "court";
+export type Rule = RankedRule | `${Softened}_streaks` | `${Softened}_b2b`;
 
-export const RULE_LABELS: Record<Rule, string> = {
+/**
+ * An admin's order with the softest rules after it, which aren't on their list: no 3 weeks running on the same day, at
+ * the same time or on the same court, then the fewest 2. Of the three, the one whose even split ranks higher goes first.
+ */
+export function withSoft(ranked: readonly RankedRule[]): Rule[] {
+  const kinds = ranked.flatMap((r) => (/^(day|time|court)_split$/.test(r) ? [r.slice(0, -"_split".length) as Softened] : []));
+  return [...ranked, ...kinds.map((k) => `${k}_streaks` as const), ...kinds.map((k) => `${k}_b2b` as const)];
+}
+export const RULES: readonly Rule[] = withSoft(RANKED);
+
+export const RULE_LABELS: Record<RankedRule, string> = {
   no_rematch_b2b: "Rematches well apart",
   bye_balance: "Byes shared evenly",
-  bye_b2b: "No byes in back-to-back weeks",
   bye_requests: "Requested byes",
+  bye_b2b: "No byes in back-to-back weeks",
   bye_halves: "Byes spread over the season",
   bye_spacing: "Byes as far apart as possible",
   day_split: "Even split of days",
   time_split: "Even early and late games",
   court_split: "Even games on each court",
   keep_apart: "Team conflicts",
-  time_streaks: "No 3 weeks running at the same time",
-  time_b2b: "Fewest back-to-back weeks at the same time",
-  court_streaks: "No 3 weeks running on the same court",
-  court_b2b: "Fewest back-to-back weeks on the same court",
   home_away: "Even home and away",
   dated_requests: "Requests for a night",
   season_requests: "Requests for the season",
@@ -388,8 +392,8 @@ function prepare(input: SolverInput): Problem {
     }),
     dated,
     season,
-    // With one night a week there are no days to split: left out, so the search is the same without it
-    rules: (input.rules ?? [...RULES]).filter((r) => r !== "day_split"),
+    // With one night a week there are no days to split
+    rules: (input.rules ?? RULES).filter((r) => !r.startsWith("day_")),
     counts: new Int16Array(input.slots + input.courts),
     byeMemo: new Map(),
   };
@@ -945,7 +949,7 @@ function solveTogether(p: Problem, r: Rng, moves: number, from: Laid): Laid {
   const k = RULES.length;
   const rank = p.rules.map((rule) => RULE[rule]);
   const weight = new Float64Array(k);
-  const pivot = Math.max(0, p.rules.indexOf("court_b2b"));
+  const pivot = p.rules.length - 4;
   const heaviest = (rs: { weight: number }[]) => Math.max(1, ...rs.map((x) => x.weight));
   p.rules.forEach((rule, i) => {
     // Requests already weigh their priorities: scaled back so the most important one counts like one of any other rule

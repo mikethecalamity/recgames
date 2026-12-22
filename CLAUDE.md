@@ -82,6 +82,8 @@ architecture and judgment calls yourself.
 - Read `AGENTS.md` first: this is Next.js 16, and its docs are in `node_modules/next/dist/docs/`.
 - Checks: `npx prettier --print-width 140 --write <files>`, `npm run -s typecheck`, `npm run -s lint`, `npx vitest run`,
   and `npm run db:test` after changing anything in `supabase/migrations/`.
+- Keep `SPEC.md` current: every change to what the app does, and every decision Mike makes, goes in with the same commit.
+- Before building a screen or component, look for RecDraft's and copy it (SPEC.md, "RecDraft is the model").
 - Product rules are in `SPEC.md`, live-load rules in `PERFORMANCE.md`, open work in `TODO.md`. The original plan is
   `docs/handoff.md`.
 - RecGames has its own Supabase project (not RecDraft's). Teams come in by hand or CSV; a RecDraft import is TODO.

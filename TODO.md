@@ -8,8 +8,10 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
 
 1. [x] Season import, schedule builder (with games added by hand), scores, Referees, privacy settings, team pages and
    calendar feeds, CSV export (LeagueLobster's format too), scorecard sending.
-2. Before January 5: get the 2027 schedule into the season Mike already set up (the import only makes new seasons);
-   check the Twilio campaign covers RecGames' texts (docs/scores.md); a real test night with one season switched on.
+2. Before January 5, Mike: import the 2027 teams, then weeks 1 and 14 with **Import schedule**; add the team conflict;
+   **Generate** and save (the season must skip March 16). Add contacts, refs and who enters scores. Press **Send me a
+   test**. Check the Twilio campaign covers RecGames' texts, admin dispute texts and STOP/START/HELP included
+   (docs/scores.md). Paste the email templates into Supabase if that isn't done. A real test night with one season on.
 3. After: coaches (item 8), reminders and change notices, reschedule requests.
 4. Not needed by January 5: matching the 2027 schedule with the generator. Target, measured from Mike's file: 0
    three-week streaks on time or court, 20 time and 28 court back-to-backs. About 70 s of restarts ties the times but
@@ -45,7 +47,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 - [ ] Leagues where teams sit out every week (10 teams on 2 courts × 2 times): working: byes even, never back to back, one
       per half or third (byes rank above the splits). Still to do: fewer time and court streaks, locked week 1 lineups
       and a mirrored final week.
-- [ ] Team conflicts for the solver: this season's `team_conflicts` plus the pairs `teamsKeptApart` finds from player
+- [x] Team conflicts for the solver: this season's `team_conflicts` plus the pairs `teamsKeptApart` finds from player
       conflict rules and rosters. In the app: "Team conflict" (LeagueLobster's "Coach Constraint"), explained as "These
       teams never play at the same time, unless they play each other."
 - [ ] From code review: full nights without a locked week 1 keep a random week 1 (could be searched); a round robin
@@ -61,6 +63,11 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
       is as good as it could get. Needs the search to keep its best complete schedule at all times and stop cleanly
       between moves.
 - [x] CSV export (and the LeagueLobster format during the switch).
+
+- [ ] 8-team seasons can still have a few cases of three weeks running on one court (about 6 in short tests with weeks 1
+      and 14 locked).
+- [ ] A park with no courts can't have its own usual ref.
+- [ ] Not yet clicked through on the live site while signed in: most admin screens, the ref screens above all.
 
 ## Friday Dec 25 list (Mike, Dec 22) — do these first, then items 7–16 below
 

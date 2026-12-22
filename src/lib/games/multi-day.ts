@@ -232,7 +232,7 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
   }
 
   // ---- Scoring ----
-  const rules: Rule[] = input.rules ?? [...RULES];
+  const rules: readonly Rule[] = input.rules ?? RULES;
   const at = Object.fromEntries(RULES.map((rule, i) => [rule, i + 3])) as Record<Rule, number>;
   const K = RULES.length + 3; // season totals, opponents, order, then every rule
   const requests = input.requests ?? [];
@@ -275,7 +275,8 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
   const gap = rematchGap((n * (n - 1)) / 2 / Math.max(...perWeek)); // from the weeks a round robin takes
   const atTime = new Int16Array(n); // this week's one time, or -2 for more than one
   const onCourt = new Int16Array(n);
-  const run = new Int16Array(n * 4); // the last two weeks' times, then courts
+  const onDay = new Int16Array(n);
+  const run = new Int16Array(n * 6); // the last two weeks' times, then courts, then days
   const byeBits = new Float64Array(n);
   const memo = new Map<number, ReturnType<typeof byeCounts>>();
   const night = new Int32Array(n * times.length).fill(-1); // the night a team last played at a time
@@ -318,6 +319,7 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
           const first = count[t]++ === 0;
           atTime[t] = first || atTime[t] === time ? time : -2;
           onCourt[t] = first || onCourt[t] === courtOf[c] ? courtOf[c] : -2;
+          onDay[t] = first || onDay[t] === dayOf[c] ? dayOf[c] : -2;
           played[t]++;
           for (const d of dims) d.n[t * d.share.length + d.of[c]]++;
           const vs = side ? h : a;
@@ -332,8 +334,9 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
           continue;
         }
         for (const [now, i, streak, b2b] of [
-          [atTime[t], t * 4, at.time_streaks, at.time_b2b],
-          [onCourt[t], t * 4 + 2, at.court_streaks, at.court_b2b],
+          [atTime[t], t * 6, at.time_streaks, at.time_b2b],
+          [onCourt[t], t * 6 + 2, at.court_streaks, at.court_b2b],
+          [onDay[t], t * 6 + 4, at.day_streaks, at.day_b2b],
         ]) {
           if (now >= 0 && now === run[i]) {
             out[b2b]++;
@@ -437,7 +440,7 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
     copyMirror();
   };
 
-  const pivot = Math.max(0, rules.indexOf("court_b2b"));
+  const pivot = rules.length - 4;
   const weight = new Float64Array(K);
   rules.forEach((rule, i) => {
     const scale = rule === "season_requests" ? (season[0]?.top ?? 1) : /^(dated|bye)_requests$/.test(rule) ? (dated[0]?.top ?? 1) : 1;

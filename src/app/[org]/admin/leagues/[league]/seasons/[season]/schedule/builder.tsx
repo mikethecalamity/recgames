@@ -65,6 +65,7 @@ export function ScheduleBuilder({
   loadedVersion,
   links,
   save,
+  saveSettings,
 }: {
   setup: Setup;
   /** Team pairs never at the same time: added on this page, and worked out from player rules */
@@ -81,9 +82,12 @@ export function ScheduleBuilder({
   links: Record<"teams" | "venues" | "settings", string>;
   save: (input: {
     games: Game[];
-    settings: Settings;
+    /** Only when changed here, so an old page can't undo someone else's */
+    settings?: Settings;
     version: number | null;
   }) => Promise<{ error?: string; version?: number | null; games?: Game[] }>;
+  /** Saves the settings alone, leaving the saved games as they are */
+  saveSettings: (settings: Settings) => Promise<{ error?: string }>;
 }) {
   const [pairs, setPairs] = useState(conflicts);
   const setup = { ...loaded, apart: [...pairs, ...fromPlayers] };
@@ -117,7 +121,9 @@ export function ScheduleBuilder({
   const added = useRef<number | null>(null);
   const [importing, setImporting] = useState(false);
 
-  const dirty = pack(games, settings) !== pack(saved.games, saved.settings);
+  const gamesDirty = pack(games, settings) !== pack(saved.games, settings);
+  const settingsDirty = pack([], settings) !== pack([], saved.settings);
+  const dirty = gamesDirty || settingsDirty;
   const busy = !!run || status.state === "saving";
   const plan = planSeason(setup, settings);
   const issues = issuesOf(setup, games);
@@ -238,13 +244,25 @@ export function ScheduleBuilder({
     setStatus({ state: "saving" });
     const sent = { games, settings };
     try {
-      const r = await save({ ...sent, version: version.current });
+      const r = await save({ games, settings: settingsDirty ? settings : undefined, version: version.current });
       if (r.version !== undefined) version.current = r.version;
       // Editing is off while saving, so the saved games (now with ids) can replace what's shown
       if (r.games) setGames(r.games);
       if (r.error) return setStatus({ state: "error", error: r.error });
       setSaved({ ...sent, games: r.games ?? sent.games });
       setNote(null);
+      setStatus({ state: "saved" });
+    } catch {
+      setStatus({ state: "error", error: "Couldn't reach the server. Check your connection and try again." });
+    }
+  }
+
+  async function onSaveSettings() {
+    setStatus({ state: "saving" });
+    try {
+      const r = await saveSettings(settings);
+      if (r.error) return setStatus({ state: "error", error: r.error });
+      setSaved((s) => ({ ...s, settings }));
       setStatus({ state: "saved" });
     } catch {
       setStatus({ state: "error", error: "Couldn't reach the server. Check your connection and try again." });
@@ -468,7 +486,10 @@ export function ScheduleBuilder({
             />
             <details>
               <summary className="cursor-pointer text-sm font-medium">Rule order</summary>
-              <p className="mt-2 text-xs text-neutral-500">A rule never gives way to one below it.</p>
+              <p className="mt-2 text-xs text-neutral-500">
+                A rule never gives way to one below it. After all of these, teams get as few repeats of the same time
+                {severalDays ? ", court or day" : " or court"} in a row as possible.
+              </p>
               <ol className="mt-2 space-y-1">
                 {ranked.map((r, i) => (
                   <li key={r} className="flex items-center justify-between gap-2 text-sm">
@@ -696,8 +717,10 @@ export function ScheduleBuilder({
 
       {!run && !hasResults && (dirty || status.state !== "idle") && (
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-white py-3 dark:border-neutral-800 dark:bg-neutral-950">
-          <span className={`text-sm font-medium ${dirty ? amber : ""}`}>{dirty ? "Unsaved changes" : ""}</span>
-          <div className="flex items-center gap-3">
+          <span className={`text-sm font-medium ${dirty ? amber : ""}`}>
+            {gamesDirty ? "Unsaved changes" : settingsDirty ? "Unsaved settings" : ""}
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
             <StatusText status={dirty && status.state === "saved" ? { state: "idle" } : status} />
             {dirty && (
               <>
@@ -716,9 +739,16 @@ export function ScheduleBuilder({
                 >
                   Discard
                 </button>
-                <button type="button" disabled={busy || !games.length} onClick={onSave} className={primary}>
-                  Save schedule
-                </button>
+                {settingsDirty && (
+                  <button type="button" disabled={busy} onClick={onSaveSettings} className={gamesDirty ? secondary : primary}>
+                    Save settings
+                  </button>
+                )}
+                {gamesDirty && (
+                  <button type="button" disabled={busy || !games.length} onClick={onSave} className={primary}>
+                    Save schedule
+                  </button>
+                )}
               </>
             )}
           </div>

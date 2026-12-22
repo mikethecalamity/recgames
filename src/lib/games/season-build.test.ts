@@ -216,6 +216,14 @@ describe("saving", () => {
   it("reads stored settings, ignoring junk", () => {
     expect(readSettings({ meetings: 99, rules: "x" })).toEqual(DEFAULT_SETTINGS);
     expect(readSettings({ meetings: 2, rules: ["home_away"] }).rules[0]).toBe("home_away");
+    // Orders saved when repeats were on the list: the old default becomes today's, an admin's own stays
+    const old = ["no_rematch_b2b", "bye_balance", "bye_b2b", "bye_requests", "bye_halves", "bye_spacing", "day_split", "time_split"];
+    const rest = ["court_split", "keep_apart", "time_streaks", "time_b2b", "court_streaks", "court_b2b", "home_away"];
+    const requests = ["dated_requests", "season_requests"];
+    expect(readSettings({ rules: [...old, ...rest, ...requests] }).rules).toEqual(DEFAULT_SETTINGS.rules);
+    const own = readSettings({ rules: ["home_away", ...old, ...rest.slice(0, -1), ...requests] }).rules;
+    expect(own).toHaveLength(DEFAULT_SETTINGS.rules.length);
+    expect(own.slice(0, 5)).toEqual(["home_away", "no_rematch_b2b", "bye_balance", "bye_b2b", "bye_requests"]);
   });
 });
 

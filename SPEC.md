@@ -1,17 +1,108 @@
 # RecGames: product spec
 
-Schedules, standings and brackets for rec leagues. The sister app to RecDraft: draft the teams there, play the games
-here. Built first for BVLA (volleyball), for any league from the start.
+Seasons, schedules, standings, brackets and scores for rec leagues, live at www.recgames.app. Built first for BVLA
+(volleyball, a one-league organization whose 2027 Spring season starts January 5, 2027), for any league from the start.
 
-This describes RecGames as it is. Open work is in `TODO.md`; the original plan and the decisions since are in
-`docs/handoff.md`.
+This describes RecGames as it is, with the rules Mike has set. Open work is in `TODO.md`. More detail:
+`docs/organizations.md`, `docs/season-setup.md` (dates, venues, playoffs), `docs/scores.md` (scores, links, scorecards,
+refs), `docs/recdraft-parity.md`; the original plan is `docs/handoff.md`.
 
 ## Status
 
-The stack, the season engine (pure functions with tests, including the schedule generator), the database, accounts,
-the site admin console, organizations and league admin, seasons, divisions, teams and rosters. No schedule
-builder yet. RecGames is plain pages: no live
-updates.
+Live: accounts, the site admin console, organizations and leagues, players, seasons, teams, venues, playoffs, the schedule
+builder and generator, public season and team pages, scores with disputes, refs, automatic scorecards, season import and
+schedule export. Pages don't update live. Not built: coaches, reminders and change notices, reschedule requests,
+analytics, TV view, tournaments, import from RecDraft.
+
+Never tried for real yet: a scorecard text or email to a real person, and saving a score from the current link page.
+
+## Decisions to keep
+
+- **Contact info is never public.** Captain, player and ref links never sign anyone in. Private organizations, leagues
+  and seasons show as not found to the public. The Supabase secret key stays on the server.
+- **Made-up names only** in code, tests, examples and docs: no real teams, players, refs or venues. Example venue:
+  Riverside Park ("RP").
+- **Mike imports BVLA's real seasons himself.** Never import, change or delete them for him.
+- **Plain words** on every page: short labels, no jargon. Settings save as you go; the schedule has Save buttons.
+- **Schedule order:** every team plays every other once before any rematch, and rematches come at least half a round
+  robin later, counting bye weeks (4 weeks with 8 teams, 6 with 10 teams on 2 courts × 2 times).
+- **Repeats are the softest rules.** The same time, court or weekday in a row is never on the admin's list and never
+  outranks anything on it.
+- **The generator isn't needed for January 5.** The 2027 plan: import the teams, import weeks 1 and 14 (they come in
+  locked; week 14 is week 1 flipped), add the one team conflict, then generate the rest.
+- **Past seasons keep their logo and sponsors** when the league's or organization's change.
+- **Fewer deployments:** group finished work into one or two pushes a day. Vercel's free plan holds 10 GB of
+  deployments across all projects and deletes the oldest past that, which is fine: any version can be rebuilt from Git.
+
+## RecDraft is the model
+
+RecDraft (`mikethecalamity/recdraft`) is Mike's draft app, already used and vetted by leagues. RecGames should feel like the
+same product: same screens, words, components and behavior. RecGames is still a site in its own right: its pages don't call it
+RecDraft's sister app or talk about drafting.
+
+- **Look there first.** Before building a screen or component, find RecDraft's and copy it, then change only what
+  games need. Build something new only when RecDraft has nothing like it. When a screen works differently in the two,
+  RecDraft's way is right unless this spec or Mike says otherwise.
+- **Copied, not shared.** The two are separate repositories with no common package, and the same stack and versions, so
+  code moves between them by copying. A fix to a copied file is worth making in both.
+- **Components from RecDraft** (`src/components`):
+  - Unchanged: chip-group, form, pager, password-input, photo-cropper, photo-zoom, picker-sheet, range-slider,
+    reload-notice, scroll-row, sponsor-strip, stepper, tip, trophy, undo-later, fullscreen-button.
+  - Lightly changed: `ui.tsx` (Page, Card, Field, Input, Select, Switch, Checkbox, Radio), autosave, segmented,
+    undo-toast, theme-toggle, site-footer, legal, wordmark, update-watcher.
+  - RecGames' own: address-input, file-box, logo, privacy-settings, set-boxes, chip-class.
+- **Also from RecDraft** (`src/lib`): accounts, sign-in and invites, site admin and its console, contact form, email and
+  texting, players (table, CSV, merge, photos, name matching), logos and sponsors, lock buttons, activity log, season
+  import's shape, privacy, terms and texting pages.
+- **Different on purpose:** organizations sit above leagues, no live updates, more than one sport, and everything about
+  games.
+- **Coming from RecDraft later:** its analytics, "copy season", and importing a drafted season's teams.
+- What still differs, screen by screen: `docs/recdraft-parity.md`.
+
+## Design decisions: screens
+
+- **Phone first**, checked at 380px, with dark mode. Plain Tailwind, neutral grays, one emerald accent; amber means "needs a
+  look", red is for errors and deleting.
+- **Dashboards are tiles.** No tab bars on admin screens; a back link goes up. Each tile sums up what's inside and flags
+  what needs fixing.
+- **Say little.** One short line of help, only where it's needed; longer explanations go behind an ⓘ tip. Say what to
+  do next, not how it works inside.
+- **Settings save as you go**, with a "Saved" note. The schedule doesn't: a wrong move there touches everyone's
+  season, so it has Save and Discard, and a warning before leaving with unsaved changes.
+- **Undo rather than "Are you sure?"** where a delete can wait (RecDraft's trash can with Undo).
+- **Chips** for a few short choices, dropdowns for many, side by side when they fit. Weekdays are two letters, in one row.
+- **Inherit until changed:** organization → league → season. A season shows the league's value and a way back to it.
+- **Two things to compare sit side by side** on desktop and become tabs on a phone: games and checker, schedule and
+  standings.
+- **Ask, don't guess:** imports match names loosely, ask about anything unsure, and show a preview before saving.
+- **Show problems, don't block:** the checker and flags warn; only impossible schedules (a team or court booked twice)
+  are errors.
+- **Brackets** look like LeagueLobster's: game cards with court and time, score boxes with the winner in green, the
+  loser struck through, and placeholders ("1st seed", "Winner of game 3") until teams are known.
+
+## Design decisions: algorithms
+
+- **Pure and seeded.** Schedules, standings, brackets and scorecard rules live in `src/lib/games` with no database code.
+  The same setup and seed give the same schedule, so a problem can be reproduced and tested.
+- **Hard rules hold by construction**, so the search can't break them. Everything else is a ranked goal that's counted.
+- **Strict order decides, a weighted sum searches.** Two schedules are compared rule by rule, and the first difference wins,
+  so a lower rule never costs a higher one. Searching that way gets stuck, so a second pass anneals all the rules at once
+  with each worth 1.3× the next, and keeps the best by strict order. The weights must stay steady when rules are added:
+  adding two soft rules once made the top ones worse until the weights were lined up again.
+- **Repeats are implicit and softest.** First no 3 weeks running at the same time, court or weekday, then the fewest 2. Both
+  are needed: 6:30, 6:30, 6:30, 8:00 and 6:30, 6:30, 8:00, 8:00 both have two back-to-backs, but only the first has a team
+  stuck three weeks. The kind whose even split ranks higher goes first.
+- **Rematches:** at least half a round robin apart, never less than 2 weeks, counting weeks lost to byes. A closer
+  one counts for more the closer it is. Locked games can force one closer; the search then loosens as little as it can.
+- **A search per kind of season:** `full-nights.ts` when every spot is used, `partial-nights.ts` when teams sit out,
+  `multi-day.ts` for several game days a week. The best result by rule order wins.
+- **It runs in the admin's browser**, in a worker: no server cost or time limit. Effort is a time (30 seconds to 10
+  minutes), the best so far is always complete and valid, and the admin can stop at any point.
+- **Quality is measured, not assumed.** Any change to rules or weights is compared before and after over several seeds, for 7,
+  8 and 10 teams and for two days a week. Tests keep firm limits for what must hold and print targets for the rest.
+- **Standings are never stored**; they're worked out from results, so a corrected score fixes everything.
+- **Scores go through one database function**, which also moves teams on in brackets, all or nothing.
+- **AI isn't used.** If tuning falls short, Mike's idea is to let Claude improve our schedule, checked by the same rules.
 
 ## Accounts and admin (ported from RecDraft)
 
@@ -37,11 +128,28 @@ updates.
   always. Owners manage admins. Changes go to the activity log.
 - **Public pages** (`/<org>`, `/<org>/<x>`, `/<org>/<league>/<season>`): private organizations and leagues show as
   not found to anyone but their admins.
+- **Dashboards** are tiles with back links, no tab bars. A one-league organization has separate **Organization
+  settings** and **League settings** blocks, plus Referees. Season tiles: Settings, Venues, Teams, Playoffs, Schedule,
+  Scores and Referees; **View schedule** opens the public page.
+- **Players** belong to the organization: contacts, photos, extra fields, history, merge duplicates, CSV in and out.
+  Adding someone to a roster (by hand or CSV) links them by name and asks when unsure. Seasons flag missing contacts.
+- **Seasons:** name, start date, weekdays, weeks and skipped dates; times, venues and courts for all days or per weekday.
+  Any league setting can be changed for one season (blank = the league's). Seasons archive by hand or a month after they
+  end. Archiving fixes the logo and sponsors; a season archived with no logo shows whatever is added later.
+- **Import a season** (`season-import.ts`): a schedule CSV and an optional teams CSV make a new season, scores and
+  playoffs included. Before saving, a preview shows the schedule, the checker, filled brackets and what looks wrong.
+- **Import teams** (season → Teams): Team, First name, Last name, Captain, Division. No contact info.
+- **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
+- **Public season page:** standings (columns and order are a league setting a season can change), schedule by night,
+  playoffs and brackets. Tabs on a phone; standings beside the schedule on desktop. Team pages have a calendar feed.
+- **Logos and sponsors:** organization → league → season, each able to use its own.
 - **Scores** (design in `docs/scores.md`):
   - A season's Scores page for admins: enter, clear, forfeit, cancel or postpone any game, approve or deny disputes,
     and copy, email or turn off captains' and players' links.
   - Personal link pages (`/s/<token>`) for captains, players and refs: check and confirm a score, enter their games,
-    "That's not right". No sign-in; never cached or indexed; a turned-off link stays off.
+    "That's not right". No sign-in; never cached or indexed; a turned-off link stays off. Laid out like Mike's
+    mock-up: a card per game with the court, time and teams, and a box per set.
+  - Scorecards go out before each night's games by text, email or both, once the season's switch is on.
   - "Not right?" on finished games on a public, unarchived season's schedule (not on the bracket drawing): name, note
     and the right score, sent to admins. Limited per visitor and per game.
 
@@ -63,17 +171,33 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
          └─ Links (captain, player, ref)
 ```
 
+## Schedule page
+
+- **Games by hand:** add, move, swap, remove or lock any game. **Import schedule** loads a CSV into the season (Date, Time,
+  Court, Type, Team 1, Team 2): its games come in locked, and names that don't match are asked about.
+- **Generate** fills in the rest around locked games. The admin sets how many games, "Final week repeats week 1", the
+  rule order, team conflicts, games per week (several game days) and how long to try. **This is good** stops early with the
+  best so far; **Improve** works from the schedule on the page.
+- **Rule order** is a list the admin rearranges; "Usual order" puts it back. An order saved before repeats left the list
+  becomes today's usual order if it was never changed, and otherwise keeps the admin's choices.
+- **Team conflicts:** two teams that never play at the same time, unless they play each other: added here, or found
+  from the players' own rules. For someone on two teams, or two people who can't play at once.
+- **Schedule checker** (beside the games; a tab on a phone): grids of each team's games by time, court, opponent and week.
+- **Save settings** saves the generator's settings with no games needed. **Save schedule** saves the games and locks,
+  and the settings if they were changed too. Someone else's newer schedule is never overwritten, and a schedule with
+  results can't be replaced.
+
 ## Season engine (`src/lib/games`)
 
 All pure, all tested (`npx vitest run`).
 
 - **Schedule generator** (`season-solver.ts`): meets the league's scheduling rules one at a time, in priority order,
   after BVLA's playbook (`docs/bvla-scheduler/`). Default order: rematches well apart (at least half a round robin, byes included, after the
-  first game: 4 weeks with 8 teams; closer ones count as worse); byes shared evenly
-  and never back to back; a team's requested byes; byes spread over the season (one per half or third) and as far apart
-  as possible; even early/late and court splits; team conflicts (two teams never at the same time, unless they play each other); time streaks, then time back-to-backs; court
-  streaks, then court back-to-backs; home/away; requests for a night (early or late); requests for the season. A rule
-  never gives way to one ranked below it. Hard rules hold by construction: every team once a
+  first game: 4 weeks with 8 teams; closer ones count as worse); byes shared evenly;
+  a team's requested byes; no byes back to back; byes spread over the season (one per half or third) and as far apart
+  as possible; even early/late and court splits; team conflicts (two teams never at the same time, unless they play each other); home/away; requests for a night (early or late); requests for the season. A rule
+  never gives way to one ranked below it. Softest of all, and not on the admin's list: no 3 weeks running at the same time,
+  on the same court or on the same day, then the fewest 2, in the order the admin ranked the even splits. Hard rules hold by construction: every team once a
   week, every pair once before any rematch, an optional locked week 1 lineup (from a few the admin gives) and a
   final week that mirrors it. Seeded, so the same setup gives the same schedule; `scheduleReport` gives each team's
   splits, streaks and patterns.
@@ -81,8 +205,7 @@ All pure, all tested (`npx vitest run`).
     on 8 spots play once, 8 teams twice, never twice in a night), or from "Games per week for each team", which caps
     them. Each team's games split evenly over the weekdays. A same-time or same-court streak counts only weeks where
     all of a team's games shared it. Leagues with divisions don't have this yet.
-  - Effort: low, medium, high, extra high or max (the default). Each step down does about half the work; low and
-    medium are quick drafts that can miss a time rule.
+  - Effort is shown as time. Shorter runs are quick drafts that can miss a rule near the bottom of the list.
   - Locked games: the admin can lock any game (its week, time, court and home team) except in week 1 when it comes
     from lineups, or the mirrored final week (lock its week 1 game instead). Locks outrank every rule; if they can't
     all fit a round robin, the generator says so instead of returning a schedule.
@@ -125,8 +248,7 @@ All pure, all tested (`npx vitest run`).
   check one. `src/lib/scores.ts` applies these to saves, disputes, personal links and emails. Admins have a Scores
   page per season. The link page's states and order are in `link-page.ts`.
 - **Links** (`links.ts`): 24-character tokens. Personal links last until the season is archived or they're turned off.
-- **Team import** (`team-import.ts`): one row per player (Team, First name, Last name, Email, Phone, Captain,
-  Division); explains every problem by line.
+- **Team import** (`team-import.ts`): one row per player (Team, First name, Last name, Captain, Division); explains every problem by line.
 
 ## Database (`supabase/migrations`)
 
@@ -147,3 +269,14 @@ All pure, all tested (`npx vitest run`).
 - Every change to matches, sets, nights, brackets, ref assignments, teams and events sends one "changed" message per
   transaction on topic `event:<id>`.
 - `npm run db:test` applies the migrations to a throwaway local Postgres and runs `supabase/test/*.test.sql`.
+
+## Working on it
+
+- A push to `main` deploys to Vercel, and Supabase's GitHub integration applies new migrations a minute or two later. A
+  new migration's number must be later than the last one's. Work goes in tested batches, then Mike gets a short test list.
+- Before a push: typecheck, lint, tests, `npm run db:test` and a build, all passing. After: the deployment is ready, the
+  migration is applied and there are no new runtime errors.
+- Run one test file with `npx vitest run --dir src <file>`; without `--dir src`, copies in agent worktrees run too.
+- Mike does these in dashboards: Vercel and Supabase settings, email templates (`supabase/email-templates`), Twilio.
+- Scheduled scorecards: Supabase calls the site every minute (`docs/scores.md`, Scheduler). Secrets live only in Vercel and
+  Supabase Vault, never in the repository.

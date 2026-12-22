@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { lexLess } from "./anneal";
 import {
+  RANKED,
   RULES,
+  withSoft,
   RULE_LABELS,
   scheduleReport,
   solveSeason,
@@ -88,7 +90,7 @@ describe("solveSeason hard rules", () => {
       const r = solveSeason({ ...input, seed: 3, movesPerRule: 4000 });
       expectHardRules(input, r);
       // One night a week: no days to split
-      expect(r.scores.map((s) => s.rule)).toEqual(RULES.filter((x) => x !== "day_split"));
+      expect(r.scores.map((s) => s.rule)).toEqual(RULES.filter((x) => !x.startsWith("day_")));
       expect(r.firstWeekLayout).toBeNull();
     }, 15_000);
   }
@@ -183,6 +185,28 @@ describe("solveSeason BVLA Spring 2027 setup", () => {
       expect(r.scores.find((s) => s.rule === rule)!.value).toBe(0);
     }
   }, 30_000);
+});
+
+describe("withSoft", () => {
+  it("puts repeats last, in the order of the even splits", () => {
+    expect(withSoft(RANKED).slice(RANKED.length)).toEqual([
+      "day_streaks",
+      "time_streaks",
+      "court_streaks",
+      "day_b2b",
+      "time_b2b",
+      "court_b2b",
+    ]);
+    expect(withSoft(["court_split", "home_away", "time_split"])).toEqual([
+      "court_split",
+      "home_away",
+      "time_split",
+      "court_streaks",
+      "time_streaks",
+      "court_b2b",
+      "time_b2b",
+    ]);
+  });
 });
 
 describe("solveSeason rematches", () => {
@@ -417,7 +441,7 @@ describe("scheduleReport", () => {
 
 describe("rule labels", () => {
   it("has a label for every rule", () => {
-    for (const rule of RULES) expect(RULE_LABELS[rule]).toBeTruthy();
+    for (const rule of RANKED) expect(RULE_LABELS[rule]).toBeTruthy();
   });
 });
 

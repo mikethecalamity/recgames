@@ -14,12 +14,13 @@ import { roundRobin } from "./round-robin";
 import {
   EFFORTS,
   EFFORT_LABELS,
-  RULES,
+  RANKED,
+  withSoft,
   scheduleReport,
   solveSeason,
   type Effort,
   type LineupGame,
-  type Rule,
+  type RankedRule,
   type SolvedGame,
   type SolverInput,
   type SolverResult,
@@ -63,7 +64,7 @@ export interface Settings {
   /** Times each pair plays; null = fill every night */
   meetings: number | null;
   mirror: boolean;
-  rules: Rule[];
+  rules: RankedRule[];
   /** Games a week for each team, with more than one game night a week; null = whatever the room gives */
   perWeek: number | null;
 }
@@ -79,16 +80,20 @@ export interface Game {
   locked?: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { meetings: null, mirror: false, rules: [...RULES], perWeek: null };
+export const DEFAULT_SETTINGS: Settings = { meetings: null, mirror: false, rules: [...RANKED], perWeek: null };
 export const PER_WEEK = [1, 2, 3];
 
 /** events.schedule_rules → settings; anything odd falls back to the default. */
 export function readSettings(json: unknown): Settings {
   const o = (json && typeof json === "object" ? json : {}) as Record<string, unknown>;
   const m = o.meetings;
-  const listed = Array.isArray(o.rules) ? RULES.filter((r) => (o.rules as unknown[]).includes(r)) : [];
-  const order = listed.length ? (o.rules as Rule[]).filter((r, i, a) => RULES.includes(r) && a.indexOf(r) === i) : [];
-  const rules = [...order, ...RULES.filter((r) => !order.includes(r))];
+  const saved = Array.isArray(o.rules) ? (o.rules as RankedRule[]) : [];
+  const listed = saved.filter((r, i) => RANKED.includes(r) && saved.indexOf(r) === i);
+  // Saved when repeats were on the list ("time_streaks"): that version's default order is today's
+  const was = RANKED.filter((r) => r !== "bye_requests" && listed.includes(r));
+  was.splice(was.indexOf("bye_b2b") + 1, 0, "bye_requests");
+  const order = saved.includes("time_streaks" as RankedRule) && listed.join() === was.join() ? [] : listed;
+  const rules = [...order, ...RANKED.filter((r) => !order.includes(r))];
   // An order saved before days were split: the new rule takes its usual place, ahead of times
   if (order.length && !order.includes("day_split")) {
     rules.splice(rules.indexOf("day_split"), 1);
@@ -488,7 +493,7 @@ function solverInput(setup: Setup, settings: Settings, plan: Plan): SolverInput 
     mirrorFinalWeek: settings.mirror,
     ...(plan.calendar && { calendar: plan.calendar }),
     keepApart: setup.apart.filter(([a, b]) => a !== b && teams.includes(a) && teams.includes(b)),
-    rules: settings.rules,
+    rules: withSoft(settings.rules),
     requests: setup.requests.flatMap((r) => {
       const week = r.date ? setup.nights.findIndex((n) => n.date === r.date) : undefined;
       if (!teams.includes(r.team) || (week !== undefined && (week < 0 || week >= plan.weeks))) return [];
