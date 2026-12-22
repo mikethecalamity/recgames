@@ -486,11 +486,12 @@ function Missing({ names, href }: { names: string[]; href: string }) {
   if (!names.length) return null;
   return (
     <p className="text-sm text-amber-700 dark:text-amber-400">
-      The league has no playoff bracket called {names.join(" or ")}, so those games are left out. Set it up in{" "}
-      <a href={href} className="font-medium underline">
+      This file has playoff games, but the league has no bracket called {names.join(" or ")}. To include them, set it up in{" "}
+      <a href={href} target="_blank" rel="noreferrer" className="font-medium underline">
         Playoffs
       </a>{" "}
-      and import again to fill it in.
+      first (opens in a new tab), then start this import again. Or carry on without it: the season is imported with no bracket for those
+      games.
     </p>
   );
 }
