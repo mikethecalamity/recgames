@@ -36,6 +36,9 @@ export interface Place {
   key: string;
   courtId: string | null;
   label: string;
+  /** The venue's name and nickname, and the court's own name, for matching an imported file */
+  venue?: string[];
+  court?: string;
 }
 export interface Night {
   dayId: string;
@@ -152,10 +155,12 @@ export function buildNights(rows: NightRows): Night[] {
         const v = venueById.get(venue_id);
         if (!v) return [];
         const name = v.nickname || v.name;
-        if (!v.courts.length) return [{ key: `park:${v.id}`, courtId: null, label: name }];
+        const names = [v.name, ...(v.nickname ? [v.nickname] : [])];
+        if (!v.courts.length) return [{ key: `park:${v.id}`, courtId: null, label: name, venue: names }];
         return courts.flatMap(({ court_id }) => {
           const c = v.courts.find((x) => x.id === court_id);
-          return c ? [{ key: c.id, courtId: c.id, label: venues.length > 1 ? `${name} ${c.name}` : c.name }] : [];
+          const label = venues.length > 1 ? `${name} ${c?.name}` : c?.name;
+          return c ? [{ key: c.id, courtId: c.id, label: label!, venue: names, court: c.name }] : [];
         });
       });
       return { dayId: day.id, date: day.plays_on, slots, places };

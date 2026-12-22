@@ -83,7 +83,7 @@ describe("buildNights", () => {
     expect(tue.slots.map((s) => s.id)).toEqual(["a", "b"]);
     expect(tue.places.map((p) => p.key)).toEqual(["c1", "c2"]);
     expect(thu.slots.map((s) => s.id)).toEqual(["t"]);
-    expect(thu.places).toEqual([{ key: "park:park", courtId: null, label: "Pine" }]);
+    expect(thu.places).toMatchObject([{ key: "park:park", courtId: null, label: "Pine" }]);
   });
 
   it("puts a saved park game back on the park", () => {

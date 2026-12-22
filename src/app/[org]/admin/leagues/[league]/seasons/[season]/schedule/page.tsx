@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Page } from "@/components/ui";
 import { loadLeagueBySlugs } from "@/lib/org-load";
+import { sportOf } from "@/lib/games/sports";
 import { leagueAdminPath } from "@/lib/organizations";
 import { loadSeason } from "../../load";
 import { saveSchedule } from "./actions";
@@ -31,6 +32,7 @@ async function Schedule({ params }: { params: Params }) {
     <Page title="Schedule" back={{ href: base, label: season.name }}>
       <ScheduleBuilder
         setup={data.setup}
+        sport={sportOf(league.sport)}
         savedSettings={data.settings}
         savedGames={data.games}
         hasResults={data.hasResults}

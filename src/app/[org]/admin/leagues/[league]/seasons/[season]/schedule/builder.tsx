@@ -9,10 +9,12 @@ import {
   EFFORTS,
   freeFirst,
   issuesOf,
+  keepIds,
   meetingsLine,
   nextGame,
   planSeason,
   reportOf,
+  sortGames,
   unevenLine,
   type Effort,
   type Game,
@@ -21,6 +23,8 @@ import {
   type Setup,
 } from "@/lib/games/season-build";
 import { RULE_LABELS } from "@/lib/games/season-solver";
+import type { Sport } from "@/lib/games/sports";
+import { ImportCard } from "./import-card";
 import type { Job, Reply } from "./solve.worker";
 
 const TIME_CAP = 5 * 60_000;
@@ -45,6 +49,7 @@ const pack = (games: Game[], settings: Settings) =>
 
 export function ScheduleBuilder({
   setup,
+  sport,
   savedSettings,
   savedGames,
   hasResults,
@@ -53,6 +58,7 @@ export function ScheduleBuilder({
   save,
 }: {
   setup: Setup;
+  sport: Sport;
   savedSettings: Settings;
   savedGames: Game[];
   hasResults: boolean;
@@ -82,6 +88,7 @@ export function ScheduleBuilder({
   /** Where the last game added by hand went, so the next one starts there */
   const [lastNight, setLastNight] = useState<string>();
   const added = useRef<number | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const dirty = pack(games, settings) !== pack(saved.games, saved.settings);
   const busy = !!run || status.state === "saving";
@@ -241,6 +248,14 @@ export function ScheduleBuilder({
     setOpen(null);
     setSwap(null);
     setStatus({ state: "idle" });
+  };
+  const load = (list: Game[]) => {
+    setGames(sortGames(setup, keepIds(setup, saved.games, list)));
+    setImporting(false);
+    setOpen(null);
+    setSwap(null);
+    setStatus({ state: "idle" });
+    setNote({ text: `${plural(list.length, "game")} loaded. Look them over, then Save schedule.` });
   };
   const locked = games.filter((g) => g.locked).length;
   const lockedText = plural(locked, "locked game");
@@ -475,6 +490,9 @@ export function ScheduleBuilder({
                 <button type="button" disabled={busy || !next} onClick={add} className={secondary}>
                   Add game
                 </button>
+                <button type="button" disabled={busy} onClick={() => setImporting(true)} className={secondary}>
+                  Import schedule
+                </button>
               </>
             )}
           </div>
@@ -485,6 +503,10 @@ export function ScheduleBuilder({
           </p>
           {note && <p className={`text-sm ${note.error ? red : "text-neutral-500"}`}>{note.text}</p>}
         </Card>
+      )}
+
+      {!hasResults && importing && !busy && (
+        <ImportCard setup={setup} sport={sport} replaces={games.length} links={links} onLoad={load} onClose={() => setImporting(false)} />
       )}
 
       {issues.length > 0 && (
@@ -612,6 +634,7 @@ export function ScheduleBuilder({
                     setSettings(saved.settings);
                     setOpen(null);
                     setSwap(null);
+                    setNote(null);
                     setStatus({ state: "idle" });
                   }}
                   className={secondary}

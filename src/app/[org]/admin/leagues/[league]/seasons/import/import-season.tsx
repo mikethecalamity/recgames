@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { FileBox } from "@/components/file-box";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { ROLES, type Role } from "@/lib/games/schedule-import";
 import type { Scoring } from "@/lib/games/sports";
@@ -493,57 +494,6 @@ function Missing({ names, href }: { names: string[]; href: string }) {
       first (opens in a new tab), then start this import again. Or carry on without it: the season is imported with no bracket for those
       games.
     </p>
-  );
-}
-
-function FileBox({
-  label,
-  hint,
-  example,
-  exampleName,
-  value,
-  onChange,
-}: {
-  label: string;
-  hint: React.ReactNode;
-  example: string;
-  exampleName: string;
-  value: string;
-  onChange: (text: string) => void;
-}) {
-  return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-semibold">{label}</h3>
-      <p className="text-sm text-neutral-500">
-        {hint}{" "}
-        <a href={`data:text/csv;charset=utf-8,${encodeURIComponent(example)}`} download={exampleName} className={link}>
-          Download an example
-        </a>
-      </p>
-      <textarea
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        rows={4}
-        spellCheck={false}
-        placeholder="Paste cells from your spreadsheet here"
-        aria-label={label}
-        className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 font-mono text-sm dark:border-neutral-700 dark:bg-neutral-900"
-      />
-      <label className={`${secondary} inline-block cursor-pointer`}>
-        Upload a .csv
-        <input
-          type="file"
-          accept=".csv,text/csv,text/plain"
-          className="sr-only"
-          onChange={async (e) => {
-            const f = e.target.files?.[0];
-            if (!f) return;
-            onChange(await f.text());
-            e.target.value = "";
-          }}
-        />
-      </label>
-    </div>
   );
 }
 
