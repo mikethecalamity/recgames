@@ -146,8 +146,17 @@ RecDraft's sister app or talk about drafting.
   playoffs included. Before saving, a preview shows the schedule, the checker, filled brackets and what looks wrong.
 - **Import teams** (season → Teams): Team, First name, Last name, Captain, Division. No contact info.
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
-- **Public season page:** standings (columns and order are a league setting a season can change), schedule by night,
-  playoffs and brackets. Tabs on a phone; standings beside the schedule on desktop. Team pages have a calendar feed.
+- **Public season page:** standings (columns and order are a league setting a season can change), schedule by week,
+  playoffs and brackets. Tabs on a phone, Standings first but the schedule opens by default; standings beside the
+  schedule on desktop. Team pages have a calendar feed. The schedule (Mike, Dec 22):
+  - A block per week (Monday to Sunday) under a heading that stays on screen: week number, a big date, and badges for
+    this week (or up next), playoffs and no games.
+  - A card per game: time and court on top, "vs" in the middle, one team on the left and the other on the right. A
+    result shows the sets won in the middle, the winner bold and the loser dimmed, set scores underneath.
+  - **Hide completed games** (remembered on the device) and **Jump to this week**.
+  - Admins of the league (and its organization) get **Add score** / **Edit score** on every game with two teams, until
+    the season is archived.
+  - Playoff games without a date are listed last, under "Playoffs, dates to be set".
 - **Logos and sponsors:** organization → league → season, each able to use its own.
 - **Scores** (design in `docs/scores.md`):
   - A season's Scores page for admins: enter, clear, forfeit, cancel or postpone any game, approve or deny disputes,
@@ -190,7 +199,7 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
 - **Team conflicts:** two teams that never play at the same time, unless they play each other: added here with **+ Conflict** (two boxes appear, and the pair saves once both
   are picked and focus leaves them, no Add button), or found
   from the players' own rules. For someone on two teams, or two people who can't play at once.
-- **Schedule checker** (beside the games; a tab on a phone): grids of each team's games by time, court, opponent and week.
+- **Schedule checker** (beside the games; a tab on a phone): grids of each team's games by time, court, opponent and week. The week grid only shows when the counts differ (a bye, a missing or extra game).
 - **The generator's settings save as they change**, effort included, with no games needed. **Save schedule** saves the
   games and locks. Someone else's newer schedule is never overwritten, and a schedule with
   results can't be replaced.

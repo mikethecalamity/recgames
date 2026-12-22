@@ -65,8 +65,8 @@ describe("scheduleGrids", () => {
   const games = gamesOf(eight);
 
   it("calls 8 teams over 14 weeks even", () => {
-    expect(off(eight, games)).toMatchObject({ Opponents: 0, Courts: 0, Times: 0, Weeks: 0 });
-    expect(titles(eight, games)).toEqual(["Opponents", "Courts", "Times", "Weeks"]);
+    expect(off(eight, games)).toMatchObject({ Opponents: 0, Courts: 0, Times: 0 });
+    expect(titles(eight, games)).toEqual(["Opponents", "Courts", "Times"]);
     const opponents = grid(eight, games, "Opponents");
     expect(opponents.rows[0].cells.map((c) => c.n)).toEqual([14, 2, 2, 2, 2, 2, 2, 2]);
     expect(opponents.rows[0].cells[0].self).toBe(true);
@@ -101,12 +101,18 @@ describe("scheduleGrids", () => {
     expect(weeks.off).toBe(0);
   });
 
+  it("shows Weeks only when a week differs, as with a missing game", () => {
+    expect(titles(eight, games)).not.toContain("Weeks");
+    expect(grid(eight, games.slice(1), "Weeks").rows.some((r) => r.cells[0].n === 0)).toBe(true);
+  });
+
   it("splits two game days a week into weeks and weekdays", () => {
     const setup = setupOf(teamsOf(8), 7, [0, 2]);
     const made = gamesOf(setup);
-    const weeks = grid(setup, made, "Weeks");
+    // Two games every week, so no Weeks until one goes missing
+    expect(titles(setup, made)).not.toContain("Weeks");
+    const weeks = grid(setup, made.slice(1), "Weeks");
     expect(weeks.cols.map((c) => c.label)).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
-    expect(weeks.rows[0].cells.map((c) => c.n)).toEqual(Array(7).fill(2));
     const days = grid(setup, made, "Weekdays");
     expect(days.cols.map((c) => c.label)).toEqual(["Mon", "Wed"]);
     expect(days.rows[0].cells.map((c) => c.n)).toEqual([7, 7]);
@@ -116,7 +122,7 @@ describe("scheduleGrids", () => {
   it("leaves out a grid with only one column", () => {
     const one: Setup = { ...eight, nights: eight.nights.map((n) => ({ ...n, slots: [n.slots[0]], places: [n.places[0]] })) };
     const made = games.map((g) => ({ ...g, slot: "early", place: "c1" }));
-    expect(titles(one, made)).toEqual(["Opponents", "Weeks"]);
+    expect(titles(one, made)).toEqual(["Opponents"]);
     const missing = made.map((g, i) => (i ? g : { ...g, place: "" }));
     expect(grid(one, missing, "Courts").cols.map((c) => c.label)).toEqual(["Court 1", "Not set"]);
   });
