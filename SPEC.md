@@ -190,7 +190,7 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
 - **Team conflicts:** two teams that never play at the same time, unless they play each other: added here with **+ Conflict** (two boxes appear, and the pair saves once both
   are picked and focus leaves them, no Add button), or found
   from the players' own rules. For someone on two teams, or two people who can't play at once.
-- **Schedule checker** (beside the games; a tab on a phone): grids of each team's games by time, court, opponent and week.
+- **Schedule checker** (beside the games; a tab on a phone): grids of each team's games by time, court, opponent and week. The week grid only shows when the counts differ (a bye, a missing or extra game).
 - **The generator's settings save as they change**, effort included, with no games needed. **Save schedule** saves the
   games and locks. Someone else's newer schedule is never overwritten, and a schedule with
   results can't be replaced.

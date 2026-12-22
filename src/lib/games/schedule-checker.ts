@@ -126,11 +126,12 @@ export function scheduleGrids(setup: Setup, games: Game[]): Grid[] {
       times.map((t) => ({ key: t, label: clock(t) })),
       (g) => g.time,
     ),
+    // Nothing to see when every team plays the same number every week: it only shows byes and missing or extra games
     ...spread(
       "Weeks",
       weeks.map((w, i) => ({ key: w, label: String(i + 1), title: `Week of ${shortDate(w)}` })),
       (g) => g.night && mondayOf(g.night.date),
-    ),
+    ).filter((grid) => new Set(grid.rows.flatMap((r) => r.cells.map((c) => c.n))).size > 1),
     ...spread(
       "Weekdays",
       days.map((d) => ({ key: String(d), label: WEEKDAYS[d] })),
