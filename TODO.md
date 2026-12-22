@@ -194,10 +194,5 @@ Organization follow-ups:
       imported season, e.g. totals, team and player records, champions, head-to-head and set records.
 - [ ] Scheduler tuning: reach the `aim` values in `season-basics.test.ts` (10 teams is weakest), then make them `must`. If tuning falls
       short, try Mike's idea: start from our schedule and let Claude (API key) improve it, checked by the same rules.
-- [ ] More than one game day a week (Mike, Dec 22), once Import schedule, team conflicts and effort times land:
-      - Work out games per team per week from the room: spots a week × 2 ÷ teams. 2 courts × 2 times × 2 nights = 8 games,
-        16 team spots: 16 teams play once a week, 8 teams twice (once a night).
-      - Setting "Games per week for each team": automatic (default) or a number. Uneven (12 teams, 16 spots): automatic
-        gives everyone 1 or 2 and evens it out over the season; a number caps it and leaves spots open.
-      - New ranked rule: split each team evenly across the days of the week. Hidden with one game day a week.
-      - "Weeks" are calendar weeks here: the solver treats every night as a week today (streaks, byes, no rematch).
+- [ ] More than one game day a week, for leagues with divisions: they still use the one-pass way, with no weekly counts,
+      even split of days or "Games per week" setting.

@@ -76,6 +76,10 @@ All pure, all tested (`npx vitest run`).
   week, every pair once before any rematch, an optional locked week 1 lineup (from a few the admin gives) and a
   final week that mirrors it. Seeded, so the same setup gives the same schedule; `scheduleReport` gives each team's
   splits, streaks and patterns.
+  - More than one game day in a calendar week (`multi-day.ts`): games per team per week come from the room (16 teams
+    on 8 spots play once, 8 teams twice, never twice in a night), or from "Games per week for each team", which caps
+    them. Each team's games split evenly over the weekdays. A same-time or same-court streak counts only weeks where
+    all of a team's games shared it. Leagues with divisions don't have this yet.
   - Effort: low, medium, high, extra high or max (the default). Each step down does about half the work; low and
     medium are quick drafts that can miss a time rule.
   - Locked games: the admin can lock any game (its week, time, court and home team) except in week 1 when it comes
