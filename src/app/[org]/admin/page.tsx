@@ -7,6 +7,7 @@ import { loadOrg } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import type { League } from "@/lib/types";
 import { contactSummary, PlayersTile, settingsSummary } from "./dashboard-tiles";
+import { LeagueRefsTile } from "./leagues/[league]/refs/tile";
 import { OrgPrivacyButton } from "./privacy-buttons";
 import { ScorecardGaps } from "./scorecard-gaps";
 import { SeasonsCard, Tile } from "./seasons-card";
@@ -71,14 +72,22 @@ async function OrgDashboard({
             <Tile href={`${base}/admins`} title="Admins" icon="🔑">
               You&apos;re {role === "owner" ? "an owner" : "an admin"}
             </Tile>
-            <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
-              {[org.multiple_leagues ? "Multiple leagues" : main && settingsSummary(main), contactSummary(org.contact_rule)]
-                .filter(Boolean)
-                .join(" · ")}
+            <Tile href={`${base}/settings`} title="Organization settings" icon="⚙️">
+              {org.multiple_leagues ? "Multiple leagues · " : ""}
+              {contactSummary(org.contact_rule)}
             </Tile>
           </>
         )}
+        {/* One league: this dashboard is its home too. With more, each league's own dashboard has these. */}
+        {!org.multiple_leagues && main && (
+          <Tile href={`${leagueAdminPath(org.slug, main.slug)}/settings`} title="League settings" icon="🛠️">
+            {settingsSummary(main)}
+          </Tile>
+        )}
         <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
+        {!org.multiple_leagues && main && (
+          <LeagueRefsTile href={`${leagueAdminPath(org.slug, main.slug)}/refs`} supabase={supabase} leagueId={main.id} />
+        )}
         {!org.multiple_leagues && (
           <Tile href={`${base}/activity`} title="Activity" icon="📈">
             What admins changed, and when

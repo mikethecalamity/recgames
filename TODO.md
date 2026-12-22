@@ -201,4 +201,3 @@ Organization follow-ups:
         gives everyone 1 or 2 and evens it out over the season; a number caps it and leaves spots open.
       - New ranked rule: split each team evenly across the days of the week. Hidden with one game day a week.
       - "Weeks" are calendar weeks here: the solver treats every night as a week today (streaks, byes, no rematch).
-- [ ] Schedule checker like RecDraft's or Mike's other site (image to come): each team's times, courts, weeks and days.

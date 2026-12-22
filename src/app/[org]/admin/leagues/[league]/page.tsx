@@ -59,7 +59,7 @@ async function LeagueDashboard({
         <Tile href={`${base}/admins`} title="Admins" icon="🔑">
           {adminCount ?? 1} admin{adminCount === 1 ? "" : "s"} · you&apos;re {role === "owner" ? "an owner" : "an admin"}
         </Tile>
-        <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
+        <Tile href={`${base}/settings`} title="League settings" icon="⚙️">
           {settingsSummary(league)}
         </Tile>
         <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
