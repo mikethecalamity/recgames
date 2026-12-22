@@ -14,7 +14,6 @@ import {
   meetingsLine,
   nextGame,
   planSeason,
-  reportOf,
   sortGames,
   unevenLine,
   type Effort,
@@ -27,6 +26,7 @@ import { RULE_LABELS } from "@/lib/games/season-solver";
 import type { Sport } from "@/lib/games/sports";
 import { TeamConflicts } from "./conflicts";
 import { ImportCard } from "./import-card";
+import { ScheduleChecker } from "./schedule-checker";
 import type { Job, Reply } from "./solve.worker";
 
 /** "30 sec", "2 min" */
@@ -379,9 +379,6 @@ export function ScheduleBuilder({
 
   // Not while games are only being entered by hand
   const uneven = games.some((g) => !g.locked) ? unevenLine(setup, games) : null;
-  const report = games.length ? reportOf(setup, games) : [];
-  const slotCount = report[0]?.slots.length ?? 0;
-  const slotName = (i: number) => (slotCount === 2 ? (i ? "Late" : "Early") : `Time ${i + 1}`);
 
   return (
     <>
@@ -573,6 +570,8 @@ export function ScheduleBuilder({
 
       {uneven && <p className={`text-sm ${amber}`}>{uneven}</p>}
 
+      <ScheduleChecker setup={setup} games={games} />
+
       {nightsShown.map(({ id, night: n, list }) => (
         <Card key={id} title={n ? day(n.date) : "No night"}>
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
@@ -625,47 +624,6 @@ export function ScheduleBuilder({
           </ul>
         </Card>
       ))}
-
-      {report.length > 0 && (
-        <Card>
-          <details>
-            <summary className="cursor-pointer text-lg font-semibold">Team by team</summary>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full whitespace-nowrap text-left text-sm">
-                <thead className="text-xs text-neutral-500">
-                  <tr>
-                    {[
-                      "Team",
-                      "Games",
-                      "Byes",
-                      ...report[0].slots.map((_, i) => slotName(i)),
-                      ...report[0].courts.map((_, i) => `Court ${i + 1}`),
-                      "Home",
-                      "Most weeks running, same time",
-                      "Same court",
-                    ].map((h) => (
-                      <th key={h} className="py-1 pr-3 font-medium">
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {report.map((r) => (
-                    <tr key={r.team} className="border-t border-neutral-200 dark:border-neutral-800">
-                      {[name(r.team), r.played, r.byes, ...r.slots, ...r.courts, r.home, r.timeLongest, r.courtLongest].map((v, i) => (
-                        <td key={i} className="py-1 pr-3">
-                          {v}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-        </Card>
-      )}
 
       {!hasResults && (dirty || status.state !== "idle") && (
         <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-white py-3 dark:border-neutral-800 dark:bg-neutral-950">
