@@ -11,6 +11,7 @@ import { Tile } from "../../../../seasons-card";
 import { SeasonPrivacyButton } from "../../../../privacy-buttons";
 import { dateRange } from "../format";
 import { ScoresTile } from "./scores/tile";
+import { SeasonRefsTile } from "./refs/tile";
 import { loadSeason } from "../load";
 import { FillSeeds } from "./playoffs/fill-seeds";
 import { DeleteSeasonButton } from "./season-controls";
@@ -126,6 +127,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
               ? `${plural(games.length, "game")} · ${plural(new Set(games.map((g) => g.day_id)).size, "night")}`
               : "Not made yet"}
         </Tile>
+        <SeasonRefsTile href={`${base}/refs`} supabase={supabase} eventId={eid} />
         <ScoresTile href={`${base}/scores`} supabase={supabase} eventId={eid} />
         <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
           {playoffSummary}

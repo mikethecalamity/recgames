@@ -33,6 +33,7 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   division_changed: "Changed a division",
   team_changed: "Changed a team",
   roster_changed: "Changed a roster",
+  refs_changed: "Changed the refs",
   teams_imported: "Imported teams",
   player_added: "Added a player",
   player_saved: "Changed a player",

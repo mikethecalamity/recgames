@@ -8,6 +8,7 @@ import { adminLeague } from "../../admin-league";
 import { PlayersTile, settingsSummary } from "../../dashboard-tiles";
 import { LeaguePrivacyButton } from "../../privacy-buttons";
 import { SeasonsCard, Tile } from "../../seasons-card";
+import { LeagueRefsTile } from "./refs/tile";
 
 export const metadata: Metadata = { title: "League" };
 
@@ -60,6 +61,7 @@ async function LeagueDashboard({
           {settingsSummary(league)}
         </Tile>
         <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
+        <LeagueRefsTile href={`${base}/refs`} supabase={supabase} leagueId={league.id} />
         <Tile href={`/${org.slug}/admin/activity${org.multiple_leagues ? `?league=${league.slug}` : ""}`} title="Activity" icon="📈">
           What admins changed, and when
         </Tile>
