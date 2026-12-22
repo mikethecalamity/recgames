@@ -7,7 +7,10 @@ import {
   DEFAULT_SETTINGS,
   EFFORT_LABELS,
   EFFORTS,
+  freeFirst,
   issuesOf,
+  meetingsLine,
+  nextGame,
   planSeason,
   reportOf,
   unevenLine,
@@ -76,6 +79,9 @@ export function ScheduleBuilder({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const seed = useRef(1);
   const version = useRef(loadedVersion);
+  /** Where the last game added by hand went, so the next one starts there */
+  const lastNight = useRef<string>(undefined);
+  const added = useRef<number | null>(null);
 
   const dirty = pack(games, settings) !== pack(saved.games, saved.settings);
   const busy = !!run || status.state === "saving";
@@ -99,6 +105,11 @@ export function ScheduleBuilder({
     },
     [],
   );
+  useEffect(() => {
+    if (added.current === null) return;
+    document.getElementById(`game-${added.current}`)?.scrollIntoView({ block: "center" });
+    added.current = null;
+  }, [games]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -214,6 +225,28 @@ export function ScheduleBuilder({
     setSettings({ ...settings, rules });
   };
 
+  const next = nextGame(setup, games, lastNight.current);
+  const add = () => {
+    const game = nextGame(setup, games, lastNight.current);
+    if (!game) return;
+    lastNight.current = game.night;
+    added.current = games.length;
+    setGames([...games, game]);
+    setOpen(games.length);
+    setSwap(null);
+    setAsk(null);
+    setStatus({ state: "idle" });
+  };
+  const remove = (i: number) => {
+    setGames((list) => list.filter((_, j) => j !== i));
+    setOpen(null);
+    setSwap(null);
+    setStatus({ state: "idle" });
+  };
+  const locked = games.filter((g) => g.locked).length;
+  const lockedText = plural(locked, "locked game");
+  const fact = meetingsLine(plan);
+
   const order = (n: Night | undefined, g: Game) =>
     (n?.slots.findIndex((s) => s.id === g.slot) ?? -1) * 1000 + (n?.places.findIndex((p) => p.key === g.place) ?? -1);
   const nightsShown = [...setup.nights.map((n) => n.dayId), ""].flatMap((id) => {
@@ -227,9 +260,14 @@ export function ScheduleBuilder({
 
   const editor = (g: Game, i: number) => {
     const n = night.get(g.night);
+    const offered = freeFirst(
+      setup,
+      games.filter((_, j) => j !== i),
+      g.night,
+    );
     const teams = (other: string) => {
       const division = setup.teams.find((t) => t.id === other)?.division;
-      return setup.teams.filter((t) => !setup.hasDivisions || division === undefined || t.division === division);
+      return offered.filter((t) => !setup.hasDivisions || division === undefined || t.division === division);
     };
     const pick = (label: string, value: string, options: [string, string][], set: (v: string) => void) => (
       <Field label={label}>
@@ -252,6 +290,7 @@ export function ScheduleBuilder({
           (v) => {
             // Keep the same time and court on the new night where it has them
             const next = night.get(v)!;
+            lastNight.current = v;
             const at = n?.slots.findIndex((s) => s.id === g.slot) ?? -1;
             const on = n?.places.findIndex((p) => p.key === g.place) ?? -1;
             change(i, { night: v, slot: next.slots[at]?.id ?? "", place: next.places[on]?.key ?? "" });
@@ -272,7 +311,7 @@ export function ScheduleBuilder({
         {pick(
           "Home",
           g.home,
-          setup.teams.map((t) => [t.id, t.name]),
+          offered.map((t) => [t.id, t.name]),
           (v) => change(i, { home: v }),
         )}
         {pick(
@@ -281,11 +320,17 @@ export function ScheduleBuilder({
           teams(g.home).map((t) => [t.id, t.name]),
           (v) => change(i, { away: v }),
         )}
+        <div className="flex items-end">
+          <button type="button" disabled={busy} onClick={() => remove(i)} className={`${secondary} ${red}`}>
+            Remove game
+          </button>
+        </div>
       </div>
     );
   };
 
-  const uneven = unevenLine(setup, games);
+  // Not while games are only being entered by hand
+  const uneven = games.some((g) => !g.locked) ? unevenLine(setup, games) : null;
   const report = games.length ? reportOf(setup, games) : [];
   const slotCount = report[0]?.slots.length ?? 0;
   const slotName = (i: number) => (slotCount === 2 ? (i ? "Late" : "Early") : `Time ${i + 1}`);
@@ -319,6 +364,7 @@ export function ScheduleBuilder({
               {plural(plan.needed, "game")} needed · room for {plan.room} on {plural(setup.nights.length, "night")}
             </p>
           )}
+          {fact && <p className="text-sm text-neutral-500">{fact}</p>}
           <Field label="How many games">
             <Select
               value={settings.meetings ?? ""}
@@ -395,7 +441,10 @@ export function ScheduleBuilder({
               <>
                 <span className="text-sm">
                   {effort === "max" && "Max can take a very long time; you can stop it any time. "}
-                  {ask === "generate" && games.length > 0 && "This replaces the schedule shown (saved games stay until you save)."}
+                  {ask === "generate" &&
+                    games.length > 0 &&
+                    (locked ? `Your ${lockedText} will stay. ` : "No games are locked. ") +
+                      (games.length > locked ? "The others are replaced; nothing is saved until you save." : "The rest is filled in.")}
                 </span>
                 <button type="button" onClick={() => start(ask)} className={primary}>
                   Start
@@ -424,10 +473,17 @@ export function ScheduleBuilder({
                     Improve
                   </button>
                 )}
+                <button type="button" disabled={busy || !next} onClick={add} className={secondary}>
+                  Add game
+                </button>
               </>
             )}
           </div>
-          {games.length > 0 && <p className="text-xs text-neutral-500">Improve keeps locked games where they are.</p>}
+          <p className="text-xs text-neutral-500">
+            {locked
+              ? `Generate and Improve keep your ${lockedText} where ${locked === 1 ? "it is" : "they are"}.`
+              : "Games you add by hand are locked: Generate fills in around them."}
+          </p>
           {note && <p className={`text-sm ${note.error ? red : "text-neutral-500"}`}>{note.text}</p>}
         </Card>
       )}
@@ -452,7 +508,7 @@ export function ScheduleBuilder({
         <Card key={id} title={n ? day(n.date) : "No night"}>
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {list.map(({ g, i }) => (
-              <li key={i} className={`py-2 ${flagged.has(i) ? "border-l-4 border-amber-500 pl-2" : ""}`}>
+              <li key={i} id={`game-${i}`} className={`py-2 ${flagged.has(i) ? "border-l-4 border-amber-500 pl-2" : ""}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="text-xs text-neutral-500">
