@@ -11,6 +11,8 @@ export interface LinkCard {
   date: string | null;
   time: string | null;
   court: string | null;
+  /** Their name as the link holder may see it */
+  ref?: string;
   playoffs: boolean;
   home: string;
   away: string;

@@ -9,6 +9,7 @@ import type { League } from "@/lib/types";
 import { contactSummary, PlayersTile, settingsSummary } from "./dashboard-tiles";
 import { LeagueRefsTile } from "./leagues/[league]/refs/tile";
 import { OrgPrivacyButton } from "./privacy-buttons";
+import { ScorecardGaps } from "./scorecard-gaps";
 import { SeasonsCard, Tile } from "./seasons-card";
 
 export const metadata: Metadata = { title: "Admin" };
@@ -63,6 +64,7 @@ async function OrgDashboard({
         </Link>
         {org.is_private && <span className="text-amber-700 dark:text-amber-400">🔒 Private: only admins can see this organization</span>}
       </div>
+      <ScorecardGaps supabase={supabase} org={org} />
       <div className="grid gap-3 sm:grid-cols-2">
         {/* Settings and the organization's admin list are for organization admins */}
         {orgAdmin && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyMessage, courtsCovered, gameMinutes, refsSummary, refWarnings } from "./refs";
+import { contactGap, copyMessage, courtsCovered, gameMinutes, refsSummary, refWarnings } from "./refs";
 
 describe("courtsCovered", () => {
   it("counts usual refs, not swaps", () => {
@@ -58,4 +58,23 @@ it("copyMessage says what was copied and skipped", () => {
   ).toBe(
     "Copied 2 refs and the usual ref for Court 1. Skipped 1 inactive ref. Skipped Court 2: not used this season. Kept this season's choice for every game.",
   );
+});
+
+describe("contactGap", () => {
+  const who = (phone: string | null, email: string | null) => ({ phone, email });
+  it("warns only when the scorecard can't go, and softly when it goes by email instead", () => {
+    expect(contactGap("Pat Rivera", who(null, null), true, "phone")).toEqual({
+      soft: false,
+      text: "Pat Rivera has no phone number or email, so they can't be sent their scorecard",
+    });
+    expect(contactGap("Pat Rivera", who(null, "p@example.com"), true, "phone")).toEqual({
+      soft: true,
+      text: "Pat Rivera has no phone number, so their scorecard goes by email",
+    });
+    expect(contactGap("Pat Rivera", who("5550100123", null), true, "phone")).toBeNull();
+    // Texting off, or an email-only organization: a phone is no use
+    expect(contactGap("Pat Rivera", who("5550100123", null), false, "phone")?.text).toContain("has no email,");
+    expect(contactGap("Pat Rivera", who("5550100123", null), true, "email")?.soft).toBe(false);
+    expect(contactGap("Pat Rivera", who(null, "p@example.com"), false, "phone")).toBeNull();
+  });
 });

@@ -1,5 +1,6 @@
 /** The Referees pages' rules. Who refs a game is refFor (scorecard.ts). Pure. */
 import { refFor, type RefAssignment } from "./scorecard";
+import { channelFor } from "./scorecard-send";
 
 /** How many of these courts have a usual ref (their own, or the one for every game). Swaps don't count. */
 export function courtsCovered(courtIds: string[], assignments: RefAssignment[]): number {
@@ -74,4 +75,24 @@ export function copyMessage(r: CopyReport, courtName: (id: string) => string): s
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/**
+ * What to tell an admin about a ref's or captain's scorecard, by the send rules (channelFor). `soft`: it still goes,
+ * by email. Null: nothing to say.
+ */
+export function contactGap(
+  name: string,
+  contact: { phone: string | null; email: string | null },
+  textsReady: boolean,
+  rule: string,
+): { text: string; soft: boolean } | null {
+  const texted = textsReady && rule !== "email";
+  const channel = channelFor(contact, textsReady, rule);
+  if (!channel) {
+    const what = !texted ? "no email" : "no phone number or email";
+    return { soft: false, text: `${name} has ${what}, so they can't be sent their scorecard` };
+  }
+  if (channel === "email" && texted) return { soft: true, text: `${name} has no phone number, so their scorecard goes by email` };
+  return null;
 }

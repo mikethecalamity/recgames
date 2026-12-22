@@ -28,6 +28,7 @@ export function GameCard({
   leagueId,
   matchId,
   when,
+  refName,
   home,
   away,
   format,
@@ -39,6 +40,7 @@ export function GameCard({
   leagueId: string;
   matchId: string;
   when: string;
+  refName?: string;
   home: string;
   away: string;
   format: MatchFormat;
@@ -168,6 +170,7 @@ export function GameCard({
           {pending ? "Saving…" : "Save"}
         </button>
       </div>
+      {refName && <p className="text-xs text-neutral-500">Ref: {refName}</p>}
     </li>
   );
 }

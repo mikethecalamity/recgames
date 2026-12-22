@@ -7,6 +7,7 @@ import { publicLeaguePath } from "@/app/paths";
 import { adminLeague } from "../../admin-league";
 import { PlayersTile, settingsSummary } from "../../dashboard-tiles";
 import { LeaguePrivacyButton } from "../../privacy-buttons";
+import { ScorecardGaps } from "../../scorecard-gaps";
 import { SeasonsCard, Tile } from "../../seasons-card";
 import { LeagueRefsTile } from "./refs/tile";
 
@@ -53,6 +54,7 @@ async function LeagueDashboard({
         </Link>
         {league.is_private && <span className="text-amber-700 dark:text-amber-400">🔒 Private: only admins can see this league</span>}
       </div>
+      <ScorecardGaps supabase={supabase} org={org} leagueId={league.id} />
       <div className="grid gap-3 sm:grid-cols-2">
         <Tile href={`${base}/admins`} title="Admins" icon="🔑">
           {adminCount ?? 1} admin{adminCount === 1 ? "" : "s"} · you&apos;re {role === "owner" ? "an owner" : "an admin"}

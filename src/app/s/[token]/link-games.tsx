@@ -205,6 +205,7 @@ function Card({ token, card, isRef }: { token: string; card: LinkCard; isRef: bo
           </button>
         )}
       </div>
+      {card.ref && <p className="text-xs text-neutral-500">Ref: {card.ref}</p>}
     </li>
   );
 }

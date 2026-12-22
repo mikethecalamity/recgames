@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
+import { publicRefs } from "@/lib/public-refs";
 import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
 import { standingsMatches, type PlayedMatch } from "@/lib/games/season-playoffs";
 import { columnValue, standings, type StandingsMatch, type Tiebreaker } from "@/lib/games/standings";
@@ -200,7 +201,8 @@ export async function SeasonSchedule({
         {children}
       </>
     );
-  const [{ data: courts }, { data: days }, { data: matches }, { data: brackets }, { data: venues }] = await Promise.all([
+  const [refs, { data: courts }, { data: days }, { data: matches }, { data: brackets }, { data: venues }] = await Promise.all([
+    publicRefs(supabase, seasonId),
     supabase
       .from("event_courts")
       .select("court:courts(id, name, venue:venues(name, nickname))")
@@ -400,6 +402,7 @@ export async function SeasonSchedule({
                             {score && <span className="shrink-0 font-semibold tabular-nums">{score}</span>}
                           </p>
                           {(note || sets) && <p className="text-xs text-neutral-500">{[note, sets].filter(Boolean).join(" · ")}</p>}
+                          {refs.has(g.id) && <p className="text-xs text-neutral-500">Ref: {refs.get(g.id)}</p>}
                           {disputable && (
                             <GameDispute
                               game={g}

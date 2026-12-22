@@ -46,7 +46,7 @@ async function Refs({ params }: { params: Params }) {
   const eid = event.id;
   const zone = league.timezone;
 
-  const [data, all, days, teams, spots, links, others, slots] = await Promise.all([
+  const [data, all, days, teams, spots, links, others, slots, venues] = await Promise.all([
     seasonRefs(supabase, eid),
     leagueRefs(supabase, league.id, org.contact_rule),
     supabase
@@ -87,6 +87,11 @@ async function Refs({ params }: { params: Params }) {
       .select("weekday, starts_at")
       .eq("event_id", eid)
       .then((r) => must<{ weekday: number | null; starts_at: string }[]>(r)),
+    supabase
+      .from("event_venues")
+      .select("venues(name, nickname, courts(id))")
+      .eq("event_id", eid)
+      .then((r) => must<{ venues: { name: string; nickname: string | null; courts: { id: string }[] } | null }[]>(r)),
   ]);
   const [games, courts] = await Promise.all([
     supabase
@@ -108,6 +113,7 @@ async function Refs({ params }: { params: Params }) {
 
   const courtName = new Map(courts.map((c) => [c.id, [c.venues?.nickname || c.venues?.name, c.name].filter(Boolean).join(" ")]));
   const seasonCourts = [...courtName].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }));
+  const parks = [...new Set(venues.flatMap(({ venues: v }) => (v && !v.courts.length ? [v.nickname || v.name] : [])))];
   const byId = new Map(all.map((r) => [r.id, r]));
   const mine = all.filter((r) => data.ids.includes(r.id));
   const nameOf = (id: string) => byId.get(id)?.name ?? "A ref";
@@ -257,9 +263,22 @@ async function Refs({ params }: { params: Params }) {
         )}
       </Card>
 
+      {!season.archived_at && mine.length === 0 && (
+        <Card title="Who refs each court">
+          <p className="text-sm text-neutral-500">Add this season&apos;s refs above, then set one for each court here.</p>
+        </Card>
+      )}
       {!season.archived_at && mine.length > 0 && (
-        <Card title="Usual ref">
-          <p className="text-sm text-neutral-500">{usualText || "Not set yet. A court's own ref wins over the one for every game."}</p>
+        <Card title="Who refs each court">
+          <p className="text-sm text-neutral-500">
+            Set each court&apos;s ref here. They stay with that court every night unless you swap below.
+          </p>
+          {usualText && <p className="text-sm">{usualText}.</p>}
+          {parks.length > 0 && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              {parks.join(", ")}: no courts, so no ref of its own yet. Use &quot;Every game&quot;, or swap single games.
+            </p>
+          )}
           {rule("Every game", {})}
           {seasonCourts.map(([id, name]) => (
             <div key={id}>{rule(name, { courtId: id }, "Same as every game")}</div>

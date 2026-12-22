@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
+import { publicRefs } from "@/lib/public-refs";
 import { parsePlayoffs, type PlayoffConfig } from "@/lib/games/playoffs";
 import { sportOf } from "@/lib/games/sports";
 import { loadLeagueBySlugs } from "@/lib/org-load";
@@ -87,6 +88,7 @@ async function Playoffs({ params }: { params: Params }) {
       .eq("event_id", event?.id ?? "")
       .returns<{ court: { id: string; name: string } | null }[]>(),
   ]);
+  const refs = await publicRefs(supabase, season.id);
   const teamName = new Map((teams ?? []).map((t) => [t.id, t.name]));
   const courtName = new Map((courts ?? []).flatMap(({ court }) => (court ? [[court.id, court.name] as const] : [])));
   const bracketName = new Map((brackets ?? []).map((b) => [b.key, b.name]));
@@ -159,6 +161,7 @@ async function Playoffs({ params }: { params: Params }) {
                         {side(row.home_team_id, row.home_source)} <span className="text-neutral-500">vs</span>{" "}
                         {side(row.away_team_id, row.away_source)}
                       </p>
+                      {refs.has(row.id) && <p className="text-xs text-neutral-500">Ref: {refs.get(row.id)}</p>}
                     </li>
                   ))}
                 </ul>
