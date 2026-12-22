@@ -80,7 +80,7 @@ export function ScheduleBuilder({
   const seed = useRef(1);
   const version = useRef(loadedVersion);
   /** Where the last game added by hand went, so the next one starts there */
-  const lastNight = useRef<string>(undefined);
+  const [lastNight, setLastNight] = useState<string>();
   const added = useRef<number | null>(null);
 
   const dirty = pack(games, settings) !== pack(saved.games, saved.settings);
@@ -225,13 +225,12 @@ export function ScheduleBuilder({
     setSettings({ ...settings, rules });
   };
 
-  const next = nextGame(setup, games, lastNight.current);
+  const next = nextGame(setup, games, lastNight);
   const add = () => {
-    const game = nextGame(setup, games, lastNight.current);
-    if (!game) return;
-    lastNight.current = game.night;
+    if (!next) return;
+    setLastNight(next.night);
     added.current = games.length;
-    setGames([...games, game]);
+    setGames([...games, next]);
     setOpen(games.length);
     setSwap(null);
     setAsk(null);
@@ -289,11 +288,11 @@ export function ScheduleBuilder({
           setup.nights.map((x) => [x.dayId, day(x.date)]),
           (v) => {
             // Keep the same time and court on the new night where it has them
-            const next = night.get(v)!;
-            lastNight.current = v;
+            const to = night.get(v)!;
+            setLastNight(v);
             const at = n?.slots.findIndex((s) => s.id === g.slot) ?? -1;
             const on = n?.places.findIndex((p) => p.key === g.place) ?? -1;
-            change(i, { night: v, slot: next.slots[at]?.id ?? "", place: next.places[on]?.key ?? "" });
+            change(i, { night: v, slot: to.slots[at]?.id ?? "", place: to.places[on]?.key ?? "" });
           },
         )}
         {pick(
