@@ -31,9 +31,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 (low to max), locked games, and improving a schedule the admin already has.
 
 - [x] Match BVLA's Spring 2027 benchmark: `two-halves.ts` finds the best there is in about a second. Fewest time
-      back-to-backs / court back-to-backs, with no 3-week runs and every split even, by weeks between rematches: 4 weeks (our
-      rule) 34 / 24, 3 weeks 26 / 34, 2 weeks 24 / 28, 1 week 20 / 28 (what CP-SAT found, with no rematch rule).
-- [ ] The rematch rule as a setting (fewest weeks between rematches), if Mike wants that trade: `SolverInput.gap` is ready.
+      back-to-backs / court back-to-backs, with no 3-week runs and every split even, by weeks between rematches: 4 weeks
+      34 / 24, 3 weeks (our rule) 26 / 34, 2 weeks 24 / 28, 1 week 20 / 28 (what CP-SAT found, with no rematch rule).
 - [ ] Several workers at once for seasons too big to solve exactly.
 - [ ] Improving leagues where teams sit out every week only runs a fresh search (kept if better); they could start
       from the schedule as it is, like the others.

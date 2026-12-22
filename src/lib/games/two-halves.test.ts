@@ -50,8 +50,8 @@ it("finds the best season there is around locked first and last weeks", () => {
   const keepApart: [string, string][] = [[T(1), T(4)]];
   const best = solve({ locked, keepApart });
   expect(best.proven).toBe(true);
-  expect(count(best.games, 14)).toEqual({ ...clean, timeRepeats: 34, courtRepeats: 24, closest: expect.any(Number) });
-  expect(count(best.games, 14).closest).toBeGreaterThanOrEqual(4);
+  expect(count(best.games, 14)).toEqual({ ...clean, timeRepeats: 26, courtRepeats: 34, closest: expect.any(Number) });
+  expect(count(best.games, 14).closest).toBeGreaterThanOrEqual(3);
   for (const g of locked) expect(best.games).toContainEqual(g);
   for (const g of best.games.filter((x) => [x.home, x.away].includes(T(1)))) {
     const other = best.games.find((x) => x.week === g.week && x !== g && [x.home, x.away].includes(T(4)));

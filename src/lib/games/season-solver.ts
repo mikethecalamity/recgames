@@ -253,10 +253,10 @@ export function requestWeights(group: TeamRequest[], units: number) {
 }
 
 /**
- * Fewest weeks from a pair's game to its rematch: half the weeks everyone takes to play everyone, byes included (4 with
- * 8 teams, 6 with 10 teams and 4 games a week), and never the next week.
+ * Fewest weeks from a pair's game to its rematch: half the weeks everyone takes to play everyone, byes included, rounded
+ * down (3 with 8 teams, 5 with 10 teams and 4 games a week), and never the next week.
  */
-export const rematchGap = (weeksToMeetAll: number) => Math.max(2, Math.ceil(weeksToMeetAll / 2));
+export const rematchGap = (weeksToMeetAll: number) => Math.max(2, Math.floor(weeksToMeetAll / 2));
 /** What a rematch `weeks` later counts: the closer, the worse by more. */
 export const rematchCost = (gap: number, weeks: number) => Math.max(0, gap - weeks) ** 2;
 
