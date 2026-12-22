@@ -159,7 +159,7 @@ function Card({ token, card, number, isRef }: { token: string; card: LinkCard; n
           <p className="text-xs break-words text-neutral-500">
             {[card.playoffs && "Playoffs", `Match ${number.n} of ${number.of}`, card.court].filter(Boolean).join(" · ")}
           </p>
-          {card.ref && <p className="text-xs text-neutral-500">Ref: {card.ref}</p>}
+          {card.ref && !isRef && <p className="text-xs text-neutral-500">Ref: {card.ref}</p>}
         </div>
         <span className={`rounded-full px-2.5 py-1 text-right text-xs font-semibold ${TONES[pill.tone]}`}>{pill.label}</span>
       </div>
