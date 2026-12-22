@@ -508,5 +508,6 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
     first: best.slice(0, 3),
     scores: rules.map((rule, i) => ({ rule, value: best[i + 3] })),
     firstWeekLayout: null,
+    proven: false,
   };
 }
