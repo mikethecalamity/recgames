@@ -12,7 +12,17 @@
  */
 import { lexLess } from "./anneal";
 import { byeCounts } from "./byes";
-import { RULES, requestWeights, rng, type Rule, type SolvedGame, type SolverInput, type SolverResult } from "./season-solver";
+import {
+  RULES,
+  rematchCost,
+  rematchGap,
+  requestWeights,
+  rng,
+  type Rule,
+  type SolvedGame,
+  type SolverInput,
+  type SolverResult,
+} from "./season-solver";
 
 export interface Calendar {
   /** One per night, in date order; a SolvedGame's `week` is an index into this and its slot and court into that night's */
@@ -262,6 +272,7 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
   const home = new Int16Array(n);
   const met = new Int16Array(n * n);
   const lastMet = new Int16Array(n * n);
+  const gap = rematchGap((n * (n - 1)) / 2 / Math.max(...perWeek)); // from the weeks a round robin takes
   const atTime = new Int16Array(n); // this week's one time, or -2 for more than one
   const onCourt = new Int16Array(n);
   const run = new Int16Array(n * 4); // the last two weeks' times, then courts
@@ -278,7 +289,7 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
   const score = (out: Float64Array) => {
     out.fill(0);
     for (const x of [played, home, met, byeBits, atCount, ...dims.map((d) => d.n)]) x.fill(0);
-    lastMet.fill(-9);
+    lastMet.fill(-W - gap);
     run.fill(-1);
     night.fill(-1);
     atCount[0] = P;
@@ -298,7 +309,7 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
         while (atCount[low] === 0) low++;
         if (k + 1 > high) high = k + 1;
         if (high - low > 1) out[2]++;
-        if (w - lastMet[key] <= 1) out[at.no_rematch_b2b]++;
+        out[at.no_rematch_b2b] += rematchCost(gap, w - lastMet[key]);
         lastMet[key] = w;
         home[h]++;
         const time = timeOf[c];

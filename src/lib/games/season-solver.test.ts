@@ -185,6 +185,38 @@ describe("solveSeason BVLA Spring 2027 setup", () => {
   }, 30_000);
 });
 
+describe("solveSeason rematches", () => {
+  // Half a round robin: 4 weeks with 8 teams, 5 with 10, 3 with 6
+  for (const [n, slots, courts, weeks, gap] of [
+    [8, 2, 2, 14, 4],
+    [8, 2, 2, 10, 4],
+    [7, 2, 2, 14, 4],
+    [6, 3, 1, 10, 3],
+    [10, 5, 1, 14, 5],
+  ])
+    it(`keeps ${n} teams' rematches ${gap} weeks apart over ${weeks} weeks`, () => {
+      const r = solveSeason({ teams: teams(n), weeks, slots, courts, seed: 3, movesPerRule: 2000 });
+      const last = new Map<string, number>();
+      let rematches = 0;
+      for (const g of r.games) {
+        const key = pairKey(g.home, g.away);
+        if (last.has(key)) {
+          rematches++;
+          expect(g.week - last.get(key)!).toBeGreaterThanOrEqual(gap);
+        }
+        last.set(key, g.week);
+      }
+      expect(rematches).toBeGreaterThan(0);
+    });
+
+  it("still finds a schedule when locked games put a rematch closer", () => {
+    const [a, b] = teams(8);
+    const locked = [6, 8].map((week) => ({ week, slot: 0, court: 0, home: a, away: b }));
+    const r = solveSeason({ teams: teams(8), weeks: 14, slots: 2, courts: 2, seed: 3, movesPerRule: 1000, locked });
+    expect(r.games).toEqual(expect.arrayContaining(locked));
+  });
+});
+
 describe("solveSeason determinism", () => {
   it("gives identical games for the same seed", () => {
     const input: SolverInput = { teams: teams(6), weeks: 10, slots: 3, courts: 1, seed: 11, movesPerRule: 4000 };

@@ -10,7 +10,7 @@
  *    at once, which keeps every team's split and every time slot's size exactly as they were. Then a walk over
  *    patterns exactly as good, since the courts suit some better than others.
  * 2. Matchups: fit a round robin to the pattern (teams only play others at the same time that week), by backtracking,
- *    preferring games between kept-apart teams in the weeks they share a time, and no rematch in back-to-back weeks.
+ *    preferring games between kept-apart teams in the weeks they share a time, and no rematch within `gap` weeks.
  * 3. Courts and home/away: courts exactly (a week's courts are one order of the games at each time, so a search over
  *    the weeks with a lower bound finds the best), then a small search over who's home.
  *
@@ -69,8 +69,23 @@ const WALK = 0.5;
 /** Search settings, tuned on BVLA's Spring 2027 setup. */
 const fullTuning = { hot: 3, cold: 0.1, courtBase: 4, courtHot: 3 };
 
-/** `start`: a schedule to start the time search from (its times must fit the locked games). */
+/**
+ * `start`: a schedule to start the time search from (its times must fit the locked games). Rematches keep their full
+ * distance when the league ranks that first; where no schedule can (locked games, say), they may come closer.
+ */
 export function solveFullNights(p: Problem, r: Rng, effort: number, judge: (L: Laid) => number[], start?: Laid): Laid | null {
+  let gap = p.rules[0] === "no_rematch_b2b" ? p.gap : 2;
+  for (const x of p.locks)
+    for (const y of p.locks)
+      if (x.week < y.week && placeKey(p.n, 0, x.home, x.away) === placeKey(p.n, 0, y.home, y.away)) gap = Math.min(gap, y.week - x.week);
+  for (gap = Math.max(2, gap); gap >= 2; gap--) {
+    const L = solveWithGap({ ...p, gap }, r, effort, judge, start);
+    if (L) return L;
+  }
+  return null;
+}
+
+function solveWithGap(p: Problem, r: Rng, effort: number, judge: (L: Laid) => number[], start?: Laid): Laid | null {
   const lex = lexLess;
   let best: { L: Laid; v: number[]; layout: number } | null = null;
   const layouts = p.layouts.length ? p.layouts.map((_, i) => i) : [-1];
@@ -260,7 +275,7 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number, start?: 
   const templates = matchingsUpTo(2 * C);
   const used = new Uint8Array(n * n);
   const groups: number[][] = Array.from({ length: S }, () => []);
-  /** Is there a round robin for every cycle, with no rematch in back-to-back weeks? Searched in week order. */
+  /** Is there a round robin for every cycle, with no rematch too soon? Searched in week order. */
   const prevOpp = new Int16Array(W * n);
   const feasible = (): boolean => {
     let nodes = 0;
@@ -282,7 +297,10 @@ function timePattern(p: Problem, r: Rng, layout: number, moves: number, start?: 
       }
       return weekInCycle(w);
     };
-    const notRematch = (w: number, a: number, b: number) => w === 0 || prevOpp[(w - 1) * n + a] !== b;
+    const notRematch = (w: number, a: number, b: number) => {
+      for (let k = 1; k < p.gap && k <= w; k++) if (prevOpp[(w - k) * n + a] === b) return false;
+      return true;
+    };
     const weekInCycle = (w: number): boolean => {
       if (++nodes > 50_000) return false;
       for (const [a, b] of fixedGames[w]) if (!notRematch(w, a, b)) return false;
@@ -494,8 +512,15 @@ function matchups(p: Problem, pattern: Int8Array, fixedGames: Pair[][], keep: nu
     used.fill(0);
     for (let x = w; x < Math.min(W, w + p.rounds); x++) for (const [a, b] of games[x]) used[a * n + b] = used[b * n + a] = 1;
   };
-  // The week after's opponents are only its fixed games' while this week is picked
-  const rematch = (w: number, a: number, b: number) => (w > 0 && opp[(w - 1) * n + a] === b) || (w + 1 < W && opp[(w + 1) * n + a] === b);
+  const metBefore = (w: number, a: number, b: number) => {
+    for (let k = 1; k < p.gap && k <= w; k++) if (opp[(w - k) * n + a] === b) return true;
+    return false;
+  };
+  // Later weeks' opponents are only their fixed games' while this week is picked
+  const rematch = (w: number, a: number, b: number) => {
+    for (let k = 1; k < p.gap && w + k < W; k++) if (opp[(w + k) * n + a] === b) return true;
+    return metBefore(w, a, b);
+  };
 
   const week = (w: number, sofar: number) => {
     if (solutions >= SOLUTIONS || nodes > NODES || sofar > best) return;
@@ -514,8 +539,8 @@ function matchups(p: Problem, pattern: Int8Array, fixedGames: Pair[][], keep: nu
       saved = used.slice();
       startCycle(w);
     }
-    // A fixed game repeating the week before's: no round robin this way
-    const repeats = games[w].some(([a, b]) => w > 0 && opp[(w - 1) * n + a] === b);
+    // A fixed game too soon after the pair's last: no round robin this way
+    const repeats = games[w].some(([a, b]) => metBefore(w, a, b));
     if (repeats) {
       if (saved) used.set(saved);
       return;

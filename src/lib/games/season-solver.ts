@@ -12,7 +12,7 @@
  * order wins.
  *
  * Ranked rules (default order, after BVLA's playbook):
- *   no_rematch_b2b    the same two teams in back-to-back weeks (across cycles)
+ *   no_rematch_b2b    a pair's second game too soon after its first: closer than half a round robin (across cycles)
  *   bye_balance       byes shared evenly (when teams sit out: an odd count, or more teams than courts and times)
  *   bye_b2b           a team sitting out back-to-back weeks
  *   bye_requests      a team's own request to sit out a given week (by priority)
@@ -62,7 +62,7 @@ export const RULES = [
 export type Rule = (typeof RULES)[number];
 
 export const RULE_LABELS: Record<Rule, string> = {
-  no_rematch_b2b: "No rematch in back-to-back weeks",
+  no_rematch_b2b: "Rematches well apart",
   bye_balance: "Byes shared evenly",
   bye_b2b: "No byes in back-to-back weeks",
   bye_requests: "Requested byes",
@@ -193,6 +193,7 @@ export interface Problem {
   games: number; // games a week
   partial: boolean; // more teams than the courts and times hold
   rounds: number; // rounds a cycle
+  gap: number; // fewest weeks from one game of a pair to its next (see rematchGap)
   /** circle[r][i] = [vertexA, vertexB]: the circle method on vertices, round r */
   circle: [number, number][][];
   /** Week → [cycle, position in cycle] */
@@ -241,6 +242,11 @@ export function requestWeights(group: TeamRequest[], units: number) {
   }
   return weightOf;
 }
+
+/** Fewest weeks from a pair's game to its rematch: half a round robin (4 weeks with 8 teams), and never the next week. */
+export const rematchGap = (rounds: number) => Math.max(2, Math.ceil(rounds / 2));
+/** What a rematch `weeks` later counts: the closer, the worse by more. */
+export const rematchCost = (gap: number, weeks: number) => Math.max(0, gap - weeks) ** 2;
 
 function prepare(input: SolverInput): Problem {
   const n = input.teams.length;
@@ -364,6 +370,7 @@ function prepare(input: SolverInput): Problem {
     games,
     partial,
     rounds,
+    gap: rematchGap(rounds),
     circle: circleRounds(v),
     weekCycle,
     cycles,
@@ -627,7 +634,12 @@ function teamScore(p: Problem, L: Laid, t: number, out: Float64Array) {
     counts[slot]++;
     counts[p.slots + court]++;
     home += L.home[i];
-    if (w > 0 && L.opp[i] === L.opp[i - n] && t < L.opp[i]) rematches++;
+    if (t < L.opp[i])
+      for (let k = 1; k < p.gap && k <= w; k++)
+        if (L.opp[i] === L.opp[i - k * n]) {
+          rematches += rematchCost(p.gap, k);
+          break;
+        }
     if (slot === slot1) {
       timeB2b++;
       if (slot === slot2) timeStreaks++;
