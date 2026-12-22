@@ -9,6 +9,9 @@ import { ScrollRow } from "@/components/scroll-row";
 import { disputableSeason, GameDispute } from "./game-dispute";
 import { BracketDiagram, type DiagramGame, type DiagramSide } from "./bracket-diagram";
 import { createClient } from "@/lib/supabase/server";
+import { publicSetup } from "@/lib/games/public-setup";
+import { ScheduleChecker } from "./admin/leagues/[league]/seasons/[season]/schedule/schedule-checker";
+import { SeasonTabs } from "./season-tabs";
 import type { League } from "@/lib/types";
 
 interface MatchRow {
@@ -158,7 +161,8 @@ function Standings({
 }
 
 /**
- * The public schedule: the standings, each night's games, then (after `children`) the brackets. Plain reads through the
+ * The public season page's parts: standings, each night's games, the teams (`children`), the brackets and the schedule
+ * checker, laid out by SeasonTabs. Plain reads through the
  * session client, so row-level security hides private seasons; no contact info is read.
  */
 export async function SeasonSchedule({
@@ -194,13 +198,8 @@ export async function SeasonSchedule({
       teamBase={teamBase}
     />
   );
-  if (!event)
-    return (
-      <>
-        {table([])}
-        {children}
-      </>
-    );
+  const noGames = <p className="text-neutral-500">The schedule isn&apos;t out yet.</p>;
+  if (!event) return <SeasonTabs schedule={noGames} standings={teams.length > 0 && table([])} teams={children} />;
   const [refs, { data: courts }, { data: days }, { data: matches }, { data: brackets }, { data: venues }] = await Promise.all([
     publicRefs(supabase, seasonId),
     supabase
@@ -349,98 +348,117 @@ export async function SeasonSchedule({
   const played = rows.filter(
     (r) => !r.bracket_id && !r.bracket_key && (r.status === "final" || r.status === "forfeit") && r.home_team_id && r.away_team_id,
   ) as PlayedMatch[];
+  const checked =
+    hasGames &&
+    publicSetup({
+      teams,
+      hasDivisions: divisions.length > 0,
+      days: nights,
+      matches: rows,
+      courts: new Map(
+        (courts ?? []).flatMap(({ court }) => (court ? [[court.id, { name: court.name, venue: place(court.venue) }] as const] : [])),
+      ),
+      parks: parkName,
+      timeZone: tz,
+    });
+
+  const schedule = (
+    <section className="space-y-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-lg font-semibold">Schedule</h2>
+        {hasGames && nextId && (
+          <a href="#next-night" className="text-sm text-emerald-700 hover:underline dark:text-emerald-400">
+            Jump to next night
+          </a>
+        )}
+      </div>
+      {!hasGames && noGames}
+      {hasGames &&
+        nights.map((d) => {
+          const games = (byDay.get(d.id) ?? []).sort(
+            (a, b) =>
+              (a.starts_at ?? "").localeCompare(b.starts_at ?? "") ||
+              (where(a) ?? "").localeCompare(where(b) ?? "", undefined, { numeric: true }),
+          );
+          if (!d.is_blackout && !games.length) return null;
+          return (
+            <div key={d.id} id={d.id === nextId ? "next-night" : undefined} className="scroll-mt-4 space-y-2">
+              <h3 className="font-semibold">
+                {dayTitle(d.plays_on)}
+                {d.is_playoffs && <span className="ml-2 text-xs font-normal text-amber-600 dark:text-amber-400">Playoffs</span>}
+                {d.id === nextId && <span className="ml-2 text-xs font-normal text-emerald-700 dark:text-emerald-400">Next</span>}
+              </h3>
+              {d.is_blackout ? (
+                <p className="rounded-xl border border-neutral-200 p-3 text-sm text-neutral-500 dark:border-neutral-800">
+                  No games{d.note ? `: ${d.note}` : ""}
+                </p>
+              ) : (
+                <ul className="divide-y divide-neutral-200 rounded-xl border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+                  {games.map((g) => {
+                    const score = scoreOf(g);
+                    const sets = score ? setScores(g) : "";
+                    const note = [label(g), g.if_necessary ? "If needed" : null, STATUS[g.status]].filter(Boolean).join(" · ");
+                    return (
+                      <li key={g.id} className="space-y-0.5 p-3">
+                        <p className="text-xs text-neutral-500">
+                          {time(g.starts_at)}
+                          {where(g) ? ` · ${where(g)}` : ""}
+                        </p>
+                        <p className="flex items-baseline justify-between gap-3">
+                          <span className="min-w-0">
+                            {sideLink(g.home_team_id, g.home_source)} <span className="text-neutral-500">vs</span>{" "}
+                            {sideLink(g.away_team_id, g.away_source)}
+                          </span>
+                          {score && <span className="shrink-0 font-semibold tabular-nums">{score}</span>}
+                        </p>
+                        {(note || sets) && <p className="text-xs text-neutral-500">{[note, sets].filter(Boolean).join(" · ")}</p>}
+                        {refs.has(g.id) && <p className="text-xs text-neutral-500">Ref: {refs.get(g.id)}</p>}
+                        {disputable && (
+                          <GameDispute
+                            game={g}
+                            home={side(g.home_team_id, g.home_source)}
+                            away={side(g.away_team_id, g.away_source)}
+                            sport={league.sport}
+                          />
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
+    </section>
+  );
+  const playoffs = (brackets ?? []).length > 0 && (
+    <section className="space-y-6">
+      <h2 className="text-lg font-semibold">Brackets</h2>
+      {(brackets ?? []).map((b) => {
+        const own = bracketRows.filter((r) => r.bracket_key!.split(":")[0] === b.key);
+        return (
+          <div key={b.id} className="space-y-2">
+            <h3 className="font-semibold">{b.name}</h3>
+            {own.length === 0 ? (
+              <p className="text-sm text-neutral-500">Not set yet.</p>
+            ) : (
+              <ScrollRow className="overflow-x-auto pb-2">
+                <BracketDiagram games={diagram(own)} />
+              </ScrollRow>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
 
   return (
-    <>
-      {table(standingsMatches(played, sportOf(league.sport).ties))}
-      <section className="space-y-4">
-        <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-lg font-semibold">Schedule</h2>
-          {hasGames && nextId && (
-            <a href="#next-night" className="text-sm text-emerald-700 hover:underline dark:text-emerald-400">
-              Jump to next night
-            </a>
-          )}
-        </div>
-        {!hasGames && <p className="text-neutral-500">The schedule isn&apos;t out yet.</p>}
-        {hasGames &&
-          nights.map((d) => {
-            const games = (byDay.get(d.id) ?? []).sort(
-              (a, b) =>
-                (a.starts_at ?? "").localeCompare(b.starts_at ?? "") ||
-                (where(a) ?? "").localeCompare(where(b) ?? "", undefined, { numeric: true }),
-            );
-            if (!d.is_blackout && !games.length) return null;
-            return (
-              <div key={d.id} id={d.id === nextId ? "next-night" : undefined} className="scroll-mt-4 space-y-2">
-                <h3 className="font-semibold">
-                  {dayTitle(d.plays_on)}
-                  {d.is_playoffs && <span className="ml-2 text-xs font-normal text-amber-600 dark:text-amber-400">Playoffs</span>}
-                  {d.id === nextId && <span className="ml-2 text-xs font-normal text-emerald-700 dark:text-emerald-400">Next</span>}
-                </h3>
-                {d.is_blackout ? (
-                  <p className="rounded-xl border border-neutral-200 p-3 text-sm text-neutral-500 dark:border-neutral-800">
-                    No games{d.note ? `: ${d.note}` : ""}
-                  </p>
-                ) : (
-                  <ul className="divide-y divide-neutral-200 rounded-xl border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-                    {games.map((g) => {
-                      const score = scoreOf(g);
-                      const sets = score ? setScores(g) : "";
-                      const note = [label(g), g.if_necessary ? "If needed" : null, STATUS[g.status]].filter(Boolean).join(" · ");
-                      return (
-                        <li key={g.id} className="space-y-0.5 p-3">
-                          <p className="text-xs text-neutral-500">
-                            {time(g.starts_at)}
-                            {where(g) ? ` · ${where(g)}` : ""}
-                          </p>
-                          <p className="flex items-baseline justify-between gap-3">
-                            <span className="min-w-0">
-                              {sideLink(g.home_team_id, g.home_source)} <span className="text-neutral-500">vs</span>{" "}
-                              {sideLink(g.away_team_id, g.away_source)}
-                            </span>
-                            {score && <span className="shrink-0 font-semibold tabular-nums">{score}</span>}
-                          </p>
-                          {(note || sets) && <p className="text-xs text-neutral-500">{[note, sets].filter(Boolean).join(" · ")}</p>}
-                          {refs.has(g.id) && <p className="text-xs text-neutral-500">Ref: {refs.get(g.id)}</p>}
-                          {disputable && (
-                            <GameDispute
-                              game={g}
-                              home={side(g.home_team_id, g.home_source)}
-                              away={side(g.away_team_id, g.away_source)}
-                              sport={league.sport}
-                            />
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-      </section>
-      {children}
-      {(brackets ?? []).length > 0 && (
-        <section className="space-y-6">
-          <h2 className="text-lg font-semibold">Brackets</h2>
-          {(brackets ?? []).map((b) => {
-            const own = bracketRows.filter((r) => r.bracket_key!.split(":")[0] === b.key);
-            return (
-              <div key={b.id} className="space-y-2">
-                <h3 className="font-semibold">{b.name}</h3>
-                {own.length === 0 ? (
-                  <p className="text-sm text-neutral-500">Not set yet.</p>
-                ) : (
-                  <ScrollRow className="overflow-x-auto pb-2">
-                    <BracketDiagram games={diagram(own)} />
-                  </ScrollRow>
-                )}
-              </div>
-            );
-          })}
-        </section>
-      )}
-    </>
+    <SeasonTabs
+      schedule={schedule}
+      standings={teams.length > 0 && table(standingsMatches(played, sportOf(league.sport).ties))}
+      playoffs={playoffs}
+      teams={children}
+      checker={checked && checked.games.length > 0 && <ScheduleChecker setup={checked.setup} games={checked.games} />}
+    />
   );
 }

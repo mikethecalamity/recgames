@@ -169,7 +169,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
                   .map((p) => ({ name: `${p.first_name} ${p.last_name}`.trim(), captain: p.is_captain }))
                   .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
                 return (
-                  <article key={t.id} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+                  <article key={t.id} className="min-w-0 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
                     <h3 className="flex items-center gap-2 font-semibold">
                       <span
                         aria-hidden

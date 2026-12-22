@@ -1,0 +1,130 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
+import { ScrollRow } from "@/components/scroll-row";
+import { Switch } from "@/components/ui";
+
+const LABELS = { schedule: "Schedule", standings: "Standings", playoffs: "Playoffs", teams: "Teams", checker: "Schedule checker" };
+type Tab = keyof typeof LABELS;
+const CHECKER_KEY = "season-checker";
+
+const stored = () => {
+  try {
+    return localStorage.getItem(CHECKER_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+const noChanges = () => () => {};
+
+/**
+ * The season page's parts, all rendered by the server. Phones show the tab picked in the address (?tab=, the schedule
+ * first); desktops show them all, schedule beside standings, with the checker behind a switch.
+ */
+export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
+  const params = useSearchParams();
+  const tabs = (Object.keys(LABELS) as Tab[]).filter((t) => panels[t]);
+  const tab = tabs.find((t) => t === params.get("tab")) ?? "schedule";
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const saved = useSyncExternalStore(noChanges, stored, () => false);
+  const checker = !!panels.checker && (picked ?? saved);
+
+  // A tab picked by a link or Back may be off the edge of the strip: scroll the strip only, never the page
+  useEffect(() => {
+    const el = document.getElementById(`tab-${tab}`);
+    const row = el?.parentElement;
+    if (!el || !row) return;
+    const [a, b] = [el.getBoundingClientRect(), row.getBoundingClientRect()];
+    if (a.left < b.left || a.right > b.right) row.scrollLeft += a.left - b.left - (b.width - a.width) / 2;
+  }, [tab]);
+
+  const open = (t: Tab) => {
+    if (t === tab) return;
+    const next = new URLSearchParams(params);
+    if (t === "schedule") next.delete("tab");
+    else next.set("tab", t);
+    // No server round trip: Next keeps useSearchParams in step with the address, Back included
+    window.history.pushState(null, "", next.size ? `?${next}` : window.location.pathname);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    const at = tabs.indexOf(tab);
+    const to = { ArrowLeft: at - 1, ArrowRight: at + 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    const next = tabs[(to + tabs.length) % tabs.length];
+    open(next);
+    document.getElementById(`tab-${next}`)?.focus();
+  };
+  const toggle = (on: boolean) => {
+    setPicked(on);
+    try {
+      localStorage.setItem(CHECKER_KEY, on ? "1" : "0");
+    } catch {
+      // Storage blocked: the switch still works for this visit
+    }
+  };
+
+  const panel = (t: Tab, className = "") =>
+    panels[t] && (
+      <div
+        id={`panel-${t}`}
+        data-panel
+        role="tabpanel"
+        aria-labelledby={`tab-${t}`}
+        className={`min-w-0 space-y-6 ${tab === t ? "" : "max-lg:hidden"} ${className}`}
+      >
+        {panels[t]}
+      </div>
+    );
+  const side = !!panels.standings || checker;
+
+  return (
+    // data-wide: the page widens on desktop
+    <div data-wide className="flex flex-col gap-6">
+      {/* Without JavaScript nothing can be switched, so everything shows */}
+      <noscript>
+        <style>{"[data-panel]{display:block!important}[data-tabs]{display:none}"}</style>
+      </noscript>
+      <div data-tabs className="lg:hidden">
+        <ScrollRow
+          role="tablist"
+          className="flex gap-1 overflow-x-auto rounded-lg bg-neutral-100 p-1 text-sm font-medium dark:bg-neutral-900"
+        >
+          {tabs.map((t) => (
+            <button
+              key={t}
+              id={`tab-${t}`}
+              type="button"
+              role="tab"
+              aria-selected={tab === t}
+              aria-controls={`panel-${t}`}
+              tabIndex={tab === t ? 0 : -1}
+              onClick={() => open(t)}
+              onKeyDown={onKeyDown}
+              className={`flex-1 whitespace-nowrap rounded-md px-3 py-1.5 transition sm:flex-none sm:px-4 ${
+                tab === t ? "bg-white shadow-sm dark:bg-neutral-800" : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
+              }`}
+            >
+              {LABELS[t]}
+            </button>
+          ))}
+        </ScrollRow>
+      </div>
+      {panels.checker && (
+        <div className="hidden w-48 self-end lg:block">
+          <Switch label="Schedule checker" checked={checker} onChange={(e) => toggle(e.target.checked)} />
+        </div>
+      )}
+      <div className={`flex flex-col gap-6 lg:grid lg:items-start ${side ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]" : ""}`}>
+        {panel("schedule")}
+        <div className="contents lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:flex-col lg:gap-6 lg:overflow-y-auto">
+          {panel("standings")}
+          {panel("checker", checker ? "" : "lg:hidden")}
+        </div>
+      </div>
+      {panel("teams")}
+      {panel("playoffs")}
+    </div>
+  );
+}

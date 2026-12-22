@@ -12,7 +12,7 @@ export async function generateMetadata({ params }: PageProps<"/[org]/[x]/[season
 /** A season of a league that isn't the organization's main one. */
 export default function LeagueSeasonPage({ params }: PageProps<"/[org]/[x]/[season]">) {
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10">
+    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10 lg:has-[[data-wide]]:max-w-[1800px] lg:has-[[data-wide]]:px-6">
       <Suspense fallback={<p className="text-neutral-500">Loading…</p>}>
         <Season params={params} />
       </Suspense>
