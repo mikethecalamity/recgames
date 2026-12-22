@@ -272,6 +272,18 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
       keyOf.set(low, exact.key);
       continue;
     }
+    // "Gold Semifinals" and "Gold Finals" are games of Gold. "Gold Finals" may be on every game, so it isn't held to a round.
+    const part =
+      /^(.+?)[\s:–-]+((?:semi|quarter)[\s-]?finals?|semis?|quarters?|(?:third|3rd) place|finals?|championship)(?: (?:match|game)(?:es|s)?)?$/i.exec(
+        name,
+      );
+    const owner = part && config.find((b) => squash(b.name) === squash(part[1]));
+    if (owner) {
+      const named = roundOfName(part[2]);
+      if (named && named !== "final") roundFor.set(low, named);
+      keyOf.set(low, owner.key);
+      continue;
+    }
     // A round goes to the bracket named like the final round, or else the only one that has it
     let near = round
       ? config.filter((b) => tree.some((m) => m.bracket === b.key && gameRound(tree, m) === round))

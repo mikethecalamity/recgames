@@ -247,6 +247,40 @@ describe("a whole season with playoffs", () => {
     expect(importPayload(w, "S", "s").playoffs!.results.every((r) => r.sets.length === 1)).toBe(true);
   });
 
+  it("works out semifinals when a bracket's games share its name, and files 'Gold Semifinals' under Gold", () => {
+    const four = (key: string, name: string, from: number) =>
+      bracket(key, name, {
+        kind: "single",
+        size: 4,
+        seeds: [0, 1, 2, 3].map((i) => ({ kind: "seed", seed: from + i })),
+        format: { all: { kind: "best_of", sets: 3 } },
+      });
+    const config = [four("gold", "Gold", 1), four("silver", "Silver", 5)];
+    const rows = (semi: string, final: string) =>
+      [0, 4].flatMap((from, i) => {
+        const [a, b, c, d] = TEAMS.slice(from, from + 4);
+        const name = i ? "Silver" : "Gold";
+        const at = (time: string, court: number, type: string, x: string, y: string) =>
+          line("2026-04-21", time, court, type, x, y, ["25-20", "25-20"]);
+        return [
+          at("18:30", i * 2 + 1, name + semi, a, d),
+          at("18:30", i * 2 + 2, name + semi, b, c),
+          at("19:30", i + 1, name + final, a, b),
+        ];
+      });
+    for (const [semi, final] of [
+      ["", ""],
+      [" Semifinals", " Finals"],
+      [" Semifinals", ""],
+      [" Finals", " Finals"],
+      [" - Semis", " Championship"],
+    ]) {
+      const p = plan([...regularSeason(), ...rows(semi, final)], {}, config);
+      expect([p.playoffs.questions, p.playoffs.missing, p.warnings, p.ready], semi + final).toEqual([[], [], [], true]);
+      expect(p.playoffs.summary.map((b) => b.champion)).toEqual([TEAMS[0], TEAMS[4]]);
+    }
+  });
+
   it("warns when a bracket is left without its final, or its second final has no first", () => {
     const rows = playoffRows([]);
     const unfinished = plan([...regularSeason(), ...rows.slice(0, -1)]);
