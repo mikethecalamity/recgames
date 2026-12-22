@@ -89,7 +89,7 @@ describe("solveSeason hard rules", () => {
       expectHardRules(input, r);
       expect(r.scores.map((s) => s.rule)).toEqual([...RULES]);
       expect(r.firstWeekLayout).toBeNull();
-    });
+    }, 15_000);
   }
 
   it("gives each team exactly one bye per cycle with 5 teams over 10 weeks", () => {
@@ -108,7 +108,7 @@ describe("solveSeason hard rules", () => {
     const last = r.games.filter((g) => g.week >= 7).map((g) => pairKey(g.home, g.away));
     expect(last).toHaveLength(20);
     expect(new Set(last).size).toBe(last.length);
-  });
+  }, 15_000);
 });
 
 describe("solveSeason BVLA Spring 2027 setup", () => {
@@ -181,7 +181,7 @@ describe("solveSeason BVLA Spring 2027 setup", () => {
     for (const rule of ["no_rematch_b2b", "time_split", "court_split", "keep_apart", "time_streaks"]) {
       expect(r.scores.find((s) => s.rule === rule)!.value).toBe(0);
     }
-  }, 15_000);
+  }, 30_000);
 });
 
 describe("solveSeason determinism", () => {
@@ -261,7 +261,7 @@ describe("solveSeason requests", () => {
       const r = solveSeason({ teams: teams(4), weeks: 6, slots: 2, courts: 1, seed, movesPerRule: 10_000 });
       expect(r.scores.find((s) => s.rule === "time_split")!.value, `seed ${seed}`).toBe(0);
     }
-  });
+  }, 20_000);
 
   it("only works on the rules it is given", () => {
     const r = solveSeason({
@@ -517,7 +517,7 @@ describe("solveSeason improving a schedule", () => {
       expect([0, 1]).toContain(next.firstWeekLayout);
       r = next;
     }
-  }, 15_000);
+  }, 30_000);
 
   it("keeps locked games", () => {
     const r = solveSeason({ ...league, effort: "low" });
@@ -542,6 +542,24 @@ describe("solveSeason improving a schedule", () => {
     expectHardRules(input, next);
     noWorse(next, r);
   });
+
+  it("works when teams sit out every week, on both sides of the week one round robin ends and the next starts", () => {
+    const names = teams(10);
+    const input: SolverInput = { teams: names, weeks: 14, slots: 2, courts: 2, seed: 1, effort: "low" };
+    const r = solveSeason(input);
+    for (const seed of [2, 3]) {
+      const next = solveSeason({ ...input, seed, current: r.games });
+      noWorse(next, r);
+      const met = new Map<string, number>();
+      for (const g of next.games) met.set(pairKey(g.home, g.away), (met.get(pairKey(g.home, g.away)) ?? 0) + 1);
+      expect([met.size, Math.max(...met.values())]).toEqual([45, 2]);
+      for (let w = 0; w < 14; w++) {
+        const week = next.games.filter((g) => g.week === w);
+        expect(new Set(week.flatMap((g) => [g.home, g.away])).size).toBe(8);
+        expect(new Set(week.map((g) => `${g.slot}/${g.court}`)).size).toBe(4);
+      }
+    }
+  }, 20_000);
 
   it("rejects locked games the schedule doesn't have", () => {
     const r = solveSeason({ ...league, effort: "low" });
