@@ -197,3 +197,5 @@ Organization follow-ups:
 - [ ] Custom pages, copy season, standalone tournaments.
 - [ ] Analytics, like RecDraft's (`/<league>/analytics`, public, follows season privacy): from every finished or
       imported season, e.g. totals, team and player records, champions, head-to-head and set records.
+- [ ] Scheduler tuning: reach the `aim` values in `season-basics.test.ts` (10 teams is weakest), then make them `must`. If tuning falls
+      short, try Mike's idea: start from our schedule and let Claude (API key) improve it, checked by the same rules.
