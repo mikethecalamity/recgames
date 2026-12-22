@@ -61,6 +61,15 @@ export const STATE_LABEL: Record<CardState, string> = {
 /** What the card shows first: the score to check, boxes to fill in, or just the score. */
 export const cardMode = (c: LinkCard): "check" | "edit" | "view" => (c.toCheck ? "check" : c.canSave ? "edit" : "view");
 
+const minutes = (time: string | null) => {
+  const m = /(\d+):(\d+)\s*([AP])?/i.exec(time ?? "");
+  if (!m) return 0;
+  const h = m[3] ? (Number(m[1]) % 12) + (m[3].toUpperCase() === "P" ? 12 : 0) : Number(m[1]);
+  return h * 60 + Number(m[2]);
+};
+const byTime = (a: LinkCard, b: LinkCard) =>
+  (a.date ?? "9999").localeCompare(b.date ?? "9999") || minutes(a.time) - minutes(b.time) || a.id.localeCompare(b.id);
+
 export type LinkItem = { heading: string } | { card: LinkCard };
 
 /**
@@ -68,9 +77,9 @@ export type LinkItem = { heading: string } | { card: LinkCard };
  * game, then the other nights with the latest one still missing a score on top.
  */
 export function arrangeCards(cards: LinkCard[], today: string): LinkItem[] {
-  const byTime = (a: LinkCard, b: LinkCard) =>
-    (a.date ?? "9999").localeCompare(b.date ?? "9999") || (a.time ?? "").localeCompare(b.time ?? "") || a.id.localeCompare(b.id);
   const sorted = [...cards].sort(byTime);
+  // One night (what a link covers): just the games in time order
+  if (new Set(sorted.map((c) => c.date)).size < 2) return sorted.map((card) => ({ card }));
   const check = sorted.filter((c) => cardState(c) === "check");
   const next = sorted.find((c) => !c.started && !c.off && !check.includes(c));
   const rest = sorted.filter((c) => c !== next && !check.includes(c));
@@ -112,3 +121,47 @@ export const scoreText = (s: Score, home: string, away: string) =>
     : s.status === "final"
       ? s.sets.map((x) => `${x.home}-${x.away}`).join(", ") || "no score"
       : s.status;
+
+// ---------------------------------------------------------------------------
+// The page's words
+// ---------------------------------------------------------------------------
+export const pageTitle = (night: string, today: string) => `Scorecards for ${night === today ? "tonight" : dayLabel(night)}`;
+
+/** What to do with the boxes; null when there's nothing to fill in. */
+export function entryHint(cards: LinkCard[]): string | null {
+  const open = cards.filter((c) => cardMode(c) === "edit");
+  if (!open.length) return null;
+  const word = open[0].setWord.toLowerCase();
+  if (open.every((c) => c.format.sets === 1)) return "Enter the score, then save that match.";
+  // Only a best-of can end with sets unplayed
+  const blank = open.some((c) => c.format.kind === "best_of" && c.format.sets > 1);
+  return `Enter points for each ${word}, then save that match.${blank ? ` Leave a ${word} blank if it wasn't played.` : ""}`;
+}
+
+/** "Match 1 of 2" counts within a night, in time order. */
+export function matchNumbers(cards: LinkCard[]): Map<string, { n: number; of: number }> {
+  const out = new Map<string, { n: number; of: number }>();
+  for (const date of new Set(cards.map((c) => c.date))) {
+    const night = cards.filter((c) => c.date === date).sort(byTime);
+    night.forEach((c, i) => out.set(c.id, { n: i + 1, of: night.length }));
+  }
+  return out;
+}
+
+export type Tone = "green" | "amber" | "gray";
+
+export function cardPill(c: LinkCard, dirty: boolean): { label: string; tone: Tone } {
+  const state = cardState(c);
+  const editing = cardMode(c) === "edit";
+  if (editing && (dirty || state === "open")) return { label: "Not saved", tone: "gray" };
+  if (editing && (state === "confirmed" || state === "waiting")) return { label: "Saved", tone: "green" };
+  const tone = state === "confirmed" ? "green" : state === "admins" || state === "check" || state === "waiting" ? "amber" : "gray";
+  return { label: STATE_LABEL[state], tone };
+}
+
+/** What takes the Save button's place. `at` is set when they saved it just now. */
+export function savedText(at: string | null, waiting: boolean, playoffs: boolean): string {
+  const saved = at ? `Saved at ${at}.` : "Saved.";
+  if (waiting) return `${saved} Waiting for the other team to confirm.`;
+  return playoffs ? saved : `${saved} Standings updated.`;
+}

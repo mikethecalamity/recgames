@@ -3,29 +3,54 @@
 import { useState, useTransition } from "react";
 import { inputClass } from "@/components/autosave";
 import { SetBoxes } from "@/components/set-boxes";
-import { arrangeCards, cardMode, cardState, rowsScore, scoreRows, scoreText, STATE_LABEL, type LinkCard } from "@/lib/games/link-page";
+import {
+  arrangeCards,
+  cardMode,
+  cardPill,
+  cardState,
+  dayLabel,
+  entryHint,
+  matchNumbers,
+  pageTitle,
+  rowsScore,
+  savedText,
+  scoreRows,
+  scoreText,
+  type LinkCard,
+  type Tone,
+} from "@/lib/games/link-page";
 import { checkScore } from "@/lib/games/scorecard";
 import type { LinkPageData } from "@/lib/scores";
 import { confirmFromLink, disputeFromLink, saveFromLink } from "./actions";
 
 const primary =
-  "min-h-11 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-40";
+  "h-11 flex-1 rounded-lg bg-emerald-600 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-40";
 const secondary =
-  "min-h-11 rounded-lg border border-neutral-300 px-4 text-sm font-medium transition hover:bg-neutral-100 disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800";
+  "h-11 flex-1 rounded-lg border border-neutral-300 px-4 text-sm font-medium transition hover:bg-neutral-100 disabled:opacity-40 dark:border-neutral-700 dark:hover:bg-neutral-800";
+const TONES: Record<Tone, string> = {
+  green: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300",
+  amber: "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300",
+  gray: "bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300",
+};
 
 /** The whole link page, from its data (null: the link is no good). */
 export function LinkGames({ token, data }: { token: string; data: LinkPageData | null }) {
   if (!data) return <p className="py-10 text-center">This link isn&apos;t working. Ask your league admin for a new one.</p>;
-  const { person, cards, today } = data;
+  const { person, cards, today, night } = data;
   const items = arrangeCards(cards, today);
+  const numbers = matchNumbers(cards);
+  const hint = entryHint(cards);
+  const who =
+    person.role === "ref" ? `Ref: ${person.name}` : `${person.name}, ${person.team}${person.role === "captain" ? " (captain)" : ""}`;
   return (
     <>
       <header>
-        <h1 className="text-2xl font-bold break-words">{person.name}</h1>
-        <p className="text-sm text-neutral-500 break-words">
-          {person.role === "ref" ? "Reffing" : `${person.team}${person.role === "captain" ? " · Captain" : ""}`} · {person.league} ·{" "}
-          {person.season}
+        <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400">RecGames</p>
+        <h1 className="text-2xl font-bold">{pageTitle(night, today)}</h1>
+        <p className="text-sm break-words text-neutral-500">
+          {dayLabel(night)} · {person.league} · {who}
         </p>
+        {hint && <p className="mt-2 text-xs text-neutral-500">{hint}</p>}
       </header>
       {items.length === 0 && <p className="text-neutral-500">No games on this night.</p>}
       {/* One list, so a card keeps what's typed when it moves between sections */}
@@ -36,7 +61,7 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
               {item.heading}
             </li>
           ) : (
-            <Card key={item.card.id} token={token} card={item.card} isRef={person.role === "ref"} />
+            <Card key={item.card.id} token={token} card={item.card} number={numbers.get(item.card.id)!} isRef={person.role === "ref"} />
           ),
         )}
       </ul>
@@ -44,7 +69,16 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
   );
 }
 
-function Card({ token, card, isRef }: { token: string; card: LinkCard; isRef: boolean }) {
+export function LinkFooter({ until }: { until: string | null }) {
+  return (
+    <footer className="space-y-1 text-center text-xs text-neutral-500">
+      <p>This link is just for you{until ? ` and works until ${until}` : ""}.</p>
+      <p>Wrong match or team? Ask your league admin.</p>
+    </footer>
+  );
+}
+
+function Card({ token, card, number, isRef }: { token: string; card: LinkCard; number: { n: number; of: number }; isRef: boolean }) {
   const { home, away, format } = card;
   const saved = JSON.stringify(card.score);
   const [rows, setRows] = useState(() => scoreRows(card.score, format.sets));
@@ -55,6 +89,7 @@ function Card({ token, card, isRef }: { token: string; card: LinkCard; isRef: bo
   const [forfeit, setForfeit] = useState<"" | "home" | "away">("");
   const [message, setMessage] = useState<{ error?: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const [savedNow, setSavedNow] = useState<string | null>(null); /* when they saved, this visit */
   // Someone else changed it: show theirs, unless something is typed here (then it's shown above the boxes)
   if (was !== saved) {
     setWas(saved);
@@ -68,13 +103,17 @@ function Card({ token, card, isRef }: { token: string; card: LinkCard; isRef: bo
   const warnings = dirty && "warnings" in check ? check.warnings : [];
   const hasScore = card.score.status === "forfeit" || card.score.sets.length > 0;
 
-  function run(work: () => Promise<{ error: string } | object>, done: string) {
+  function run(work: () => Promise<{ error: string } | object>, done?: string) {
     setMessage(null);
     start(async () => {
       try {
         const r = await work();
         if ("error" in r) return setMessage({ error: true, text: String(r.error) });
-        setMessage({ text: done });
+        if (done) setMessage({ text: done });
+        else {
+          const at = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+          setSavedNow(at);
+        }
         // What was typed into "That's not right" isn't the score: don't leave it in the boxes
         if (disputing) setRows(scoreRows(card.score, format.sets));
         setDirty(false);
@@ -88,9 +127,12 @@ function Card({ token, card, isRef }: { token: string; card: LinkCard; isRef: bo
   function send() {
     if ("error" in check) return setMessage({ error: true, text: check.error });
     if (mode === "dispute") run(() => disputeFromLink(token, card.id, check.score, note), "Sent. An admin will take a look.");
-    else run(() => saveFromLink(token, card.id, check.score), "Saved.");
+    else run(() => saveFromLink(token, card.id, check.score));
   }
 
+  const pill = cardPill(card, dirty);
+  // In the Save button's place, until a score changes
+  const done = !dirty && !pending && mode !== "dispute" && (!!savedNow || (mode === "edit" && hasScore));
   const boxes = (
     <SetBoxes
       home={home}
@@ -102,6 +144,7 @@ function Card({ token, card, isRef }: { token: string; card: LinkCard; isRef: bo
         setRows(r);
         setDirty(true);
         setMessage(null);
+        setSavedNow(null);
       }}
     />
   );
@@ -110,10 +153,16 @@ function Card({ token, card, isRef }: { token: string; card: LinkCard; isRef: bo
     <li
       className={`space-y-3 rounded-xl border p-4 ${state === "check" ? "border-amber-400 dark:border-amber-600" : "border-neutral-200 dark:border-neutral-800"}`}
     >
-      <p className="flex flex-wrap justify-between gap-x-3 text-xs text-neutral-500">
-        <span>{[card.playoffs && "Playoffs", card.time, card.court].filter(Boolean).join(" · ")}</span>
-        <span className="font-semibold">{STATE_LABEL[state]}</span>
-      </p>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[17px] font-bold">{card.time ?? "Time not set"}</p>
+          <p className="text-xs break-words text-neutral-500">
+            {[card.playoffs && "Playoffs", `Match ${number.n} of ${number.of}`, card.court].filter(Boolean).join(" · ")}
+          </p>
+          {card.ref && <p className="text-xs text-neutral-500">Ref: {card.ref}</p>}
+        </div>
+        <span className={`rounded-full px-2.5 py-1 text-right text-xs font-semibold ${TONES[pill.tone]}`}>{pill.label}</span>
+      </div>
       {mode !== "edit" && (
         <p className="font-semibold break-words">
           {home} <span className="font-normal text-neutral-500">vs</span> {away}
@@ -134,6 +183,7 @@ function Card({ token, card, isRef }: { token: string; card: LinkCard; isRef: bo
           onChange={(e) => {
             setForfeit(e.target.value as typeof forfeit);
             setDirty(!!e.target.value);
+            setSavedNow(null);
           }}
           className={`${inputClass} min-h-11 w-full`}
         >
@@ -168,7 +218,7 @@ function Card({ token, card, isRef }: { token: string; card: LinkCard; isRef: bo
           {message.text}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <div className="flex gap-2 empty:hidden">
         {mode === "check" && (
           <button
             type="button"
@@ -199,13 +249,21 @@ function Card({ token, card, isRef }: { token: string; card: LinkCard; isRef: bo
             Cancel
           </button>
         )}
-        {(mode === "edit" || mode === "dispute") && (
+        {(mode === "edit" || mode === "dispute") && !done && (
           <button type="button" className={primary} disabled={pending || !dirty} onClick={send}>
-            {pending ? "Saving…" : mode === "dispute" ? "Send" : "Save"}
+            {pending ? "Saving…" : mode === "dispute" ? "Send" : `Save match ${number.n}`}
           </button>
         )}
+        {done && (
+          // The button's height, so the card doesn't jump
+          <div role="status" className="flex min-h-11 flex-1 flex-col justify-center text-center text-xs">
+            <p className="font-semibold text-emerald-700 dark:text-emerald-400">
+              {savedText(savedNow, state === "waiting", card.playoffs)}
+            </p>
+            {mode === "edit" && <p className="text-neutral-500">Change a score to save again.</p>}
+          </div>
+        )}
       </div>
-      {card.ref && <p className="text-xs text-neutral-500">Ref: {card.ref}</p>}
     </li>
   );
 }

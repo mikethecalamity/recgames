@@ -7,7 +7,7 @@ import { isUuid } from "./accounts";
 import { logAdminAction } from "./activity";
 import { requireLeagueAdmin } from "./auth";
 import { leagueSender, noticeEmail, sendEmail } from "./email";
-import { scoreText, type LinkCard } from "./games/link-page";
+import { scoreText, dayLabel, type LinkCard } from "./games/link-page";
 import { newToken, zonedInstant } from "./games/links";
 import {
   channelsFor,
@@ -210,6 +210,8 @@ export interface LinkPerson extends SeasonContext {
   /** The night the link is for, and the one game when it's a ref's per-game one */
   night: string;
   matchId: string | null;
+  /** When the link stops working (null: it doesn't) */
+  expiresAt: string | null;
 }
 
 /** Whether a game is one this link is for (the database checks it again). */
@@ -245,7 +247,7 @@ export async function resolveLink(token: unknown): Promise<LinkPerson | null> {
   const game = link.match_id
     ? must<{ id: string } | null>(await db.from("matches").select("id").eq("id", link.match_id).maybeSingle())
     : null;
-  const base = { ...season, linkId: link.id, night: link.plays_on, matchId: game?.id ?? null };
+  const base = { ...season, linkId: link.id, night: link.plays_on, matchId: game?.id ?? null, expiresAt: link.expires_at };
   if (link.kind === "ref") {
     const official = must<{ active: boolean; org_id: string; players: { first_name: string; last_name: string } | null } | null>(
       await db.from("officials").select("active, org_id, players(first_name, last_name)").eq("id", link.official_id!).maybeSingle(),
@@ -343,6 +345,9 @@ function entryMatch(person: LinkPerson, m: MatchRow, x: Extras): EntryMatch {
 export interface LinkPageData {
   person: { name: string; role: LinkPerson["role"]; team: string | null; league: string; season: string };
   today: string;
+  night: string;
+  /** The last day the link works, where the league plays */
+  until: string | null;
   cards: LinkCard[];
 }
 
@@ -393,6 +398,11 @@ export async function linkGames(token: unknown): Promise<LinkPageData | null> {
       season: person.seasonName,
     },
     today: todayIn(zone),
+    night: person.night,
+    // It expires at the midnight that ends its last day
+    until: person.expiresAt
+      ? dayLabel(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(new Date(person.expiresAt).getTime() - 1000)))
+      : null,
     cards: mine.map((m) => {
       const e = entryMatch(person, m, x);
       const format = formatOf(person.league.sport, m);
