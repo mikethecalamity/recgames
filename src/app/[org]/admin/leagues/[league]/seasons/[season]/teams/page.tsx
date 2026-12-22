@@ -46,7 +46,6 @@ async function Teams({ params }: { params: PageProps<"/[org]/admin/leagues/[leag
       .from("teams")
       .select("id, name, color, division_id, team_players(is_captain, players(first_name, last_name))")
       .eq("season_id", season.id)
-      .order("sort_order")
       .order("name")
       .returns<TeamRow[]>(),
     missingContacts(supabase, season.id, org.contact_rule),

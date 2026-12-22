@@ -26,12 +26,7 @@ export async function loadSchedule(supabase: Client, orgId: string, seasonId: st
 
   const [teams, divisions, days, slots, eventVenues, eventCourts, venues, conflicts, requests, roster, playerRules, matches, results] =
     await Promise.all([
-      supabase
-        .from("teams")
-        .select("id, name, division_id", { count: "exact" })
-        .eq("season_id", seasonId)
-        .order("sort_order")
-        .order("name"),
+      supabase.from("teams").select("id, name, division_id", { count: "exact" }).eq("season_id", seasonId).order("name"),
       supabase.from("divisions").select("id").eq("season_id", seasonId),
       all("event_days").eq("is_playoffs", false).eq("is_blackout", false).order("plays_on"),
       all("event_slots"),

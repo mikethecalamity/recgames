@@ -117,13 +117,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
       .order("sort_order")
       .order("name")
       .returns<{ id: string; name: string }[]>(),
-    supabase
-      .from("teams")
-      .select("id, name, color, division_id")
-      .eq("season_id", season.id)
-      .order("sort_order")
-      .order("name")
-      .returns<TeamRow[]>(),
+    supabase.from("teams").select("id, name, color, division_id").eq("season_id", season.id).order("name").returns<TeamRow[]>(),
     publicRoster(supabase, season.id),
     loadSponsors(supabase, org, league.id, season),
   ]);

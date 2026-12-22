@@ -74,6 +74,7 @@ RecDraft's sister app or talk about drafting.
 - **Inherit until changed:** organization → league → season. A season shows the league's value and a way back to it.
 - **Two things to compare sit side by side** on desktop and become tabs on a phone: games and checker, schedule and
   standings.
+- **Teams are listed alphabetically** everywhere, within their division if there are any; standings go by rank.
 - **Ask, don't guess:** imports match names loosely, ask about anything unsure, and show a preview before saving.
 - **Show problems, don't block:** the checker and flags warn; only impossible schedules (a team or court booked twice)
   are errors.
