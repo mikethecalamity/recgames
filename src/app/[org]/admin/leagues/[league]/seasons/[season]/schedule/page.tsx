@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Page } from "@/components/ui";
 import { loadLeagueBySlugs } from "@/lib/org-load";
+import { sportOf } from "@/lib/games/sports";
 import { leagueAdminPath } from "@/lib/organizations";
 import { loadSeason } from "../../load";
-import { saveSchedule } from "./actions";
+import { saveSchedule, setTeamConflict } from "./actions";
 import { ScheduleBuilder } from "./builder";
 import { ExportCard } from "./export-card";
 import { loadSchedule } from "./load";
@@ -31,12 +32,16 @@ async function Schedule({ params }: { params: Params }) {
     <Page title="Schedule" back={{ href: base, label: season.name }}>
       <ScheduleBuilder
         setup={data.setup}
+        sport={sportOf(league.sport)}
         savedSettings={data.settings}
         savedGames={data.games}
         hasResults={data.hasResults}
         loadedVersion={data.version}
         links={{ teams: `${base}/teams`, venues: `${base}/venues`, settings: `${base}/settings` }}
         save={saveSchedule.bind(null, season.id)}
+        conflicts={data.conflicts}
+        fromPlayers={data.fromPlayers}
+        saveConflict={"archived_at" in season && season.archived_at ? undefined : setTeamConflict.bind(null, season.id)}
       />
       <ExportCard base={base} />
     </Page>

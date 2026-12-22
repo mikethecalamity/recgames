@@ -6,13 +6,16 @@ import { Card, Field, Select, Switch } from "@/components/ui";
 import {
   DEFAULT_SETTINGS,
   EFFORT_LABELS,
+  EFFORT_SECONDS,
   EFFORTS,
   freeFirst,
   issuesOf,
+  keepIds,
   meetingsLine,
   nextGame,
   planSeason,
   reportOf,
+  sortGames,
   unevenLine,
   type Effort,
   type Game,
@@ -21,9 +24,14 @@ import {
   type Setup,
 } from "@/lib/games/season-build";
 import { RULE_LABELS } from "@/lib/games/season-solver";
+import type { Sport } from "@/lib/games/sports";
+import { TeamConflicts } from "./conflicts";
+import { ImportCard } from "./import-card";
 import type { Job, Reply } from "./solve.worker";
 
-const TIME_CAP = 5 * 60_000;
+/** "30 sec", "2 min" */
+const length = (seconds: number) => (seconds < 60 ? `${seconds} sec` : `${seconds / 60} min`);
+const elapsed = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, "0")}`;
 const btn = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";
 const primary = `${btn} bg-emerald-600 text-white hover:bg-emerald-700`;
 const secondary = `${btn} border border-neutral-300 hover:border-emerald-500 dark:border-neutral-700`;
@@ -44,7 +52,11 @@ const pack = (games: Game[], settings: Settings) =>
   JSON.stringify([games.map((g) => [g.night, g.slot, g.place, g.home, g.away, !!g.locked]).sort(), settings]);
 
 export function ScheduleBuilder({
-  setup,
+  setup: loaded,
+  conflicts,
+  fromPlayers,
+  saveConflict,
+  sport,
   savedSettings,
   savedGames,
   hasResults,
@@ -53,6 +65,12 @@ export function ScheduleBuilder({
   save,
 }: {
   setup: Setup;
+  /** Team pairs never at the same time: added on this page, and worked out from player rules */
+  conflicts: [string, string][];
+  fromPlayers: [string, string][];
+  /** Undefined when the season can't be changed */
+  saveConflict?: (a: string, b: string, on: boolean) => Promise<{ error?: string }>;
+  sport: Sport;
   savedSettings: Settings;
   savedGames: Game[];
   hasResults: boolean;
@@ -65,11 +83,15 @@ export function ScheduleBuilder({
     version: number | null;
   }) => Promise<{ error?: string; version?: number | null; games?: Game[] }>;
 }) {
+  const [pairs, setPairs] = useState(conflicts);
+  const setup = { ...loaded, apart: [...pairs, ...fromPlayers] };
   const [games, setGames] = useState(savedGames);
   const [settings, setSettings] = useState(savedSettings);
   const [saved, setSaved] = useState(() => ({ games: savedGames, settings: savedSettings }));
   const [effort, setEffort] = useState<Effort>("high");
-  const [run, setRun] = useState<{ step: number; steps: number; got: boolean } | null>(null);
+  const [run, setRun] = useState<{ ms: number; got: boolean; found: number } | null>(null);
+  /** The newest schedule of the run, not yet on the page (it changes at most once a second) */
+  const pending = useRef<Game[] | null>(null);
   const [ask, setAsk] = useState<Job["kind"] | null>(null);
   const [note, setNote] = useState<{ error?: boolean; text: string } | null>(null);
   const [status, setStatus] = useState<RowStatus>({ state: "idle" });
@@ -77,11 +99,13 @@ export function ScheduleBuilder({
   const [swap, setSwap] = useState<number | null>(null);
   const worker = useRef<Worker | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const ticker = useRef<ReturnType<typeof setInterval>>(undefined);
   const seed = useRef(1);
   const version = useRef(loadedVersion);
   /** Where the last game added by hand went, so the next one starts there */
   const [lastNight, setLastNight] = useState<string>();
   const added = useRef<number | null>(null);
+  const [importing, setImporting] = useState(false);
 
   const dirty = pack(games, settings) !== pack(saved.games, saved.settings);
   const busy = !!run || status.state === "saving";
@@ -92,16 +116,24 @@ export function ScheduleBuilder({
   const name = (id: string) => names.get(id) ?? "To be set";
   const night = new Map(setup.nights.map((n) => [n.dayId, n]));
 
+  const show = () => {
+    const next = pending.current;
+    pending.current = null;
+    if (next) setGames(next);
+  };
   const stop = () => {
+    show();
     worker.current?.terminate();
     worker.current = null;
     clearTimeout(timer.current);
+    clearInterval(ticker.current);
     setRun(null);
   };
   useEffect(
     () => () => {
       worker.current?.terminate();
       clearTimeout(timer.current);
+      clearInterval(ticker.current);
     },
     [],
   );
@@ -134,7 +166,12 @@ export function ScheduleBuilder({
     worker.current = w;
     let heard = false;
     let latest = games;
-    setRun({ step: 0, steps: 0, got: false });
+    let got = false;
+    setRun({ ms: 0, got, found: 0 });
+    ticker.current = setInterval(() => {
+      show();
+      setRun((r) => r && { ...r, ms: r.ms + 1000 });
+    }, 1000);
     w.onmessage = ({ data }: MessageEvent<Reply>) => {
       heard = true;
       if ("error" in data) {
@@ -148,8 +185,12 @@ export function ScheduleBuilder({
         }
         stop();
       } else {
-        if (data.games) setGames((latest = data.games));
-        setRun((r) => ({ step: data.step, steps: data.steps, got: !!r?.got || !!data.games }));
+        if (!data.games) return;
+        pending.current = latest = data.games;
+        // The first shows at once; better ones on the next tick
+        if (!got) show();
+        got = true;
+        setRun((r) => r && { ...r, got, found: r.ms });
       }
     };
     w.onerror = () => {
@@ -161,12 +202,12 @@ export function ScheduleBuilder({
       });
       stop();
     };
-    if (effort !== "max") {
-      timer.current = setTimeout(() => {
-        setNote({ text: "Stopped at 5 minutes. Any schedule shown is the best found by then; Improve can carry on." });
-        stop();
-      }, TIME_CAP);
-    }
+    // A safety net well past the level's own time, for seasons too big to finish a run in it
+    const cap = Math.max(300, EFFORT_SECONDS[effort] * 1.5) * 1000;
+    timer.current = setTimeout(() => {
+      setNote({ text: "Stopped at the time limit. Any schedule shown is the best found by then; Improve can carry on." });
+      stop();
+    }, cap);
     const job: Job = {
       kind,
       setup,
@@ -179,7 +220,7 @@ export function ScheduleBuilder({
   }
 
   function request(kind: Job["kind"]) {
-    if (effort === "max" || (kind === "generate" && games.length)) setAsk(kind);
+    if (kind === "generate" && games.length) setAsk(kind);
     else start(kind);
   }
 
@@ -241,6 +282,14 @@ export function ScheduleBuilder({
     setOpen(null);
     setSwap(null);
     setStatus({ state: "idle" });
+  };
+  const load = (list: Game[]) => {
+    setGames(sortGames(setup, keepIds(setup, saved.games, list)));
+    setImporting(false);
+    setOpen(null);
+    setSwap(null);
+    setStatus({ state: "idle" });
+    setNote({ text: `${plural(list.length, "game")} loaded. Look them over, then Save schedule.` });
   };
   const locked = games.filter((g) => g.locked).length;
   const lockedText = plural(locked, "locked game");
@@ -415,11 +464,21 @@ export function ScheduleBuilder({
               Usual order
             </button>
           </details>
+          {saveConflict && (
+            <TeamConflicts
+              teams={setup.teams}
+              pairs={pairs}
+              fromPlayers={fromPlayers}
+              disabled={busy}
+              save={saveConflict}
+              onChange={setPairs}
+            />
+          )}
           <Field label="Effort" hint="More effort gives a fairer schedule and takes longer.">
             <Select value={effort} disabled={busy} onChange={(e) => setEffort(e.target.value as Effort)}>
               {EFFORTS.map((e) => (
                 <option key={e} value={e}>
-                  {EFFORT_LABELS[e]}
+                  {EFFORT_LABELS[e]} · {length(EFFORT_SECONDS[e])}
                 </option>
               ))}
             </Select>
@@ -429,9 +488,14 @@ export function ScheduleBuilder({
             {run ? (
               <>
                 <span className="text-sm" role="status">
-                  Working{run.steps > 1 ? ` · ${run.step} of ${run.steps} done` : ""}…
+                  {run.ms < EFFORT_SECONDS[effort] * 1000 ? `${elapsed(EFFORT_SECONDS[effort] * 1000 - run.ms)} left` : "Finishing up"}
+                  {run.got && ` · Better schedule found ${Math.round((run.ms - run.found) / 1000)} s ago`}
                 </span>
-                <progress className="h-2 w-32 accent-emerald-600" value={run.steps > 1 ? run.step : undefined} max={run.steps || 1} />
+                <progress
+                  className="h-2 w-32 accent-emerald-600"
+                  value={Math.min(run.ms / 1000, EFFORT_SECONDS[effort])}
+                  max={EFFORT_SECONDS[effort]}
+                />
                 <button type="button" onClick={stop} className={run.got ? primary : secondary}>
                   {run.got ? "This is good" : "Cancel"}
                 </button>
@@ -439,7 +503,6 @@ export function ScheduleBuilder({
             ) : ask ? (
               <>
                 <span className="text-sm">
-                  {effort === "max" && "Max can take a very long time; you can stop it any time. "}
                   {ask === "generate" &&
                     games.length > 0 &&
                     (locked ? `Your ${lockedText} will stay. ` : "No games are locked. ") +
@@ -475,6 +538,9 @@ export function ScheduleBuilder({
                 <button type="button" disabled={busy || !next} onClick={add} className={secondary}>
                   Add game
                 </button>
+                <button type="button" disabled={busy} onClick={() => setImporting(true)} className={secondary}>
+                  Import schedule
+                </button>
               </>
             )}
           </div>
@@ -485,6 +551,10 @@ export function ScheduleBuilder({
           </p>
           {note && <p className={`text-sm ${note.error ? red : "text-neutral-500"}`}>{note.text}</p>}
         </Card>
+      )}
+
+      {!hasResults && importing && !busy && (
+        <ImportCard setup={setup} sport={sport} replaces={games.length} links={links} onLoad={load} onClose={() => setImporting(false)} />
       )}
 
       {issues.length > 0 && (
@@ -612,6 +682,7 @@ export function ScheduleBuilder({
                     setSettings(saved.settings);
                     setOpen(null);
                     setSwap(null);
+                    setNote(null);
                     setStatus({ state: "idle" });
                   }}
                   className={secondary}

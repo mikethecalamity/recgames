@@ -118,7 +118,7 @@ export interface Plan {
   ready: boolean;
 }
 
-const squash = (s: string) =>
+export const squash = (s: string) =>
   s
     .normalize("NFKD")
     .toLowerCase()
