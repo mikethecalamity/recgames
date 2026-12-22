@@ -1,9 +1,15 @@
 import { columnsFor, sportOf, tiebreakersFor } from "./games/sports";
 import { isScoreEntry, type ScoreRole } from "./games/scorecard";
+import { isLead, isLinkDays, isRefCards, type RefCards } from "./games/scorecard-send";
 
 /** A season's own rules. A key left out stays as it is; null means "same as the league". */
 export interface SeasonOverrides {
   score_entry?: ScoreRole[] | null;
+  scorecard_lead?: number | null;
+  scorecard_refs?: RefCards | null;
+  scorecard_days?: number | null;
+  /** The season's sending switch: not an override, so never null */
+  scorecards_auto?: boolean;
   tiebreakers?: string[] | null;
   standings_columns?: string[] | null;
   set_format?: "fixed" | "best_of" | null;
@@ -11,7 +17,17 @@ export interface SeasonOverrides {
 }
 type Rules = { set_format: "fixed" | "best_of" | null; sets_per_match: number | null };
 
-const KEYS = ["score_entry", "tiebreakers", "standings_columns", "set_format", "sets_per_match"] as const;
+const KEYS = [
+  "score_entry",
+  "scorecard_lead",
+  "scorecard_refs",
+  "scorecard_days",
+  "scorecards_auto",
+  "tiebreakers",
+  "standings_columns",
+  "set_format",
+  "sets_per_match",
+] as const;
 
 /** At least one, each from `allowed`, none twice. */
 const isPickList = (v: unknown, allowed: string[]) =>
@@ -35,6 +51,10 @@ export function checkSeasonOverrides(
   if (patch.score_entry != null && !isScoreEntry(patch.score_entry)) {
     return { error: "Pick who can enter scores." };
   }
+  if (patch.scorecard_lead != null && !isLead(patch.scorecard_lead)) return { error: "Pick when scorecards go out." };
+  if (patch.scorecard_refs != null && !isRefCards(patch.scorecard_refs)) return { error: "Pick what refs get." };
+  if (patch.scorecard_days != null && !isLinkDays(patch.scorecard_days)) return { error: "The link can work for 1 to 30 days." };
+  if ("scorecards_auto" in patch && typeof patch.scorecards_auto !== "boolean") return { error: "Couldn't save that." };
   const sport = sportOf(league.sport);
   if (patch.tiebreakers != null && !isPickList(patch.tiebreakers, tiebreakersFor(sport))) {
     return { error: "Those tiebreakers aren't valid." };

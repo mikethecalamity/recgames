@@ -47,6 +47,7 @@ const link = (token: string, event: string, extra: Record<string, unknown>) => (
   official_id: null,
   expires_at: null,
   revoked_at: null,
+  plays_on: "2027-01-05",
   ...extra,
 });
 const t = (name: string) => name.padEnd(20, "x");

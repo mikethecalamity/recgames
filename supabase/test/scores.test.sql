@@ -69,22 +69,23 @@ insert into matches (id, event_id, home_team_id, away_team_id, format, sets, bra
     'best_of', 1, '80000000-0000-0000-0000-0000000000f1', 'finals:W2-1' from ids;
 update matches set winner_to = '70000000-0000-0000-0000-0000000000e5', winner_to_side = 'home' where id = '70000000-0000-0000-0000-0000000000e4';
 
--- Links: season-long ref links, one live per person, made by the server only
+-- Links: one live per person and night, made by the server only
+update matches set starts_at = '2026-09-08 23:00+00';
 select pg_temp.act('service_role');
-insert into access_links (id, token, kind, event_id, team_id, player_id)
+insert into access_links (id, token, kind, event_id, team_id, player_id, plays_on)
   select '90000000-0000-0000-0000-000000000001', 'kites-captain-token-000000', 'captain', event,
-    '40000000-0000-0000-0000-0000000000b1', '50000000-0000-0000-0000-0000000000c1' from ids
+    '40000000-0000-0000-0000-0000000000b1', '50000000-0000-0000-0000-0000000000c1', '2026-09-08' from ids
   ;
-insert into access_links (id, token, kind, event_id, team_id, player_id)
+insert into access_links (id, token, kind, event_id, team_id, player_id, plays_on)
   select '90000000-0000-0000-0000-000000000002', 'terns-captain-token-000000', 'captain', event,
-    '40000000-0000-0000-0000-0000000000b2', '50000000-0000-0000-0000-0000000000c2' from ids;
-insert into access_links (id, token, kind, event_id, official_id)
-  select '90000000-0000-0000-0000-000000000003', 'ref-season-token-000000000', 'ref', event, '60000000-0000-0000-0000-0000000000d1' from ids;
-select pg_temp.err($q$insert into access_links (token, kind, event_id, team_id, player_id)
-  select 'second-live-token-00000000', 'captain', event, '40000000-0000-0000-0000-0000000000b1', '50000000-0000-0000-0000-0000000000c1' from ids$q$,
+    '40000000-0000-0000-0000-0000000000b2', '50000000-0000-0000-0000-0000000000c2', '2026-09-08' from ids;
+insert into access_links (id, token, kind, event_id, official_id, plays_on)
+  select '90000000-0000-0000-0000-000000000003', 'ref-season-token-000000000', 'ref', event, '60000000-0000-0000-0000-0000000000d1', '2026-09-08' from ids;
+select pg_temp.err($q$insert into access_links (token, kind, event_id, team_id, player_id, plays_on)
+  select 'second-live-token-00000000', 'captain', event, '40000000-0000-0000-0000-0000000000b1', '50000000-0000-0000-0000-0000000000c1', '2026-09-08' from ids$q$,
   '%access_links_live_player%');
-select pg_temp.err($q$insert into access_links (token, kind, event_id, official_id)
-  select 'second-ref-token-000000000', 'ref', event, '60000000-0000-0000-0000-0000000000d1' from ids$q$, '%access_links_live_ref%');
+select pg_temp.err($q$insert into access_links (token, kind, event_id, official_id, plays_on)
+  select 'second-ref-token-000000000', 'ref', event, '60000000-0000-0000-0000-0000000000d1', '2026-09-08' from ids$q$, '%access_links_live_ref%');
 reset role;
 
 -- Racing: both teams enter at once. The first wins; the second is told to check it.

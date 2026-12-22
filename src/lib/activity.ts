@@ -77,6 +77,7 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   score_dispute_decided: "Decided a score dispute",
   score_link_sent: "Emailed a score link",
   score_link_off: "Turned off a score link",
+  scorecard_test_sent: "Sent themselves a test scorecard",
   site_admin_visit: "A site admin opened or changed the league",
 };
 

@@ -27,7 +27,7 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
           {person.season}
         </p>
       </header>
-      {items.length === 0 && <p className="text-neutral-500">No games yet.</p>}
+      {items.length === 0 && <p className="text-neutral-500">No games on this night.</p>}
       {/* One list, so a card keeps what's typed when it moves between sections */}
       <ul className="space-y-3">
         {items.map((item) =>

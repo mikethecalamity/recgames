@@ -30,10 +30,16 @@ export async function saveLeagueSettings(leagueId: string, _: FormState, formDat
 
   let { error } = await supabase.from("leagues").update(parsed.settings).eq("id", league.id);
   if (error?.code === "PGRST204") {
-    // The score_entry column hasn't landed yet: save the rest
+    // The score_entry or scorecard columns haven't landed yet: save the rest
     ({ error } = await supabase
       .from("leagues")
-      .update({ ...parsed.settings, score_entry: undefined })
+      .update({
+        ...parsed.settings,
+        score_entry: undefined,
+        scorecard_lead: undefined,
+        scorecard_refs: undefined,
+        scorecard_days: undefined,
+      })
       .eq("id", league.id));
   }
   if (error) return { error: "Couldn't save settings." };

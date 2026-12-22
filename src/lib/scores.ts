@@ -10,6 +10,17 @@ import { leagueSender, noticeEmail, sendEmail } from "./email";
 import { scoreText, type LinkCard } from "./games/link-page";
 import { newToken, zonedInstant } from "./games/links";
 import {
+  channelFor,
+  linkNights,
+  nightOf,
+  scorecards,
+  shortNight,
+  type SendGame,
+  type SendPeople,
+  type ScorecardSettings,
+  effectiveScorecards,
+} from "./games/scorecard-send";
+import {
   askedToCheck,
   checkScore,
   decideEntry,
@@ -26,10 +37,11 @@ import {
 import type { MatchFormat, SetScore } from "./games/sets";
 import { sportOf } from "./games/sports";
 import { oneLine } from "./one-line";
+import { everyRow } from "./paged";
 import { leagueAdminPath } from "./organizations";
 import { senderKey } from "./sender-key";
 import { linkOrigin, NO_SITE_URL, outboundOrigin } from "./site-url";
-import { sendText, textingOn } from "./sms";
+import { sendText, textingStatus } from "./sms";
 import { createAdminClient, createClient, createPublicClient } from "./supabase/server";
 import type { League } from "./types";
 
@@ -63,13 +75,17 @@ export interface SeasonContext {
   seasonName: string;
   archived: boolean;
   entry: ScoreRole[];
+  settings: ScorecardSettings;
+  /** The season's "Send scorecards automatically": nothing is texted until it's on */
+  auto: boolean;
   league: League;
 }
 
-async function seasonContext(db: Db, eventId: string): Promise<SeasonContext | null> {
+export async function seasonContext(db: Db, eventId: string): Promise<SeasonContext | null> {
   const row = must<{
     id: string;
     score_entry?: unknown;
+    scorecards_auto?: boolean;
     seasons: { id: string; slug: string; name: string; archived_at: string | null } | null;
     leagues: League;
   } | null>(await db.from("events").select("*, seasons(*), leagues(*)").eq("id", eventId).maybeSingle());
@@ -81,6 +97,8 @@ async function seasonContext(db: Db, eventId: string): Promise<SeasonContext | n
     seasonName: row.seasons.name,
     archived: !!row.seasons.archived_at,
     entry: effectiveEntry(row.leagues.score_entry, row.score_entry),
+    settings: effectiveScorecards(row.leagues, row),
+    auto: !!row.scorecards_auto,
     league: row.leagues,
   };
 }
@@ -188,7 +206,15 @@ export interface LinkPerson extends SeasonContext {
   officialId: string | null;
   teamId: string | null;
   role: "ref" | "captain" | "player";
+  /** The night the link is for, and the one game when it's a ref's per-game one */
+  night: string;
+  matchId: string | null;
 }
+
+/** Whether a game is one this link is for (the database checks it again). */
+const covers = (p: LinkPerson, m: MatchRow) =>
+  m.event_id === p.eventId &&
+  (p.matchId ? m.id === p.matchId : nightOf(m.event_days?.plays_on, m.starts_at, p.league.timezone) === p.night);
 
 interface LinkRow {
   id: string;
@@ -199,6 +225,8 @@ interface LinkRow {
   official_id: string | null;
   expires_at: string | null;
   revoked_at: string | null;
+  plays_on: string | null;
+  match_id?: string | null;
 }
 
 /**
@@ -211,13 +239,26 @@ export async function resolveLink(token: unknown): Promise<LinkPerson | null> {
   const link = must<LinkRow | null>(await db.from("access_links").select("*").eq("token", token).maybeSingle());
   if (!link || link.revoked_at || (link.expires_at && new Date(link.expires_at).getTime() <= Date.now())) return null;
   const season = await seasonContext(db, link.event_id);
-  if (!season || season.archived) return null;
-  const base = { ...season, linkId: link.id };
+  if (!season || season.archived || !link.plays_on) return null;
+  // A per-game link whose game was deleted (and likely made again) becomes one for that night
+  const game = link.match_id
+    ? must<{ id: string } | null>(await db.from("matches").select("id").eq("id", link.match_id).maybeSingle())
+    : null;
+  const base = { ...season, linkId: link.id, night: link.plays_on, matchId: game?.id ?? null };
   if (link.kind === "ref") {
     const official = must<{ active: boolean; org_id: string; players: { first_name: string; last_name: string } | null } | null>(
       await db.from("officials").select("active, org_id, players(first_name, last_name)").eq("id", link.official_id!).maybeSingle(),
     );
     if (!official?.active || official.org_id !== season.league.org_id) return null;
+    const listed = must<{ active: boolean } | null>(
+      await db
+        .from("league_officials")
+        .select("active")
+        .eq("league_id", season.league.id)
+        .eq("official_id", link.official_id!)
+        .maybeSingle(),
+    );
+    if (listed?.active === false) return null;
     return { ...base, name: fullName(official.players), playerId: null, officialId: link.official_id, teamId: null, role: "ref" };
   }
   const spot = must<RosterRow | null>(
@@ -311,7 +352,7 @@ export async function linkGames(token: unknown): Promise<LinkPageData | null> {
   const db = createAdminClient();
   let q = db.from("matches").select(MATCH_COLUMNS).eq("event_id", person.eventId).order("starts_at").order("id").limit(2000);
   if (person.teamId) q = q.or(`home_team_id.eq.${person.teamId},away_team_id.eq.${person.teamId}`);
-  const all = must<MatchRow[]>(await q).filter((m) => m.home_team_id && m.away_team_id);
+  const all = must<MatchRow[]>(await q).filter((m) => m.home_team_id && m.away_team_id && covers(person, m));
   const x = await loadExtras(db, person, all);
   const mine = all.filter((m) => person.role !== "ref" || entryMatch(person, m, x).ref === person.officialId);
   const [teams, courts, asked] = await Promise.all([
@@ -421,7 +462,7 @@ async function linkSave(token: unknown, matchId: string, input: unknown, action:
   if (!person) return { error: NOT_WORKING };
   const db = createAdminClient();
   const m = await loadMatch(db, matchId);
-  if (!m || m.event_id !== person.eventId) return { error: NOT_WORKING };
+  if (!m || !covers(person, m)) return { error: NOT_WORKING };
   const x = await loadExtras(db, person, [m]);
   const decision = decideEntry(person.entry, actorOf(person), entryMatch(person, m, x), action);
   if (!decision.ok) return { error: decision.reason };
@@ -479,7 +520,7 @@ export async function openDispute(p: {
     if (!seen) return { error: "That game isn't available." };
   }
   const m = await loadMatch(db, p.matchId);
-  if (!m || (person && m.event_id !== person.eventId)) return { error: person ? NOT_WORKING : "That game isn't available." };
+  if (!m || (person && !covers(person, m))) return { error: person ? NOT_WORKING : "That game isn't available." };
   const ctx = person ?? (await seasonContext(db, m.event_id));
   if (!ctx) return { error: "That game isn't available." };
   if (ctx.archived) return { error: "This season is archived." };
@@ -536,37 +577,88 @@ export type LinkFor = { playerId: string } | { officialId: string };
 
 export const linkPath = (token: string) => `/s/${token}`;
 
-/** The person's live link, or a new one. Call only after checking they belong to this season. */
-async function liveLink(eventId: string, who: LinkFor, team: { teamId: string; isCaptain: boolean } | null): Promise<string> {
-  const db = createAdminClient();
-  const find = async () => {
-    const q = db.from("access_links").select("token, expires_at").eq("event_id", eventId).is("revoked_at", null);
-    const rows = must<{ token: string; expires_at: string | null }[]>(
-      await ("playerId" in who
-        ? q.eq("player_id", who.playerId).neq("kind", "ref")
-        : q.eq("official_id", who.officialId).eq("kind", "ref")),
-    );
-    return rows.find((r) => !r.expires_at || new Date(r.expires_at).getTime() > Date.now())?.token;
-  };
-  const have = await find();
-  if (have) return have;
-  const token = newToken();
-  const { error } = await db.from("access_links").insert({
-    token,
-    event_id: eventId,
-    ...("playerId" in who
-      ? { kind: team!.isCaptain ? "captain" : "player", team_id: team!.teamId, player_id: who.playerId }
-      : { kind: "ref", official_id: who.officialId }),
+/**
+ * The person's link for a night (or one game), made if needed. Call only after checking who is asking. Null: theirs was
+ * turned off (`replaceOff`, an admin asking, makes a new one).
+ */
+export async function nightLink(eventId: string, who: LinkFor, night: string, matchId: string | null, replaceOff = false) {
+  const { data, error } = await createAdminClient().rpc("scorecard_link", {
+    p_event: eventId,
+    p_player: "playerId" in who ? who.playerId : null,
+    p_official: "officialId" in who ? who.officialId : null,
+    p_night: night,
+    p_match: matchId,
+    p_token: newToken(),
+    p_replace_off: replaceOff,
   });
-  if (!error) return token;
-  // Someone else made it at the same moment
-  const raced = error.code === "23505" ? await find() : undefined;
-  if (!raced) throw new Error(`Couldn't make a link: ${error.message}`);
-  return raced;
+  if (error) throw new Error(`Couldn't make a link: ${error.message}`);
+  return data as string | null;
 }
 
-/** Checks the person belongs to this league's season, then gives their link (and address, when they have an email). */
-async function adminLink(leagueId: string, seasonId: string, who: LinkFor) {
+/** A season's games, rosters and refs, as the scorecard rules take them. `from`: only games starting after it. */
+export async function sendData(db: Db, ctx: SeasonContext, from?: Date): Promise<{ games: SendGame[] } & SendPeople> {
+  const [games, roster, officials, inactive, assignments] = await Promise.all([
+    everyRow<Pick<MatchRow, "id" | "starts_at" | "day_id" | "court_id" | "home_team_id" | "away_team_id" | "status" | "event_days">>(
+      (a, b) => {
+        const q = db
+          .from("matches")
+          .select("id, starts_at, day_id, court_id, home_team_id, away_team_id, status, event_days(plays_on)")
+          .eq("event_id", ctx.eventId);
+        return (from ? q.gte("starts_at", from.toISOString()) : q).order("starts_at").order("id").range(a, b);
+      },
+    ),
+    everyRow<{ player_id: string; team_id: string; is_captain: boolean }>((a, b) =>
+      db
+        .from("team_players")
+        .select("player_id, team_id, is_captain")
+        .eq("season_id", ctx.seasonId)
+        .order("team_id")
+        .order("player_id")
+        .range(a, b),
+    ),
+    // Only this season's refs: one who was removed, or whom the league deactivated, is sent nothing
+    everyRow<{ officials: { id: string; player_id: string } }>((a, b) =>
+      db
+        .from("event_officials")
+        .select("officials!inner(id, player_id)")
+        .eq("event_id", ctx.eventId)
+        .eq("officials.org_id", ctx.league.org_id)
+        .eq("officials.active", true)
+        .order("official_id")
+        .range(a, b),
+    ),
+    everyRow<{ official_id: string }>((a, b) =>
+      db.from("league_officials").select("official_id").eq("league_id", ctx.league.id).eq("active", false).order("official_id").range(a, b),
+    ),
+    everyRow<{ official_id: string | null; match_id: string | null; day_id: string | null; court_id: string | null }>((a, b) =>
+      db.from("ref_assignments").select("official_id, match_id, day_id, court_id").eq("event_id", ctx.eventId).order("id").range(a, b),
+    ),
+  ]);
+  return {
+    games: games.map((m) => ({
+      id: m.id,
+      night: nightOf(m.event_days?.plays_on, m.starts_at, ctx.league.timezone),
+      startsAt: m.starts_at,
+      dayId: m.day_id,
+      courtId: m.court_id,
+      home: m.home_team_id,
+      away: m.away_team_id,
+      off: m.status === "cancelled" || m.status === "postponed",
+      done: m.status === "final" || m.status === "forfeit",
+    })),
+    roster: roster.map((r) => ({ playerId: r.player_id, teamId: r.team_id, isCaptain: r.is_captain })),
+    officials: officials
+      .filter((o) => !inactive.some((x) => x.official_id === o.officials.id))
+      .map((o) => ({ officialId: o.officials.id, playerId: o.officials.player_id })),
+    assignments: assignments.map((a) => ({ officialId: a.official_id, matchId: a.match_id, dayId: a.day_id, courtId: a.court_id })),
+  };
+}
+
+/**
+ * Checks the person belongs to this league's season, then gives their link for `night` (else their next one). `night`
+ * comes from the browser, so it has to be one they have a game on.
+ */
+async function adminLink(leagueId: string, seasonId: string, who: LinkFor, night?: string) {
   const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   if (!isUuid(seasonId)) notFound();
   const event = must<{ id: string } | null>(
@@ -576,51 +668,49 @@ async function adminLink(leagueId: string, seasonId: string, who: LinkFor) {
   const ctx = await seasonContext(supabase, event.id);
   if (!ctx) notFound();
   if (ctx.archived) return { error: "This season is archived." };
-  let team = null;
+  if (!isUuid("playerId" in who ? who.playerId : who.officialId)) return { error: FAILED };
+  const data = await sendData(supabase, ctx);
   let playerId: string;
   if ("playerId" in who) {
-    if (!isUuid(who.playerId)) return { error: FAILED };
-    const spot = must<{ team_id: string; is_captain: boolean } | null>(
-      await supabase
-        .from("team_players")
-        .select("team_id, is_captain")
-        .eq("season_id", seasonId)
-        .eq("player_id", who.playerId)
-        .maybeSingle(),
-    );
-    if (!spot) return { error: "They're not on a team this season." };
-    team = { teamId: spot.team_id, isCaptain: spot.is_captain };
+    if (!data.roster.some((r) => r.playerId === who.playerId)) return { error: "They're not on a team this season." };
     playerId = who.playerId;
   } else {
-    if (!isUuid(who.officialId)) return { error: FAILED };
-    const official = must<{ player_id: string } | null>(
-      await supabase
-        .from("officials")
-        .select("player_id")
-        .eq("id", who.officialId)
-        .eq("org_id", league.org_id)
-        .eq("active", true)
-        .maybeSingle(),
-    );
+    const official = data.officials.find((o) => o.officialId === who.officialId);
     if (!official) return { error: "They're not a ref here." };
-    playerId = official.player_id;
+    playerId = official.playerId;
   }
-  const token = await liveLink(event.id, who, team);
+  // Their games, whoever enters scores here: the same rules as sending, asked for one person
+  const games = data.games.map((g) => ({ ...g, done: false }));
+  const theirs = scorecards({ ...ctx.settings, entry: ["refs", "players"], refs: "night" }, games, data).filter((c) =>
+    "playerId" in who ? c.kind === "team" && c.playerId === playerId : c.officialId === who.officialId,
+  );
+  const nights = linkNights(
+    theirs.map((c) => c.night),
+    todayIn(ctx.league.timezone),
+  );
+  const picked = night === undefined ? nights[0] : nights.find((n) => n === night);
+  if (!picked) return { error: night === undefined ? "They have no games yet." : "They have no game that night." };
+  const token = (await nightLink(event.id, who, picked, null, true))!;
   const player = must<{ first_name: string; last_name: string } | null>(
     await supabase.from("players").select("first_name, last_name").eq("id", playerId).maybeSingle(),
   );
-  return { league, supabase, user, ctx, playerId, token, name: fullName(player) };
+  return { league, supabase, user, ctx, playerId, token, night: picked, name: fullName(player) };
 }
 
-export async function createLink(leagueId: string, seasonId: string, who: LinkFor): Promise<{ error: string } | { url: string }> {
-  const r = await adminLink(leagueId, seasonId, who);
+export async function createLink(
+  leagueId: string,
+  seasonId: string,
+  who: LinkFor,
+  night?: string,
+): Promise<{ error: string } | { url: string }> {
+  const r = await adminLink(leagueId, seasonId, who, night);
   return "error" in r ? { error: r.error! } : { url: `${await linkOrigin()}${linkPath(r.token)}` };
 }
 
-export async function emailLink(leagueId: string, seasonId: string, who: LinkFor): Promise<{ error?: string }> {
+export async function emailLink(leagueId: string, seasonId: string, who: LinkFor, night?: string): Promise<{ error?: string }> {
   const origin = await outboundOrigin();
   if (!origin) return { error: NO_SITE_URL };
-  const r = await adminLink(leagueId, seasonId, who);
+  const r = await adminLink(leagueId, seasonId, who, night);
   if ("error" in r) return { error: r.error };
   const contact = must<{ email: string | null } | null>(
     await r.supabase.from("player_contacts").select("email").eq("player_id", r.playerId).maybeSingle(),
@@ -630,10 +720,10 @@ export async function emailLink(leagueId: string, seasonId: string, who: LinkFor
     from: leagueSender(r.ctx.league),
     to: contact.email,
     ...noticeEmail({
-      subject: `Your ${r.ctx.league.name} score link`,
+      subject: `Your ${r.ctx.league.name} score link for ${shortNight(r.night)}`,
       lines: [
         `Hi ${oneLine(r.name)},`,
-        `This is your link for ${oneLine(r.ctx.seasonName)} scores. Keep it to yourself: anyone with it can act as you.`,
+        `This is your link for your ${shortNight(r.night)} games (${oneLine(r.ctx.seasonName)}). Keep it to yourself: anyone with it can act as you.`,
       ],
       link: `${origin}${linkPath(r.token)}`,
       linkText: "Open your games",
@@ -647,11 +737,15 @@ export async function emailLink(leagueId: string, seasonId: string, who: LinkFor
 export async function turnOffLink(leagueId: string, linkId: string): Promise<{ error?: string }> {
   const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   if (!isUuid(linkId)) return { error: FAILED };
-  const link = must<{ events: { league_id: string } } | null>(
-    await supabase.from("access_links").select("events!inner(league_id)").eq("id", linkId).maybeSingle(),
+  const link = must<{ kind: string; event_id: string; official_id: string | null; events: { league_id: string } } | null>(
+    await supabase.from("access_links").select("kind, event_id, official_id, events!inner(league_id)").eq("id", linkId).maybeSingle(),
   );
   if (link?.events.league_id !== league.id) notFound();
-  const { error } = await supabase.from("access_links").update({ revoked_at: new Date().toISOString() }).eq("id", linkId);
+  const off = supabase.from("access_links").update({ revoked_at: new Date().toISOString() });
+  // A ref's row on the Referees page stands for all their nights' links
+  const { error } = await (link.kind === "ref"
+    ? off.eq("event_id", link.event_id).eq("official_id", link.official_id!).is("revoked_at", null)
+    : off.eq("id", linkId));
   if (error) return { error: FAILED };
   await logAdminAction(league, user, "score_link_off");
   return {};
@@ -673,7 +767,7 @@ async function deliver(key: string, messages: Message[]) {
   await Promise.all(
     messages.flatMap(({ person, mail, text }) => [
       mail && sendEmail({ ...mail, idempotencyKey: `${key}-${person}` }),
-      text && textingOn() && sendText(text.to, text.body),
+      text && sendText(text.to, text.body),
     ]),
   );
 }
@@ -696,7 +790,14 @@ async function teamNames(db: Db, m: MatchRow) {
   return { home: name(m.home_team_id), away: name(m.away_team_id) };
 }
 
-/** Tells whoever is asked to check an entered score, with their own link. */
+/** League texts need the campaign approved and the season's switch on, and an organization that collects phones. */
+async function textsFor(db: Db, ctx: SeasonContext) {
+  if (!ctx.auto || !(await textingStatus()).ready) return false;
+  const org = must<{ contact_rule: string }>(await db.from("organizations").select("contact_rule").eq("id", ctx.league.org_id).single());
+  return org.contact_rule !== "email";
+}
+
+/** Tells whoever is asked to check an entered score, with their own link for that game's night. */
 async function notifyCheck(ctx: SeasonContext, saved: MatchRow, by: string) {
   const origin = await outboundOrigin();
   // The Scores page tells the admins why nothing is going out
@@ -710,12 +811,12 @@ async function notifyCheck(ctx: SeasonContext, saved: MatchRow, by: string) {
     if (!asked.length) return;
     // The first time a score waits, then at most once every few hours however often it's re-saved
     if (!must<boolean>(await db.rpc("claim_check_notice", { p_match: m.id }))) return;
-    const [{ home, away }, contacts, links] = await Promise.all([
+    const [{ home, away }, contacts, texts] = await Promise.all([
       teamNames(db, m),
       db.from("player_contacts").select("player_id, email, phone").in("player_id", asked),
-      db.from("access_links").select("player_id, revoked_at").eq("event_id", ctx.eventId).in("player_id", asked),
+      textsFor(db, ctx),
     ]);
-    const had = must<{ player_id: string; revoked_at: string | null }[]>(links);
+    const night = nightOf(m.event_days?.plays_on, m.starts_at, ctx.league.timezone);
     // Who entered it, as each reader may see the name: captains in full, players as the public setting says
     const org = must<PrivacyColumns & { multiple_leagues: boolean }>(
       await db.from("organizations").select("*").eq("id", ctx.league.org_id).single(),
@@ -726,13 +827,10 @@ async function notifyCheck(ctx: SeasonContext, saved: MatchRow, by: string) {
     const messages: Message[] = [];
     for (const c of must<{ player_id: string; email: string | null; phone: string | null }[]>(contacts)) {
       const spot = x.roster.find((r) => r.player_id === c.player_id);
-      if (!spot || (!c.email && !(c.phone && textingOn()))) continue;
-      // A link the admin turned off isn't quietly replaced
-      const mine = had.filter((l) => l.player_id === c.player_id);
-      const off = mine.length > 0 && mine.every((l) => l.revoked_at);
-      const url = off
-        ? null
-        : `${origin}${linkPath(await liveLink(ctx.eventId, { playerId: c.player_id }, { teamId: spot.team_id, isCaptain: spot.is_captain }))}`;
+      if (!spot || !channelFor(c, texts, "")) continue;
+      // Null when the admin turned their link for that night off: it isn't quietly replaced
+      const token = night && (await nightLink(ctx.eventId, { playerId: c.player_id }, night, null));
+      const url = token ? `${origin}${linkPath(token)}` : null;
       const line = `${oneLine(spot.is_captain ? by : short)} entered ${home} vs ${away}: ${scoreText(scoreOf(m), home, away)}`;
       const message: Message = { person: c.player_id };
       if (c.email) {
@@ -747,7 +845,7 @@ async function notifyCheck(ctx: SeasonContext, saved: MatchRow, by: string) {
           }),
         };
       }
-      if (c.phone) message.text = { to: c.phone, body: `${ctx.league.name}: ${line}.${url ? ` Check it: ${url}` : ""}` };
+      if (texts && c.phone) message.text = { to: c.phone, body: `${ctx.league.name}: ${line}.${url ? ` Check it: ${url}` : ""}` };
       messages.push(message);
     }
     const version = createHash("sha256")
@@ -785,7 +883,7 @@ async function notifyDispute(ctx: SeasonContext, m: MatchRow, d: { id: string; n
     const messages: Message[] = ids.flatMap((id, i) =>
       emails[i] ? [{ person: id, mail: { from: leagueSender(ctx.league), to: emails[i], ...message } }] : [],
     );
-    if (textingOn()) {
+    if (await textsFor(db, ctx)) {
       const players = must<{ user_id: string; player_id: string }[]>(
         await db.from("admin_players").select("user_id, player_id").eq("org_id", ctx.league.org_id).in("user_id", ids),
       );

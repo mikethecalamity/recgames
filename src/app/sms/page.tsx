@@ -17,13 +17,14 @@ export default function SmsPage() {
       <div className="space-y-6 text-neutral-700 dark:text-neutral-300">
         <p>
           RecGames helps recreational sports leagues run their seasons. It will text players, coaches and refs about their games. Texting
-          isn&apos;t on yet; this is how it will work.
+          starts once carriers approve it and a league turns it on.
         </p>
 
         <LegalSection title="Who gets texts, and what for">
           <ul className="list-disc space-y-1 pl-5">
-            <li>Players, including captains, and coaches: a link to check or correct a game&apos;s score</li>
-            <li>Refs: a link to enter the score of a game they work</li>
+            <li>Players, including captains, and coaches: a scorecard link before their games, and a link to check or correct a score</li>
+            <li>Refs: a scorecard link to enter the scores of the games they work</li>
+            <li>League and organization admins who add their own player and phone number: a note when a score is disputed</li>
           </ul>
           <p>The texts are never marketing.</p>
         </LegalSection>
@@ -43,7 +44,7 @@ export default function SmsPage() {
 
         <LegalSection title="What the texts will look like">
           <p className={box}>
-            RecGames: Riverside Rec: check the score of Net Ninjas vs Sandy Setters: https://recgames.app/… Reply STOP to opt out.
+            Sam, Riverside Rec: your games Tue Jan 5, 2 games from 6:15 PM. Scores: https://www.recgames.app/s/… Reply STOP to opt out.
           </p>
           <p>Message frequency varies with how many games you have.</p>
         </LegalSection>

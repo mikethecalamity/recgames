@@ -1,4 +1,5 @@
 import "server-only";
+import { MAYBE_SENT, type SendResult } from "./send-result";
 
 /** Where RecGames's own emails come from (the domain verified in Resend). */
 export const EMAIL_DOMAIN = process.env.EMAIL_DOMAIN || "mail.recgames.app";
@@ -23,7 +24,7 @@ export async function sendEmail(email: {
   replyTo?: string;
   /** Same key within 24 hours = sent once (stops double sends) */
   idempotencyKey?: string;
-}): Promise<{ error?: string }> {
+}): Promise<SendResult> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { error: "Email isn't set up yet (RESEND_API_KEY is missing)" };
   try {
@@ -42,13 +43,15 @@ export async function sendEmail(email: {
         text: email.text,
         ...(email.replyTo ? { reply_to: email.replyTo } : {}),
       }),
+      signal: AbortSignal.timeout(10_000),
     });
     if (res.ok) return {};
-    if (res.status === 429) return { error: "Too many emails right now; try again soon" };
+    if (res.status === 429) return { error: "Too many emails right now; try again soon", busy: true };
+    if (res.status >= 500) return { error: `${MAYBE_SENT} (email error ${res.status}).`, unknown: true };
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
     return { error: body?.message ?? `Couldn't send (${res.status})` };
   } catch {
-    return { error: "Couldn't reach the email service" };
+    return { error: `${MAYBE_SENT}: no answer from the email service`, unknown: true };
   }
 }
 

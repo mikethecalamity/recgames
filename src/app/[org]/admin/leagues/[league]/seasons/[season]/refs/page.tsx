@@ -74,6 +74,7 @@ async function Refs({ params }: { params: Params }) {
       .eq("event_id", eid)
       .eq("kind", "ref")
       .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
       .then((r) => must<{ id: string; official_id: string }[]>(r)),
     supabase
       .from("event_officials")

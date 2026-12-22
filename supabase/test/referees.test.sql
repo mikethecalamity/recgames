@@ -168,7 +168,8 @@ select pg_temp.check((select count(*) from ref_assignments where match_id = '700
 
 -- Removing: future games open up, links stop
 select pg_temp.act('service_role');
-insert into access_links (token, kind, event_id, official_id) select 'ref-token-000000000000000', 'ref', fall, refs.bo from ids, refs;
+insert into access_links (token, kind, event_id, official_id, plays_on)
+  select 'ref-token-000000000000000', 'ref', fall, refs.bo, current_date from ids, refs;
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
 select set_ref(fall, refs.bo, p_match => '70000000-0000-0000-0000-000000000002') from ids, refs;
 select remove_season_ref(fall, refs.bo) from ids, refs;

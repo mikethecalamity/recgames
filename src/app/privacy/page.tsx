@@ -84,13 +84,13 @@ export default function PrivacyPage() {
             </li>
             <li>
               <span className="font-medium">A score dispute</span> (name, note and scores) is seen only by that league&apos;s and
-              organization&apos;s admins, who get it by email, and our staff. It&apos;s never shown publicly. No one sees the scrambled
-              address.
+              organization&apos;s admins, who get it by email (or a text), and our staff. It&apos;s never shown publicly. No one sees the
+              scrambled address.
             </li>
             <li>
               <span className="font-medium">Personal score links:</span> captains, players and refs may get their own link. Whoever has that
-              link can see that person&apos;s games and enter or dispute scores as them, without signing in, so don&apos;t share it. An
-              admin can turn it off.
+              link can see that person&apos;s games for that night and enter or dispute scores as them, without signing in, so don&apos;t
+              share it. An admin can turn it off.
             </li>
             <li>
               <span className="font-medium">Photos, logos and sponsor images</span> are stored at web addresses that anyone who has the
@@ -118,8 +118,8 @@ export default function PrivacyPage() {
 
         <LegalSection title="Text messages">
           <p>
-            RecGames will text players, coaches and refs about their games, like a link to check a score. Those texts aren&apos;t on yet.
-            See{" "}
+            RecGames will text players, coaches and refs about their games, like a link to their scorecard or to check a score. Those texts
+            start once carriers approve them and a league turns them on. See{" "}
             <Link href="/sms" className={link}>
               how text messages work
             </Link>

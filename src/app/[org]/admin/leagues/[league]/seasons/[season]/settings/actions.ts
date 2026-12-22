@@ -7,7 +7,9 @@ import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { isDate } from "@/lib/games/dates";
 import { seasonNights } from "@/lib/games/season-nights";
+import { testScorecard } from "@/lib/scorecards";
 import { checkSeasonOverrides } from "@/lib/season-overrides";
+import { NO_SITE_URL, outboundOrigin } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 
 // A season's own settings. League admins only: the season is looked up by id, then its league is checked with
@@ -36,23 +38,34 @@ async function adminOfSeason(seasonId: string) {
 const fail = (e: { code?: string; message: string }, fallback: string): Result => ({ error: e.code === "22023" ? e.message : fallback });
 const uuids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 200 && v.every(isUuid) && new Set(v).size === v.length;
 
-/** Who enters scores, tiebreakers, standings columns and match format for this season. A field set to null goes back to "same as the league". */
+/** Scorecards, tiebreakers, standings columns and match format for this season. A field set to null goes back to "same as the league". */
 export async function saveSeasonOverrides(seasonId: string, overrides: unknown): Promise<Result> {
   const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
   const checked = checkSeasonOverrides(overrides, league, event);
   if ("error" in checked) return checked;
   if (!Object.keys(checked.patch).length) return {};
   let { error } = await supabase.from("events").update(checked.patch).eq("id", event.id);
-  // The score_entry column hasn't landed yet: save the rest
-  if (error?.code === "PGRST204")
-    ({ error } = await supabase
-      .from("events")
-      .update({ ...checked.patch, score_entry: undefined })
-      .eq("id", event.id));
+  // The score_entry or scorecard columns haven't landed yet: save the rest
+  if (error?.code === "PGRST204") {
+    const rest = { ...checked.patch };
+    for (const k of ["score_entry", "scorecard_lead", "scorecard_refs", "scorecard_days", "scorecards_auto"] as const) delete rest[k];
+    if (checked.patch.scorecards_auto) return { error: "Sending isn't available yet. Try again later." };
+    ({ error } = await supabase.from("events").update(rest).eq("id", event.id));
+  }
   if (error) return { error: "Couldn't save settings." };
   refresh();
   await logAdminAction(league, user, "season_overrides_saved", { detail: { season: season.id, changed: Object.keys(checked.patch) } });
   return {};
+}
+
+/** A made-up scorecard to the admin asking, nobody else. */
+export async function sendTestScorecard(seasonId: string): Promise<{ error: string } | { sent: "email" | "both" }> {
+  const { league, user, event, season } = await adminOfSeason(seasonId);
+  const origin = await outboundOrigin();
+  if (!origin) return { error: NO_SITE_URL };
+  const r = await testScorecard(event.id, user, origin);
+  if ("sent" in r) await logAdminAction(league, user, "scorecard_test_sent", { detail: { season: season.id, channel: r.sent } });
+  return r;
 }
 
 /** Null = every day (the season's own set); 0 (Sunday) … 6 (Saturday) = just that day. */

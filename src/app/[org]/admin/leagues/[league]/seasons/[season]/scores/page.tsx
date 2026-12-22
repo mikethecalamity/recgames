@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { dayLabel, scoreText } from "@/lib/games/link-page";
+import { linkNights } from "@/lib/games/scorecard-send";
 import { effectiveEntry, orderNights, setRulesFor } from "@/lib/games/scorecard";
 import { sportOf } from "@/lib/games/sports";
 import { normalizeName } from "@/lib/name-match";
@@ -11,7 +12,8 @@ import { formatOf, scoreOf, todayIn, type MatchRow } from "@/lib/scores";
 import { loadSeason } from "../../load";
 import { DisputeButtons } from "./dispute-buttons";
 import { GameCard } from "./game-card";
-import { LinkRow } from "./link-row";
+import { LinkNights } from "./link-nights";
+import { SendLog } from "./send-log";
 
 export const metadata: Metadata = { title: "Scores" };
 
@@ -102,12 +104,13 @@ async function Scores({ params }: { params: Params }) {
       .then((r) => must<Spot[]>(r)),
     supabase
       .from("access_links")
-      .select("id, player_id")
+      .select("id, player_id, plays_on")
       .eq("event_id", eid)
       .neq("kind", "ref")
       .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
       .limit(5000)
-      .then((r) => must<{ id: string; player_id: string }[]>(r)),
+      .then((r) => must<{ id: string; player_id: string; plays_on: string }[]>(r)),
   ]);
 
   const sport = sportOf(league.sport);
@@ -136,9 +139,31 @@ async function Scores({ params }: { params: Params }) {
   );
 
   const entry = effectiveEntry(league.score_entry, event?.score_entry);
-  const linkOf = new Map(links.map((l) => [l.player_id, l.id]));
   // Who may enter or check a score: captains when captains or players do, everyone when players do
   const linked = spots.filter((s) => entry.includes("players") || (s.is_captain && entry.includes("captains")));
+
+  const playable = games.filter((m) => m.status !== "cancelled" && m.status !== "postponed");
+  const teamNights = (id: string) => playable.flatMap((m) => (m.home_team_id === id || m.away_team_id === id ? (dateOf(m) ?? []) : []));
+  const linkTeams = teams
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      nights: teamNights(t.id),
+      people: linked
+        .filter((s) => s.team_id === t.id)
+        .sort((a, b) => Number(b.is_captain) - Number(a.is_captain) || nameOf(a).localeCompare(nameOf(b)))
+        .map((s) => ({
+          playerId: s.player_id,
+          name: nameOf(s),
+          captain: s.is_captain,
+          hasEmail: !!s.players?.player_contacts?.email,
+        })),
+    }))
+    .filter((t) => t.people.length);
+  const sendNights = linkNights(
+    linkTeams.flatMap((t) => t.nights),
+    todayIn(zone),
+  );
 
   return (
     <Page title="Scores" back={back}>
@@ -239,38 +264,22 @@ async function Scores({ params }: { params: Params }) {
         </details>
       ))}
 
-      {!season.archived_at && linked.length > 0 && (
+      {!season.archived_at && sendNights.length > 0 && (
         <Card title="Score links">
           <p className="-mt-2 text-sm text-neutral-500">
-            Each person&apos;s own page for entering and checking scores. It works until the season is archived or you turn it off.
+            Each person&apos;s own page for that night&apos;s games, to enter and check scores. It stops working a few days after the night
+            (see Settings).
           </p>
-          {teams.map((t) => {
-            const roster = linked
-              .filter((s) => s.team_id === t.id)
-              .sort((a, b) => Number(b.is_captain) - Number(a.is_captain) || nameOf(a).localeCompare(nameOf(b)));
-            if (!roster.length) return null;
-            return (
-              <details key={t.id}>
-                <summary className="cursor-pointer py-1 font-medium">{t.name}</summary>
-                <ul className="divide-y divide-neutral-200 pl-3 dark:divide-neutral-800">
-                  {roster.map((s) => (
-                    <LinkRow
-                      key={s.player_id}
-                      leagueId={league.id}
-                      seasonId={season.id}
-                      playerId={s.player_id}
-                      name={nameOf(s)}
-                      captain={s.is_captain}
-                      linkId={linkOf.get(s.player_id) ?? null}
-                      hasEmail={!!s.players?.player_contacts?.email}
-                    />
-                  ))}
-                </ul>
-              </details>
-            );
-          })}
+          <LinkNights
+            leagueId={league.id}
+            seasonId={season.id}
+            nights={sendNights}
+            teams={linkTeams}
+            links={links.map((l) => ({ id: l.id, playerId: l.player_id, night: l.plays_on }))}
+          />
         </Card>
       )}
+      {event && <SendLog supabase={supabase} eventId={event.id} timeZone={zone} />}
     </Page>
   );
 }
