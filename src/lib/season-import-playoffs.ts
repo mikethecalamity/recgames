@@ -39,7 +39,16 @@ export interface PlayoffPlan {
   seeding: "standings" | "games";
   summary: { name: string; champion: string | null; games: { round: string; home: string; away: string; result: string }[] }[];
   ready: boolean;
+  /** Playoff rows that aren't saved, each with why */
+  leftOut: { line: number; home: string; away: string; bracket: string; why: LeftOut }[];
+  /** Team names in standings order, and in the order the brackets were seeded */
+  standings: string[];
+  seeds: string[];
+  /** Things to look at that leave nothing out: a short match, no champion */
+  notes: string[];
 }
+
+export type LeftOut = "cancelled" | "no_bracket" | "skipped" | "misfit";
 
 export interface PlayoffInput {
   rows: (ImportedGame & { courtKey: string | null; venueKey?: string | null })[];
@@ -65,6 +74,10 @@ const none: PlayoffPlan = {
   seeding: "standings",
   summary: [],
   ready: true,
+  leftOut: [],
+  standings: [],
+  seeds: [],
+  notes: [],
 };
 
 type Round = "final" | "semi" | "quarter" | "third";
@@ -237,6 +250,17 @@ const squash = (s: string) =>
     .replace(/s$/, "");
 
 export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) => boolean): PlayoffPlan {
+  const placed = new Set<number>();
+  const why = new Map<number, LeftOut>();
+  const plan = draft(input, close, placed, why);
+  const leftOut = input.rows
+    .filter((r) => !plan.save || !placed.has(r.line))
+    .map((r) => ({ line: r.line, home: r.home, away: r.away, bracket: r.bracket!, why: why.get(r.line) ?? ("no_bracket" as const) }));
+  return { ...plan, leftOut };
+}
+
+/** Fills `placed` with the lines that went into a game, and `why` for the ones that didn't. */
+function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, placed: Set<number>, why: Map<number, LeftOut>): PlayoffPlan {
   const { rows, sport, answers } = input;
   if (!rows.length) return none;
   const names = [...new Map(rows.map((r) => [r.bracket!.toLowerCase(), r.bracket!])).values()];
@@ -246,7 +270,7 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
   } catch {
     config = [];
   }
-  const plan: PlayoffPlan = { ...none, questions: [], warnings: [], missing: [], summary: [] };
+  const plan: PlayoffPlan = { ...none, questions: [], warnings: [], missing: [], summary: [], notes: [] };
 
   // ------------------------------------------------------------------------------------------------ names
   const keyOf = new Map<string, string>();
@@ -312,6 +336,7 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
     else if (choice !== "skip") keyOf.set(low, choice);
   }
   const off = rows.filter((r) => r.status === "cancelled" || r.status === "postponed");
+  for (const r of off) why.set(r.line, "cancelled");
   if (off.length) plan.warnings.push({ line: off[0].line, message: `${off.length} cancelled or postponed playoff games are left out.` });
   let matched: Row[] = rows
     .filter((r) => !off.includes(r))
@@ -345,6 +370,7 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
 
   // Brackets the admin chose to leave unscored
   const skipped = new Set(config.filter((b) => answers[`fit:${b.key}`] === "skip").map((b) => b.key));
+  for (const r of matched) if (skipped.has(r.bracketKey)) why.set(r.line, "skipped");
   matched = matched.filter((r) => !skipped.has(r.bracketKey));
   let seeds = standings;
   const regularDone = !input.regular.some((g) => g.status === "scheduled");
@@ -423,6 +449,10 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
       });
     if (bad.size) plan.ready = false;
   }
+  for (const r of result.misfits) why.set(r.line, "misfit");
+  for (const { row } of result.assigned.values()) placed.add(row.line);
+  plan.standings = standings;
+  plan.seeds = seeds;
   for (const key of skipped) {
     const name = config.find((b) => b.key === key)!.name;
     plan.questions.push({
@@ -478,10 +508,9 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
       if (!row.winnerOnly && row.status === "final" && row.sets.length < least) {
         const name = config.find((b) => b.key === row.bracketKey)!.name;
         const setup = configured.kind === "best_of" ? `best of ${configured.sets}` : `${configured.sets} sets`;
-        plan.warnings.push({
-          line: row.line,
-          message: `${name} is set up as ${setup} here; the file shows ${row.sets.length} set${row.sets.length === 1 ? "" : "s"}, saved that way.`,
-        });
+        const message = `${name} is set up as ${setup} here; the file shows ${row.sets.length} set${row.sets.length === 1 ? "" : "s"}, saved that way.`;
+        plan.warnings.push({ line: row.line, message });
+        plan.notes.push(`${row.home} vs ${row.away}: ${message}`);
       }
       return entry;
     })
@@ -531,7 +560,10 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
       };
     });
   for (const b of plan.summary)
-    if (!b.champion)
-      plan.warnings.push({ line: matched[0].line, message: `${b.name} has no champion: the file doesn't show its deciding game.` });
+    if (!b.champion) {
+      const message = `${b.name} has no champion: the file doesn't show its deciding game.`;
+      plan.warnings.push({ line: matched[0].line, message });
+      plan.notes.push(message);
+    }
   return plan;
 }

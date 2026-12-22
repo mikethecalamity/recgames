@@ -8,6 +8,7 @@ import type { Scoring } from "@/lib/games/sports";
 import { freeSlug, type Answers, type Question } from "@/lib/season-import";
 import { slugify } from "@/lib/slug";
 import { dateRange } from "../format";
+import { ImportPreview } from "./preview";
 import { importSeason, previewImport, type Files, type Preview } from "./actions";
 
 const button = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";
@@ -20,8 +21,6 @@ const clock = (t: string) => {
   const [h, m] = t.split(":").map(Number);
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 };
-const day = (d: string) =>
-  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export function ImportSeason({
@@ -95,7 +94,7 @@ export function ImportSeason({
     });
 
   return (
-    <div className="space-y-6">
+    <div className={`mx-auto space-y-6 ${review ? "" : "max-w-2xl"}`}>
       <Card title="Your files">
         <FileBox
           label="Schedule and scores (CSV)"
@@ -128,7 +127,7 @@ export function ImportSeason({
       {preview && (
         <>
           <Issues list={preview.errors} tone="text-red-600 dark:text-red-400" />
-          <Issues list={preview.warnings} tone="text-amber-700 dark:text-amber-400" />
+          {!review && <Issues list={preview.warnings} tone="text-amber-700 dark:text-amber-400" />}
         </>
       )}
 
@@ -343,6 +342,8 @@ export function ImportSeason({
         </Card>
       )}
 
+      {preview && review && preview.view && <ImportPreview view={preview.view} />}
+
       {preview && review && (
         <Card title={`Review: ${seasonName}`}>
           <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
@@ -411,22 +412,6 @@ export function ImportSeason({
             </p>
           )}
           <Missing names={preview.playoffs.missing} href={playoffsHref} />
-          {preview.playoffs.summary.map((b) => (
-            <div key={b.name} className="text-sm">
-              <h3 className="font-semibold">
-                {b.name}
-                {b.champion && <span className="ml-2 font-normal">Winner: {b.champion}</span>}
-              </h3>
-              <ul>
-                {b.games.map((g, i) => (
-                  <li key={i}>
-                    {g.round}: {g.home} vs {g.away}
-                    {g.result && <span className="text-neutral-500"> ({g.result})</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
           {preview.playoffs.summary.length > 0 && (
             <p className="text-sm text-neutral-500">
               {preview.playoffs.seeding === "games"
@@ -438,23 +423,6 @@ export function ImportSeason({
             <span className="text-neutral-500">Teams: </span>
             {preview.teams.map((t) => (t.division ? `${t.name} (${t.division})` : t.name)).join(", ")}
           </p>
-          {preview.sample.map((n) => (
-            <div key={n.date} className="text-sm">
-              <h3 className="font-semibold">{day(n.date)}</h3>
-              <ul>
-                {n.games.map((g, i) => (
-                  <li key={i}>
-                    {clock(g.time)}
-                    {g.place && `, ${g.place}`}: {g.home} vs {g.away}
-                    {g.result && <span className="text-neutral-500"> ({g.result})</span>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-          {preview.counts.nights > preview.sample.length && (
-            <p className="text-sm text-neutral-500">…and {plural(preview.counts.nights - preview.sample.length, "more night")}.</p>
-          )}
           <div className="flex flex-wrap justify-between gap-3">
             <button type="button" disabled={pending} onClick={() => setReview(false)} className={secondary}>
               Back

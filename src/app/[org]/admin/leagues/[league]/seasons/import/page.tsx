@@ -25,8 +25,8 @@ async function Import({ params }: { params: Props["params"] }) {
   const { league, org } = await adminLeague(orgSlug, leagueSlug);
   const sport = sportOf(league.sport);
   return (
-    <Page title="Import a season" back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}>
-      <p className="-mt-2 text-sm text-neutral-500">
+    <Page title="Import a season" back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }} wide>
+      <p className="mx-auto -mt-2 max-w-2xl text-sm text-neutral-500">
         Bring in a past season, or one that&apos;s half played: teams, schedule and scores. It starts private.
       </p>
       <ImportSeason
