@@ -4,7 +4,7 @@ import { attribute, encode } from "./html-text";
 // <div data-doc="published Google Doc link"> in an organization's own HTML: the Doc's text goes inside it, without
 // Google's look. The result still goes through richText, which decides what may be shown.
 
-const HOLDER = /<[a-z][\w-]*\b(?=[^>]*\sdata-doc\s*=)([^>]*)>/gi;
+const TAG = /<[a-z][\w-]*(?=\s)([^<>]*)>/gi;
 const MAX_DOCS = 10;
 const MAX_TEXT = 1_000_000;
 const FAILED = "<p>Couldn&#39;t load this content.</p>";
@@ -47,7 +47,7 @@ function find(nodes: ChildNode[], wanted: (e: Element) => boolean): Element | nu
 function realLink(href: string): string | null {
   try {
     const url = new URL(href); // a link inside the Doc ("#h.abc") has nowhere to go here
-    return url.hostname === "www.google.com" && url.pathname === "/url" ? url.searchParams.get("q") : href;
+    return /^(www\.)?google\.com$/.test(url.hostname) && url.pathname === "/url" ? url.searchParams.get("q") : href;
   } catch {
     return null;
   }
@@ -60,7 +60,7 @@ export function docBlocks(page: string): DocBlock[] {
   if (!body) throw new Error("Not a Google Doc");
   const css = [...page.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]).join("\n");
   // Google's bold and italic are classes: .c4{font-weight:700}. Later rules win.
-  const looks = [...css.matchAll(/\.(c\d+)\{([^}]*)\}/g)].map(([, name, rules]) => ({
+  const looks = [...css.matchAll(/\.(c\d+)\{([^{}]*)\}/g)].map(([, name, rules]) => ({
     name,
     weight: /(?:^|;)font-weight:(\w+)/.exec(rules)?.[1],
     slant: /(?:^|;)font-style:(\w+)/.exec(rules)?.[1],
@@ -81,15 +81,12 @@ export function docBlocks(page: string): DocBlock[] {
         if (n.name === "style" || n.name === "script") return "";
         let html = inline(n.children);
         if (isBlank(html)) return html;
-        if (n.name === "a") {
-          const href = realLink(n.attribs.href ?? "");
-          return href ? `<a href="${encode(href)}">${html}</a>` : html;
-        }
         const mine = looks.filter((l) => classesOf(n).includes(l.name));
         const weight = mine.findLast((l) => l.weight)?.weight;
         if (n.name === "em" || n.name === "i" || mine.findLast((l) => l.slant)?.slant === "italic") html = `<em>${html}</em>`;
         if (n.name === "strong" || n.name === "b" || weight === "bold" || Number(weight) >= 600) html = `<strong>${html}</strong>`;
-        return html;
+        const href = n.name === "a" ? realLink(n.attribs.href ?? "") : null;
+        return href ? `<a href="${encode(href)}">${html}</a>` : html;
       })
       .join("")
       // One bold phrase is often several pieces
@@ -213,7 +210,7 @@ function layOut(blocks: DocBlock[], collapse: string): string {
 
 /** `source` with the text of its Docs filled in. `problems` are for the admin; visitors only see that it's missing. */
 export async function fillDocs(source: string, load: LoadDoc): Promise<{ source: string; problems: string[] }> {
-  const found = [...source.matchAll(HOLDER)];
+  const found = [...source.matchAll(TAG)].filter((m) => /\sdata-doc\s*=/i.test(m[1]));
   const problems = new Set<string>();
   const loaded = new Map<string, ReturnType<LoadDoc>>();
   const filled = await Promise.all(

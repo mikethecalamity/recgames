@@ -79,6 +79,20 @@ describe("fillSheets", () => {
     expect(html).toContain("<p>9 &amp; 1 <b>!</b></p>");
     expect(html).not.toContain("data-if");
   });
+  it("shows data-if-empty elements for a blank cell, and neither kind for a dash", async () => {
+    const { html, problems } = await show(
+      '<article data-if="Video"><h3>{{Season}}</h3><iframe src="https://www.youtube.com/embed/{{Video}}"></iframe></article>' +
+        '<article data-if-empty="Video"><h3>{{Season}}</h3><p><em>Coming soon</em></p></article><img data-if-empty="Video" src="https://x.example/soon.png">',
+      "Season,Video\nFilled,abc\nBlank,\nSpaces,  \nDash, - \n",
+    );
+    expect(html.match(/<h3>\w+/g)).toEqual(["<h3>Filled", "<h3>Blank", "<h3>Spaces"]);
+    expect(html.match(/<iframe/g)).toHaveLength(1);
+    expect(html.match(/Coming soon/g)).toHaveLength(2);
+    expect(html.match(/<img/g)).toHaveLength(2);
+    expect(html).not.toContain("data-if");
+    expect(problems).toEqual([]);
+    expect((await show('<p data-if-empty="Vid">x</p>', "Video\na\n")).problems[0]).toContain('no column named "Vid"');
+  });
   it("tells the admin what's wrong", async () => {
     expect((await show("<p>{{Sesaon}}</p>", "Season\nFall\n")).problems[0]).toContain('no column named "Sesaon". Its columns: Season');
     expect((await show("<p>{{Season}}</p>", "Season\n")).problems[0]).toContain("no rows");

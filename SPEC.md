@@ -190,7 +190,8 @@ RecDraft's sister app or talk about drafting.
   restyle or cover the site, and the site's styles don't reach it; without one it gets the site's look, plus any
   inline styles (Mike, Dec 23).
   `<template data-sheet="published Google Sheet link">` repeats what's inside it once per row (Mike, Dec 23): `{{Column}}`
-  puts in that row's value as text, and an element with `data-if="Column"` is left out when the cell is empty. The first row
+  puts in that row's value as text, and an element with `data-if="Column"` is left out when the cell is empty. `data-if-empty="Column"` is the
+  opposite, and a cell with only `-` ("not available") leaves out both kinds. The first row
   is the column names; empty rows are skipped; 1,000 rows, 10 sheets and 1 MB a sheet at most. The server gets the data
   (`google-content.ts`), only from published Google Sheets, and cleans the page after filling it in. A copy is kept for 5 minutes:
   the first visitor after that still sees it while a new one is fetched, and it stays if Google fails. With no copy, or

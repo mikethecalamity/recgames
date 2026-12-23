@@ -64,6 +64,11 @@ describe("a Doc's text", () => {
     );
     expect(html).toBe('<ol><li>One<ol type="a"><li>Sub</li></ol></li><li>Two</li></ol><p>Note</p><ol start="3"><li>Three</li></ol>');
   });
+  it("keeps bold that's on the link itself", async () => {
+    expect((await show('<p><a class="c2" href="https://google.com/url?q=https://x.example/">x</a></p>')).html).toMatch(
+      /href="https:\/\/x\.example\/"[^>]*><strong>x<\/strong><\/a>/,
+    );
+  });
   it("unwraps links, and drops ones that go nowhere or run something", async () => {
     const a = (href: string) => `<p><span><a class="c2" href="${href}">x</a></span></p>`;
     const { html } = await show(
@@ -97,6 +102,12 @@ describe("a Doc's text", () => {
 });
 
 describe("fillDocs", () => {
+  it("isn't slowed down by odd HTML", async () => {
+    const start = performance.now();
+    for (const odd of ["<" + "a-".repeat(50_000), "<a".repeat(50_000), "<a ".repeat(33_000), "<a data-doc=".repeat(8000)])
+      expect((await fillDocs(odd, vi.fn())).source).toBe(odd);
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
   it("leaves the rest of the page as it is", async () => {
     const r = await fillDocs(
       `<section class="rules"><style>.rules h2{color:red}</style><div data-doc='${LINK}'></div><p>After</p></section>`,

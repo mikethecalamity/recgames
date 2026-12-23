@@ -5,7 +5,7 @@ import { attribute, decode, encode } from "./html-text";
 // <template data-sheet="published Google Sheet link"> in an organization's own HTML: what's inside it, once per row.
 // The result still goes through richText, which decides what may be shown.
 
-const TEMPLATE = /<template\b(?=[^>]*\sdata-sheet\s*=)([^>]*)>([\s\S]*?)<\/template\s*>/gi;
+const TEMPLATE = /<template\b(?=[^<>]*\sdata-sheet\s*=)([^<>]*)>([\s\S]*?)<\/template\s*>/gi;
 const MAX_ROWS = 1000;
 const MAX_SHEETS = 10;
 /** Characters of template and values worked through for one page: every visit fills it in again */
@@ -42,7 +42,7 @@ function fillRows(template: string, csv: string, room: { left: number }): { html
   // Columns by number from here on: the parser would cut a name with "&" in two
   const numbered = template
     .replace(/\{\{([^{}<]*)\}\}/g, (_, name) => `{{${column(name)}}}`)
-    .replace(/(\sdata-if\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (_, start, a, b) => `${start}"${column(a ?? b)}"`);
+    .replace(/(\sdata-if(?:-empty)?\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (_, start, a, b) => `${start}"${column(a ?? b)}"`);
 
   const tokens = [...numbered.matchAll(/\{\{(\d+)\}\}/g)];
 
@@ -53,6 +53,14 @@ function fillRows(template: string, csv: string, room: { left: number }): { html
   }
   if (!rows.length) problems.push("The sheet has no rows under its column names.");
   if (rows.length > MAX_ROWS) problems.push(`Only the sheet's first ${MAX_ROWS.toLocaleString("en-US")} rows are shown.`);
+
+  /** Whether an element's data-if or data-if-empty leaves it out. "-" means "not available": neither filled nor blank. */
+  const leftOut = (attribs: Record<string, string>, row: string[]) => {
+    const cell = (name: string) => (name in attribs ? (row[Number(attribs[name])] ?? "").trim() : null);
+    const filled = cell("data-if");
+    const blank = cell("data-if-empty");
+    return filled === "" || filled === "-" || !!blank;
+  };
 
   let html = "";
   for (const row of rows.slice(0, MAX_ROWS)) {
@@ -72,7 +80,7 @@ function fillRows(template: string, csv: string, room: { left: number }): { html
         "*": (tagName, a) => ({ tagName, attribs: Object.fromEntries(Object.entries(a).map(([k, v]) => [k, fill(v, (s) => s)])) }),
       },
       textFilter: (text) => fill(text, (s) => encode(s)),
-      exclusiveFilter: (f) => "data-if" in f.attribs && !row[Number(f.attribs["data-if"])]?.trim(),
+      exclusiveFilter: (f) => leftOut(f.attribs, row),
     });
   }
   return { html, problems };
