@@ -14,7 +14,7 @@ it("shows first names, with a last initial only when two captains share one", ()
   ]);
   expect([...names]).toEqual([
     ["a", "Robin M"],
-    ["b", "robin L."],
+    ["b", "robin L"],
     ["c", "Bo, Kit"],
   ]);
 });

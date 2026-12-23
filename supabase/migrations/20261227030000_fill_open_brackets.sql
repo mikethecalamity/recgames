@@ -13,6 +13,8 @@ begin
   if jsonb_typeof(p_standings -> 'all') is distinct from 'array' or jsonb_typeof(coalesce(p_standings -> 'byDivision', '{}')) <> 'object' then
     raise exception 'Bad standings' using errcode = '22023';
   end if;
+  -- Wait for any score being saved right now, so the checks below see it
+  perform 1 from matches where event_id = p_event and bracket_id is not null order by id for update;
   if exists (select 1 from brackets where event_id = p_event) and not exists (
     select 1 from brackets b where b.event_id = p_event
       and not exists (select 1 from matches s where s.bracket_id = b.id and s.result_status <> 'none')
