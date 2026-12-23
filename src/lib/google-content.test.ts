@@ -78,7 +78,7 @@ describe("refreshGoogle", () => {
   let url = "";
   let page = "";
   beforeEach(() => {
-    url = `https://docs.google.com/spreadsheets/d/e/REFRESH-${n++}/pub?output=csv`;
+    url = `https://docs.google.com/spreadsheets/d/e/REFRESH-${n++}/pub?single=true&output=csv`;
     page = `<template data-sheet="${url}"><p>{{A}}</p></template>`;
   });
   afterEach(() => vi.restoreAllMocks());
