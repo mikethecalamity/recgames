@@ -228,6 +228,13 @@ describe("placePlayoffGames", () => {
     expect(dates.map(first)).toEqual(["19:00", "18:30"]);
   });
 
+  it("works around taken courts without letting a later round go first", () => {
+    const taken = [{ date: "2026-04-27", court: 0, from: 18 * 60 + 20, to: 20 * 60 }];
+    const placed = placePlayoffGames(fin, { ...sched(["2026-04-27"]), courts: 1, taken });
+    check(fin, placed, 1, 15);
+    expect([...placed.values()].map((p) => p.startsAt).sort()[0]).toBe("20:00"); // no room for best of 3 before it
+  });
+
   it("keeps a start time for each date, and none for a new season", () => {
     const [b] = parsePlayoffs([{ ...toilet, schedule: { ...sched(["2026-04-20", "2026-04-21"]), startTimes: ["19:00"] } }]);
     expect(b.schedule.startTimes).toEqual(["19:00", "18:00"]);

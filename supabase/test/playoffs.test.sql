@@ -120,6 +120,19 @@ select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv
 select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-19', null))$$, '%Pick a date and a time%');
 select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-19', '18:00', true, '30000000-0000-0000-0000-000000000001'))$$,
   '%isn''t one of this season%');
+reset role;
+insert into venues (id, org_id, name) values ('50000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'Riverside Park');
+insert into courts (id, venue_id, name) values ('51000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'Court 1');
+insert into event_venues (event_id, venue_id) values (pg_temp.ev(), '50000000-0000-0000-0000-000000000001');
+insert into event_courts (event_id, court_id) values (pg_temp.ev(), '51000000-0000-0000-0000-000000000001');
+insert into matches (event_id, bracket_id, bracket_key, court_id, starts_at)
+  select pg_temp.ev(), id, 'other', '51000000-0000-0000-0000-000000000001', '2027-05-02 18:00 America/New_York' from brackets where key = 'finals';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('finals:W1-1', '2027-05-02', '18:00', true, '51000000-0000-0000-0000-000000000001'))$$,
+  '%at that venue then%');
+reset role;
+delete from matches where bracket_key = 'other';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
 select pg_temp.check(move_playoff_games(pg_temp.ev(), pg_temp.mv('finals:W1-1', '2027-05-01', '19:15')) = 1
   and pg_temp.at('finals:W1-1') = '05-01 19:15 05-01 true', 'a game moves to a new date and time');
 select pg_temp.check(not exists (select 1 from event_days where plays_on = '2027-04-27') and pg_temp.ends() = '2027-05-01',

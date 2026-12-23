@@ -65,6 +65,11 @@ begin
                and exists (select 1 from jsonb_array_elements(p_moves) x where (x ->> 'id')::uuid in (f.id, g.id))) then
     raise exception 'A game can''t start before one its teams come from' using errcode = '22023';
   end if;
+  if exists (select 1 from matches a join matches b on b.event_id = a.event_id and b.court_id = a.court_id and b.starts_at = a.starts_at and b.id <> a.id
+             where a.event_id = p_event and a.status <> 'cancelled' and b.status <> 'cancelled'
+               and exists (select 1 from jsonb_array_elements(p_moves) x where (x ->> 'id')::uuid = a.id)) then
+    raise exception 'Another game is at that venue then' using errcode = '22023';
+  end if;
   delete from event_days d where d.event_id = p_event and d.is_playoffs and not d.is_blackout
     and not exists (select 1 from matches m where m.day_id = d.id);
   return n;

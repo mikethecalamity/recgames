@@ -53,7 +53,11 @@ export function buildSeasonPlayoffs(config: PlayoffConfig, courtIds: string[]): 
     const games = built.filter((m) => m.bracket === b.key);
     // A bracket without dates yet still gets its games; they're placed once its dates are picked
     if (games.length && b.schedule.dates.length) {
-      for (const [k, v] of placePlayoffGames(games, { ...b.schedule, courts: courtIds.length || 1, taken })) placed.set(k, v);
+      try {
+        for (const [k, v] of placePlayoffGames(games, { ...b.schedule, courts: courtIds.length || 1, taken })) placed.set(k, v);
+      } catch (e) {
+        throw new Error(`${b.name}: ${(e as Error).message}`);
+      }
       for (const m of games) {
         const at = placed.get(m.key)!;
         const from = minutesInto(at.startsAt);

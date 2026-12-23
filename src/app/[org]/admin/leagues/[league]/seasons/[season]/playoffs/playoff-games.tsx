@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { doubleBooked } from "@/lib/games/playoffs";
 import { focusLeft, StatusText, type RowStatus } from "@/components/autosave";
 import { Card, Field, Input, Select } from "@/components/ui";
+import { doubleBooked } from "@/lib/games/playoffs";
 import { movePlayoffGame, resetPlayoffGames } from "./actions";
 
 export interface PlayoffGame {
@@ -43,7 +43,7 @@ interface Spot {
   court: string;
 }
 
-/** The venue's other game then, if any. */
+/** The venue's other game then, if any. Every time is the league's, so they compare as they are. */
 const takenBy = (games: PlayoffGame[], id: string, to: Spot) =>
   doubleBooked(
     games.map((g) => {
@@ -51,7 +51,7 @@ const takenBy = (games: PlayoffGame[], id: string, to: Spot) =>
       return {
         key: g.id,
         name: g.name,
-        startsAt: at.date && at.time ? `${at.date}T${at.time}:00Z` : null,
+        startsAt: at.date && at.time && g.done !== "Off" ? `${at.date}T${at.time}:00Z` : null,
         minutes: g.minutes,
         court: at.court || null,
       };

@@ -399,6 +399,7 @@ export interface PlacedMatch {
   away: Source;
 }
 
+type Spot = Pick<PlacedMatch, "key" | "name" | "startsAt" | "minutes" | "court">;
 const from = (g: Spot) => Date.parse(g.startsAt!);
 const to = (g: Spot) => from(g) + g.minutes * 60_000;
 
@@ -430,8 +431,6 @@ export function outOfOrder(games: PlacedMatch[], only?: Set<string>): { key: str
     return [...waits, ...early.map((o) => ({ key: g.key, text: `${g.name} can't start before ${o.name}: earlier rounds go first.` }))];
   });
 }
-
-type Spot = Pick<PlacedMatch, "key" | "name" | "startsAt" | "minutes" | "court">;
 
 /** Games at one venue at the same time, by game. `only`: just these games'. */
 export function doubleBooked(games: Spot[], only?: Set<string>): { key: string; text: string }[] {
