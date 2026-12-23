@@ -86,7 +86,11 @@ export function ScheduleBuilder({
   /** The schedule's version as loaded, so a save can't overwrite someone else's */
   loadedVersion: number | null;
   links: Record<"teams" | "venues" | "settings", string>;
-  save: (input: { games: Game[]; version: number | null }) => Promise<{ error?: string; version?: number | null; games?: Game[] }>;
+  save: (input: {
+    games: Game[];
+    version: number | null;
+    played: string[];
+  }) => Promise<{ error?: string; version?: number | null; games?: Game[] }>;
   /** Saves the settings alone, leaving the saved games as they are */
   saveSettings: (settings: Settings) => Promise<{ error?: string }>;
 }) {
@@ -254,7 +258,7 @@ export function ScheduleBuilder({
   async function onSave() {
     setStatus({ state: "saving" });
     try {
-      const r = await save({ games, version: version.current });
+      const r = await save({ games, version: version.current, played: games.flatMap((g) => (g.played && g.id ? [g.id] : [])) });
       if (r.version !== undefined) version.current = r.version;
       // Editing is off while saving, so the saved games (now with ids) can replace what's shown
       if (r.games) setGames(r.games);

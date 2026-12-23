@@ -1271,10 +1271,13 @@ export function solveSeason(input: SolverInput): SolverResult {
   let proven = false;
   let exact = false;
   if (twoHalvesFit(p)) {
+    const lastWeeks = Math.max(1, Math.min(40, Math.round(movesPerRule / 375)));
     const tries = Math.min(DRAWS, Math.max(1, Math.round(movesPerRule / EFFORT_MOVES.low)));
     for (let i = 0; !proven && i < (exact ? tries : tries + DRAWS); i++) {
-      const found = solveTwoHalves(p, r);
+      const found = solveTwoHalves(p, r, lastWeeks);
       proven = found.proven;
+      // With weeks already played one call tries many last weeks: the general search has its turn before more
+      if (!found.L && found.draws > 1) break;
       if (!found.L) continue;
       // Repeats are what it minimizes. Home teams the locks leave uneven rank below them; anything else unmet needs the other searches.
       const v = judge(found.L);

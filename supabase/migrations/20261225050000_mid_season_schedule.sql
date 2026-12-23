@@ -25,7 +25,7 @@ begin
   perform 1 from matches where event_id = p_event and bracket_id is null order by id for update;
   select coalesce(array_agg(m.id), '{}') into played from matches m where m.event_id = p_event and m.bracket_id is null
     and (m.status <> 'scheduled' or m.result_status <> 'none' or exists (select 1 from match_sets s where s.match_id = m.id));
-  if not (played <@ p_played and p_played <@ played) then
+  if p_played is null or not (played <@ p_played and p_played <@ played) then
     raise exception 'A game got a result since this was opened' using errcode = '55000';
   end if;
   if exists (select 1 from jsonb_array_elements(p_matches) m where (m ->> 'id')::uuid = any (played)) then

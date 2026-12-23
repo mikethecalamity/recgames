@@ -20,9 +20,8 @@ const HALF_KEY = 2 ** 24;
 /** Halves kept per try: far more than a season with locked weeks has (about 70,000) */
 const MOST = 600_000;
 
-/** Few enough ways to play the first round to try many last weeks against them, and how many */
+/** Few enough ways to play the first round to try many last weeks against them */
 const FEW = 20_000;
-const LAST_WEEKS = 40;
 
 /** A week's times: who plays whom, and which 4 teams play early (bit per team) */
 interface Week {
@@ -38,6 +37,9 @@ interface Half {
   courts: number[];
   timeRepeats: number;
   courtRepeats: number;
+  /** The same by team, as `counted` packs them */
+  timeEach: number;
+  courtEach: number;
   /** Teams at the same time (on the same court) in the two weeks nearest the join */
   timeStay: number;
   courtStay: number;
@@ -58,6 +60,30 @@ const pairBit = (() => {
 })();
 
 let known: Week[] | null = null;
+/** The early games per team a half may end up with, to give up early on the rest */
+interface Wanted {
+  times: Set<number>;
+  canReach: (key: number, weeksLeft: number) => boolean;
+}
+function wantedOf(times: Set<number>): Wanted {
+  const low = new Array<number>(TEAMS).fill(7);
+  const high = new Array<number>(TEAMS).fill(0);
+  for (const key of times)
+    for (let t = 0; t < TEAMS; t++) {
+      const k = (key >> (3 * t)) & 7;
+      low[t] = Math.min(low[t], k);
+      high[t] = Math.max(high[t], k);
+    }
+  const canReach = (key: number, weeksLeft: number) => {
+    for (let t = 0; t < TEAMS; t++) {
+      const k = (key >> (3 * t)) & 7;
+      if (k > high[t] || k + weeksLeft < low[t]) return false;
+    }
+    return true;
+  };
+  return { times, canReach };
+}
+
 /** Every way to play one week: 105 sets of matchups × 6 choices of the early games. */
 function allWeeks(): Week[] {
   if (known) return known;
@@ -113,9 +139,9 @@ export function unevenRepeats(L: Laid, n: number, weeks: number, timeFirst: bool
 
 /**
  * The best season there is with every rule met but the repeats; L is null when there's none. Only for a season
- * twoHalvesFit takes. Unless it's proven, another draw (the same `r` again) may do better.
+ * twoHalvesFit takes. `lastWeeks`: how many to draw when weeks are already played (one in 60 or so fits). Unless it's proven, another draw (the same `r` again) may do better.
  */
-export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: boolean } {
+export function solveTwoHalves(p: Problem, r: Rng, lastWeeks: number): { L: Laid | null; proven: boolean; draws: number } {
   const { n, weeks: W, gap } = p;
   // What each week can be: its locked games as they are, and kept-apart teams at different times unless they meet
   const options = Array.from({ length: W }, (_, w) => {
@@ -135,7 +161,7 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
 
   let proven = true;
   /** Lists the halves of `weeks` (outer week first); false when there were too many to list them all */
-  const list = (weeks: number[], each: (key: number, half: Half) => void) => {
+  const list = (weeks: number[], each: (key: number, half: Half) => void, wanted?: Wanted) => {
     let outer = options[weeks[0]].flatMap((o) => o.courts.map((c) => [o, c] as const));
     if (outer.length > 1) {
       proven = false;
@@ -150,28 +176,31 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
       last: number,
       stay: number,
       repeats: number,
+      repeated: number,
       key: number,
-      time: Omit<Half, "courts" | "courtRepeats" | "courtStay">,
+      time: Omit<Half, "courts" | "courtRepeats" | "courtEach" | "courtStay">,
       timeKey: number,
     ) => {
       if (found >= MOST) return;
       if (at === weeks.length) {
         found++;
-        each(timeKey * HALF_KEY + key, { ...time, courts: courts.slice(), courtRepeats: repeats, courtStay: stay });
+        each(timeKey * HALF_KEY + key, { ...time, courts: courts.slice(), courtRepeats: repeats, courtEach: repeated, courtStay: stay });
         return;
       }
       for (const c of time.weeks[at].courts) {
         const same = ~(c ^ last) & ALL;
         if (same & stay) continue;
         courts[at] = c;
-        place(at + 1, c, same, repeats + bitsIn[same], key + counted[c], time, timeKey);
+        place(at + 1, c, same, repeats + bitsIn[same], repeated + counted[same], key + counted[c], time, timeKey);
       }
     };
-    const times = (at: number, used: number, last: number, stay: number, repeats: number, key: number, free: Week[]) => {
+    const times = (at: number, used: number, last: number, stay: number, repeats: number, repeated: number, key: number, free: Week[]) => {
       if (found >= MOST) return;
+      if (wanted && !wanted.canReach(key, weeks.length - at)) return;
       if (at === weeks.length) {
+        if (wanted && !wanted.times.has(key)) return;
         const c = courts[0];
-        place(1, c, 0, 0, counted[c], { weeks: path.slice(), timeRepeats: repeats, timeStay: stay }, key);
+        place(1, c, 0, 0, 0, counted[c], { weeks: path.slice(), timeRepeats: repeats, timeEach: repeated, timeStay: stay }, key);
         return;
       }
       const left = free.filter((o) => !(o.pairs & used));
@@ -181,7 +210,7 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
         const same = ~(o.early ^ last) & ALL;
         if (same & stay) continue;
         path[at] = o;
-        times(at + 1, used | o.pairs, o.early, same, repeats + bitsIn[same], key + counted[o.early], left);
+        times(at + 1, used | o.pairs, o.early, same, repeats + bitsIn[same], repeated + counted[same], key + counted[o.early], left);
       }
     };
     // Weeks with nothing locked have the same options: point them at one list
@@ -192,7 +221,7 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
     const [first, court] = outer[0];
     path[0] = first;
     courts[0] = court;
-    times(1, first.pairs, first.early, 0, 0, counted[first.early], open);
+    times(1, first.pairs, first.early, 0, 0, 0, counted[first.early], open);
     if (found >= MOST) proven = false;
   };
 
@@ -212,7 +241,7 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
   // Fewest repeats first, so a look through them can stop early
   const main = timeFirst ? "timeRepeats" : "courtRepeats";
   for (const halves of round.values()) halves.sort((x, y) => x[main] - y[main]);
-  if (!round.size) return { L: null, proven };
+  if (!round.size) return { L: null, proven, draws: 1 };
 
   // Every team plays half its games early and half on the first court
   let each = 0;
@@ -240,15 +269,16 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
     }
     return L;
   };
-  let best: Laid | null = null;
+  let best: [Half, Half] | null = null;
   let lowest = Infinity;
   let evenest = Infinity;
   let ties = 0;
   const after = Array.from({ length: W - ROUND }, (_, i) => W - 1 - i);
   // Weeks already played leave few ways to finish the round, and most last weeks fit none of them: draw more
-  const draws = options[W - 1].length > 1 && ways < FEW ? LAST_WEEKS : 1;
+  const draws = options[W - 1].length > 1 && ways < FEW ? lastWeeks : 1;
+  const wanted = wantedOf(new Set([...round.keys()].map((key) => each - Math.floor(key / HALF_KEY))));
   for (let d = 0; d < draws; d++) {
-    list(after, (key, b) => {
+    const look = (key: number, b: Half) => {
       const fits = round.get(whole - key);
       if (!fits) return;
       for (const a of fits) {
@@ -261,21 +291,29 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
         const c = a.courtRepeats + b.courtRepeats + bitsIn[court];
         const cost = timeFirst ? t * 1000 + c : c * 1000 + t;
         if (cost > lowest || !farApart(a, b)) continue;
-        const L = join(a, b);
-        const uneven = unevenRepeats(L, n, W, timeFirst);
+        // As unevenRepeats, from the halves: there can be a great many ties
+        let [time2, court2] = [0, 0];
+        for (let x = 0; x < TEAMS; x++) {
+          const at = 3 * x;
+          time2 += (((a.timeEach >> at) & 7) + ((b.timeEach >> at) & 7) + ((time >> x) & 1)) ** 2;
+          court2 += (((a.courtEach >> at) & 7) + ((b.courtEach >> at) & 7) + ((court >> x) & 1)) ** 2;
+        }
+        const uneven = timeFirst ? time2 * 1e6 + court2 : court2 * 1e6 + time2;
         if (cost === lowest && uneven > evenest) continue;
         if (cost < lowest || uneven < evenest) ties = 0;
         lowest = cost;
         evenest = uneven;
         // Any of the equally good ones, so another seed gives another schedule
-        if (r.int(++ties) === 0) best = L;
+        if (r.int(++ties) === 0) best = [a, b];
       }
-    });
+    };
+    list(after, look, draws > 1 ? wanted : undefined);
   }
-  if (!best) return { L: null, proven };
+  if (!best) return { L: null, proven, draws };
 
-  setHomes(p, best);
-  return { L: best, proven };
+  const L = join(...(best as [Half, Half]));
+  setHomes(p, L);
+  return { L, proven, draws };
 }
 
 /** Home teams, as even as the locked games allow: a team with too many hands one over, along a chain of games, to one with too few. */

@@ -16,16 +16,17 @@ import { loadSchedule } from "./load";
  */
 export async function saveSchedule(
   seasonId: string,
-  input: { games: unknown; version: unknown },
+  input: { games: unknown; version: unknown; played: unknown },
 ): Promise<{ error?: string; version?: number | null; games?: Game[] }> {
   if (!isUuid(seasonId)) notFound();
   const { data: season } = await (await createClient())
     .from("seasons")
-    .select("id, league_id")
+    .select("*")
     .eq("id", seasonId)
-    .maybeSingle<{ id: string; league_id: string }>();
+    .maybeSingle<{ id: string; league_id: string; archived_at?: string | null }>();
   if (!season) notFound();
   const { league, supabase } = await requireLeagueAdmin(season.league_id);
+  if (season.archived_at) return { error: "This season is archived, so it can't be changed." };
 
   let data;
   try {
@@ -35,6 +36,11 @@ export async function saveSchedule(
   }
   // Never changed here, and left out of what's saved
   const played = data.games.filter((g) => g.played);
+  // The admin worked from the games they saw as played: with another one now, their schedule may hold it twice
+  const seen = new Set(Array.isArray(input?.played) ? input.played : []);
+  if (seen.size !== played.length || played.some((g) => !seen.has(g.id))) {
+    return { error: "A game's result changed since you opened this page, so nothing was saved. Reload to see it." };
+  }
   let games;
   try {
     games = dropChangedIds(data.games, checkGames(data.setup, input?.games, played));

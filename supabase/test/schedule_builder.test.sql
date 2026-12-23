@@ -160,6 +160,7 @@ select pg_temp.check((select count(*) = 1 from match_sets) and (select count(*) 
   'the played game stays as it was and the others are replaced');
 select pg_temp.expect_error($$select pg_temp.rest((select jsonb_build_array(pg_temp.games() -> 0 || jsonb_build_object('id', id)) from played))$$,
   '%with a result can''t be changed%');
+select pg_temp.expect_error($$select save_schedule('30000000-0000-0000-0000-000000000001', pg_temp.games(), null, null)$$, 'A game got a result%');
 select pg_temp.expect_error($$select pg_temp.rest(pg_temp.games(), array_append((select array_agg(id) from played),
   (select id from matches where status = 'scheduled')))$$, 'A game got a result%');
 
