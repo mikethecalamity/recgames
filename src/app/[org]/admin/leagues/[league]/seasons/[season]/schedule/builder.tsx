@@ -626,7 +626,7 @@ export function ScheduleBuilder({
                   disabled={busy}
                   onClick={() => changeSettings({ ...settings, rules: DEFAULT_SETTINGS.rules })}
                 >
-                  Usual order
+                  Default order
                 </button>
               </details>
               {saveConflict && (

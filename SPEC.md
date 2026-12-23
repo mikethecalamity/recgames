@@ -393,8 +393,8 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
   ones and exhibitions too. Games with a result always stay, and nothing is final until Save schedule.
 - **A day's lock** (Mike, Dec 23), by its trash can, locks or unlocks all its games at once. It only shows whether they're all
   locked: unlock one and the day's opens while the others stay locked.
-- **Rule order** is a list the admin rearranges by dragging or with the arrows; "Usual order" puts it back. An order saved before repeats left the list
-  becomes today's usual order if it was never changed, and otherwise keeps the admin's choices.
+- **Rule order** is a list the admin rearranges by dragging or with the arrows; "Default order" puts it back. An order saved before repeats left the list
+  becomes today's default order if it was never changed, and otherwise keeps the admin's choices.
 - A final week that repeats week 1 has no setting of its own (Mike, Dec 22): enter or import those games and lock them.
 - **Team conflicts:** two teams that never play at the same time, unless they play each other: added here with **+ Conflict** (two boxes appear, and the pair saves once both
   are picked and focus leaves them, no Add button), or found
