@@ -13,6 +13,7 @@ export interface ExportGame {
   court: string;
   /** The playoff bracket's name; null = regular season */
   bracket: string | null;
+  exhibition?: boolean;
   home: string;
   away: string;
   status: GameStatus;
@@ -40,7 +41,7 @@ export function scheduleCsv(games: ExportGame[], scoring: "sets" | "score", setC
           : { scheduled: "", final: "Final", cancelled: "Cancelled", postponed: "Postponed" }[g.status];
       const scores =
         scoring === "sets" ? scoreHeads.map((_, i) => (sets[i] ? `${sets[i].home}-${sets[i].away}` : "")) : [sets[0]?.home, sets[0]?.away];
-      return [g.date, g.time, g.venue, g.bracket ?? "Match", g.home, g.away, status, ...scores];
+      return [g.date, g.time, g.venue, g.bracket ?? (g.exhibition ? "Exhibition" : "Match"), g.home, g.away, status, ...scores];
     }),
   ]);
 }

@@ -108,6 +108,26 @@ select pg_temp.check((select home_sets = 2 and away_sets = 1 and home_points = 6
 select pg_temp.check((select home_sets = 3 and away_sets = 0 and home_points = 0 and winner_team_id = home_team_id
   from matches where status = 'forfeit'), 'the forfeit');
 select pg_temp.check((select count(*) = 1 from matches where status = 'scheduled' and result_status = 'none' and round = 2), 'the future game');
+select pg_temp.check((select not bool_or(exhibition) from matches), 'every game counts unless the file says so');
+
+-- An exhibition: that game and no other
+savepoint exhibition;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select import_season(pg_temp.lg(), jsonb_set(jsonb_set(jsonb_set(pg_temp.season('winter-2021', 2021),
+  '{courts,0,id}', to_jsonb((select id from courts where name = 'Court 1'))),
+  '{venues,0,id}', to_jsonb((select id from venues where name = 'Northside Gym'))),
+  '{games,1,exhibition}', 'true'));
+select pg_temp.check((select array_agg(m.status::text) = '{forfeit}' from matches m join events e on e.id = m.event_id
+  join seasons s on s.id = e.season_id where s.slug = 'winter-2021' and m.exhibition), 'the exhibition is marked');
+-- An admin marks one later; a stranger can't
+update matches set exhibition = true where status = 'scheduled';
+select pg_temp.check((select bool_and(exhibition) from matches where status = 'scheduled'), 'an admin marks a game');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c');
+update matches set exhibition = false;
+reset role;
+select pg_temp.check((select bool_or(exhibition) from matches), 'a stranger changes nothing');
+rollback to savepoint exhibition;
 select pg_temp.check((select count(*) = 3 from match_sets), 'sets saved');
 select pg_temp.check((select sponsors_mode = 'own' from seasons where slug = 'winter-2020')
   and (select count(*) = 1 from sponsors s join seasons y on y.id = s.season_id where y.slug = 'winter-2020' and s.name = 'Corner Cafe'),

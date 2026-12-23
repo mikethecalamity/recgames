@@ -105,6 +105,20 @@ export interface PlayedMatch {
   match_sets: { home_points: number; away_points: number }[];
 }
 
+interface AnyMatch {
+  bracket_id?: string | null;
+  exhibition?: boolean;
+  status: string;
+  home_team_id: string | null;
+  away_team_id: string | null;
+}
+
+/** The games the standings count: regular season, with a result, and not an exhibition. */
+export const countedMatches = (rows: AnyMatch[]) =>
+  rows.filter(
+    (m) => !m.bracket_id && !m.exhibition && (m.status === "final" || m.status === "forfeit") && m.home_team_id && m.away_team_id,
+  ) as unknown as PlayedMatch[];
+
 /** Match rows as standings() reads them. */
 export function standingsMatches(played: PlayedMatch[], ties: boolean): StandingsMatch[] {
   return played.map(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePlayoffs } from "./playoffs";
-import { buildSeasonPlayoffs, seedStandings } from "./season-playoffs";
+import { buildSeasonPlayoffs, countedMatches, seedStandings } from "./season-playoffs";
 
 const seeds = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "seed", seed: from + i }));
 const one = { all: { kind: "best_of", sets: 1 } };
@@ -59,6 +59,19 @@ describe("buildSeasonPlayoffs", () => {
     expect(matches.length).toBeGreaterThan(0);
     expect(matches.every((m) => m.plays_on === null && m.time === null && m.court_id === null)).toBe(true);
   });
+});
+
+it("standings count regular-season results only, never an exhibition", () => {
+  const m = { home_team_id: "a", away_team_id: "b", status: "final", bracket_id: null };
+  const rows = [
+    m,
+    { ...m, status: "forfeit", exhibition: false },
+    { ...m, exhibition: true },
+    { ...m, bracket_id: "x" },
+    { ...m, status: "scheduled" },
+    { ...m, away_team_id: null },
+  ];
+  expect(countedMatches(rows)).toEqual(rows.slice(0, 2));
 });
 
 describe("seedStandings", () => {

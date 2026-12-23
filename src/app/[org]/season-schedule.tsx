@@ -9,7 +9,7 @@ import { getSignedIn } from "@/lib/auth";
 import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
 import { setRulesFor, type ResultStatus } from "@/lib/games/scorecard";
 import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
-import { standingsMatches, type PlayedMatch } from "@/lib/games/season-playoffs";
+import { countedMatches, standingsMatches } from "@/lib/games/season-playoffs";
 import { columnValue, standings, type StandingsMatch, type Tiebreaker } from "@/lib/games/standings";
 import { captainNames } from "@/lib/captain-names";
 import { Trophy } from "@/components/trophy";
@@ -38,6 +38,7 @@ interface MatchRow extends BracketRow {
   away_sets: number;
   winner_team_id: string | null;
   bracket_id: string | null;
+  exhibition?: boolean;
   result_status: ResultStatus;
   match_sets: { set_number: number; home_points: number; away_points: number }[];
 }
@@ -261,7 +262,7 @@ export async function SeasonSchedule({
   );
   const label = (r: MatchRow) => {
     const m = asMatchOf.get(r.id);
-    return m ? `${bracketName.get(m.bracket) ?? "Playoffs"} · ${gameName(m, everything)}` : null;
+    return m ? `${bracketName.get(m.bracket) ?? "Playoffs"} · ${gameName(m, everything)}` : r.exhibition ? "Exhibition" : null;
   };
   const side = (id: string | null, s: Source | null) =>
     id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName) : "To be set";
@@ -286,10 +287,7 @@ export async function SeasonSchedule({
     (r) => r.day_id!,
   );
   const hasGames = nights.some((d) => !d.is_blackout && byDay.get(d.id)?.length);
-  // Regular season only: bracket games don't move the standings
-  const played = rows.filter(
-    (r) => !r.bracket_id && !r.bracket_key && (r.status === "final" || r.status === "forfeit") && r.home_team_id && r.away_team_id,
-  ) as PlayedMatch[];
+  const played = countedMatches(rows);
   const checked =
     hasGames &&
     publicSetup({

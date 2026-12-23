@@ -41,7 +41,7 @@ export function GameCard({
   leagueId: string;
   matchId: string;
   when: string;
-  /** Who refs it, with a way to change that */
+  /** Under the scores: who refs it and whether it counts, with ways to change them */
   refLine?: ReactNode;
   home: string;
   away: string;

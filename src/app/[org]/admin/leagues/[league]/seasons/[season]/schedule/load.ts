@@ -1,6 +1,6 @@
 import "server-only";
 import { buildNights, gameKey, nightOver, readSettings, savedGames, type NightRows, type Setup } from "@/lib/games/season-build";
-import { seedStandings, type PlayedMatch } from "@/lib/games/season-playoffs";
+import { countedMatches, seedStandings } from "@/lib/games/season-playoffs";
 import { sportOf } from "@/lib/games/sports";
 import { teamsKeptApart } from "@/lib/games/slotting";
 import type { League } from "@/lib/types";
@@ -79,10 +79,9 @@ export async function loadSchedule(supabase: Client, league: League, seasonId: s
   const played = new Map(matchRows.flatMap((m) => (hasResult(m) ? [[m.id, PLAYED[m.status] ?? "Score sent in"]] : [])));
   if (played.size) {
     const sport = sportOf(league.sport);
-    const done = matchRows.filter((m) => (m.status === "final" || m.status === "forfeit") && m.home_team_id && m.away_team_id);
     const ranked = seedStandings(
       setup.teams,
-      done as unknown as PlayedMatch[],
+      countedMatches(matchRows),
       event.data.tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
       sport.scoring === "sets" ? "sets" : "wins",
       sport.ties,

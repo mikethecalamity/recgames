@@ -14,6 +14,7 @@ interface Row {
   away_team_id: string | null;
   winner_team_id: string | null;
   bracket_id: string | null;
+  exhibition?: boolean;
   status: GameStatus;
   sets: number;
   match_sets: { set_number: number; home_points: number; away_points: number }[];
@@ -72,6 +73,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ org:
         venue: where?.venue ?? park.get(m.venue_id ?? "") ?? "",
         court: where?.court ?? "",
         bracket: m.bracket_id ? (bracket.get(m.bracket_id) ?? "Playoffs") : null,
+        exhibition: !!m.exhibition,
         home: home?.name ?? "TBD",
         away: away?.name ?? "TBD",
         status: m.status,

@@ -501,14 +501,20 @@ export function planImport(input: {
   }
 
   // ------------------------------------------------------------------------------------------------ format and results
-  const inferred = inferFormat(games, sport, input.leagueFormat);
+  // An exhibition can be any length
+  const real = games.filter((g) => !g.exhibition);
+  const inferred = inferFormat(real, sport, input.leagueFormat);
   const asked = answers.format;
   const format: MatchFormat = sport.scoring === "sets" && asked && validFormat(asked) ? { kind: asked.kind, sets: asked.sets } : inferred;
   // Matches that ran out of time, counted as the sets they played once the admin says so
   const short = new Set(
-    sport.scoring === "sets" && format.kind === "fixed" ? games.filter((g) => g.sets.length && g.sets.length < format.sets) : [],
+    sport.scoring === "sets" && format.kind === "fixed" ? real.filter((g) => g.sets.length && g.sets.length < format.sets) : [],
   );
   const counted = answers.short === "yes";
+  const cutShort = (g: ImportedGame) =>
+    g.exhibition
+      ? sport.scoring === "sets" && format.kind === "fixed" && !!g.sets.length && g.sets.length < format.sets
+      : counted && short.has(g);
   const fileQuestions: Question[] = schedule.unsureTypes.map((type) => ({
     key: `type:${type.toLowerCase()}`,
     label: `Is "${type}" a regular-season match?`,
@@ -529,7 +535,7 @@ export function planImport(input: {
       ],
     });
   for (const g of games) {
-    if (!g.sets.length || (short.has(g) && answers.short !== "no")) continue;
+    if (!g.sets.length || (g.exhibition && cutShort(g)) || (short.has(g) && answers.short !== "no")) continue;
     const s = summarizeSets(g.sets, format);
     const message =
       s.errors[0] ??
@@ -584,7 +590,7 @@ export function planImport(input: {
 
   const withCourt = (g: ImportedGame) => ({
     ...g,
-    ...(counted && short.has(g) && { format: { kind: "fixed" as const, sets: g.sets.length } }),
+    ...(cutShort(g) && { format: { kind: "fixed" as const, sets: g.sets.length } }),
     home: rename.get(g.home.toLowerCase()) ?? g.home,
     away: rename.get(g.away.toLowerCase()) ?? g.away,
     courtKey: courtOf.get(`${g.venue.toLowerCase()}|${g.court.toLowerCase()}`) ?? null,
@@ -695,6 +701,7 @@ export function importPayload(plan: Plan, name: string, slug: string) {
       status: g.status,
       sets: g.sets,
       forfeit_winner: g.forfeitWinner,
+      ...(g.exhibition && { exhibition: true }),
       ...(g.format && { sets_played: g.format.sets }),
     })),
     playoffs: plan.playoffs.save,

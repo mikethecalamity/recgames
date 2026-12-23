@@ -6,7 +6,7 @@
  * Sports scored by sets take one column per set holding "17-25" ("Set 1", "Set 2", …), "Set 1 home, Set 1 away, …", or
  * one Score cell ("25-20, 18-25, 15-11", home first); one-score sports take "Home score, Away score" (or Score "3-2").
  * A file without a header row is read from its data, and the columns found are returned for the admin to confirm.
- * "Match", "Game" or "Regular" in Type is the regular season; anything else names a playoff bracket.
+ * "Match", "Game" or "Regular" in Type is the regular season, and so is "Exhibition", which doesn't count; anything else names a playoff bracket.
  * Nothing is guessed: what the file leaves open is asked, and what it contradicts is an error with its line. Pure.
  */
 import { parseCsvLines } from "../csv";
@@ -34,6 +34,8 @@ export interface ImportedGame {
   bracket: string | null;
   /** A playoff game written 1-0 or 0-1: who won is known, the points aren't */
   winnerOnly: boolean;
+  /** A regular-season game that doesn't count in the standings */
+  exhibition?: boolean;
 }
 
 export type Issue = { line: number; message: string };
@@ -130,6 +132,7 @@ const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "
 const DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 const PLAYOFF = /playoff|bracket|final|semi|championship|consolation|toilet|elimination/i;
 const REGULAR = /^(|match|game|regular|regular season|league)$/i;
+const EXHIBITION = /^(exhibition|friendly|scrimmage|pre-?season)( (match|game))?$/i;
 const NOT = /^(|no|n|false|0|-)$/i;
 
 const MONTH = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*";
@@ -228,7 +231,7 @@ function detectColumns(rows: string[][], width: number, sport: Sport): Role[] {
   const first = roles.indexOf("set");
   for (let i = first + 1; first >= 0 && i < roles.lastIndexOf("set"); i++) if (roles[i] === "skip" && !cells[i].length) roles[i] = "set";
   claim("court", (l) => most(l, (s) => /^(court|field|diamond|pitch|rink|lane|table|ct)\b/i.test(s)));
-  claim("type", (l) => l.length > 0 && l.filter((s) => REGULAR.test(s) || PLAYOFF.test(s)).length >= l.length * 0.6);
+  claim("type", (l) => l.length > 0 && l.filter((s) => REGULAR.test(s) || EXHIBITION.test(s) || PLAYOFF.test(s)).length >= l.length * 0.6);
 
   // The two team columns share the most names
   const text = cells.flatMap((l, i) => (roles[i] === "skip" && l.length && !most(l, (s) => /^\d+$/.test(s)) ? [i] : []));
@@ -423,13 +426,15 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
     const round = value("round");
     // "Mtach" is probably a match, but that's the admin's call
     const low = type.toLowerCase();
+    const exhibition = EXHIBITION.test(type);
     const nearMatch =
+      !exhibition &&
       !REGULAR.test(type) &&
       !PLAYOFF.test(type) &&
       ["match", "game", "regular"].some((w) => editDistance(low, w) <= (w.length > 4 ? 2 : 1));
     const answer = nearMatch ? opts.types?.[low] : undefined;
     if (nearMatch && answer !== "match" && answer !== "bracket" && !out.unsureTypes.includes(type)) out.unsureTypes.push(type);
-    const plain = REGULAR.test(type) || (nearMatch && answer !== "bracket");
+    const plain = exhibition || REGULAR.test(type) || (nearMatch && answer !== "bracket");
     const bracket = !NOT.test(marker)
       ? /^(yes|y|x|true|1)$/i.test(marker)
         ? type && !REGULAR.test(type)
@@ -583,6 +588,7 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
       forfeitWinner,
       bracket,
       winnerOnly,
+      ...(exhibition && !bracket && { exhibition }),
     };
     (bracket ? out.playoffs : out.games).push(game);
   });

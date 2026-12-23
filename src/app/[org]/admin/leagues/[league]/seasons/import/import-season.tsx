@@ -106,8 +106,9 @@ export function ImportSeason({
             <>
               One row per game: Date, Time, Venue, Type, Home, Away, Status, then{" "}
               {scoring === "sets" ? 'one column per set holding "17-25" (home first)' : "Home score, Away score"}. A file without a header
-              row works too. Type &quot;Match&quot; is the regular season; a bracket&apos;s name is a playoff game. Games without scores are
-              still to play. A forfeit is Status &quot;Home forfeit&quot; or &quot;Away forfeit&quot; (the side that forfeited).
+              row works too. Type &quot;Match&quot; is the regular season, &quot;Exhibition&quot; doesn&apos;t count in the standings, and a
+              bracket&apos;s name is a playoff game. Games without scores are still to play. A forfeit is Status &quot;Home forfeit&quot; or
+              &quot;Away forfeit&quot; (the side that forfeited).
             </>
           }
           example={scheduleExample}

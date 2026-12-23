@@ -84,6 +84,7 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   brackets_saved: "Set up the brackets",
   result: "Entered a result",
   result_admin: "Entered a result",
+  exhibition_changed: "Changed which matches are exhibitions",
   score_dispute_decided: "Decided a score dispute",
   score_link_sent: "Emailed a score link",
   score_link_off: "Turned off a score link",

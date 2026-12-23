@@ -7,7 +7,7 @@ import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import type { Source } from "@/lib/games/brackets";
 import { fitPlayoffs, parsePlayoffs, playoffsOutdated } from "@/lib/games/playoffs";
-import { buildSeasonPlayoffs, seedStandings, type PlayedMatch } from "@/lib/games/season-playoffs";
+import { buildSeasonPlayoffs, seedStandings, countedMatches } from "@/lib/games/season-playoffs";
 import { sportOf } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import { createClient } from "@/lib/supabase/server";
@@ -95,11 +95,12 @@ export async function fillPlayoffSeeds(seasonId: string): Promise<Result> {
   const { league, supabase, user, season, event } = await adminOfSeason(seasonId);
   const { data: rows } = await supabase
     .from("matches")
-    .select("home_team_id, away_team_id, status, format, sets, winner_team_id, match_sets(home_points, away_points)")
+    .select("*, match_sets(home_points, away_points)")
     .eq("event_id", event.id)
     .is("bracket_id", null)
     .limit(5000);
-  const games = rows ?? [];
+  // An exhibition doesn't count, played or not
+  const games = (rows ?? []).filter((m) => !m.exhibition);
   if (!games.some((m) => m.status === "final" || m.status === "forfeit")) return { error: "No regular-season games have been played yet." };
   if (games.some((m) => m.status === "scheduled")) return { error: "The regular season isn't finished: some games have no result yet." };
   const [{ data: slots }, { data: teams }, { data: own }, { data: shared }] = await Promise.all([
@@ -124,10 +125,9 @@ export async function fillPlayoffSeeds(seasonId: string): Promise<Result> {
     }
   } catch {} // a setup that can't be read has nothing to compare
   const sport = sportOf(league.sport);
-  const played = games.filter((m) => (m.status === "final" || m.status === "forfeit") && m.home_team_id && m.away_team_id) as PlayedMatch[];
   const all = seedStandings(
     teams,
-    played,
+    countedMatches(games),
     (event.tiebreakers ?? league.tiebreakers) as Tiebreaker[],
     sport.scoring === "sets" ? "sets" : "wins",
     sport.ties,

@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { sportOf } from "./games/sports";
-import { planImport } from "./season-import";
+import { importView } from "./season-import-preview";
+import { importPayload, planImport } from "./season-import";
 
 const csv = [...readFileSync("docs/season-import.md", "utf8").matchAll(/```csv\n([\s\S]*?)```/g)].map((m) => m[1]);
 const [season, oneScore, upcoming, teams, brackets] = csv;
@@ -44,6 +45,21 @@ it("the full example is ready to import with nothing to ask, playoffs included",
   expect(p.playoffs.standings).toEqual(["Net Gains", "Spike Lee", "Sand Crabs", "Block Party"]);
   expect(p.playoffs.summary.map((b) => [b.name, b.champion, b.games.length])).toEqual([["Finals", "Net Gains", 3]]);
   expect(plan(season.replaceAll("Riverside Park", "RP"), teams).courts.map((c) => c.id)).toEqual(["c1", "c2"]);
+});
+it("an exhibition is imported, but doesn't move the standings, the seeds or the format", () => {
+  // Last place beats first by a mile, in one short set, and another is never played
+  const extra =
+    "2026-09-01,7:00 PM,Riverside Park Court 1,Exhibition,Block Party,Net Gains,Final,25-0,,\n" +
+    "2026-09-01,8:00 PM,Riverside Park Court 1,friendly match,Spike Lee,Sand Crabs,Scheduled,,,\n";
+  const p = plan(season.trimEnd() + "\n" + extra, teams);
+  expect(p.errors).toEqual([]);
+  expect(p.ready).toBe(true);
+  expect(p.format).toEqual({ kind: "fixed", sets: 3 });
+  expect(p.playoffs.standings).toEqual(["Net Gains", "Spike Lee", "Sand Crabs", "Block Party"]);
+  expect(p.playoffs.summary.map((b) => b.champion)).toEqual(["Net Gains"]);
+  const sent = importPayload(p, "Fall", "fall").games.filter((g) => g.exhibition);
+  expect(sent).toMatchObject([{ home: "Block Party", sets_played: 1 }, { home: "Spike Lee" }]);
+  expect(importView(p, sportOf("volleyball")).results.slice(0, 2)).toEqual(["Exhibition · 25-0", "Exhibition"]);
 });
 it("the other examples read cleanly", () => {
   expect(plan(oneScore, "", "basketball")).toMatchObject({ errors: [], ready: true });

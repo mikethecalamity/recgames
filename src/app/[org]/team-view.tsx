@@ -35,7 +35,7 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
   };
   const game = (g: TeamGame) => (
     <>
-      {g.playoff && <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">{g.playoff}</p>}
+      {g.label && <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">{g.label}</p>}
       <p className="text-xs text-neutral-500">
         {when(g)}
         {g.place && (

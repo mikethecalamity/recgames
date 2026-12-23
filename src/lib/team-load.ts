@@ -2,7 +2,7 @@ import "server-only";
 import { venueLabel } from "./venue-label";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { bracketMatch, gameName, type BracketRow } from "./games/brackets";
-import { standingsMatches, type PlayedMatch } from "./games/season-playoffs";
+import { countedMatches, standingsMatches } from "./games/season-playoffs";
 import { sportOf } from "./games/sports";
 import { standings, streakText, type StandingRow, type Tiebreaker } from "./games/standings";
 import { matchMinutes, publicName } from "./games/team-schedule";
@@ -22,8 +22,10 @@ export interface TeamGame {
   court: string | null;
   address: string | null;
   status: "scheduled" | "final" | "forfeit" | "cancelled" | "postponed";
-  /** "Finals · Semifinal" */
-  playoff: string | null;
+  /** "Finals · Semifinal", or "Exhibition" */
+  label: string | null;
+  /** Doesn't count in the standings or the streak */
+  exhibition?: boolean;
   result: "W" | "L" | "T" | null;
   /** This team's first: "2–1" and "25–20, 18–25" */
   score: string | null;
@@ -46,6 +48,7 @@ interface MatchRow extends BracketRow {
   away_sets: number;
   winner_team_id: string | null;
   bracket_id: string | null;
+  exhibition?: boolean;
   match_sets: { set_number: number; home_points: number; away_points: number }[];
 }
 interface Venue {
@@ -162,10 +165,10 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     const points = m.status === "final" && sport.scoring !== "sets" ? m.match_sets[0] : undefined;
     const [h, a] = points ? [points.home_points, points.away_points] : [m.home_sets, m.away_sets];
     const [us, them] = home ? [h, a] : [a, h];
-    let playoff: string | null = null;
+    let label = m.exhibition ? "Exhibition" : null;
     if (m.bracket_key && m.part) {
       const b = bracketMatch(m);
-      playoff = `${bracketName.get(b.bracket) ?? "Playoffs"} · ${gameName(b, everything)}`;
+      label = `${bracketName.get(b.bracket) ?? "Playoffs"} · ${gameName(b, everything)}`;
     }
     return {
       id: m.id,
@@ -179,7 +182,8 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
       court: court?.name ?? null,
       address: venue?.address ?? null,
       status: m.status,
-      playoff,
+      label,
+      exhibition: m.exhibition,
       result: played ? (m.winner_team_id === team.id ? "W" : m.winner_team_id ? "L" : "T") : null,
       score: played ? `${us}–${them}` : null,
       sets: (sport.scoring === "sets" ? [...m.match_sets] : [])
@@ -204,7 +208,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
         court: null,
         address: null,
         status: "scheduled",
-        playoff: "Playoffs",
+        label: "Playoffs",
         result: null,
         score: null,
         sets: "",
@@ -215,18 +219,17 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   games.sort((a, b) => (a.date ?? "~").localeCompare(b.date ?? "~") || (a.startsAt ?? "~").localeCompare(b.startsAt ?? "~"));
 
   // Ranked as the season page does: on regular-season games
-  const played = matches.filter(
-    (r) => !r.bracket_id && !r.bracket_key && (r.status === "final" || r.status === "forfeit") && r.home_team_id && r.away_team_id,
-  ) as unknown as PlayedMatch[];
   const table: StandingRow[] = standings(
     teams.map((t) => t.id),
-    standingsMatches(played, sport.ties),
+    standingsMatches(countedMatches(matches), sport.ties),
     event?.tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
     sport.scoring === "sets" ? "sets" : "wins",
   );
 
   // Until every game is played, playoffs included
-  const streak = matches.some((r) => r.status === "scheduled") ? streakText(games.flatMap((g) => g.result ?? [])) : null;
+  const streak = matches.some((r) => r.status === "scheduled")
+    ? streakText(games.flatMap((g) => (g.exhibition ? [] : (g.result ?? []))))
+    : null;
 
   return {
     org,

@@ -21,6 +21,7 @@ type Row = BracketRow & {
   away_sets: number;
   winner_team_id: string | null;
   periods?: unknown;
+  exhibition?: boolean;
   match_sets: { set_number: number; home_points: number; away_points: number }[];
   day: { plays_on: string } | null;
   court: { name: string; venue: Venue | null } | null;
@@ -110,7 +111,7 @@ export async function loadMatch(db: SupabaseClient, id: string) {
     match,
     home: side("home"),
     away: side("away"),
-    label: own ? `${bracketName.get(own.bracket) ?? "Playoffs"} · ${gameName(own, all)}` : null,
+    label: own ? `${bracketName.get(own.bracket) ?? "Playoffs"} · ${gameName(own, all)}` : match.exhibition ? "Exhibition" : null,
     date: match.day?.plays_on ?? null,
     place: venueLabel(venue, match.court?.name) || null,
     address: venue?.address ?? null,

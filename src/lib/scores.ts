@@ -123,6 +123,8 @@ export interface MatchRow {
   result_status: ResultStatus;
   entered_by_team_id: string | null;
   bracket_id: string | null;
+  /** Only where every column is read */
+  exhibition?: boolean;
   match_sets: { set_number: number; home_points: number; away_points: number }[];
   event_days: { plays_on: string } | null;
 }
@@ -493,6 +495,24 @@ export async function saveScoreAsAdmin(leagueId: string, matchId: string, input:
   const { data, error } = await supabase.rpc("save_match_result", rpcArgs(m.id, checked.score));
   if (error) return saveError(error, false);
   return { status: (data as MatchRow).result_status, warnings: checked.warnings, moved: !!m.bracket_id };
+}
+
+/** An admin says a regular-season game is an exhibition (it doesn't count in the standings), or that it isn't. */
+export async function markExhibition(leagueId: string, matchId: string, on: unknown): Promise<{ error?: string }> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
+  const m = await loadMatch(supabase, matchId);
+  if (!m) return { error: "That game isn't there any more. Reload the page." };
+  const ctx = await seasonContext(supabase, m.event_id);
+  if (!ctx || ctx.league.id !== league.id) notFound();
+  if (ctx.archived) return { error: "This season is archived." };
+  if (m.bracket_id) return { error: "A playoff game can't be an exhibition." };
+  const { error } = await supabase
+    .from("matches")
+    .update({ exhibition: on === true })
+    .eq("id", m.id);
+  if (error) return { error: error.code === "PGRST204" ? "Almost ready: try again in a minute." : "Couldn't save that. Try again." };
+  await logAdminAction(league, user, "exhibition_changed", { detail: { season_id: ctx.seasonId } });
+  return {};
 }
 
 async function linkSave(token: unknown, matchId: string, input: unknown, action: "save" | "confirm", seen?: unknown): Promise<SaveResult> {

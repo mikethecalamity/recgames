@@ -343,15 +343,17 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
   const built = tree;
   // Standings aren't known until the short matches are answered
   if (input.short) return { ...plan, ready: false };
-  const played: PlayedMatch[] = input.regular.filter(scored).map((g) => ({
-    home_team_id: g.home,
-    away_team_id: g.away,
-    status: g.status as "final" | "forfeit",
-    format: (g.format ?? input.format).kind,
-    sets: (g.format ?? input.format).sets,
-    winner_team_id: g.forfeitWinner ? (g.forfeitWinner === "home" ? g.home : g.away) : null,
-    match_sets: g.sets.map((s) => ({ home_points: s.home, away_points: s.away })),
-  }));
+  const played: PlayedMatch[] = input.regular
+    .filter((g) => scored(g) && !g.exhibition)
+    .map((g) => ({
+      home_team_id: g.home,
+      away_team_id: g.away,
+      status: g.status as "final" | "forfeit",
+      format: (g.format ?? input.format).kind,
+      sets: (g.format ?? input.format).sets,
+      winner_team_id: g.forfeitWinner ? (g.forfeitWinner === "home" ? g.home : g.away) : null,
+      match_sets: g.sets.map((s) => ({ home_points: s.home, away_points: s.away })),
+    }));
   const table = standingRows(
     input.teams.map((t) => t.name),
     standingsMatches(played, sport.ties),
@@ -365,7 +367,7 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
   for (const r of matched) if (skipped.has(r.bracketKey)) why.set(r.line, "skipped");
   matched = matched.filter((r) => !skipped.has(r.bracketKey));
   let seeds = standings;
-  const regularDone = !input.regular.some((g) => g.status === "scheduled");
+  const regularDone = !input.regular.some((g) => g.status === "scheduled" && !g.exhibition);
   const withRows = new Set(matched.map((r) => r.bracketKey));
   // Seeds go into a bracket with games, and into the rest once the regular season is over (not ones left unscored)
   const seeded = (bracket: string) => !skipped.has(bracket) && (withRows.has(bracket) || regularDone);

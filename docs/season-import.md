@@ -28,15 +28,15 @@ Date,Time,Venue,Type,Home,Away,Status,Set 1,Set 2,Set 3
 2026-09-29,8:30 PM,Riverside Park Court 1,Finals,Net Gains,Spike Lee,Final,25-20,19-25,25-23
 ```
 
-| Column                | Needed?      | What it means                                                                                                   |
-| --------------------- | ------------ | --------------------------------------------------------------------------------------------------------------- |
-| **Date**              | Yes          | Best as `2026-09-08`. `9/8/2026` and `Sep 8` work too; you're asked about anything unclear.                     |
-| **Time**              | Yes          | `7:00 PM` or `19:00`. A bare `7:00` is refused, since it could be morning.                                      |
-| **Venue**             | No           | The venue and court together: `Riverside Park Court 1`. The venue's nickname works too: `RP Court 1`.           |
-| **Type**              | For playoffs | `Match` (or blank) for the regular season. For a playoff game, **the bracket's name**, like `Finals` or `Gold`. |
-| **Home**, **Away**    | Yes          | Team names, spelled the same way in every row and in the teams file.                                            |
-| **Status**            | No           | See below. Blank means final if there's a score, or still to play if there isn't.                               |
-| **Set 1**, **Set 2**… | If played    | Each set's points, **home team first**: `25-20`. Leave sets that weren't played blank.                          |
+| Column                | Needed?      | What it means                                                                                                                                                                                      |
+| --------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Date**              | Yes          | Best as `2026-09-08`. `9/8/2026` and `Sep 8` work too; you're asked about anything unclear.                                                                                                        |
+| **Time**              | Yes          | `7:00 PM` or `19:00`. A bare `7:00` is refused, since it could be morning.                                                                                                                         |
+| **Venue**             | No           | The venue and court together: `Riverside Park Court 1`. The venue's nickname works too: `RP Court 1`.                                                                                              |
+| **Type**              | For playoffs | `Match` (or blank) for the regular season. `Exhibition` for a match that doesn't count in the standings or the playoff seeds. For a playoff game, **the bracket's name**, like `Finals` or `Gold`. |
+| **Home**, **Away**    | Yes          | Team names, spelled the same way in every row and in the teams file.                                                                                                                               |
+| **Status**            | No           | See below. Blank means final if there's a score, or still to play if there isn't.                                                                                                                  |
+| **Set 1**, **Set 2**… | If played    | Each set's points, **home team first**: `25-20`. Leave sets that weren't played blank.                                                                                                             |
 
 Other columns that work, if your file has them: **Court** (on its own, next to Venue), **Winner**, **Forfeited by**, and one
 **Score** column holding every set (`"25-20, 18-25, 25-19"`, in quotes because of the commas).

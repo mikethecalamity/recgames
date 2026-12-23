@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { createLink, decideDispute, emailLink, saveScoreAsAdmin, turnOffLink, type LinkFor } from "@/lib/scores";
+import { createLink, decideDispute, emailLink, saveScoreAsAdmin, turnOffLink, markExhibition, type LinkFor } from "@/lib/scores";
 
 // The season's Scores page. Each function in src/lib/scores.ts checks requireLeagueAdmin and that the game, dispute,
 // player or link belongs to that league.
@@ -10,6 +10,12 @@ export async function saveGameScore(leagueId: string, matchId: string, score: un
   const r = await saveScoreAsAdmin(leagueId, matchId, score);
   // Only a playoff game changes anything else on the page (who plays next)
   if ("status" in r && r.moved) refresh();
+  return r;
+}
+
+export async function setExhibition(leagueId: string, matchId: string, on: boolean) {
+  const r = await markExhibition(leagueId, matchId, on);
+  if (!r.error) refresh();
   return r;
 }
 

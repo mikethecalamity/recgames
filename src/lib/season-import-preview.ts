@@ -67,11 +67,12 @@ function schedule(plan: Plan) {
     requests: [],
   };
   const games = rows.map((g): Game => ({ night: g.date, slot: g.time, place: placeOf(g), home: g.home, away: g.away }));
-  const results = rows.map((g) =>
-    g.forfeitWinner
+  const results = rows.map((g) => {
+    const result = g.forfeitWinner
       ? `${g.forfeitWinner === "home" ? g.away : g.home} forfeited`
-      : g.sets.map((s) => `${s.home}-${s.away}`).join(", ") || (g.status === "scheduled" ? "" : g.status),
-  );
+      : g.sets.map((s) => `${s.home}-${s.away}`).join(", ") || (g.status === "scheduled" ? "" : g.status);
+    return g.exhibition ? ["Exhibition", result].filter(Boolean).join(" · ") : result;
+  });
   return { setup, games, results, rows };
 }
 
@@ -164,7 +165,7 @@ function clashes(setup: Setup, games: Game[], rows: Plan["games"]): Flag[] {
 }
 
 function uneven(setup: Setup, games: Game[], rows: Plan["games"]): Flag[] {
-  const on = games.filter((_, i) => !off(rows[i].status));
+  const on = games.filter((_, i) => !off(rows[i].status) && !rows[i].exhibition);
   const flags: Flag[] = [];
   const count = new Map(setup.teams.map((t) => [t.id, on.filter((g) => g.home === t.id || g.away === t.id).length]));
   const usualGames = median(setup.teams.map((t) => count.get(t.id)!));
@@ -187,10 +188,10 @@ function uneven(setup: Setup, games: Game[], rows: Plan["games"]): Flag[] {
 }
 
 /** Past the usual winning score a set ends by two (or one, at a cap), so a wider margin can't happen. */
-function scores(plan: Plan, sport: Sport, rows: Plan["games"]): Flag[] {
+function scores(sport: Sport, rows: Plan["games"]): Flag[] {
   if (sport.scoring !== "sets") return [];
   const flags: Flag[] = [];
-  const at = (n: number) => plan.games.flatMap((g) => (g.sets[n] ? [Math.max(g.sets[n].home, g.sets[n].away)] : []));
+  const at = (n: number) => rows.flatMap((g) => (g.sets[n] ? [Math.max(g.sets[n].home, g.sets[n].away)] : []));
   const target = Array.from({ length: Math.max(0, ...rows.map((g) => g.sets.length)) }, (_, n) => {
     const won = at(n);
     const usual = mode(won);
@@ -247,7 +248,10 @@ export function importView(plan: Plan, sport: Sport): ImportView {
     ...clashes(setup, games, rows),
     ...uneven(setup, games, rows),
     ...playoffs(plan),
-    ...scores(plan, sport, rows),
+    ...scores(
+      sport,
+      rows.filter((g) => !g.exhibition),
+    ),
     // The file's other warnings; shared courts are already a clash above
     ...plan.warnings
       .filter((w) => !ofPlayoffs.has(`${w.line} ${w.message}`) && !w.message.startsWith("Same venue and time"))

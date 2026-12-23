@@ -33,7 +33,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
         location: [g.venue, g.court, g.address].filter(Boolean).join(", "),
         description: [
           league.name,
-          g.playoff,
+          g.label,
           g.result && `${g.status === "forfeit" ? "Forfeit: " : ""}${g.result} ${g.score}${g.sets ? ` (${g.sets})` : ""}`,
         ]
           .filter(Boolean)

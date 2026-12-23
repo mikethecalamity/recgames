@@ -17,6 +17,7 @@ import { leagueRefs } from "../../../refs/load";
 import { loadSeason } from "../../load";
 import { seasonRefs } from "../refs/load";
 import { DisputeButtons } from "./dispute-buttons";
+import { ExhibitionSwitch } from "./exhibition-switch";
 import { GameCard } from "./game-card";
 import { LinkNights } from "./link-nights";
 import { SendLog } from "./send-log";
@@ -72,9 +73,7 @@ async function Scores({ params }: { params: Params }) {
   const [games, teams, courts, disputes, spots, links] = await Promise.all([
     supabase
       .from("matches")
-      .select(
-        "id, event_id, day_id, court_id, starts_at, round, home_team_id, away_team_id, winner_team_id, format, sets, status, result_status, entered_by_team_id, bracket_id, match_sets(set_number, home_points, away_points), event_days(plays_on)",
-      )
+      .select("*, match_sets(set_number, home_points, away_points), event_days(plays_on)")
       .eq("event_id", eid)
       .not("home_team_id", "is", null)
       .not("away_team_id", "is", null)
@@ -165,7 +164,7 @@ async function Scores({ params }: { params: Params }) {
     m.event_days?.plays_on ?? (m.starts_at ? new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(m.starts_at)) : null);
   const when = (m: Game) =>
     [
-      m.bracket_id ? "Playoffs" : null,
+      m.bracket_id ? "Playoffs" : m.exhibition ? "Exhibition" : null,
       m.starts_at && new Date(m.starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone }),
       m.court_id && court.get(m.court_id),
     ]
@@ -211,7 +210,9 @@ async function Scores({ params }: { params: Params }) {
   return (
     <Page title="Scores" back={back}>
       {season.archived_at && (
-        <p className="text-sm text-amber-700 dark:text-amber-400">This season is archived. Unarchive it to change scores.</p>
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          This season is archived. Unarchive it to change scores or mark an exhibition.
+        </p>
       )}
 
       {process.env.NODE_ENV === "production" && !process.env.SITE_URL?.trim() && (
@@ -294,7 +295,12 @@ async function Scores({ params }: { params: Params }) {
                   leagueId={league.id}
                   matchId={m.id}
                   when={when(m)}
-                  refLine={refLine(m)}
+                  refLine={
+                    <>
+                      {refLine(m)}
+                      {!m.bracket_id && !season.archived_at && <ExhibitionSwitch leagueId={league.id} matchId={m.id} on={!!m.exhibition} />}
+                    </>
+                  }
                   {...sides(m)}
                   format={format}
                   rules={setRulesFor(sport.key, format)}
