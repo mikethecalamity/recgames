@@ -126,7 +126,6 @@ export function parsePlayoffs(json: unknown): PlayoffConfig {
       schedule: {
         dates: s.dates as string[],
         startTime: s.startTime as string,
-        // By order: playoff nights never pass each other (night-change.ts), so change_night needn't know about these
         ...(s.startTimes !== undefined && {
           startTimes: (s.dates as string[]).map((_, n) => (s.startTimes as string[])[n] ?? (s.startTime as string)),
         }),

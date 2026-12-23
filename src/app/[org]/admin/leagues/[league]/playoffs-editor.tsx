@@ -132,7 +132,7 @@ function BracketCard({
     else if (!when.time) setWhenError("Pick a start time.");
     else if (rest.some((n) => n.date === when.date)) setWhenError("That date is already picked.");
     else {
-      setNights([...rest, { date: when.date, time: when.time }]);
+      if (!nights.some((n) => n.date === when.date && n.time === when.time)) setNights([...rest, { date: when.date, time: when.time }]);
       openWhen(null);
     }
   };

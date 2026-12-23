@@ -308,7 +308,6 @@ export function ScheduleBuilder({
   // Games per week and the split of days only mean something with several game nights a week
   const severalDays = multiDay(setup.nights);
   const ranked = settings.rules.filter((r) => severalDays || r !== "day_split");
-  /** Moves a rule above the one shown before it */
   /** The rules shown here in a new order; one that isn't (day_split) keeps its place. */
   const rank = (order: typeof ranked) => {
     const next = [...order];
@@ -790,7 +789,7 @@ export function ScheduleBuilder({
                     <li
                       key={i}
                       id={`game-${i}`}
-                      className={`py-2 ${flagged.has(i) ? `border-l-4 pl-2 ${errorsOf(i).length ? "border-red-500" : "border-amber-500"}` : ""}`}
+                      className={`py-2 ${flagged.has(i) ? `border-l-4 pl-2 ${errorsOf(i).length ? "border-l-red-500" : "border-l-amber-500"}` : ""}`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">

@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { bracketMatch, describeSource, gameName, type BracketRow, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
-import { doubleBooked, fitPlayoffs, parsePlayoffs, playoffsOutdated, type PlayoffConfig } from "@/lib/games/playoffs";
+import { doubleBooked, fitPlayoffs, outOfOrder, parsePlayoffs, playoffsOutdated, type PlayoffConfig } from "@/lib/games/playoffs";
 import { nightOf } from "@/lib/games/scorecard-send";
 import { placedMatches } from "@/lib/games/season-playoffs";
 import { sportOf } from "@/lib/games/sports";
@@ -107,7 +107,7 @@ async function Playoffs({ params }: { params: Params }) {
     config.length > 0 && (rows ?? []).every((r) => r.result_status === "none") && playoffsOutdated(fitted.config, everything);
 
   const placed = placedMatches(rows ?? [], config, bracketName);
-  const clashes = doubleBooked(placed);
+  const clashes = [...outOfOrder(placed), ...doubleBooked(placed)];
   const games = all
     .sort((x, y) => (x.row.starts_at ?? "").localeCompare(y.row.starts_at ?? "") || x.row.bracket_key.localeCompare(y.row.bracket_key))
     .map(
@@ -121,7 +121,8 @@ async function Playoffs({ params }: { params: Params }) {
         time: row.starts_at
           ? new Date(row.starts_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: league.timezone })
           : "",
-        court: row.court_id ?? "",
+        // One taken off the season since shows as none
+        court: row.court_id && courtName.has(row.court_id) ? row.court_id : "",
         minutes: placed.find((p) => p.key === row.bracket_key)!.minutes,
         moved: !!row.moved,
         done: row.result_status !== "none" ? "Scored" : ["scheduled", "postponed"].includes(row.status) ? null : "Off",

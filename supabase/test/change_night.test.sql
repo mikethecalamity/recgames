@@ -30,7 +30,7 @@ insert into organizations (id, slug, name) values ('a0000000-0000-0000-0000-0000
 insert into org_admins (org_id, user_id, role) values ('a0000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'owner');
 insert into leagues (id, org_id, is_main, slug, name, timezone, playoffs, score_entry) values
   ('10000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', true, 'sandbar', 'Sandbar', 'America/New_York',
-   '[{"key":"finals","schedule":{"dates":["2027-03-23","2027-03-30"],"startTime":"18:30"}}]', '{refs,captains}');
+   '[{"key":"finals","schedule":{"dates":["2027-03-23","2027-03-30"],"startTime":"18:30","startTimes":["19:15","18:45"]}}]', '{refs,captains}');
 insert into seasons (id, league_id, slug, name, starts_on, ends_on) values
   ('20000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'one', 'One', '2027-03-02', '2027-03-16');
 insert into events (id, league_id, season_id, name) values
@@ -109,6 +109,14 @@ select pg_temp.check(pg_temp.nights() = '0302:1 0309:off 0316:2 0323:1 0330:2', 
 select pg_temp.check((select starts_at = '2027-03-16 19:00 America/New_York'::timestamptz from matches where id = '70000000-0000-0000-0000-000000000002'), 'same time of day');
 select pg_temp.check((select string_agg(status::text, ',' order by id) = 'scheduled,postponed' from matches where bracket_id is not null), 'an if-needed game still waits');
 select pg_temp.check((select playoffs #> '{0,schedule,dates}' = '["2027-03-30","2027-04-06"]' from events), 'playoff dates follow');
+select pg_temp.check((select playoffs #> '{0,schedule,startTimes}' = '["19:15","18:45"]' and playoffs #>> '{0,schedule,startTime}' = '18:30' from events),
+  'with their own start times');
+savepoint passing;
+select change_night(e.id, e.schedule_version, jsonb_build_array(jsonb_build_object('id', d.id, 'from', d.plays_on, 'to', '2027-04-13')))
+  from events e join event_days d on d.event_id = e.id and d.is_playoffs;
+select pg_temp.check((select playoffs #> '{0,schedule,dates}' = '["2027-04-06","2027-04-13"]'
+  and playoffs #> '{0,schedule,startTimes}' = '["18:45","19:15"]' from events), 'a start time stays with its date, whatever the order');
+rollback to passing;
 select pg_temp.check((select ends_on = '2027-03-30' from seasons), 'the season ends later, on its last playoff night');
 select pg_temp.check((select d.plays_on = '2027-03-16' from ref_assignments a join event_days d on d.id = a.day_id), 'the ref goes along');
 -- Saving the season's dates with that skipped week changes nothing

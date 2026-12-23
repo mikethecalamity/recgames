@@ -104,7 +104,7 @@ export function buildSeasonPlayoffs(config: PlayoffConfig, courtIds: string[]): 
 
 /** Playoff games as outOfOrder and doubleBooked take them. `names`: each bracket's, by key. */
 export function placedMatches(
-  rows: (GameRow & { starts_at: string | null; court_id: string | null })[],
+  rows: (GameRow & { starts_at: string | null; court_id: string | null; status?: string })[],
   config: PlayoffConfig,
   names: Map<string, string>,
 ): PlacedMatch[] {
@@ -117,7 +117,8 @@ export function placedMatches(
       part: m.part,
       round: m.round,
       name: `${names.get(m.bracket) ?? "Playoffs"} · ${gameName(m, all)}`,
-      startsAt: r.starts_at,
+      // A cancelled game holds nothing up
+      startsAt: r.status === "cancelled" ? null : r.starts_at,
       minutes: (config.find((b) => b.key === m.bracket)?.schedule.minutesPerSet ?? 30) * r.sets,
       court: r.court_id,
       home: m.home,

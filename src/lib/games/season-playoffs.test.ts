@@ -180,5 +180,7 @@ describe("outOfOrder and doubleBooked", () => {
     const at = asSaved(finals, zone)[0].starts_at!;
     const both = doubleBooked(put(finals[1].key, at, finals[0].court_id!));
     expect(both.map((x) => x.key).sort()).toEqual(finals.map((m) => m.key).sort());
+    const cancelled = asSaved(matches, zone).map((r) => ({ ...r, court_id: "c1", starts_at: at, status: "cancelled" }));
+    expect(doubleBooked(placedMatches(cancelled, config, names))).toEqual([]);
   });
 });

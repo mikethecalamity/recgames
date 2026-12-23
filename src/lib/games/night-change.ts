@@ -69,7 +69,8 @@ export function planChange(
     if (!isDate(change.to)) return { error: "Pick the new date." };
     if (change.to === night.date) return { error: "Pick a different date." };
     // Rounds follow each other, so playoff nights stay in order
-    const passed = night.playoffs && playoffNights.find((n) => n !== night && n.date < night.date !== n.date < change.to);
+    const passed =
+      night.playoffs && nights.filter((n) => n.playoffs && !n.off).find((n) => n !== night && n.date < night.date !== n.date < change.to);
     if (passed) return { error: `Playoff nights have to stay in order: this one can't pass ${shortNight(passed.date)}.` };
     to.set(night, change.to);
   } else if (change.kind === "end") {

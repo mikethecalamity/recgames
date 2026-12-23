@@ -77,14 +77,15 @@ export function PlayoffGames({
   const busy = Object.values(status).some((s) => s.state === "saving");
 
   async function run(id: string, action: () => Promise<{ error?: string }>) {
-    setStatus({ [id]: { state: "saving" } });
+    const mark = (s: RowStatus) => setStatus((all) => ({ ...all, [id]: s }));
+    mark({ state: "saving" });
     let error: string | undefined;
     try {
       error = (await action()).error;
     } catch {
       error = "Couldn't reach the server. Check your connection and try again.";
     }
-    setStatus({ [id]: error ? { state: "error", error } : { state: "saved" } });
+    mark(error ? { state: "error", error } : { state: "saved" });
   }
 
   const edited = open && games.find((g) => g.id === open.id);
@@ -97,7 +98,8 @@ export function PlayoffGames({
     void run(id, () => movePlayoffGame(seasonId, id, { date, time, court: court || null }));
   };
 
-  const dates = [...new Set(games.map((g) => g.date))].sort((a, b) => (a || "9").localeCompare(b || "9"));
+  const dated = [...new Set(games.flatMap((g) => g.date || []))].sort();
+  const dates = games.some((g) => !g.date) ? [...dated, ""] : dated;
   return (
     <section className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -107,10 +109,11 @@ export function PlayoffGames({
             type="button"
             className={chipOff}
             disabled={busy}
-            onClick={() =>
-              confirm("Put every game you moved back on its default date, time and venue?") &&
-              void run("all", () => resetPlayoffGames(seasonId, null))
-            }
+            onClick={() => {
+              if (!confirm("Put every game you moved back on its default date, time and venue?")) return;
+              setOpen(null);
+              void run("all", () => resetPlayoffGames(seasonId, null));
+            }}
           >
             Reset all
           </button>
@@ -129,7 +132,7 @@ export function PlayoffGames({
             {games
               .filter((g) => g.date === date)
               .map((g) => (
-                <li key={g.id} className={`py-2 ${g.warnings.length ? "border-l-4 border-amber-500 pl-2" : ""}`}>
+                <li key={g.id} className={`py-2 ${g.warnings.length ? "border-l-4 border-l-amber-500 pl-2" : ""}`}>
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-xs text-neutral-500">
