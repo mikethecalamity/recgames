@@ -105,6 +105,12 @@ export async function requireSiteAdmin(): Promise<User> {
   return user;
 }
 
+/** Everyone who gets site alerts. */
+export async function siteAdminEmails(): Promise<string[]> {
+  const { data } = await createAdminClient().from("site_admins").select("email").returns<{ email: string }[]>();
+  return [...new Set([...settingsSiteAdmins(), ...(data ?? []).map((a) => a.email.toLowerCase())])];
+}
+
 export async function viewerIsSiteAdmin(): Promise<boolean> {
   return isSiteAdmin(await getUser());
 }

@@ -4,13 +4,14 @@ import { redirect } from "next/navigation";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { sportOf } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
-import { leagueAdminPath } from "@/lib/organizations";
+import { leadsTo, leagueAdminPath } from "@/lib/organizations";
 import type { KnownPlayer } from "@/lib/player-match";
 import { RESERVED_SEASON_SLUGS } from "@/lib/reserved";
 import { importView, type ImportView } from "@/lib/season-import-preview";
 import { importPayload, planImport, type Answers, type KnownVenue, type Plan } from "@/lib/season-import";
 import { isSiteAdmin } from "@/lib/site-admin";
 import { slugify } from "@/lib/slug";
+import { oldAddresses } from "@/lib/web-address";
 
 const MAX_BYTES = 250_000; // two files plus the answers stay under a server action's 1 MB
 
@@ -25,6 +26,8 @@ export interface Preview extends Omit<Plan, "games" | "nights" | "slots" | "venu
   blocked: string | null;
   /** Addresses this season can't have */
   takenSlugs: string[];
+  /** Addresses used before, and what old links to them still open */
+  oldSlugs: { slug: string; name: string }[];
   counts: { games: number; results: number; playoffResults: number; players: number; newPlayers: number; nights: number };
   times: string[];
   placeNames: string[];
@@ -113,6 +116,7 @@ export async function previewImport(leagueId: string, files: Files, answers: Ans
       ? supabase.from("leagues").select("slug").eq("org_id", org.id).eq("is_main", false).returns<{ slug: string }[]>()
       : { data: [] },
   ]);
+  const old = await oldAddresses(supabase, org.id);
   const { games, nights, slots, venues, courts, playoffs, ...rest } = r.plan;
   const placeOf = (courtKey: string | null) => {
     const court = courts.find((c) => c.key === courtKey);
@@ -128,6 +132,11 @@ export async function previewImport(leagueId: string, files: Files, answers: Ans
     warnings: rest.warnings.slice(0, 50),
     blocked: r.blocked,
     takenSlugs: [...(seasons ?? []), ...(leagues ?? [])].map((s) => s.slug.toLowerCase()),
+    oldSlugs: old.flatMap((o) => {
+      const slug = o.slug.toLowerCase();
+      const name = leadsTo(old, slug, { kind: "season", league });
+      return name ? [{ slug, name }] : [];
+    }),
     counts: {
       games: games.length,
       results: games.filter((g) => g.status === "final" || g.status === "forfeit").length,

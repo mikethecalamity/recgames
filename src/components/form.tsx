@@ -60,6 +60,14 @@ export function ActionForm({
           </p>
         )}
         {state?.message && <p className="text-sm text-emerald-700 dark:text-emerald-400">{state.message}</p>}
+        {state?.confirm && (
+          <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+            <p>{state.confirm.text}</p>
+            <SubmitButton variant="secondary" name="confirmed" value={state.confirm.value}>
+              Use it anyway
+            </SubmitButton>
+          </div>
+        )}
       </form>
     </Pending.Provider>
   );

@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { createLeague } from "@/app/org-actions";
 import { ActionForm, SubmitButton } from "@/components/form";
-import { Card, Field, Input, Page } from "@/components/ui";
+import { Card, Page } from "@/components/ui";
+import { NameAddress } from "@/components/web-address";
 import { requireOrgAdmin } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
@@ -53,15 +54,7 @@ async function Leagues({ params }: { params: PageProps<"/[org]/admin/leagues">["
       <div id="new">
         <Card title="New league">
           <ActionForm action={createLeague.bind(null, org.id)}>
-            <Field label="Name">
-              <Input name="name" required placeholder="Sunday Co-ed" autoComplete="off" />
-            </Field>
-            <Field
-              label="Address (optional)"
-              hint={`Where it lives on the web: /${org.slug}/sunday-coed. Left blank, it comes from the name.`}
-            >
-              <Input name="slug" placeholder="sunday-coed" autoCapitalize="none" autoComplete="off" spellCheck={false} />
-            </Field>
+            <NameAddress base={`/${org.slug}`} field="slug" placeholder="Sunday Co-ed" />
             <div className="flex justify-end">
               <SubmitButton>Create league</SubmitButton>
             </div>

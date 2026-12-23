@@ -10,6 +10,7 @@ import { loadOrg } from "@/lib/org-load";
 import type { ContactRule, CustomField } from "@/lib/types";
 import { LogoCard, SponsorsCard } from "../brand/cards";
 import { FieldsEditor } from "./fields-editor";
+import { OrgAddress } from "./org-address";
 
 export const metadata: Metadata = { title: "Organization settings" };
 
@@ -43,6 +44,8 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
     .order("sort_order")
     .returns<CustomField[]>();
 
+  const { data: request } = await supabase.from("address_requests").select("slug").eq("org_id", org.id).maybeSingle<{ slug: string }>();
+
   return (
     <Page title="Organization settings" back={{ href: `/${org.slug}/admin`, label: org.name }}>
       <LogoCard level="org" id={org.id} logoPath={org.logo_path ?? null} />
@@ -61,6 +64,7 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
           <Segmented name="name_sort" label="Default sort" defaultValue={org.name_sort ?? "first"} options={SORT_OPTIONS} />
         </Card>
       </AutoSaveForm>
+      <OrgAddress orgId={org.id} slug={org.slug} requested={request?.slug ?? null} />
       <PrivacySettings action={saveOrgPrivacy.bind(null, org.id)} values={org} />
       <Card title="Player info fields">
         <p className="text-sm text-neutral-500">Extra info for every player, shown on their card and usable as filters.</p>

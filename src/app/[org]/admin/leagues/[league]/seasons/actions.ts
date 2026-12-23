@@ -14,6 +14,7 @@ import type { ImportAnswers, TeamImportPreview } from "@/lib/season-types";
 import { slugify } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/lib/types";
+import { askBeforeReuse, MAX_ADDRESS } from "@/lib/web-address";
 
 type Admin = Awaited<ReturnType<typeof requireLeagueAdmin>>;
 type Result = { error?: string };
@@ -47,6 +48,8 @@ export async function createSeason(leagueId: string, _: FormState, fd: FormData)
     const clash = addressClash("season", seasonSlug, { otherLeagueSlugs: (others ?? []).map((l) => l.slug), mainSeasonSlugs: [] });
     if (clash) return { error: clash };
   }
+  const ask = await askBeforeReuse(supabase, org.id, seasonSlug, { kind: "season", league }, fd);
+  if (ask) return ask;
 
   const { data, error } = await supabase.rpc("create_season", {
     p_league: league.id,
@@ -62,6 +65,22 @@ export async function createSeason(leagueId: string, _: FormState, fd: FormData)
   }
   await logAdminAction(league, user, "season_created", { detail: { season_id: data, name } });
   redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${seasonSlug}`);
+}
+
+/** Changes a season's web address; the old one keeps leading here. Field: slug. */
+export async function saveSeasonAddress(leagueId: string, seasonId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { league, org, supabase, user } = await requireLeagueAdmin(leagueId);
+  if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
+  const slug = slugify(text(fd, "slug"));
+  if (!slug) return { error: "Use letters or numbers in the address." };
+  if (slug.length > MAX_ADDRESS) return { error: "That address is too long." };
+  if (RESERVED_SEASON_SLUGS.has(slug)) return { error: `"${slug}" is kept for the site. Pick another address.` };
+  const ask = await askBeforeReuse(supabase, org.id, slug, { kind: "season", id: seasonId, league }, fd);
+  if (ask) return ask;
+  const { error } = await supabase.rpc("set_season_address", { p_season: seasonId, p_slug: slug });
+  if (error) return { error: error.code === "23505" ? `You already use "${slug}" for something else.` : "Couldn't change the address." };
+  await logAdminAction(league, user, "season_address_changed", { detail: { season_id: seasonId, slug } });
+  redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${slug}/settings`);
 }
 
 export async function saveSeason(leagueId: string, seasonId: string, _: FormState, fd: FormData): Promise<FormState> {

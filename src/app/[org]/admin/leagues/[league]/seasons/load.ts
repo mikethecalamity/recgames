@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireLeagueAdmin } from "@/lib/auth";
+import { findSeason } from "@/lib/org-load";
 import type { SponsorsMode } from "@/lib/sponsors";
 
 export interface SeasonRow {
@@ -17,12 +18,7 @@ export interface SeasonRow {
 /** The league, by id (admins only), and one of its seasons by address; 404 if it isn't there. */
 export async function loadSeason(leagueId: string, seasonSlug: string) {
   const { league, org, supabase } = await requireLeagueAdmin(leagueId);
-  const { data: season } = await supabase
-    .from("seasons")
-    .select("*") // tolerates columns that haven't landed yet
-    .eq("league_id", league.id)
-    .eq("slug", seasonSlug)
-    .maybeSingle<SeasonRow>();
+  const season = await findSeason<SeasonRow>(supabase, league.id, seasonSlug);
   if (!season) notFound();
   return { league, org, supabase, season };
 }

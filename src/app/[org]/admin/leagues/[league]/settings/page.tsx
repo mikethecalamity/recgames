@@ -1,12 +1,13 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PrivacySettings } from "@/components/privacy-settings";
-import { Page } from "@/components/ui";
+import { Card, Page } from "@/components/ui";
+import { AddressForm } from "@/components/web-address";
 import { leagueAdminPath } from "@/lib/organizations";
 import { textsBlocked } from "@/lib/scorecards";
 import { adminLeague } from "../../../admin-league";
 import { LogoCard, SponsorsCard } from "../../../brand/cards";
-import { saveLeaguePrivacy } from "../actions";
+import { saveLeagueAddress, saveLeaguePrivacy } from "../actions";
 import { LeagueSettings } from "./league-settings";
 
 export const metadata: Metadata = { title: "League settings" };
@@ -38,6 +39,11 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[org]/admin/leagues
       {/* With one league, the organization's settings hold the logo and sponsors */}
       {org.multiple_leagues && <LogoCard level="league" id={league.id} logoPath={league.logo_path ?? null} inherited={org.logo_path} />}
       <LeagueSettings league={league} textsOff={await textsBlocked(org.contact_rule)} />
+      {!league.is_main && (
+        <Card title="Address">
+          <AddressForm key={league.slug} action={saveLeagueAddress.bind(null, league.id)} base={`/${org.slug}`} slug={league.slug} />
+        </Card>
+      )}
       {org.multiple_leagues && <PrivacySettings action={saveLeaguePrivacy.bind(null, league.id)} values={league} org={org} />}
       {org.multiple_leagues && <SponsorsCard orgId={org.id} leagueId={league.id} />}
     </Page>

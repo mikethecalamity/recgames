@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Logo } from "@/components/logo";
 import { SponsorStrip } from "@/components/sponsor-strip";
-import { loadLeagueBySlugs, loadOrg } from "@/lib/org-load";
+import { findLeague, loadOrg } from "@/lib/org-load";
 import { loadSponsors, logoPathFor } from "@/lib/sponsors";
 import { createClient } from "@/lib/supabase/server";
 import { getSeason, SeasonList, SeasonView } from "../season-view";
@@ -12,10 +12,11 @@ import { getSeason, SeasonList, SeasonView } from "../season-view";
 /** The main league's season x; with multiple leagues, otherwise league x's home. */
 async function resolve(orgSlug: string, x: string) {
   const season = await getSeason(orgSlug, undefined, x);
-  if (season) return { kind: "season" as const, ...season };
   const { org } = await loadOrg(orgSlug);
-  if (!org.multiple_leagues) notFound();
-  const { league } = await loadLeagueBySlugs(orgSlug, x);
+  const league = org.multiple_leagues ? (await findLeague(orgSlug, x))?.league : undefined;
+  // A season's old address gives way to a league that has it now
+  if (season && !(season.season.slug !== x && league?.slug === x)) return { kind: "season" as const, ...season };
+  if (!league) notFound();
   if (league.is_main) redirect(`/${org.slug}`); // the main league lives at the organization's own address
   return { kind: "league" as const, org, league };
 }

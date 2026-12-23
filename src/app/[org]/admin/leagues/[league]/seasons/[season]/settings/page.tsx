@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { publicLeaguePath } from "@/app/paths";
 import { AutoSaveForm } from "@/components/form";
 import { Card, Field, Input, Page } from "@/components/ui";
+import { AddressForm } from "@/components/web-address";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { loadSponsorList, logoPathFor } from "@/lib/sponsors";
@@ -10,7 +12,7 @@ import type { RefCards, SendBy } from "@/lib/games/scorecard-send";
 import { nextScorecards, textsBlocked } from "@/lib/scorecards";
 import { LogoCard } from "../../../../../brand/cards";
 import { SeasonSponsors } from "../../../../../brand/season-sponsors";
-import { saveSeason } from "../../actions";
+import { saveSeason, saveSeasonAddress } from "../../actions";
 import { loadSeason } from "../../load";
 import { SeasonDates } from "./season-dates";
 import { SeasonOverrides } from "./season-overrides";
@@ -75,9 +77,12 @@ async function SeasonSettings({ params }: { params: Params }) {
           <input type="hidden" name="starts_on" value={season.starts_on ?? ""} />
           <input type="hidden" name="ends_on" value={season.ends_on ?? ""} />
         </AutoSaveForm>
-        <p className="text-xs text-neutral-500">
-          Web address: <span className="font-mono">/{season.slug}</span>
-        </p>
+        <AddressForm
+          key={season.slug}
+          action={saveSeasonAddress.bind(null, league.id, season.id)}
+          base={publicLeaguePath(org.slug, league)}
+          slug={season.slug}
+        />
       </Card>
       <SeasonDates
         seasonId={season.id}

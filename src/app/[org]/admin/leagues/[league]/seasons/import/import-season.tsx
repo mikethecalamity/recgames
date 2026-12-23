@@ -50,6 +50,7 @@ export function ImportSeason({
   const seasonName = name ?? preview?.suggestedName ?? "";
   const address = slugify(slug || seasonName);
   const taken = !!preview && preview.takenSlugs.includes(address);
+  const reused = preview?.oldSlugs.find((o) => o.slug === address);
 
   // A changed file has different lines and names, so earlier answers no longer fit
   const change = (next: Partial<Files>) => {
@@ -381,6 +382,12 @@ export function ImportSeason({
               <button type="button" className={link} onClick={() => setSlug(freeSlug(address, preview.takenSlugs))}>
                 Use {freeSlug(address, preview.takenSlugs)} instead
               </button>
+            </p>
+          )}
+          {!taken && reused && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              You&apos;ve used &quot;{address}&quot; before, and old links to it still open {reused.name}. They&apos;d open this season
+              instead.
             </p>
           )}
           {preview.formatDiffers && (

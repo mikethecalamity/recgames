@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { publicSeasonPath } from "@/app/paths";
+import { publicLeaguePath } from "@/app/paths";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { Card, Field, Input } from "@/components/ui";
+import { NameAddress } from "@/components/web-address";
 import { HideWhilePending } from "@/components/undo-later";
 import { splitSeasons } from "@/lib/season-archive";
 import { createSeason } from "./leagues/[league]/seasons/actions";
@@ -56,15 +57,7 @@ export async function SeasonsCard({ org, league, past = 1 }: { org: Organization
           <details id="new" className="open:order-last open:w-full">
             <summary className={`cursor-pointer list-none ${headerLink}`}>+ New season</summary>
             <ActionForm action={createSeason.bind(null, league.id)} className="mt-3 space-y-4">
-              <Field label="Name">
-                <Input name="name" required placeholder="Fall 2026" autoComplete="off" />
-              </Field>
-              <Field
-                label="Address (optional)"
-                hint={`Where it lives on the web: ${publicSeasonPath(org.slug, league, "fall-2026")}. Left blank, it comes from the name.`}
-              >
-                <Input name="season_slug" placeholder="fall-2026" autoCapitalize="none" autoComplete="off" spellCheck={false} />
-              </Field>
+              <NameAddress base={publicLeaguePath(org.slug, league)} field="season_slug" placeholder="Fall 2026" />
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Starts">
                   <Input name="starts_on" type="date" />

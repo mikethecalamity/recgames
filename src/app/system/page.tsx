@@ -8,6 +8,8 @@ import { requireSiteAdmin, settingsSiteAdmins } from "@/lib/site-admin";
 import { createAdminClient } from "@/lib/supabase/server";
 import { LeaguesTable, type LeagueRow } from "./leagues-table";
 import { SiteAdmins } from "./site-admins";
+import { orgAddressProblem } from "@/lib/web-address";
+import { AddressRequests, type AddressRequest } from "./address-requests";
 import { TOPICS } from "@/lib/contact";
 import { Accounts, type AccountRow } from "./accounts";
 import { deleteBlocker } from "@/lib/accounts";
@@ -100,6 +102,22 @@ async function Dashboard() {
     .sort((a, b) => a.email.localeCompare(b.email));
   const openCount = open.count ?? 0;
   const [texting, email] = await Promise.all([textingStatus(), emailStatus()]);
+  const { data: asked } = await db
+    .from("address_requests")
+    .select("org_id, slug, reason, requested_by, org:organizations(name, slug)")
+    .order("created_at")
+    .returns<{ org_id: string; slug: string; reason: string | null; requested_by: string; org: { name: string; slug: string } }[]>();
+  const requests: AddressRequest[] = await Promise.all(
+    (asked ?? []).map(async (r) => ({
+      orgId: r.org_id,
+      name: r.org.name,
+      from: r.org.slug,
+      to: r.slug,
+      by: r.requested_by,
+      reason: r.reason,
+      problem: await orgAddressProblem(r.slug, r.org_id),
+    })),
+  );
   const topicLabel = new Map<string, string>(TOPICS.map((t) => [t.value, t.label]));
 
   return (
@@ -176,6 +194,12 @@ async function Dashboard() {
           <p className="text-sm text-neutral-500">Nothing to deal with. 🎉</p>
         )}
       </Card>
+
+      {requests.length > 0 && (
+        <Card title="Address requests">
+          <AddressRequests rows={requests} />
+        </Card>
+      )}
 
       <Card title="Leagues">
         <LeaguesTable

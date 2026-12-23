@@ -3,7 +3,7 @@
 import { getUser } from "@/lib/auth";
 import { isTopic, TOPICS } from "@/lib/contact";
 import { contactAlertEmail, EMAIL_DOMAIN, sendEmail } from "@/lib/email";
-import { settingsSiteAdmins } from "@/lib/site-admin";
+import { siteAdminEmails } from "@/lib/site-admin";
 import { oneLine } from "@/lib/one-line";
 import { senderKey } from "@/lib/sender-key";
 import { outboundOrigin } from "@/lib/site-url";
@@ -65,8 +65,7 @@ export async function sendContactMessage(_: FormState, formData: FormData): Prom
     console.error("Contact alert not sent: SITE_URL is not set");
     return done(topic);
   }
-  const { data: admins } = await db.from("site_admins").select("email").returns<{ email: string }[]>();
-  const to = [...new Set([...settingsSiteAdmins(), ...(admins ?? []).map((a) => a.email.toLowerCase())])];
+  const to = await siteAdminEmails();
   const alert = contactAlertEmail({
     topic: TOPICS.find((t) => t.value === topic)!.label,
     name: name || null,

@@ -5,7 +5,7 @@ import { Logo } from "@/components/logo";
 import { SponsorStrip } from "@/components/sponsor-strip";
 import { photoUrl } from "@/lib/photos";
 import { loadSponsors, logoPathFor, type SponsorsMode } from "@/lib/sponsors";
-import { findLeague } from "@/lib/org-load";
+import { findLeague, findSeason } from "@/lib/org-load";
 import { SeasonSchedule } from "@/app/[org]/season-schedule";
 import { createClient } from "@/lib/supabase/server";
 import type { League, Organization } from "@/lib/types";
@@ -25,12 +25,7 @@ export async function getSeason(orgSlug: string, leagueSlug: string | undefined,
   const found = await findLeague(orgSlug, leagueSlug);
   if (!found) return null;
   const { org, league, supabase } = found;
-  const { data: season } = await supabase
-    .from("seasons")
-    .select("*") // tolerates columns that haven't landed yet
-    .eq("league_id", league.id)
-    .eq("slug", seasonSlug)
-    .maybeSingle<SeasonRow>();
+  const season = await findSeason<SeasonRow>(supabase, league.id, seasonSlug);
   return season ? { org, league, season } : null;
 }
 

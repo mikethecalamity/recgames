@@ -1,6 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
 import { logAdminAction } from "@/lib/activity";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
@@ -8,7 +9,12 @@ import { parsePlayoffs } from "@/lib/games/playoffs";
 import { parsePrivacy } from "@/lib/privacy";
 import { sportOf } from "@/lib/games/sports";
 import { changedKeys, parseLeagueSettings } from "@/lib/league-settings";
+import { leagueAdminPath } from "@/lib/organizations";
+import { RESERVED_LEAGUE_SLUGS } from "@/lib/reserved";
+import { text } from "@/lib/roster";
+import { slugify } from "@/lib/slug";
 import type { FormState } from "@/lib/types";
+import { askBeforeReuse, MAX_ADDRESS } from "@/lib/web-address";
 
 // Every action re-checks that the caller admins this league; row-level security enforces the same thing again in the database.
 
@@ -21,6 +27,21 @@ export async function setLeaguePrivate(leagueId: string, isPrivate: boolean): Pr
   refresh();
   await logAdminAction(league, user, "league_visibility", { detail: { is_private: isPrivate } });
   return {};
+}
+
+/** Changes a league's web address (not the main league's, which is the organization's); the old one keeps leading here. Field: slug. */
+export async function saveLeagueAddress(leagueId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { league, org, supabase, user } = await requireLeagueAdmin(leagueId);
+  const slug = slugify(text(fd, "slug"));
+  if (!slug) return { error: "Use letters or numbers in the address." };
+  if (slug.length > MAX_ADDRESS) return { error: "That address is too long." };
+  if (RESERVED_LEAGUE_SLUGS.has(slug)) return { error: `"${slug}" is kept for the site. Pick another address.` };
+  const ask = await askBeforeReuse(supabase, org.id, slug, { kind: "league", id: league.id }, fd);
+  if (ask) return ask;
+  const { error } = await supabase.rpc("set_league_address", { p_league: league.id, p_slug: slug });
+  if (error) return { error: error.code === "23505" ? `This organization already uses "${slug}".` : "Couldn't change the address." };
+  await logAdminAction(league, user, "league_address_changed", { detail: { slug } });
+  redirect(`${leagueAdminPath(org.slug, slug)}/settings`);
 }
 
 export async function saveLeagueSettings(leagueId: string, _: FormState, formData: FormData): Promise<FormState> {

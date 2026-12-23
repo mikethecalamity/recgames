@@ -10,6 +10,9 @@ import { requireSiteAdmin, settingsSiteAdmins } from "@/lib/site-admin";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { FormState } from "@/lib/types";
+import { logOrgAction } from "@/lib/activity";
+import { EMAIL_DOMAIN, noticeEmail, sendEmail } from "@/lib/email";
+import { orgAddressProblem } from "@/lib/web-address";
 
 /** Adds a site admin and emails them a login link to the Site admin dashboard. */
 export async function addSiteAdmin(_: FormState, formData: FormData): Promise<FormState> {
@@ -196,6 +199,60 @@ export async function approveAccessRequest(messageId: string): Promise<{ error?:
   if (problem)
     return { message: `Approved ${email}, but the email didn't send (${problem}). They can log in at /admin/login with that email.` };
   return { message: `Approved and emailed ${email}.` };
+}
+
+/** Approves or declines an organization's request for a new web address, and emails whoever asked. */
+export async function decideOrgAddress(orgId: string, slug: string, approve: boolean): Promise<{ error?: string; message?: string }> {
+  const me = await requireSiteAdmin();
+  if (!isUuid(orgId)) return { error: "That request is gone." };
+  const db = createAdminClient();
+  const { data: req } = await db
+    .from("address_requests")
+    .select("slug, requested_by, org:organizations(name, slug)")
+    .eq("org_id", orgId)
+    .maybeSingle<{ slug: string; requested_by: string; org: { name: string; slug: string } }>();
+  if (!req || req.slug !== slug) return { error: "That request changed or was cancelled. Reload to see it." };
+  if (approve) {
+    const problem = await orgAddressProblem(slug, orgId);
+    if (problem) return { error: problem };
+    const { error } = await db.rpc("approve_org_address", { p_org: orgId, p_slug: slug });
+    if (error) return { error: error.code === "23505" ? "That address is already in use." : "Couldn't change the address." };
+    await logOrgAction(orgId, me, "org_address_changed", { detail: { from: req.org.slug, slug } });
+  } else {
+    const { error } = await db.from("address_requests").delete().eq("org_id", orgId).eq("slug", slug);
+    if (error) return { error: "Couldn't decline it." };
+  }
+  await db.from("site_admin_log").insert({
+    email: me.email ?? "",
+    league_name: req.org.name,
+    action: approve ? "changed" : "declined a new address for",
+    path: `/${req.org.slug} to /${slug}`,
+  });
+  refresh();
+
+  const done = approve ? `${req.org.name} is now at recgames.app/${slug}.` : "Declined.";
+  const origin = await outboundOrigin();
+  if (!origin) return { message: `${done} No email was sent: ${NO_SITE_URL}` };
+  const sent = await sendEmail({
+    from: `"RecGames" <noreply@${EMAIL_DOMAIN}>`,
+    to: req.requested_by,
+    ...noticeEmail(
+      approve
+        ? {
+            subject: `${req.org.name} has a new web address`,
+            lines: [`${req.org.name} is now at recgames.app/${slug}.`, "Links to the old address still work."],
+            link: `${origin}/${slug}`,
+            linkText: "Open your page",
+          }
+        : {
+            subject: "About your web address request",
+            lines: [`We didn't change ${req.org.name}'s address to recgames.app/${slug}. It's still recgames.app/${req.org.slug}.`],
+            link: `${origin}/contact`,
+            linkText: "Ask us about it",
+          },
+    ),
+  });
+  return { message: !sent.error ? done : `${done} The email to ${req.requested_by} didn't send.` };
 }
 
 /** Writes a line to the site admin log for a change to someone else's league. */

@@ -34,5 +34,35 @@ export function addressClash(
   return null;
 }
 
+/** An address something in the organization used to have (a row of old_addresses with the names of what it leads to). */
+export interface OldAddress {
+  slug: string;
+  league_id: string;
+  season_id: string | null;
+  league: { name: string; is_main: boolean } | null;
+  season: { name: string } | null;
+}
+
+/**
+ * The name of what an old address still leads to, when a season (or league) is about to take that address over.
+ * Null when it was never used, or only by the same season or league.
+ */
+export function leadsTo(
+  old: OldAddress[],
+  slug: string,
+  taker: { kind: "season"; id?: string; league: { id: string; is_main: boolean } } | { kind: "league"; id?: string },
+): string | null {
+  for (const o of old) {
+    if (o.slug.toLowerCase() !== slug) continue;
+    if (o.season_id) {
+      const same = taker.kind === "season" ? o.league_id === taker.league.id && o.season_id !== taker.id : o.league?.is_main;
+      if (same && o.season) return o.season.name;
+    } else if (o.league && (taker.kind === "league" ? o.league_id !== taker.id : taker.league.is_main && !o.league.is_main)) {
+      return o.league.name;
+    }
+  }
+  return null;
+}
+
 /** Admin address of a league (what /<league>/admin was). */
 export const leagueAdminPath = (orgSlug: string, leagueSlug: string) => `/${orgSlug}/admin/leagues/${leagueSlug}`;

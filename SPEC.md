@@ -194,6 +194,20 @@ RecDraft's sister app or talk about drafting.
   - "Not right?" on finished games on a public, unarchived season's schedule (not on the bracket drawing): name, note
     and the right score, sent to admins. Limited per visitor and per game.
 
+## Web addresses (Mike, Dec 23)
+
+- **An organization picks its address when it's created**, and the page says while typing if it's already in use. After that
+  the box in Organization settings is greyed out: **Request a change** (address, optional reason) goes to the site admins by
+  email and to **Address requests** in the console, to approve or decline. Whoever asked gets an email. One request at a time.
+- **Leagues and seasons change theirs freely** (box under the season's name; League settings, except the main league, which
+  lives at the organization's address). It only can't clash with the organization's other leagues and seasons. For a new one
+  the address follows the name until it's edited, as in RecDraft.
+- **Old addresses keep working**, however many there have been, on public and admin pages (`old_addresses`, filled by a
+  database trigger). They open the page; they don't redirect. Renaming never changes the address.
+- **Reusing one asks first:** "You've used "fall" before, and old links to it still open Fall 2026." Going ahead points it at
+  the new season or league for good. A season import shows the same warning.
+- An organization's old address is never given to another organization. Private things don't show through old addresses.
+
 ## Hierarchy
 
 ```

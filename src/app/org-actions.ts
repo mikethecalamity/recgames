@@ -7,13 +7,17 @@ import { isUuid, cleanEmail } from "@/lib/accounts";
 import { logOrgAction } from "@/lib/activity";
 import { accountByEmail, emailProblem, sendInviteEmail } from "@/lib/admin-invites";
 import { requireOrgAdmin, requireUser } from "@/lib/auth";
+import { EMAIL_DOMAIN, noticeEmail, sendEmail } from "@/lib/email";
 import { canCreateOrganization } from "@/lib/league-creators";
 import { addressClash, isContactRule, leagueAdminPath } from "@/lib/organizations";
-import { RESERVED_LEAGUE_SLUGS, RESERVED_ORG_SLUGS } from "@/lib/reserved";
+import { RESERVED_LEAGUE_SLUGS } from "@/lib/reserved";
 import { text } from "@/lib/roster";
+import { siteAdminEmails } from "@/lib/site-admin";
+import { outboundOrigin } from "@/lib/site-url";
 import { slugify } from "@/lib/slug";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { AdminRole, FormState } from "@/lib/types";
+import { askBeforeReuse, orgAddressProblem } from "@/lib/web-address";
 
 // Organization-level actions. Each re-checks who's asking; row-level security enforces it again in the database.
 
@@ -28,13 +32,11 @@ export async function createOrganization(_: FormState, fd: FormData): Promise<Fo
   const slug = slugify(text(fd, "slug") || name);
   if (!name) return { error: "Give your organization a name." };
   if (name.length > 100) return { error: "That name is too long." };
-  if (!SLUG_PATTERN.test(slug) || slug.length > 60) return { error: "The address can only use lowercase letters, numbers and dashes." };
-  if (RESERVED_ORG_SLUGS.has(slug)) return { error: `"${slug}" is reserved. Try another address.` };
+  const problem = await orgAddressProblem(slug);
+  if (problem) return { error: problem };
   if (fd.get("sms_ack") !== "on") return { error: "Confirm that you understand people will get texts from RecGames." };
 
   const db = createAdminClient();
-  const { data: taken } = await db.from("organizations").select("id").eq("slug", slug).maybeSingle();
-  if (taken) return { error: `recgames/${slug} is already taken. Try another address.` };
   const { data: id, error } = await db.rpc("create_organization", {
     p_name: name,
     p_slug: slug,
@@ -42,12 +44,56 @@ export async function createOrganization(_: FormState, fd: FormData): Promise<Fo
     p_consent_by: user.id,
   });
   if (error || !id) {
-    return { error: error?.code === "23505" ? `recgames/${slug} is already taken.` : "Couldn't create the organization." };
+    return { error: error?.code === "23505" ? `recgames.app/${slug} is already in use.` : "Couldn't create the organization." };
   }
   // An approval is good for one organization: the next one is requested and approved again
   if (user.email) await db.from("league_creators").delete().eq("email", user.email.toLowerCase());
   await logOrgAction(String(id), user, "org_created", { detail: { slug } });
   redirect(`/${slug}/admin`);
+}
+
+/** Says while typing whether an organization address is free (`orgId`: the organization asking to change to it). */
+export async function checkOrgAddress(slug: string, orgId?: string): Promise<{ error?: string }> {
+  await requireUser();
+  return { error: (await orgAddressProblem(String(slug), orgId)) ?? undefined };
+}
+
+/** Asks the site admins for a new web address. Fields: slug, reason (optional). One request at a time. */
+export async function requestOrgAddress(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { org, user } = await requireOrgAdmin(orgId);
+  const slug = slugify(text(fd, "slug"));
+  const problem = await orgAddressProblem(slug, org.id);
+  if (problem) return { error: problem };
+  const reason = text(fd, "reason").slice(0, 500);
+  const { error } = await createAdminClient()
+    .from("address_requests")
+    .insert({ org_id: org.id, slug, reason: reason || null, requested_by: user.email ?? "" });
+  if (error)
+    return { error: error.code === "23505" ? "You already have a request waiting." : "Couldn't send that. Try again in a minute." };
+  refresh();
+  await logOrgAction(org.id, user, "org_address_requested", { detail: { slug } });
+
+  // The request is saved and waits in the site admin console either way
+  const origin = await outboundOrigin();
+  if (origin) {
+    const mail = noticeEmail({
+      subject: `RecGames: ${org.name} wants a new web address`,
+      lines: [`${org.name} (${user.email}) asks to change /${org.slug} to /${slug}.`, ...(reason ? [reason] : [])],
+      link: `${origin}/system`,
+      linkText: "Approve or decline",
+    });
+    const to = await siteAdminEmails();
+    await Promise.all(to.map((email) => sendEmail({ from: `"RecGames" <noreply@${EMAIL_DOMAIN}>`, to: email, ...mail })));
+  }
+  return { message: "Sent." };
+}
+
+export async function cancelOrgAddress(orgId: string): Promise<{ error?: string }> {
+  const { org } = await requireOrgAdmin(orgId);
+  const { error } = await createAdminClient().from("address_requests").delete().eq("org_id", org.id);
+  if (error) return { error: "Couldn't cancel it." };
+  refresh();
+  return {};
 }
 
 /** Organization settings. Fields: name, multiple_leagues ("on"), contact_rule, name_sort. */
@@ -125,6 +171,8 @@ export async function createLeague(orgId: string, _: FormState, fd: FormData): P
     .returns<{ slug: string }[]>();
   const clash = addressClash("league", slug, { otherLeagueSlugs: [], mainSeasonSlugs: (seasons ?? []).map((s) => s.slug) });
   if (clash) return { error: clash };
+  const ask = await askBeforeReuse(supabase, org.id, slug, { kind: "league" }, fd);
+  if (ask) return ask;
 
   const { data, error } = await supabase.rpc("create_league", { p_org: org.id, p_name: name, p_slug: slug });
   if (error)

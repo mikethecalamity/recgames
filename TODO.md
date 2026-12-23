@@ -13,6 +13,8 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
    test**. Check the Twilio campaign covers RecGames' texts, admin dispute texts and STOP/START/HELP included
    (docs/scores.md). Paste the email templates into Supabase if that isn't done. A real test night with one season on.
 3. After: coaches (item 8), reminders and change notices, reschedule requests.
+   **Team registration with payment** (Mike, Dec 23; high): needed by about March 2027, for another league's summer
+   season that registers in March or April. See "Registration" below.
 4. Not needed by January 5: matching the 2027 schedule with the generator. Target, measured from Mike's file: 0
    three-week streaks on time or court, 20 time and 28 court back-to-backs. About 70 s of restarts ties the times but
    leaves 3 court streaks and 40 court back-to-backs.
@@ -23,6 +25,15 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
       The project isn't visible to the Supabase connector yet.
 - [x] Vercel project (iad1) for this repo, with the env settings in `.env.example`.
 - [x] Buy the domain: www.recgames.app.
+
+## Registration (Mike, Dec 23; high, ready by about March 2027)
+
+- [ ] Someone registers a team for a season and pays online: a public sign-up page per season, opening and closing dates,
+      a price, a team limit, and the team landing in the season once it's paid.
+- [ ] Payments: Stripe is the suggestion (Shopify and Shop are for stores). Stripe Connect would pay each league into its
+      own account, so RecGames never holds their money. Card details stay on Stripe's page. Check fees and rules when building.
+- [ ] Mike to decide: pay per team or per player, deposits, refunds, waivers, free agents, waitlist, early prices, and
+      whether RecGames takes a fee.
 
 ## Schedule generator (`src/lib/games/season-solver.ts`)
 
@@ -136,7 +147,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
     - [ ] Two brackets on the same night are placed separately and can overlap on courts.
     - [x] When the schedule builder is wired up, take dates from the season's saved nights (event_days: chosen weekdays,
           weeks and skipped dates), not `playDates`' start + every N days in `src/lib/games/schedule.ts`.
-    - [ ] `saveSeason` can't change the season's address; `saveVenue` doesn't return new court ids (the page reloads).
+    - [x] Season, league and organization addresses can change, and old ones keep working (SPEC.md, "Web addresses").
+    - [ ] `saveVenue` doesn't return new court ids (the page reloads).
     - [ ] A playoff config saved straight through the database isn't shape-checked there; read it leniently.
 
 Organization follow-ups:
