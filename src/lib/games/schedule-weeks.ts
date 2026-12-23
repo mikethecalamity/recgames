@@ -24,6 +24,13 @@ export function scheduleWeeks<N extends WeekNight>(nights: N[]): Week<N>[] {
   }));
 }
 
+/** Teams without a game in a week that has some. Playoff weeks have none: being out isn't a bye. */
+export function byesOf<T extends { id: string }>(nights: (WeekNight & { playoffs: boolean; playing: string[] })[], teams: T[]): T[] {
+  const on = nights.filter((n) => !n.blackout);
+  const playing = new Set(on.flatMap((n) => n.playing));
+  return !playing.size || on.some((n) => n.playoffs) ? [] : teams.filter((t) => !playing.has(t.id));
+}
+
 /** The week with today in it, else the next one with games; -1 once the season is over. */
 export function currentWeek(weeks: Week<unknown>[], today: string): number {
   const monday = mondayOf(today);

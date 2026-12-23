@@ -3,7 +3,7 @@ import { venueLabel } from "@/lib/venue-label";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { diagramGames } from "@/lib/games/diagram";
-import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
+import { describeSource, gameName, type BracketMatch, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
 import { getSignedIn } from "@/lib/auth";
 import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
@@ -276,11 +276,9 @@ export async function SeasonSchedule({
   const bracketRows = rows.filter((r) => r.bracket_key && r.part && r.bracket_round && r.position);
   const everything = bracketRows.map(asMatch);
   const asMatchOf = new Map(bracketRows.map((r) => [r.id, asMatch(r)]));
-  const roundsIn = (m: BracketMatch) =>
-    Math.max(...everything.filter((x) => x.bracket === m.bracket && x.part === m.part).map((x) => x.round));
   const label = (r: MatchRow) => {
     const m = asMatchOf.get(r.id);
-    return m ? `${bracketName.get(m.bracket) ?? "Playoffs"} · ${roundName(m, roundsIn(m))}` : null;
+    return m ? `${bracketName.get(m.bracket) ?? "Playoffs"} · ${gameName(m, everything)}` : null;
   };
   const side = (id: string | null, s: Source | null) =>
     id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName) : "To be set";
@@ -389,6 +387,7 @@ export async function SeasonSchedule({
         blackout: d.is_blackout,
         note: d.note,
         playoffs: d.is_playoffs,
+        playing: games.flatMap((g) => [g.home_team_id, g.away_team_id].filter((x) => x !== null)),
         games: d.is_blackout ? [] : games.map((g) => listGame(g, true)),
       },
     ];
@@ -415,7 +414,12 @@ export async function SeasonSchedule({
           {noGames}
         </div>
       ) : (
-        <ScheduleList nights={hasGames ? listNights : []} undated={undated} today={today} />
+        <ScheduleList
+          nights={hasGames ? listNights : []}
+          undated={undated}
+          today={today}
+          teams={teams.map((t) => ({ id: t.id, name: t.name, href: `${teamBase}/${t.id}` }))}
+        />
       )}
     </section>
   );

@@ -4,6 +4,7 @@ import {
   describeSource,
   feedsOf,
   resolveBrackets,
+  gameName,
   roundName,
   seedOrder,
   type BracketDef,
@@ -76,7 +77,7 @@ describe("single elimination", () => {
       { kind: "seed", seed: 1 },
       { kind: "seed", seed: 2 },
     ]);
-    expect(roundName(semis[0], 3)).toBe("Semifinal");
+    expect(roundName(semis[0], ms)).toBe("Semifinal");
     expect(describeSource(semis[0].away, ms)).toBe("Winner of Quarterfinal 1");
     expect(playOut(ms, teams.slice(0, 6)).get(ms[ms.length - 1].key)?.winner).toBe("T1");
   });
@@ -85,8 +86,40 @@ describe("single elimination", () => {
     const ms = buildBrackets([def({ entrants: seeds(1, 4), thirdPlace: true })]);
     const third = ms.find((m) => m.key === "finals:3RD")!;
     expect(third.home).toEqual({ kind: "loser", match: "finals:W1-1" });
-    expect(roundName(third, 1)).toBe("Third place");
+    expect(roundName(third, ms)).toBe("Third place");
     expect(playOut(ms, teams.slice(0, 4)).get("finals:3RD")).toEqual({ winner: "T3", loser: "T4" });
+  });
+});
+
+describe("names", () => {
+  const names = (kind: "single" | "double", size: number) => {
+    const ms = buildBrackets([def({ kind, entrants: seeds(1, size) })]);
+    return ms.map((m) => gameName(m, ms));
+  };
+  it("counts single elimination back from the final, with a play-in when few play the first round", () => {
+    expect(names("single", 5)).toEqual(["Play-in", "Semifinal 1", "Semifinal 2", "Final"]);
+    expect(names("single", 6).slice(0, 3)).toEqual(["Quarterfinal 1", "Quarterfinal 2", "Semifinal 1"]);
+    expect(names("single", 9).slice(0, 2)).toEqual(["Play-in", "Quarterfinal 1"]);
+    expect(names("single", 10).slice(0, 3)).toEqual(["Play-in 1", "Play-in 2", "Quarterfinal 1"]);
+    expect(names("single", 12)[0]).toBe("First round, game 1");
+    expect(names("single", 16)[7]).toBe("Round of 16, game 8");
+    expect(names("single", 18).slice(0, 3)).toEqual(["Play-in 1", "Play-in 2", "Round of 16, game 1"]);
+  });
+  it("never repeats a name, whichever kind and size", () => {
+    for (const kind of ["single", "double"] as const)
+      for (let size = 2; size <= 20; size++) expect(new Set(names(kind, size)).size).toBe(names(kind, size).length);
+  });
+  it("says which side a double-elimination game is on", () => {
+    expect(names("double", 5)).toEqual([
+      "Winners round 1",
+      "Winners round 2, game 1",
+      "Winners round 2, game 2",
+      "Winners final",
+      "Losers round 1",
+      "Losers round 2",
+      "Losers final",
+      "Championship",
+    ]);
   });
 });
 
@@ -167,7 +200,7 @@ describe("double elimination", () => {
     expect(results.has("finals:F2")).toBe(false);
     const reset = ms.find((m) => m.ifNecessary)!;
     expect(resolveBrackets(ms, teams.slice(0, 4), results).get(reset.key)?.needed).toBe(false);
-    expect(roundName(reset, 1)).toBe("Final (if needed)");
+    expect(roundName(reset, ms)).toBe("Championship game 2 (if needed)");
   });
 
   it("keeps teams that met apart on the losers side until the losers final", () => {

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { mondayOf } from "@/lib/games/dates";
-import { currentWeek, isDone, scheduleWeeks } from "@/lib/games/schedule-weeks";
+import { byesOf, currentWeek, isDone, scheduleWeeks } from "@/lib/games/schedule-weeks";
 import { ScheduleTools } from "./schedule-tools";
 
 /** The public schedule, drawn from plain props (no database here). */
@@ -36,6 +36,8 @@ export interface ListNight {
   blackout: boolean;
   note: string | null;
   playoffs: boolean;
+  /** Ids of the teams with a game */
+  playing: string[];
   games: ListGame[];
 }
 
@@ -175,12 +177,15 @@ export function ScheduleList({
   nights,
   undated,
   today,
+  teams,
 }: {
   /** In date order, without nights that have neither games nor a blackout */
   nights: ListNight[];
   /** Playoff games without a date yet */
   undated: ListGame[];
   today: string;
+  /** Everyone in the season, for each week's byes */
+  teams: { id: string; name: string; href: string }[];
 }) {
   const weeks = scheduleWeeks(nights);
   const now = currentWeek(weeks, today);
@@ -197,6 +202,7 @@ export function ScheduleList({
         const thisWeek = w.monday === mondayOf(today);
         const past = w.nights.every((n) => n.date < today) && !thisWeek;
         const off = w.nights.every((n) => n.blackout);
+        const byes = byesOf(w.nights, teams);
         return (
           <section
             key={w.monday}
@@ -239,6 +245,19 @@ export function ScheduleList({
                 )}
               </div>
             ))}
+            {byes.length > 0 && (
+              <p className="text-center text-sm text-neutral-500 dark:text-neutral-400">
+                <span className="font-semibold">Bye:</span>{" "}
+                {byes.map((t, j) => (
+                  <Fragment key={t.id}>
+                    {j > 0 && ", "}
+                    <Link href={t.href} className="hover:underline">
+                      {t.name}
+                    </Link>
+                  </Fragment>
+                ))}
+              </p>
+            )}
           </section>
         );
       })}

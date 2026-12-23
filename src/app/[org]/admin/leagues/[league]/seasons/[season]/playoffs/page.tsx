@@ -2,7 +2,7 @@ import { venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
-import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
+import { describeSource, gameName, type BracketMatch, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
 import { parsePlayoffs, type PlayoffConfig } from "@/lib/games/playoffs";
 import { sportOf } from "@/lib/games/sports";
@@ -142,8 +142,6 @@ async function Playoffs({ params }: { params: Params }) {
             const games = all
               .filter((x) => x.row.bracket_id === b.id)
               .sort((x, y) => (x.row.starts_at ?? "").localeCompare(y.row.starts_at ?? "") || x.row.id.localeCompare(y.row.id));
-            const lastOf = (part: string) =>
-              Math.max(...everything.filter((m) => m.bracket === b.key && m.part === part).map((m) => m.round));
             return (
               <div key={b.id} className="space-y-2">
                 <h3 className="font-semibold">{b.name}</h3>
@@ -151,11 +149,7 @@ async function Playoffs({ params }: { params: Params }) {
                   {games.map(({ row, match }) => (
                     <li key={row.id} className="space-y-0.5 px-3 py-2 text-sm">
                       <p className="text-xs text-neutral-500">
-                        {roundName(match, lastOf(match.part))}
-                        {match.part !== "final" &&
-                        everything.filter((m) => m.bracket === match.bracket && m.part === match.part && m.round === match.round).length > 1
-                          ? ` ${match.position}`
-                          : ""}
+                        {gameName(match, everything)}
                         {" · "}
                         {when(row.starts_at)}
                         {row.court_id && courtName.get(row.court_id) ? ` · ${courtName.get(row.court_id)}` : ""}

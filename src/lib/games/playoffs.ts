@@ -148,13 +148,12 @@ function topoSort(config: PlayoffConfig): PlayoffConfig {
 }
 
 /** "Quarterfinal" -> "Quarterfinals" when a round has several games. */
-const plural = (name: string, n: number) => (n > 1 && /final$/.test(name) ? `${name}s` : name);
+const plural = (name: string, n: number) => (n > 1 && /(final|Play-in)$/.test(name) ? `${name}s` : name);
 
 /** A bracket's rounds, in play order, for the per-round format editor. Keys match brackets.ts' roundKeyOf. */
 export function roundsOf(kind: "single" | "double", size: number, reset: boolean, thirdPlace: boolean): { key: string; name: string }[] {
   const entrants = Array.from({ length: size }, (_, i): Entrant => ({ kind: "seed", seed: i + 1 }));
   const ms = buildBrackets([{ key: "x", name: "x", kind, entrants, bestOf: 1, grandFinalReset: reset, thirdPlace }]);
-  const last = (part: string) => Math.max(0, ...ms.filter((m) => m.part === part).map((m) => m.round));
   const rounds = new Map<string, { name: string; count: number }>();
   for (const m of ms) {
     const key = roundKeyOf(m);
@@ -162,11 +161,7 @@ export function roundsOf(kind: "single" | "double", size: number, reset: boolean
       rounds.get(key)!.count++;
       continue;
     }
-    let name = roundName(m, last(m.part));
-    if (key === "F2") name = "Final (if needed)";
-    else if (kind === "double" && key === "F1") name = "Grand final";
-    else if (kind === "double" && m.part === "winners") name = m.round === last("winners") ? "Winners final" : `Winners round ${m.round}`;
-    rounds.set(key, { name, count: 1 });
+    rounds.set(key, { name: roundName(m, ms), count: 1 });
   }
   const order = (k: string) => (k === "3RD" ? "F9" : k).replace(/^W/, "A").replace(/^L/, "B").replace(/^F/, "C");
   return [...rounds.entries()]

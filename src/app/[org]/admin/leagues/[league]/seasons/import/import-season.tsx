@@ -8,6 +8,7 @@ import type { Scoring } from "@/lib/games/sports";
 import { freeSlug, type Answers, type Question } from "@/lib/season-import";
 import { slugify } from "@/lib/slug";
 import { dateRange } from "../format";
+import { matchedByName, MatchRow, playerOptions } from "../match-row";
 import { ImportPreview } from "./preview";
 import { importSeason, previewImport, type Files, type Preview } from "./actions";
 
@@ -294,43 +295,11 @@ export function ImportSeason({
             onAnswer={(k, v) => answer({ ...answers, courts: { ...answers.courts, [k]: v } })}
           />
 
-          {preview.teams.some((t) => t.players.some((p) => p.candidates.length)) && (
-            <div className="space-y-2">
-              <h3 className="font-semibold">Same person?</h3>
-              <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
-                {preview.teams.flatMap((t) =>
-                  t.players
-                    .filter((p) => p.candidates.length)
-                    .map((p) => (
-                      <li key={p.line} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
-                        <span>
-                          {p.first_name} {p.last_name} <span className="text-neutral-500">{t.name}</span>
-                        </span>
-                        <Select
-                          value={p.choice ?? ""}
-                          disabled={pending}
-                          aria-label={`Who is ${p.first_name} ${p.last_name}?`}
-                          className={`!w-auto max-w-full !py-1 !text-sm ${p.choice ? "" : "!border-amber-500"}`}
-                          onChange={(e) => answer({ ...answers, players: { ...answers.players, [p.line]: e.target.value } })}
-                        >
-                          {!p.choice && (
-                            <option value="" disabled>
-                              Same person?
-                            </option>
-                          )}
-                          {p.candidates.map((c) => (
-                            <option key={c.player_id} value={c.player_id}>
-                              {c.name} ({c.reason})
-                            </option>
-                          ))}
-                          <option value="new">New player</option>
-                        </Select>
-                      </li>
-                    )),
-                )}
-              </ul>
-            </div>
-          )}
+          <SamePeople
+            teams={preview.teams}
+            disabled={pending}
+            onAnswer={(line, v) => answer({ ...answers, players: { ...answers.players, [line]: v } })}
+          />
 
           <Missing names={preview.playoffs.missing} href={playoffsHref} />
           {preview.blocked && <p className="text-sm text-red-600 dark:text-red-400">{preview.blocked}</p>}
@@ -502,28 +471,59 @@ function Questions({
   return (
     <div className="space-y-2">
       <h3 className="font-semibold">{title}</h3>
-      {list.map((q) => (
-        <label key={q.key} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{q.label || "No venue given"}</span>
-          <Select
-            value={q.choice ?? ""}
-            disabled={disabled}
-            className={`!w-auto max-w-full !py-1 !text-sm ${q.choice ? "" : "!border-amber-500"}`}
-            onChange={(e) => onAnswer(q.key, e.target.value)}
-          >
-            {!q.choice && (
-              <option value="" disabled>
-                Choose…
-              </option>
-            )}
-            {q.options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </Select>
-        </label>
+      <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+        {list.map((q) => (
+          <MatchRow key={q.key} value={q.choice} ask="Choose…" options={q.options} disabled={disabled} onChange={(v) => onAnswer(q.key, v)}>
+            {q.label || "No venue given"}
+          </MatchRow>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Players who may already be in the organization. Exact names are matched already, so they're folded away. */
+function SamePeople({
+  teams,
+  disabled,
+  onAnswer,
+}: {
+  teams: Preview["teams"];
+  disabled: boolean;
+  onAnswer: (line: number, choice: string) => void;
+}) {
+  const people = teams.flatMap((t) => t.players.filter((p) => p.candidates.length).map((p) => ({ ...p, team: t.name })));
+  const sure = people.filter(matchedByName);
+  const ask = people.filter((p) => !matchedByName(p));
+  const rows = (list: typeof people) => (
+    <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
+      {list.map((p) => (
+        <MatchRow
+          key={p.line}
+          value={p.choice}
+          ask="Same person?"
+          options={playerOptions(p.candidates)}
+          disabled={disabled}
+          onChange={(v) => onAnswer(p.line, v)}
+        >
+          {p.first_name} {p.last_name} <span className="text-neutral-500">{p.team}</span>
+        </MatchRow>
       ))}
+    </div>
+  );
+  if (!people.length) return null;
+  return (
+    <div className="space-y-2">
+      <h3 className="font-semibold">Same person?</h3>
+      {rows(ask)}
+      {sure.length > 0 && (
+        <details>
+          <summary className="cursor-pointer text-sm text-neutral-500">
+            {plural(sure.length, "player")} matched to your players by name
+          </summary>
+          {rows(sure)}
+        </details>
+      )}
     </div>
   );
 }

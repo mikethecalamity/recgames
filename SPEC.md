@@ -84,10 +84,14 @@ RecDraft's sister app or talk about drafting.
 - **Two things to compare sit side by side** on desktop and become tabs on a phone: games and checker, schedule and
   standings.
 - **Teams are listed alphabetically** everywhere, within their division if there are any; standings go by rank.
-- **Ask, don't guess:** imports match names loosely, ask about anything unsure, and show a preview before saving.
+- **Ask, don't guess:** imports match names loosely, ask about anything unsure, and show a preview before saving. Every
+  question is a row of one layout (`match-row.tsx`: stacked on a phone, two columns past it), and players matched by exact
+  name fold into one line (Mike, Dec 23).
 - **Show problems, don't block:** the checker and flags warn; only impossible schedules (a team or court booked twice)
   are errors. When every game in a clash is locked, the warning says so and to unlock one and press **Improve**; if any of
   them is unlocked it says nothing extra, since Improve can move that one (Mike, Dec 22).
+- **Byes** (Mike, Dec 23): each week of the public schedule ends with "Bye: Team 1, Team 2", the teams without a game that
+  week. Not in the playoffs or on a week off.
 - **Brackets** look like LeagueLobster's: game cards with court and time, score boxes with the winner in green, the
   loser struck through, and placeholders ("1st seed", "Winner of game 3") until teams are known.
 - Every button, and links and file pickers that look like one, flashes a green ring and sinks in when pressed (`globals.css`,
@@ -108,7 +112,8 @@ RecDraft's sister app or talk about drafting.
   stuck three weeks. The kind whose even split ranks higher goes first.
 - **Rematches:** at least half a round robin apart (rounded down), never less than 2 weeks, counting weeks lost to byes. A closer
   one counts for more the closer it is. Locked games can force one closer; the search then loosens as little as it can.
-- **A search per kind of season:** `full-nights.ts` when every spot is used, `partial-nights.ts` when teams sit out,
+- **A search per kind of season:** `full-nights.ts` when 8 teams or fewer use every spot (past that it takes minutes to
+  check round robins, so the general search in `season-solver.ts` does it, starting from any night that's all locked), `partial-nights.ts` when teams sit out,
   `multi-day.ts` for several game days a week. The best result by rule order wins.
 - **Small seasons are solved, not searched** (`two-halves.ts`; Mike asked for better schedules over faster ones, Dec 22): 8 teams
   on 2 times × 2 courts over 10, 12 or 14 weeks. One 7-week round is small enough to list every way to play it with no 3-week
@@ -321,6 +326,10 @@ All pure, all tested (`npx vitest run`).
   point difference, sets won. Head-to-head is set % in the games among the teams still tied; when a tiebreaker splits a
   group, each smaller group starts over from the first tiebreaker. Teams level on everything share a rank. Standings are
   worked out from results each time, never stored.
+- **Round names** (Mike, Dec 23): single elimination is Final, Semifinal, Quarterfinal, Round of 16. A short first round
+  is the Play-in when under half of it is played (9 teams: 8 v 9), else the First round. Double elimination says the side:
+  Winners round 1, Winners final, Losers round 1, Losers final, then one Championship. Games are numbered when a round
+  has several (`gameName`).
 - **Brackets** (`brackets.ts`): single elimination (optional third-place game) and double elimination (optional reset
   final), standard seeding with byes for the top seeds, linked brackets (entrants can be another bracket's round losers,
   e.g. the Toilet Bowl), a whole bracket's winner or runner-up as another bracket's seed (the Toilet Bowl winner as the

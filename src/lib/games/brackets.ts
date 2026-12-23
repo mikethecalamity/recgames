@@ -353,15 +353,35 @@ export function resolveBrackets(
   return out;
 }
 
-/** "Final", "Semifinal", "Quarterfinal", "Round 1"…; losers-side rounds are "Losers round n". */
-export function roundName(m: BracketMatch, roundsInPart: number): string {
-  if (m.part === "final") return m.ifNecessary ? "Final (if needed)" : m.key.endsWith(":3RD") ? "Third place" : "Final";
-  if (m.part === "losers") return m.round === roundsInPart ? "Losers final" : `Losers round ${m.round}`;
-  const fromEnd = roundsInPart - m.round;
-  if (fromEnd === 0) return "Final";
-  if (fromEnd === 1) return "Semifinal";
-  if (fromEnd === 2) return "Quarterfinal";
-  return `Round ${m.round}`;
+/**
+ * A round's name. Single elimination counts back from the end: Final, Semifinal, Quarterfinal, Round of 16. A first
+ * round that isn't full is the "Play-in" when under half of it is played (9 teams: 8 v 9), else the "First round".
+ * Double elimination says which side it's on, and only its last game is the "Championship".
+ */
+export function roundName(m: BracketMatch, matches: BracketMatch[]): string {
+  const own = matches.filter((x) => x.bracket === m.bracket);
+  if (m.key.endsWith(":3RD")) return "Third place";
+  if (m.part === "final") return m.ifNecessary ? "Championship game 2 (if needed)" : "Championship";
+  const last = Math.max(...own.filter((x) => x.part === m.part).map((x) => x.round));
+  if (own.some((x) => x.part === "final" && !x.key.endsWith(":3RD"))) {
+    const side = m.part === "winners" ? "Winners" : "Losers";
+    return m.round === last ? `${side} final` : `${side} round ${m.round}`;
+  }
+  const full = 2 ** (last - m.round);
+  const games = own.filter((x) => x.part === m.part && x.round === m.round).length;
+  if (games < full / 2) return "Play-in";
+  if (full === 1) return "Final";
+  if (full === 2) return "Semifinal";
+  if (full === 4) return "Quarterfinal";
+  return games < full ? "First round" : `Round of ${full * 2}`;
+}
+
+/** One game's name: its round, numbered when the round has several. "Semifinal 1", "Winners round 1, game 2". */
+export function gameName(m: BracketMatch, matches: BracketMatch[]): string {
+  const name = roundName(m, matches);
+  const several = matches.some((x) => x.key !== m.key && x.bracket === m.bracket && x.part === m.part && x.round === m.round);
+  if (m.part === "final" || !several) return name;
+  return /^(Play-in|Semifinal|Quarterfinal)$/.test(name) ? `${name} ${m.position}` : `${name}, game ${m.position}`;
 }
 
 /**
@@ -384,7 +404,7 @@ function finalOf(matches: BracketMatch[], bracket: string, defs: BracketDef[], v
   return winners.find((m) => m.round === last) ?? null;
 }
 
-/** A side that isn't known yet, for display: "Seed 3", "Winner of Semifinal 1", "Loser of Round 1 #2". */
+/** A side that isn't known yet, for display: "Seed 3", "Winner of Semifinal 1", "Loser of Winners round 1, game 2". */
 export function describeSource(s: Source, matches: BracketMatch[], bracketNames?: Map<string, string>): string {
   switch (s.kind) {
     case "seed":
@@ -397,15 +417,12 @@ export function describeSource(s: Source, matches: BracketMatch[], bracketNames?
     case "loser": {
       const m = matches.find((x) => x.key === s.match);
       if (!m) return s.kind === "winner" ? "Winner" : "Loser";
-      const inPart = Math.max(...matches.filter((x) => x.bracket === m.bracket && x.part === m.part).map((x) => x.round));
-      const sameRound = matches.filter((x) => x.bracket === m.bracket && x.part === m.part && x.round === m.round).length;
-      const round = roundName(m, inPart);
       const bracketName = bracketNames?.get(m.bracket);
       // A whole bracket's result: "Toilet Bowl winner", "Toilet Bowl runner-up"
-      if (bracketName && (round === "Final" || (m.part === "final" && !m.ifNecessary && !m.key.endsWith(":3RD")))) {
+      if (bracketName && /^(Final|Championship)$/.test(roundName(m, matches))) {
         return `${bracketName} ${s.kind === "winner" ? "winner" : "runner-up"}`;
       }
-      const name = (bracketName ? `${bracketName} ` : "") + round + (sameRound > 1 ? ` ${m.position}` : "");
+      const name = (bracketName ? `${bracketName} ` : "") + gameName(m, matches);
       return `${s.kind === "winner" ? "Winner" : "Loser"} of ${name}`;
     }
   }

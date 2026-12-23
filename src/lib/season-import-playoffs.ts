@@ -3,7 +3,7 @@
  * goes to the one open bracket game between those two teams, in time order, winners and losers moving on. A row that
  * doesn't fit is listed, never forced. Teams are named by their season names here; the database swaps in ids. Pure.
  */
-import { buildBrackets, resolveBrackets, roundName, type BracketMatch, type MatchOutcome } from "./games/brackets";
+import { buildBrackets, resolveBrackets, gameName, type BracketMatch, type MatchOutcome } from "./games/brackets";
 import type { ImportedGame, Issue } from "./games/schedule-import";
 import { parsePlayoffs, toBracketDefs, type PlayoffConfig } from "./games/playoffs";
 import { buildSeasonPlayoffs, standingsMatches, type BracketRow, type MatchRow, type PlayedMatch } from "./games/season-playoffs";
@@ -100,16 +100,8 @@ function gameRound(built: BracketMatch[], m: BracketMatch): Round | null {
   if (m.part === "losers") return null;
   if (m.part === "winners" && built.some((x) => x.bracket === m.bracket && x.part === "losers")) return null;
   const rounds = Math.max(...built.filter((x) => x.bracket === m.bracket && x.part === m.part).map((x) => x.round));
-  const name = roundName(m, rounds);
-  return name === "Semifinal"
-    ? "semi"
-    : name === "Quarterfinal"
-      ? "quarter"
-      : name === "Third place"
-        ? "third"
-        : /^Final/.test(name)
-          ? "final"
-          : null;
+  if (m.part === "final") return m.key.endsWith(":3RD") ? "third" : "final";
+  return (["final", "semi", "quarter"] as const)[rounds - m.round] ?? null;
 }
 
 const fitsRound = (built: BracketMatch[], row: Row, m: BracketMatch) => !row.round || gameRound(built, m) === row.round;
@@ -539,7 +531,6 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
         (b.kind === "double"
           ? own.find((m) => m.part === "final")
           : own.filter((m) => m.part === "winners").sort((x, y) => y.round - x.round)[0]);
-      const rounds = (m: BracketMatch) => Math.max(...own.filter((x) => x.part === m.part).map((x) => x.round));
       return {
         name: b.name,
         champion: (last && result.results.get(last.key)?.winner) ?? null,
@@ -549,7 +540,7 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
             const m = own.find((x) => x.key === key)!;
             const sum = row.forfeitWinner ? forfeitSummary(row.forfeitWinner, m.format) : null;
             return {
-              round: roundName(m, rounds(m)),
+              round: gameName(m, own),
               home: row.home,
               away: row.away,
               result: sum

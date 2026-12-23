@@ -108,13 +108,13 @@ describe("roundsOf", () => {
   });
   it("renumbers after byes", () => {
     expect(roundsOf("single", 5, false, false).map((r) => r.key)).toEqual(["W1", "W2", "W3"]);
-    expect(roundsOf("single", 5, false, false)[0]).toEqual({ key: "W1", name: "Quarterfinal" });
+    expect(roundsOf("single", 5, false, false)[0]).toEqual({ key: "W1", name: "Play-in" });
   });
   it("lists a double-elimination bracket with its reset", () => {
     const keys = roundsOf("double", 5, true, false);
     expect(keys.map((r) => r.key)).toEqual(["W1", "W2", "W3", "L1", "L2", "L3", "F1", "F2"]);
-    expect(keys.at(-1)).toEqual({ key: "F2", name: "Final (if needed)" });
-    expect(keys.at(-2)?.name).toBe("Grand final");
+    expect(keys.at(-1)).toEqual({ key: "F2", name: "Championship game 2 (if needed)" });
+    expect(keys.at(-2)?.name).toBe("Championship");
     expect(keys.find((r) => r.key === "L2")?.name).toBe("Losers round 2");
   });
   it("every key is one buildBrackets produces", () => {

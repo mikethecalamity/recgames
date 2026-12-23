@@ -1,7 +1,7 @@
 import "server-only";
 import { venueLabel } from "./venue-label";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { roundName, type BracketMatch, type Source } from "./games/brackets";
+import { gameName, type BracketMatch, type Source } from "./games/brackets";
 import { standingsMatches, type PlayedMatch } from "./games/season-playoffs";
 import { sportOf } from "./games/sports";
 import { standings, type StandingRow, type Tiebreaker } from "./games/standings";
@@ -187,8 +187,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     let playoff: string | null = null;
     if (m.bracket_key && m.part) {
       const b = asMatch(m);
-      const rounds = Math.max(...everything.filter((x) => x.bracket === b.bracket && x.part === b.part).map((x) => x.round));
-      playoff = `${bracketName.get(b.bracket) ?? "Playoffs"} · ${roundName(b, rounds)}${m.if_necessary ? " (if needed)" : ""}`;
+      playoff = `${bracketName.get(b.bracket) ?? "Playoffs"} · ${gameName(b, everything)}`;
     }
     return {
       id: m.id,

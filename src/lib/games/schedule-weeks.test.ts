@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentWeek, isDone, scheduleWeeks } from "./schedule-weeks";
+import { byesOf, currentWeek, isDone, scheduleWeeks } from "./schedule-weeks";
 
 const night = (date: string, games = 1) => ({
   date,
@@ -31,5 +31,18 @@ describe("schedule weeks", () => {
     expect(isDone("cancelled", "2027-01-05", "2027-01-05")).toBe(false);
     expect(isDone("postponed", "2027-01-05", "2027-01-06")).toBe(true);
     expect(isDone("cancelled", null, "2027-01-06")).toBe(false);
+  });
+});
+
+describe("byesOf", () => {
+  const teams = ["a", "b", "c"].map((id) => ({ id }));
+  const night = (playing: string[], more = {}) => ({ date: "2027-01-05", blackout: false, playoffs: false, games: [], playing, ...more });
+  it("lists who has no game all week", () => {
+    expect(byesOf([night(["a", "b"])], teams)).toEqual([{ id: "c" }]);
+    expect(byesOf([night(["a", "b"]), night(["c", "a"])], teams)).toEqual([]);
+  });
+  it("has none in the playoffs or on a week off", () => {
+    expect(byesOf([night(["a", "b"], { playoffs: true })], teams)).toEqual([]);
+    expect(byesOf([night([], { blackout: true })], teams)).toEqual([]);
   });
 });

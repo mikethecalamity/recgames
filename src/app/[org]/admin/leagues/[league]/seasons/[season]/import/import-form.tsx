@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Card, Select } from "@/components/ui";
+import { Card } from "@/components/ui";
+import { MatchRow, playerOptions } from "../../match-row";
 import type { ImportAnswers, TeamImportPreview } from "@/lib/season-types";
 import { importTeams, previewTeamImport } from "../../actions";
 
@@ -131,6 +132,12 @@ function Preview({
   const people = preview.teams.flatMap((t) => t.players);
   const open = people.filter((p) => !p.choice).length;
   const fresh = people.filter((p) => p.choice === "new").length;
+  const name = (p: (typeof people)[number]) => (
+    <>
+      {p.first_name} {p.last_name}
+      {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
+    </>
+  );
   const issues = (list: { line: number; message: string }[], tone: string) =>
     list.length > 0 && (
       <ul className={`space-y-1 text-sm ${tone}`}>
@@ -153,33 +160,22 @@ function Preview({
           </h3>
           <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
             {t.players.map((p) => (
-              <li key={p.line} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-1.5">
-                <span className="min-w-0 truncate">
-                  {p.first_name} {p.last_name}
-                  {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
-                </span>
+              <li key={p.line}>
                 {p.candidates.length ? (
-                  <Select
-                    value={p.choice ?? ""}
+                  <MatchRow
+                    value={p.choice}
+                    ask="Same person?"
+                    options={playerOptions(p.candidates)}
                     disabled={disabled}
-                    onChange={(e) => onAnswer(p.line, e.target.value)}
-                    aria-label={`Who is ${p.first_name} ${p.last_name}?`}
-                    className={`max-w-full !py-1 !text-sm ${p.choice ? "" : "!border-amber-500"}`}
+                    onChange={(v) => onAnswer(p.line, v)}
                   >
-                    {!p.choice && (
-                      <option value="" disabled>
-                        Same person?
-                      </option>
-                    )}
-                    {p.candidates.map((c) => (
-                      <option key={c.player_id} value={c.player_id}>
-                        {c.name} ({c.reason})
-                      </option>
-                    ))}
-                    <option value="new">New player</option>
-                  </Select>
+                    {name(p)}
+                  </MatchRow>
                 ) : (
-                  <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400">New player</span>
+                  <div className="flex items-center justify-between gap-3 py-2">
+                    <span className="min-w-0 break-words">{name(p)}</span>
+                    <span className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400">New player</span>
+                  </div>
                 )}
               </li>
             ))}

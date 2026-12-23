@@ -573,6 +573,34 @@ function randomState(p: Problem, r: ReturnType<typeof rng>): State {
   return s;
 }
 
+/** A start with the locked games in place where it can: a first (and last) week that's all locked, and any that happen to pair up. */
+function startState(p: Problem, r: Rng): State {
+  const week = (w: number) => {
+    const list = p.locks.filter((g) => g.week === w).map((g): [number, number] => [g.home, g.away]);
+    // One team over plays nobody: it's on the bye
+    const out = [...Array(p.n).keys()].filter((t) => !list.some((g) => g.includes(t)));
+    return p.bye >= 0 && out.length === 1 ? [...list, [out[0], p.bye] as [number, number]] : list;
+  };
+  const pairs = (list: [number, number][]) =>
+    list
+      .map(([a, b]) => Math.min(a, b) * p.n + Math.max(a, b))
+      .sort((a, b) => a - b)
+      .join();
+  const [first, last] = [week(0), week(p.weeks - 1)];
+  const pin = !p.pinned && !p.mirror && first.length === p.v / 2;
+  const s = randomState(pin ? { ...p, pinned: first, mirror: p.cycles > 1 && pairs(first) === pairs(last) } : p, r);
+  for (const g of p.locks) {
+    const [part, cell, home] = [s.partner[g.week], s.cell[g.week], s.home[g.week]];
+    if (part[g.home] !== g.away) continue;
+    const from = cell[g.home];
+    for (let t = 0; t < p.n; t++) if (cell[t] === g.cell) cell[t] = from;
+    cell[g.home] = cell[g.away] = g.cell;
+    home[g.home] = 1;
+    home[g.away] = 0;
+  }
+  return s;
+}
+
 // ---------------------------------------------------------------------------
 // Laying out a state as games, and scoring it
 // ---------------------------------------------------------------------------
@@ -883,7 +911,7 @@ function solveOnce(
 ): { state: State; scores: number[] } {
   const L = lay(p, randomState(p, r));
   return annealByRule({
-    start: start ?? randomState(p, r),
+    start: start ?? startState(p, r),
     clone,
     score: (s) => judge(lay(p, s, L)),
     move: (s) => move(p, s, r),
@@ -1234,6 +1262,8 @@ const TOGETHER = 3;
 const TOGETHER_MOVES = 25;
 /** Most draws of the first and last weeks in one run, and how many extra may fail before the other searches take over */
 const DRAWS = 4;
+/** The most teams the full-nights search takes; the general one is far faster past it, and as good. */
+const FULL_TEAMS = 8;
 /** Searches the usual moves are split into when teams sit out every week: who sits out when hardly changes after that. */
 const STARTS = 6;
 /** Quick full-nights searches, when each draws its own week 1 for the final week to mirror: moves per rule for one, and its effort. */
@@ -1263,6 +1293,8 @@ export function solveSeason(input: SolverInput): SolverResult {
     top.sort((a, b) => (lexLess(a.v, b.v) ? -1 : 1)).splice(TOGETHER);
   };
   const full = p.bye < 0 && !p.partial && p.games === p.cells;
+  // The full-nights search checks that a round robin exists on every move, which takes minutes past FULL_TEAMS
+  const small = full && p.n <= FULL_TEAMS;
   const current = input.current ? laidFrom(p, input.teams, input.current) : null;
   if (current && lockMisses(p, current))
     throw new Error("A locked game isn't where the schedule to improve has it. Move it there first, or start over.");
@@ -1299,7 +1331,7 @@ export function solveSeason(input: SolverInput): SolverResult {
   if (exact) {
     // nothing else to try
   } else if (current) {
-    if (full) {
+    if (small) {
       // Re-solve a few weeks at a time with the rest of the schedule locked, keeping only what's better
       for (let k = 0; k < WINDOWS; k++) {
         const b = best!;
@@ -1342,11 +1374,11 @@ export function solveSeason(input: SolverInput): SolverResult {
         continue;
       }
       // Full nights (every court at every time, nobody sitting out) also get a search of their own; keep the better
-      if (full) {
+      if (small) {
         const L = solveFullNights(p, r, movesPerRule * 4, judge);
         if (L) keep(L, layoutOf(p, L));
       }
-      if (full && best) {
+      if (small && best) {
         if (p.mirror && !p.layouts.length)
           for (let q = 0; q < movesPerRule / QUICK_EVERY; q++) {
             const L = solveFullNights(p, r, QUICK_EFFORT, judge);

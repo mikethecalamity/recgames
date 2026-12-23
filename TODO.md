@@ -55,9 +55,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
       teams never play at the same time, unless they play each other."
 - [ ] From code review: full nights without a locked week 1 keep a random week 1 (could be searched); a round robin
       check that hits its search budget counts as "no round robin" (could be "unknown").
-- [ ] Bigger full nights are far too slow: 12 teams on 2 times × 3 courts over 22 weeks took 17 minutes (44 before
-      the Dec 20 full-nights changes) at a quarter of the default effort. Likely the round robin searches (6 teams a
-      time, budgets of 50,000 and 3,000,000 steps per check); exact courts also stop at 2 courts a time.
+- [x] Bigger full nights were far too slow (12 teams could take many minutes at the lowest effort): past 8 teams the
+      general search takes them, in seconds, and just as well.
 - [x] Run the generator in a browser worker with a progress bar; the admin picks the effort (low, medium, high, extra
       high, max: `EFFORTS`), locks games, and presses Improve as often as they like (a new seed each time).
 - [x] Generator time limits: extra high finishes in 5 minutes or less (in the admin's browser); max warns up front that
