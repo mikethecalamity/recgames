@@ -57,6 +57,15 @@ describe("fillSheets", () => {
     expect(html).not.toMatch(/javascript:|<img|[^;]" onerror|url\(/);
     expect((await show('<img src="{{P}}">', "P\nhttps://x.example/a.jpg\n")).html).toContain('src="https://x.example/a.jpg"');
   });
+  it("fills in an iframe's address before checking the site", async () => {
+    const frame = '<iframe src="https://www.youtube.com/embed/{{Video}}" title="{{Season}} finals"></iframe>';
+    const ok = (await show(frame, "Video,Season\nabc_123,Fall\n")).html;
+    expect(ok).toContain('src="https://www.youtube.com/embed/abc_123"');
+    expect(ok).toContain('title="Fall finals"');
+    for (const bad of ["https://x.example/", "//x.example/", "../redirect?q=x"])
+      expect((await show('<iframe src="{{V}}"></iframe>', `V\n${bad}\n`)).html).toBe("<div></div>");
+    expect((await show(frame, "Video,Season\n../redirect?q=https://x.example,Fall\n")).html).toBe("<div></div>");
+  });
   it("reads commas, quotes and line breaks inside a cell", async () => {
     expect((await show("<p>{{N}}</p>", 'N\n"Jo, ""JJ"" Park\nSam Lee"\n')).html).toContain('<p>Jo, "JJ" Park\nSam Lee</p>');
   });

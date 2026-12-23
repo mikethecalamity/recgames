@@ -139,6 +139,25 @@ body {
   ol {
     list-style: decimal;
   }
+  /* A Google Doc's lettered lists: Tailwind strips what type="a" does */
+  ol[type="a" s] {
+    list-style: lower-latin;
+  }
+  ol[type="A" s] {
+    list-style: upper-latin;
+  }
+  ol[type="i" s] {
+    list-style: lower-roman;
+  }
+  ol[type="I" s] {
+    list-style: upper-roman;
+  }
+  summary {
+    cursor: pointer;
+  }
+  summary > :is(h2, h3, h4, h5, h6) {
+    display: inline;
+  }
   blockquote {
     border-left: 3px solid #a3a3a3;
     padding-left: 0.75rem;

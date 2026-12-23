@@ -21,7 +21,8 @@ function embedUrl(src: string | undefined): string | null {
 }
 
 /** What a page with its own <style> starts from (the site's styles don't reach it) */
-const BASE = "img,iframe{max-width:100%}img{height:auto}iframe{width:100%;border:0}a{color:#10a070}";
+const BASE =
+  "img,iframe{max-width:100%}img{height:auto}iframe{width:100%;border:0}a{color:#10a070}summary>:is(h2,h3,h4,h5,h6){display:inline}";
 
 /** CSS that loads nothing but pictures from other sites, like <img>: an address on ours could do something as the visitor. */
 function safeCss(css: string): string {
@@ -72,6 +73,7 @@ export function richText(source: string): { html: string; blocked: boolean; styl
       img: ["src", "alt", "width", "height", "loading"],
       iframe: ["src", "title", "height", "loading", "allowfullscreen", "sandbox"],
       col: ["span"],
+      ol: ["start", "type"],
       th: ["colspan", "rowspan", "scope"],
       td: ["colspan", "rowspan"],
     },

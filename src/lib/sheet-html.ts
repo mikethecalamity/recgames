@@ -1,5 +1,6 @@
 import sanitizeHtml from "sanitize-html";
 import { parseCsv } from "./csv";
+import { attribute, decode, encode } from "./html-text";
 
 // <template data-sheet="published Google Sheet link"> in an organization's own HTML: what's inside it, once per row.
 // The result still goes through richText, which decides what may be shown.
@@ -13,17 +14,6 @@ const FAILED = "<p>Couldn&#39;t load this data.</p>";
 
 /** A sheet's CSV, or null when it isn't published. Throws when Google can't be reached. */
 export type LoadSheet = (url: string) => Promise<string | null>;
-
-const decode = (s: string) =>
-  s
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&");
-
-const encode = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** The CSV address of a "Publish to web" link in either form, keeping its tab (gid); null for anything else. */
 export function sheetCsvUrl(link: string): string | null {
@@ -97,8 +87,7 @@ export async function fillSheets(source: string, load: LoadSheet): Promise<{ sou
   const sheets = await Promise.all(
     found.map(async ([, attributes], i): Promise<{ csv: string } | { problem: string }> => {
       if (i >= MAX_SHEETS) return { problem: `Only ${MAX_SHEETS} sheets fit on one page.` };
-      const link = /\sdata-sheet\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attributes);
-      const url = sheetCsvUrl(decode(link?.[1] ?? link?.[2] ?? "").trim());
+      const url = sheetCsvUrl(attribute(attributes, "data-sheet"));
       if (!url)
         return {
           problem: "That isn't a published Google Sheet's link. In Google Sheets, use File > Share > Publish to web and paste that link.",
@@ -107,8 +96,9 @@ export async function fillSheets(source: string, load: LoadSheet): Promise<{ sou
         if (!loaded.has(url)) loaded.set(url, load(url));
         const csv = await loaded.get(url)!;
         return csv === null ? { problem: "That sheet isn't published. In Google Sheets, use File > Share > Publish to web." } : { csv };
-      } catch {
-        return { problem: "Couldn't get that sheet from Google. Try again in a minute." };
+      } catch (e) {
+        const big = (e as Error).message === "too big";
+        return { problem: big ? "That sheet is too big to show." : "Couldn't get that sheet from Google. Try again in a minute." };
       }
     }),
   );

@@ -192,10 +192,14 @@ RecDraft's sister app or talk about drafting.
   `<template data-sheet="published Google Sheet link">` repeats what's inside it once per row (Mike, Dec 23): `{{Column}}`
   puts in that row's value as text, and an element with `data-if="Column"` is left out when the cell is empty. The first row
   is the column names; empty rows are skipped; 1,000 rows, 10 sheets and 1 MB a sheet at most. The server gets the data
-  (`sheets.ts`), only from published Google Sheets, and cleans the page after filling it in. A copy is kept for 5 minutes:
+  (`google-content.ts`), only from published Google Sheets, and cleans the page after filling it in. A copy is kept for 5 minutes:
   the first visitor after that still sees it while a new one is fetched, and it stays if Google fails. With no copy, or
   once the sheet is unpublished, visitors read "Couldn't load this data." The editor's Preview reads the sheet fresh and
-  says what's wrong.
+  says what's wrong. A value can be part of an iframe's address: the site is checked after it's filled in.
+  `<div data-doc="published Google Doc link">` gets the Doc's text (Mike, Dec 23) the same way (`doc-html.ts`): headings one
+  level down, paragraphs, bold, italic, links, simple tables and lists, nested and numbered as in the Doc, with none of
+  Google's look and no pictures. `data-collapse="h3"` makes each h3 (Google's Heading 2) open and close what's under it, up to
+  the next heading as big or bigger. Visitors read "Couldn't load this content." when there's no copy.
 - **Dashboards** are tiles with back links, no tab bars. A one-league organization has separate **Organization
   settings** and **League settings** blocks, plus Referees, and its league and season pages go back there (Mike, Dec 23).
   An admin on a season's public page goes back to that season's dashboard; everyone else to the league's public page.

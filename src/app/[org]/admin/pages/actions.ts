@@ -4,10 +4,9 @@ import { refresh } from "next/cache";
 import { isUuid } from "@/lib/accounts";
 import { logOrgAction } from "@/lib/activity";
 import { requireOrgAdmin } from "@/lib/auth";
+import { fillGoogle } from "@/lib/google-content";
 import { MAX_PAGE_TEXT, MAX_PAGE_TITLE } from "@/lib/org-pages";
 import { richText } from "@/lib/rich-text";
-import { fillSheets } from "@/lib/sheet-html";
-import { fetchSheet } from "@/lib/sheets";
 import { slugify, uniqueSlug } from "@/lib/slug";
 
 // An organization's own pages and its About block: organization admins only (row-level security checks again).
@@ -24,7 +23,7 @@ export async function previewText(
 ): Promise<(ReturnType<typeof richText> & { problems: string[] }) | { error: string }> {
   await requireOrgAdmin(orgId);
   if (tooLong(text)) return { error: TOO_LONG };
-  const { source, problems } = await fillSheets(text, fetchSheet); // straight from Google: an admin wants to see what they just changed
+  const { source, problems } = await fillGoogle(text, true);
   return { ...richText(source), problems };
 }
 
