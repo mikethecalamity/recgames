@@ -340,6 +340,7 @@ export function ScheduleBuilder({
   };
   const locked = games.filter((g) => g.locked).length;
   const unlocked = games.flatMap((g, i) => (g.locked ? [] : [i]));
+  const unplayed = games.flatMap((g, i) => (g.played ? [] : [i]));
   const lockedText = `${locked} ${underway ? "played or " : ""}locked game${locked === 1 ? "" : "s"}`;
   const nightsLeft = setup.nights.filter((n) => !nightOver(setup, n)).length;
   const swiss = underway && settings.swiss !== null;
@@ -687,6 +688,22 @@ export function ScheduleBuilder({
                     className={secondary}
                   >
                     Clear unlocked
+                  </button>
+                )}
+                {unplayed.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      const results = games.length - unplayed.length;
+                      remove(
+                        unplayed,
+                        `Remove ${unplayed.length === 1 ? "the 1 game" : `all ${unplayed.length} games`}, locked ones too?${results ? ` ${plural(results, "game")} with a result will stay.` : ""}`,
+                      );
+                    }}
+                    className={secondary}
+                  >
+                    Clear all
                   </button>
                 )}
               </>
