@@ -29,7 +29,8 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Every button, and links and file pickers that look like one, flashes a ring when pressed; it fades after letting go */
+/* Every button, and links and file pickers that look like one, flashes a ring and sinks in when pressed; both ease back after
+   letting go */
 :is(button, summary, a[class*="rounded"], label[class*="cursor-pointer"]):not(:disabled) {
   -webkit-tap-highlight-color: transparent;
   &:not(:focus-visible, :active) {
@@ -42,6 +43,15 @@ body {
     outline: 2px solid #10b981;
     outline-offset: 1px;
     transition-duration: 0s;
+    @media (prefers-reduced-motion: no-preference) {
+      scale: 0.96;
+      /* Keeps the full-size tap area while it's smaller, so a press right on the edge still counts */
+      &::before {
+        content: "";
+        position: absolute;
+        inset: -3%;
+      }
+    }
   }
 }
 

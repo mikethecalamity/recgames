@@ -90,8 +90,8 @@ RecDraft's sister app or talk about drafting.
   them is unlocked it says nothing extra, since Improve can move that one (Mike, Dec 22).
 - **Brackets** look like LeagueLobster's: game cards with court and time, score boxes with the winner in green, the
   loser struck through, and placeholders ("1st seed", "Winner of game 3") until teams are known.
-- Every button, and links and file pickers that look like one, flashes a green ring when pressed (`globals.css`, one rule for
-  the whole site; Mike, Dec 22), and buzzes the phone (`press-buzz.tsx`; Mike, Dec 23). Android only: iPhones don't let
+- Every button, and links and file pickers that look like one, flashes a green ring and sinks in when pressed (`globals.css`,
+  one rule for the whole site; Mike, Dec 22 and 23), and buzzes the phone (`press-buzz.tsx`; Mike, Dec 23). Android only: iPhones don't let
   websites buzz.
 
 ## Design decisions: algorithms
@@ -118,7 +118,8 @@ RecDraft's sister app or talk about drafting.
 - **It runs in the admin's browser**, in a worker: no server cost or time limit. Effort is a time (30 seconds to 10
   minutes), the best so far is always complete and valid, and the admin can stop at any point. It stops itself when the
   schedule is proven the best possible, or after a third of the time with nothing better, and says which. The third restarts at every
-  gain. Among equally good schedules the exact search takes the one that shares back-to-backs most evenly between teams.
+  gain. Among equally good schedules the exact search takes the one where the team with the
+  most back-to-backs (times and courts together) has the fewest, then the one that shares each kind most evenly (Mike, Dec 23).
 - **Mid-season** (Mike, Dec 22): the schedule can be generated again once games are played, to finish a half-made season or to
   replace every unplayed game. A game with a result (or postponed or cancelled) is locked for good: it can't be edited, moved or
   removed here, and `save_schedule` refuses to touch it, or to save if a result came in meanwhile. Nights up to today take no

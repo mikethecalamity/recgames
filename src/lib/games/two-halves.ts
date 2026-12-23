@@ -122,19 +122,27 @@ export const twoHalvesFit = (p: Problem) =>
   !p.dated.length &&
   !p.season.length;
 
-/** How unevenly a season's repeats fall on the teams: 2, 4 and 6 is worse than 4, 4 and 4. The rule ranked first counts first. */
+/** One number to compare by: `worst`, then the first-ranked rule's sum of squares, then the other's (each under 1e4) */
+const unevenKey = (worst: number, time: number, court: number, timeFirst: boolean) =>
+  worst * 1e8 + (timeFirst ? time * 1e4 + court : court * 1e4 + time);
+
+/**
+ * How unevenly a season's repeats fall on the teams. First the most any one team has, times and courts together; then each
+ * rule's own spread (2, 4 and 6 is worse than 4, 4 and 4), the rule ranked first counting first.
+ */
 export function unevenRepeats(L: Laid, n: number, weeks: number, timeFirst: boolean): number {
-  let [time, court] = [0, 0];
+  let [worst, time, court] = [0, 0, 0];
   for (let t = 0; t < n; t++) {
     let [a, b] = [0, 0];
     for (let i = n + t; i < weeks * n; i += n) {
       if (L.slot[i] === L.slot[i - n]) a++;
       if (L.court[i] === L.court[i - n]) b++;
     }
+    worst = Math.max(worst, a + b);
     time += a * a;
     court += b * b;
   }
-  return timeFirst ? time * 1e6 + court : court * 1e6 + time;
+  return unevenKey(worst, time, court, timeFirst);
 }
 
 /**
@@ -292,13 +300,16 @@ export function solveTwoHalves(p: Problem, r: Rng, lastWeeks: number): { L: Laid
         const cost = timeFirst ? t * 1000 + c : c * 1000 + t;
         if (cost > lowest || !farApart(a, b)) continue;
         // As unevenRepeats, from the halves: there can be a great many ties
-        let [time2, court2] = [0, 0];
+        let [worst, time2, court2] = [0, 0, 0];
         for (let x = 0; x < TEAMS; x++) {
           const at = 3 * x;
-          time2 += (((a.timeEach >> at) & 7) + ((b.timeEach >> at) & 7) + ((time >> x) & 1)) ** 2;
-          court2 += (((a.courtEach >> at) & 7) + ((b.courtEach >> at) & 7) + ((court >> x) & 1)) ** 2;
+          const times = ((a.timeEach >> at) & 7) + ((b.timeEach >> at) & 7) + ((time >> x) & 1);
+          const courts = ((a.courtEach >> at) & 7) + ((b.courtEach >> at) & 7) + ((court >> x) & 1);
+          worst = Math.max(worst, times + courts);
+          time2 += times * times;
+          court2 += courts * courts;
         }
-        const uneven = timeFirst ? time2 * 1e6 + court2 : court2 * 1e6 + time2;
+        const uneven = unevenKey(worst, time2, court2, timeFirst);
         if (cost === lowest && uneven > evenest) continue;
         if (cost < lowest || uneven < evenest) ties = 0;
         lowest = cost;

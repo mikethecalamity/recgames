@@ -71,12 +71,14 @@ it("shares the repeats evenly between teams, and leaves a schedule that already 
   const repeats = (games: SolvedGame[], at: "slot" | "court") =>
     teams
       .map((t) => games.filter((g) => g.home === t || g.away === t).sort((a, b) => a.week - b.week))
-      .map((row) => row.filter((g, w) => w && g[at] === row[w - 1][at]).length)
-      .sort();
+      .map((row) => row.filter((g, w) => w && g[at] === row[w - 1][at]).length);
   const keepApart: [string, string][] = [[T(1), T(4)]];
-  for (const seed of [1, 2, 3]) {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
     const { games } = solve({ locked, keepApart, seed });
-    expect([repeats(games, "slot"), repeats(games, "court")]).toEqual([
+    const [time, court] = [repeats(games, "slot"), repeats(games, "court")];
+    // 60 between 8 teams, and always an even number each around a turned-around last week: one team has 8 at best
+    expect(Math.max(...time.map((n, t) => n + court[t]))).toBe(8);
+    expect([time.sort(), court.sort()]).toEqual([
       [2, 2, 2, 4, 4, 4, 4, 4],
       [4, 4, 4, 4, 4, 4, 4, 6],
     ]);
