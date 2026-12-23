@@ -181,7 +181,7 @@ RecDraft's sister app or talk about drafting.
   what the public sees: private leagues and seasons aren't on them, but open from the dashboard. An active season has a red
   **IN SEASON** badge from its start date to its end date, and a gray **UPCOMING** one before. The logo is big and washed
   out behind every public page (Mike, Dec 23).
-- **Custom pages** (`/<org>/pages/<page>`, Mike, Dec 23): a title and one block of text or HTML. Organization admins write
+- **Custom pages** (`/<org>/pages/<page>`, Mike, Dec 23): a title and one block of text, Markdown or HTML. Organization admins write
   them under Pages, with an **About** block for the homepage (above the seasons), in a pop-out with Write and Preview. Once
   there's a page, public pages get a menu on top: Home, then the pages in the admin's order; the pages under one show in a
   second row when it's open. No Seasons in the menu: Home lists them. A page's address never changes. `rich-text.ts` cleans
@@ -189,6 +189,9 @@ RecDraft's sister app or talk about drafting.
   only from other sites (one on ours could act as the visitor; email sign-in links also refuse to load as a picture). HTML with its own `<style>` keeps its design, sealed in a box: it can't
   restyle or cover the site, and the site's styles don't reach it; without one it gets the site's look, plus any
   inline styles (Mike, Dec 23).
+  **Markdown** (Mike, Dec 23) has no selector: `text-kind.ts` tells from what's typed. Layout tags make it HTML, Markdown's marks make
+  it Markdown, and a line starting with `#` wins over tags, so a Markdown page can hold an embed. The editor shows which, with its
+  symbol (`</>`, `M↓`, `Aa`). `markdown.ts` turns it into HTML, which is cleaned like any other.
   `<template data-sheet="published Google Sheet link">` repeats what's inside it once per row (Mike, Dec 23): `{{Column}}`
   puts in that row's value as text, and an element with `data-if="Column"` is left out when the cell is empty. `data-if-empty="Column"` is the
   opposite, and a cell with only `-` ("not available") leaves out both kinds. The first row

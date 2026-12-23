@@ -1,5 +1,6 @@
 import type { DocBlock } from "./doc-html";
 import { TAGS } from "./rich-text";
+import { textKind } from "./text-kind";
 
 // The Custom pages guide, once: /help/custom-pages shows it, and "Copy Markdown for AI" gives it to an agent with more
 // detail after it. Every example is made up, and the help page runs them through the same code as a real page.
@@ -10,7 +11,7 @@ export type Block =
   | { list: string[] }
   | { steps: string[] }
   | { head: string[]; rows: string[][] }
-  /** HTML to copy, and with `show`, what it looks like (`sheet` and `doc` stand in for what Google would answer) */
+  /** HTML or Markdown to copy, and with `show`, what it looks like (`sheet` and `doc` stand in for what Google would answer) */
   | { code: string; show?: boolean; sheet?: string; doc?: DocBlock[] };
 export type Section = { id: string; title: string; blocks: Block[] };
 
@@ -18,7 +19,7 @@ const SHEET = "https://docs.google.com/spreadsheets/d/e/YOUR-SHEET-ID/pub?gid=0&
 const DOC = "https://docs.google.com/document/d/e/YOUR-DOC-ID/pub";
 
 export const INTRO =
-  "Custom pages are pages you add to your organization's site: rules, past champions, how to sign up, anything else. Type plain text, or paste HTML when you want your own design.";
+  "Custom pages are pages you add to your organization's site: rules, past champions, how to sign up, anything else. Type plain text or Markdown, or paste HTML when you want your own design.";
 
 export const SECTIONS: Section[] = [
   {
@@ -40,6 +41,57 @@ export const SECTIONS: Section[] = [
     id: "text",
     title: "Plain text",
     blocks: ["Just type. Line breaks show as you typed them. You don't need any HTML for a simple page."],
+  },
+  {
+    id: "markdown",
+    title: "Markdown",
+    blocks: [
+      "Markdown is plain text with a few marks for headings, lists and links. It's the easiest way to make a tidy page, and AI chats write it too. It gets the site's look, in light and dark.",
+      {
+        code: `# Before you play
+Arrive **10 minutes** early.
+
+- Bring a light and a dark shirt
+- Fill your water bottle
+
+## Which night?
+| Level | Night |
+| --- | --- |
+| Beginner | Tuesday |
+| Advanced | Thursday |
+
+Questions? [Send us a note](mailto:hello@example.com).`,
+        show: true,
+      },
+      {
+        head: ["Type", "What you get"],
+        rows: [
+          ["`# Heading`", "A heading. Use `##` and `###` for smaller ones"],
+          ["`**bold**` and `*italic*`", "**Bold** and italic text"],
+          ["`- item`", "A bulleted list. Start lines with `1.` for a numbered one, and indent a line to nest it"],
+          ["`[words](link)`", "A link"],
+          ["`![words](link)`", "A picture, with words that describe it"],
+          ["`> words`", "A quote"],
+          ["`---`", "A line across the page, with an empty line above it"],
+        ],
+      },
+    ],
+  },
+  {
+    id: "kinds",
+    title: "How a page knows which you typed",
+    blocks: [
+      "You don't choose. The page works it out from what you type, and the editor shows the answer in its top right corner.",
+      {
+        head: ["Label", "When"],
+        rows: [
+          ["`</>` HTML", "It has layout tags, such as `<p>`, `<h2>` or `<style>`"],
+          ["`M↓` Markdown", "It has Markdown's marks, such as `# Heading`, `- item` or `**bold**`"],
+          ["`Aa` Text", "Neither"],
+        ],
+      },
+      "You can put HTML, such as a video or a Google Doc, inside a Markdown page. Give the page at least one `#` heading, and leave an empty line before and after the HTML. Without a `#` heading, a page with layout tags is read as HTML, and Markdown's marks show as you typed them.",
+    ],
   },
   {
     id: "html",
@@ -305,7 +357,7 @@ You are helping a rec sports league organizer build a page for their public RecG
 
 - Ask first if you're missing something that matters: what the page is for, its text, links to published Google Sheets or Docs, the exact column names, and any colors they want. Ask everything at once, and briefly.
 - Never invent league facts, names, dates, prices or links. Use an obvious placeholder such as \`YOUR-SHEET-ID\`, and list every placeholder after the code.
-- Give the whole page as one HTML block, ready to paste. Not a full document: no \`<!DOCTYPE>\`, \`<html>\`, \`<head>\` or \`<body>\`, and no Markdown inside it.
+- Give the whole page as one block, ready to paste: HTML for anything designed or filled from a Google Sheet, or Markdown when they only want simple text (see "Markdown" below). The rest of this is about HTML. Not a full document: no \`<!DOCTYPE>\`, \`<html>\`, \`<head>\` or \`<body>\`, and no Markdown inside it.
 - When you change a page, give the whole page again, not only the part that changed.
 - After the code, say in a sentence or two what they need to fill in or do. Suggest checking Preview in light and dark, and on a phone.
 - Never help publish players' contact details. A published Google Sheet tab is public, including columns the page doesn't use.
@@ -318,7 +370,14 @@ You are helping a rec sports league organizer build a page for their public RecG
 - The league's logo is washed out behind the page. Leave the page's own background transparent. Cards can have a background.
 - Schedules, standings, scores and teams already have pages on RecGames. Link to them instead of copying them.
 
-## Two modes
+## Markdown
+
+- GitHub's Markdown: headings, bold, italic, strikethrough, links, pictures, nested lists, tables, quotes and code. One line break shows as a line break. Checkboxes and footnotes don't work.
+- A page is read as HTML once it has a layout tag (\`p\`, \`div\`, \`br\`, \`h2\`, \`table\`, \`details\`, \`style\`, \`template\` and so on), unless a line starts with a \`#\` heading. So never use Markdown marks in an HTML page, and never start a line of an HTML page's text with \`# \`.
+- To put HTML in a Markdown page, use at least one \`#\` heading, put empty lines around the HTML and none inside it, and don't indent it by 4 spaces or more.
+- If there's a \`#\` heading, every heading moves down one level, since the page's title is already the \`<h1>\`. Colors and columns need HTML.
+
+## Two modes in HTML
 
 1. **No \`<style>\`**: the site styles plain tags for both themes. \`class\` and \`id\` are removed, but \`style="…"\` attributes work. Best for text, lists and simple tables. If the text has none of the tags that break lines (paragraphs, headings, lists and so on), line breaks show as typed.
 2. **With a \`<style>\`**: the HTML goes into a shadow root with your CSS. Best for anything designed. The site's CSS doesn't apply there, so you start from the browser's defaults, plus \`img, iframe { max-width: 100% }\`, \`iframe { width: 100%; border: 0 }\` and a green link color. The site's font and text color still carry over.
@@ -435,7 +494,9 @@ function blockMarkdown(b: Block): string {
   if ("list" in b) return b.list.map((t) => `- ${t}`).join("\n");
   if ("steps" in b) return b.steps.map((t, i) => `${i + 1}. ${t}`).join("\n");
   if ("head" in b) return [b.head, b.head.map(() => "---"), ...b.rows].map((r) => `| ${r.join(" | ")} |`).join("\n");
-  return b.sheet ? `With this sheet:\n\n${fence(b.sheet, "csv")}\n\n${fence(b.code, "html")}` : fence(b.code, "html");
+  return b.sheet
+    ? `With this sheet:\n\n${fence(b.sheet, "csv")}\n\n${fence(b.code, "html")}`
+    : fence(b.code, textKind(b.code) === "markdown" ? "markdown" : "html");
 }
 
 /** Everything an agent needs to build a page: its instructions, then the guide people read. */

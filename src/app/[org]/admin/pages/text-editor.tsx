@@ -5,13 +5,15 @@ import { inputClass } from "@/components/autosave";
 import { RichHtml } from "@/components/rich-html";
 import { Field, Input, Select } from "@/components/ui";
 import { MAX_PAGE_TEXT, MAX_PAGE_TITLE } from "@/lib/org-pages";
+import { textKind } from "@/lib/text-kind";
 import { previewText } from "./actions";
 
 type Values = { title: string; body: string; parentId: string | null };
+const KINDS = { html: ["</>", "HTML"], markdown: ["M↓", "Markdown"], text: ["Aa", "Text"] } as const;
 const OFFLINE = "Couldn't reach the server. Check your connection and try again.";
 
 /**
- * A pop-out for a block of text or HTML, like GitHub's: Write and Preview on top, Cancel and Save at the bottom.
+ * A pop-out for a block of text, Markdown or HTML, like GitHub's: Write and Preview on top, Cancel and Save at the bottom.
  * With a `title` it edits a page: its title and the page it sits under too.
  */
 export function TextEditor({
@@ -70,6 +72,7 @@ export function TextEditor({
   const tabClass = (on: boolean) =>
     `rounded-md px-4 py-1.5 text-sm font-medium ${on ? "bg-emerald-600 text-white" : "text-neutral-600 dark:text-neutral-300"}`;
   const box = "h-[45dvh] w-full";
+  const [symbol, kind] = KINDS[textKind(body)];
   return (
     <dialog
       ref={dialog}
@@ -100,31 +103,42 @@ export function TextEditor({
           </Field>
         )}
         <div className="space-y-2">
-          <div role="tablist" aria-label="Write or preview" className="inline-flex rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === "write"}
-              onClick={() => setTab("write")}
-              className={tabClass(tab === "write")}
-            >
-              Write
-            </button>
-            <button type="button" role="tab" aria-selected={tab === "preview"} onClick={show} className={tabClass(tab === "preview")}>
-              Preview
-            </button>
+          <div className="flex items-center justify-between gap-3">
+            <div role="tablist" aria-label="Write or preview" className="inline-flex rounded-lg bg-neutral-100 p-1 dark:bg-neutral-800">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === "write"}
+                onClick={() => setTab("write")}
+                className={tabClass(tab === "write")}
+              >
+                Write
+              </button>
+              <button type="button" role="tab" aria-selected={tab === "preview"} onClick={show} className={tabClass(tab === "preview")}>
+                Preview
+              </button>
+            </div>
+            {/* Worked out from what's typed, as the page itself does */}
+            {body.trim() && (
+              <span title={`This is read as ${kind}`} className="flex items-center gap-1.5 text-xs text-neutral-500">
+                <span aria-hidden className="rounded border border-current px-1 font-mono font-semibold">
+                  {symbol}
+                </span>
+                {kind}
+              </span>
+            )}
           </div>
           {tab === "write" ? (
             <>
               <textarea
-                aria-label="Text or HTML"
+                aria-label="Text, Markdown or HTML"
                 value={body}
                 maxLength={MAX_PAGE_TEXT}
                 onChange={(e) => setBody(e.target.value)}
                 className={`${inputClass} ${box}`}
               />
               <p className="text-xs text-neutral-500">
-                Type text, or paste HTML. To show a YouTube video, Google Doc or Google Sheet, paste its embed code.{" "}
+                Type text, or paste Markdown or HTML. To show a YouTube video, Google Doc or Google Sheet, paste its embed code.{" "}
                 <a href="/help/custom-pages" target="_blank" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
                   See everything a page can do
                 </a>

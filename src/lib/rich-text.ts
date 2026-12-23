@@ -23,7 +23,7 @@ function embedUrl(src: string | undefined): string | null {
 /** The tags a page can use (and h1, with its own <style>) */
 export const TAGS = [
   ...["h2", "h3", "h4", "h5", "h6", "p", "div", "span", "br", "hr", "blockquote", "pre", "code", "ul", "ol", "li"],
-  ...["b", "strong", "i", "em", "u", "s", "small", "sub", "sup", "a", "img", "iframe", "figure", "figcaption"],
+  ...["b", "strong", "i", "em", "u", "s", "del", "small", "sub", "sup", "a", "img", "iframe", "figure", "figcaption"],
   ...["section", "article", "header", "footer", "aside", "details", "summary", "dl", "dt", "dd", "mark", "abbr", "time"],
   ...["table", "caption", "colgroup", "col", "thead", "tbody", "tfoot", "tr", "th", "td"],
 ];

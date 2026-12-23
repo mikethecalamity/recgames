@@ -1,5 +1,6 @@
 import { unstable_cache, updateTag } from "next/cache";
 import { docBlocks, docPageUrl, fillDocs, type LoadDoc } from "./doc-html";
+import { markdownToHtml } from "./markdown";
 import { fillSheets, sheetCsvUrl, type LoadSheet } from "./sheet-html";
 
 const allowed = (url: URL) =>
@@ -57,7 +58,7 @@ const tagOf = (url: string) => `google:${url}`;
 const kept = <T>(load: (url: string) => Promise<T>, url: string) =>
   unstable_cache(async () => ({ value: await load(url), at: Date.now() }), ["google-copy", url], { revalidate: 300, tags: [tagOf(url)] })();
 
-/** What an admin typed, with its Google Docs and Sheets filled in. `fresh` asks Google now: an admin wants to see what they just changed. */
+/** What an admin typed, as HTML, with its Google Docs and Sheets filled in. `fresh` asks Google now: an admin wants to see what they just changed. */
 export async function fillGoogle(source: string, fresh = false) {
   const sources: Source[] = [];
   const from =
@@ -70,7 +71,8 @@ export async function fillGoogle(source: string, fresh = false) {
       entry.at = copy.at;
       return copy.value;
     };
-  const docs = await fillDocs(source, from(fetchDoc));
+  // Before Google's content goes in, so what's in a sheet is never read as Markdown
+  const docs = await fillDocs(markdownToHtml(source), from(fetchDoc));
   const sheets = await fillSheets(docs.source, from(fetchSheet));
   return { source: sheets.source, problems: [...docs.problems, ...sheets.problems], sources };
 }

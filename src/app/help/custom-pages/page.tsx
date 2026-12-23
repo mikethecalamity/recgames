@@ -7,6 +7,8 @@ import { Page } from "@/components/ui";
 import { agentMarkdown, INTRO, SECTIONS, type Block } from "@/lib/custom-pages-guide";
 import { fillDocs } from "@/lib/doc-html";
 import { parseCsv } from "@/lib/csv";
+import { markdownToHtml } from "@/lib/markdown";
+import { textKind } from "@/lib/text-kind";
 import { richText } from "@/lib/rich-text";
 import { pageMeta } from "@/lib/seo";
 import { fillSheets } from "@/lib/sheet-html";
@@ -15,7 +17,7 @@ export const metadata = {
   title: "Custom pages",
   ...pageMeta(
     "/help/custom-pages",
-    "Add your own pages to your league's site: text, HTML, light and dark mode, Google Sheets and Google Docs.",
+    "Add your own pages to your league's site: text, Markdown, HTML, light and dark mode, Google Sheets and Google Docs.",
   ),
 };
 
@@ -30,7 +32,7 @@ export default function CustomPagesHelp() {
       <p className="text-neutral-600 dark:text-neutral-400">{INTRO}</p>
       <p className="rounded-xl border border-emerald-600/40 bg-emerald-50 p-4 text-sm dark:bg-emerald-950/40">
         <strong>Not a coder?</strong> Choose <strong>Copy Markdown for AI</strong>, paste it into an AI chat like Claude or ChatGPT, and say
-        what page you want. It gives you HTML to paste in.
+        what page you want. It gives you a page to paste in.
       </p>
       <nav aria-label="On this page" className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
         <p className="mb-2 text-sm font-semibold">On this page</p>
@@ -116,8 +118,9 @@ const label = "text-xs font-semibold tracking-wide text-neutral-500 uppercase";
 
 /** Code to copy, then what it looks like, made by the same code as a real page */
 async function Example({ code, show, sheet, doc }: Extract<Block, { code: string }>) {
-  const docs = await fillDocs(code, async () => doc ?? null);
+  const docs = await fillDocs(markdownToHtml(code), async () => doc ?? null);
   const { html, styled } = richText((await fillSheets(docs.source, async () => sheet ?? null)).source);
+  const kind = textKind(code) === "markdown" ? "Markdown" : "HTML";
   const [head, ...rows] = parseCsv(sheet ?? "");
   return (
     <div className="space-y-3">
@@ -129,8 +132,8 @@ async function Example({ code, show, sheet, doc }: Extract<Block, { code: string
       )}
       <div className="overflow-hidden rounded-lg border border-neutral-200 dark:border-neutral-800">
         <div className="flex items-center justify-between border-b border-neutral-200 bg-neutral-50 py-1 pr-1 pl-3 dark:border-neutral-800 dark:bg-neutral-900">
-          <span className={label}>HTML</span>
-          <CopyIcon text={code} label="Copy this HTML" />
+          <span className={label}>{kind}</span>
+          <CopyIcon text={code} label={`Copy this ${kind}`} />
         </div>
         {/* Scrolls sideways, so it takes the keyboard too */}
         <pre tabIndex={0} className="overflow-x-auto p-3 text-xs leading-relaxed">
