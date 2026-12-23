@@ -7,6 +7,7 @@ import { Segmented } from "@/components/segmented";
 import { Card, Field, Input, Page } from "@/components/ui";
 import { requireOrgAdmin } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
+import { SOCIALS } from "@/lib/socials";
 import type { ContactRule, CustomField } from "@/lib/types";
 import { LogoCard, SponsorsCard } from "../brand/cards";
 import { FieldsEditor } from "./fields-editor";
@@ -57,6 +58,21 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
           </Field>
           <Segmented name="contact_rule" label="Player contact info" defaultValue={org.contact_rule} options={CONTACT_OPTIONS} />
           <Segmented name="name_sort" label="Default sort" defaultValue={org.name_sort ?? "first"} options={SORT_OPTIONS} />
+        </Card>
+        <Card title="Social media">
+          <p className="text-sm text-neutral-500">Their logos show at the bottom of your public pages and open your page there.</p>
+          {SOCIALS.map((s) => (
+            <Field key={s.key} label={s.label}>
+              <Input
+                name={s.key}
+                defaultValue={org[s.key] ?? ""}
+                placeholder="Handle or link"
+                autoCapitalize="none"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </Field>
+          ))}
         </Card>
       </AutoSaveForm>
       <MultipleLeagues orgId={org.id} orgSlug={org.slug} on={org.multiple_leagues} />

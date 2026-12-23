@@ -5,6 +5,7 @@ import { activeSeasons, loadOrg } from "@/lib/org-load";
 import { photoUrl } from "@/lib/photos";
 import type { OrgPage } from "@/lib/types";
 import { OrgMenu } from "./org-menu";
+import { SocialLinks } from "./social-links";
 
 /** A link sent in a message shows the organization's logo; each page adds its own title. */
 export async function generateMetadata({ params }: LayoutProps<"/[org]">): Promise<Metadata> {
@@ -33,8 +34,16 @@ export default function OrgLayout({ children, params }: LayoutProps<"/[org]">) {
         <Menu params={params} />
       </Suspense>
       {children}
+      <Suspense fallback={null}>
+        <Socials params={params} />
+      </Suspense>
     </>
   );
+}
+
+async function Socials({ params }: { params: LayoutProps<"/[org]">["params"] }) {
+  const { org } = await loadOrg((await params).org);
+  return <SocialLinks name={org.name} handles={{ facebook: org.facebook, instagram: org.instagram, tiktok: org.tiktok }} />;
 }
 
 async function Menu({ params }: { params: LayoutProps<"/[org]">["params"] }) {

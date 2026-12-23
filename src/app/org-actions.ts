@@ -20,6 +20,7 @@ import { slugify } from "@/lib/slug";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { AdminRole, FormState } from "@/lib/types";
 import { askBeforeReuse, orgAddressProblem } from "@/lib/web-address";
+import { parseSocials } from "@/lib/socials";
 
 // Organization-level actions. Each re-checks who's asking; row-level security enforces it again in the database.
 
@@ -110,7 +111,7 @@ export async function cancelOrgAddress(orgId: string): Promise<{ error?: string 
   return {};
 }
 
-/** Organization settings. Fields: name, contact_rule, name_sort. */
+/** Organization settings. Fields: name, contact_rule, name_sort, facebook, instagram, tiktok. */
 export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { org, supabase, user } = await requireOrgAdmin(orgId);
   const name = text(fd, "name");
@@ -118,8 +119,13 @@ export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData)
   if (name.length > 100) return { error: "That name is too long." };
   const rule = text(fd, "contact_rule");
   if (!isContactRule(rule)) return { error: "Pick what players need to give." };
-  const values = { name, contact_rule: rule, name_sort: fd.get("name_sort") === "last" ? "last" : "first" };
+  const socials = parseSocials((key) => fd.get(key));
+  if ("error" in socials) return socials;
+  // Empty ones wait for their column to land, so the rest still saves
+  const typed = Object.fromEntries(Object.entries(socials.values).filter(([key, v]) => v !== null || key in org));
+  const values = { name, contact_rule: rule, name_sort: fd.get("name_sort") === "last" ? "last" : "first", ...typed };
   const { error } = await supabase.from("organizations").update(values).eq("id", org.id);
+  if (error?.code === "PGRST204") return { error: "Almost ready: try again in a minute." };
   if (error) return { error: "Couldn't save settings." };
   refresh();
   await logOrgAction(org.id, user, "org_settings_saved", { detail: { changed: changedKeys(org, values) } });

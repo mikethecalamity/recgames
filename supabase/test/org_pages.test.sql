@@ -47,6 +47,8 @@ insert into org_pages (org_id, slug, title, body, sort_order) select org, 'champ
 insert into org_pages (org_id, slug, title, sort_order, parent_id) select org, 'finals', 'Finals', 2, (select id from org_pages) from ids;
 update organizations set about = 'We play Tuesdays' where slug = 'harbor';
 select pg_temp.check((select about = 'We play Tuesdays' from organizations where slug = 'harbor'), 'an org admin writes the About block');
+update organizations set facebook = 'groups/123', instagram = 'harbor.rec', tiktok = 'harbor' where slug = 'harbor';
+select pg_temp.check((select instagram = 'harbor.rec' from organizations where slug = 'harbor'), 'and its social handles');
 select reorder_org_pages(array(select id from org_pages order by slug desc), org) from ids;
 select pg_temp.check((select sort_order = 1 from org_pages where slug = 'finals'), 'an org admin reorders pages');
 select pg_temp.check(pg_temp.fails($q$insert into org_pages (org_id, slug, title) select org, 'finals', 'Again' from ids$q$), 'an address is used once');

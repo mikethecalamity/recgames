@@ -182,6 +182,8 @@ RecDraft's sister app or talk about drafting.
 - **Organization admin** (`/<org>/admin`): settings, admins, leagues (with multiple leagues) and players.
 - **Dashboard order** (Mike, Dec 23): the organization and league dashboards follow the season's: admins, settings, venues,
   referees, players, playoffs, and activity last.
+- **Social media** (Mike, Dec 23): Facebook, Instagram and TikTok handles in Organization settings (a pasted link works too). Their logos
+  show at the bottom of every public page of the organization and open its page there in a new tab; one left empty isn't shown.
 - **Leagues without refs** (Mike, Dec 23): **This league has refs** in League settings. Off hides the Referees screens, the Refs scorecard
   choice, **Change ref** and ref names everywhere in the league and its seasons, and nothing is sent to refs. Who refs what is kept for
   turning it back on. If only refs entered scores, captains do.

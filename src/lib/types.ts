@@ -1,4 +1,5 @@
 import type { PrivacyColumns } from "./privacy";
+import type { Socials } from "./socials";
 
 /** What a server action reports back to its form. `confirm` asks before going on: its button sends the form again with "confirmed" set to `value`. */
 export type FormState = { error?: string; message?: string; confirm?: { text: string; value: string } } | undefined;
@@ -8,7 +9,7 @@ export type AdminRole = "owner" | "admin";
 /** What a player needs on file: a phone or an email, only one of them, or both. */
 export type ContactRule = "phone" | "email" | "both";
 
-export interface Organization extends PrivacyColumns {
+export interface Organization extends PrivacyColumns, Socials {
   id: string;
   slug: string;
   name: string;
