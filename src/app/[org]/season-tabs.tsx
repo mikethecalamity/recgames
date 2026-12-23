@@ -83,7 +83,7 @@ export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
         {panels[t]}
       </div>
     );
-  // Smaller desktops have no room for three: the checker goes above the schedule, still on the right
+  // Smaller desktops have no room for three: the checker goes above the schedule, still on the right (Tab still reaches it after)
   const columns = !checker
     ? panels.standings
       ? "lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]"
