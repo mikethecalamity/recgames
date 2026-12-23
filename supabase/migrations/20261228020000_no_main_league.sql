@@ -5,7 +5,7 @@
 -- Its seasons used to live at /<org>/<season>: the app sends those old links on
 alter table leagues add column had_org_address boolean not null default false;
 
--- No league (itself included) takes an address one of those links uses: /<org>/<x> opens a league before a season
+-- No league (itself included) takes the address of one of those seasons: /<org>/<x> opens a league before a season.
 create function private.keep_season_links() returns trigger language plpgsql security definer set search_path = public, private as $$
 begin
   if exists (
