@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { audience, changeMessage, planChange, type Change, type ChangeNight, type Plan } from "./night-change";
+import { audience, changeMessage, planChange, recipients, type Change, type ChangeNight, type Plan } from "./night-change";
 
 const game = { home: "otters", away: "herons", officialId: "riley" };
 const night = (date: string, extra: Partial<ChangeNight> = {}): ChangeNight => ({
@@ -106,6 +106,13 @@ describe("who is told, and what", () => {
     const p = plan(season, TUE[1], { kind: "cancel" });
     expect(audience(season, p, people, false)).toEqual(["ana", "bo"]);
     expect(audience(season, p, people, true)).toEqual(["ana", "bo", "rp"]);
+  });
+  it("messages one team, or everyone with the refs, each person once", () => {
+    const all = { ...people, officials: [...people.officials, { officialId: "x", playerId: "ana" }] };
+    expect(recipients(all, new Set(["otters"]), new Set())).toEqual(["ana"]);
+    expect(recipients(all, "all", "all").toSorted()).toEqual(
+      [...new Set([...people.roster, ...all.officials].map((p) => p.playerId))].toSorted(),
+    );
   });
   it("tells everyone when a playoff game's teams aren't known", () => {
     expect(audience([...season, final], plan([...season, final], TUE[1], { kind: "shift" }), people, false)).toHaveLength(3);

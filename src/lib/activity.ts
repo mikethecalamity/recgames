@@ -68,6 +68,7 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   season_overrides_saved: "Changed a season's own settings",
   season_venues_saved: "Changed a season's venues",
   season_slots_saved: "Changed a season's time slots",
+  message_sent: "Messaged players",
   night_changed: "Moved or cancelled a night",
   season_dates_saved: "Changed a season's dates",
   league_playoffs_saved: "Changed the league's playoffs",
@@ -86,7 +87,7 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   site_admin_visit: "A site admin opened or changed the league",
 };
 
-export async function logActivity(e: ActivityEvent) {
+export async function logActivity(e: ActivityEvent, now = false) {
   const run = async () => {
     try {
       await createAdminClient()
@@ -99,6 +100,7 @@ export async function logActivity(e: ActivityEvent) {
         });
     } catch {}
   };
+  if (now) return run();
   try {
     after(run);
   } catch {
@@ -111,9 +113,10 @@ export async function logAdminAction(
   league: { id: string },
   user: { id: string; email?: string | null },
   kind: string,
-  opts: { detail?: Record<string, unknown> } = {},
+  /** `now`: saved before this returns, not after the response */
+  opts: { detail?: Record<string, unknown>; now?: boolean } = {},
 ) {
-  await logActivity({ leagueId: league.id, kind, userId: user.id, actorLabel: user.email ?? null, detail: opts.detail });
+  await logActivity({ leagueId: league.id, kind, userId: user.id, actorLabel: user.email ?? null, detail: opts.detail }, opts.now);
 }
 
 /** An admin did something at the organization level. The log is per league, so it goes against the main league. */

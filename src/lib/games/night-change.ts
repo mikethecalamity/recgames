@@ -166,16 +166,22 @@ export interface People {
 /** The players (and refs) to tell, each once. */
 export function audience(nights: ChangeNight[], plan: Plan, people: People, refs: boolean): string[] {
   const { teams, officials } = affected(nights, plan);
-  return [
-    ...new Set([
-      ...people.roster.filter((p) => teams === "all" || teams.has(p.teamId)).map((p) => p.playerId),
-      ...(refs ? people.officials.filter((o) => officials.has(o.officialId)).map((o) => o.playerId) : []),
-    ]),
-  ];
+  return recipients(people, teams, refs ? officials : new Set());
 }
+
+/** The players on `teams` and the refs in `officials`, each once. */
+export const recipients = (people: People, teams: Set<string> | "all", officials: Set<string> | "all"): string[] => [
+  ...new Set([
+    ...people.roster.filter((p) => teams === "all" || teams.has(p.teamId)).map((p) => p.playerId),
+    ...people.officials.filter((o) => officials === "all" || officials.has(o.officialId)).map((o) => o.playerId),
+  ]),
+];
 
 export const MESSAGE_MAX = 500;
 
 /** The text as it goes out: plain letters, the league first, how to stop last. */
 export const changeText = (league: string, message: string, url: string | null) =>
   `${clip(league, 40)}: ${clip(message, MESSAGE_MAX)}${url ? ` ${url}` : ""} Reply STOP to opt out.`;
+
+/** The email's subject for an admin's own message, after the league's name. */
+export const messageSubject = (team?: string) => (team ? `message for ${team}` : "message for everyone");

@@ -83,14 +83,15 @@ export async function scheduleLink(origin: string, orgSlug: string, ctx: SeasonC
   return data ? `${origin}${publicSeasonPath(orgSlug, ctx.league, ctx.seasonSlug)}` : null;
 }
 
-/** Sends the message once to each address. Returns who got it (or may have) and who clearly didn't. */
+/** Sends the message once to each address. Returns how it went, to show the admin: `ids` is everyone it was meant for. */
 export async function tellPeople(
   ctx: SeasonContext,
+  ids: string[],
   people: Awaited<ReturnType<typeof reach>>,
   subject: string,
   message: string,
   link: string | null,
-) {
+): Promise<{ told: number; said: string }> {
   const emails = [...new Set(people.flatMap((p) => p.email?.trim().toLowerCase() || []))];
   const phones = [...new Set(people.flatMap((p) => p.phone ?? []))];
   const mail = noticeEmail({ subject: `${oneLine(ctx.league.name)}: ${subject}`, lines: [message], link, linkText: "See the schedule" });
@@ -110,6 +111,11 @@ export async function tellPeople(
     const r = at ? results.get(at) : undefined;
     return !!r && (!r.error || !!r.unknown);
   };
-  const told = people.filter((p) => got(p.email?.trim().toLowerCase()) || got(p.phone)).map((p) => p.playerId);
-  return { told: new Set(told), error: [...results.values()].find((r) => r.error)?.error };
+  const told = people.filter((p) => got(p.email?.trim().toLowerCase()) || got(p.phone)).length;
+  const missed = ids.length - told;
+  const why = [...results.values()].find((r) => r.error)?.error;
+  const said =
+    `Told ${told} of ${ids.length} ${ids.length === 1 ? "person" : "people"}.` +
+    (missed ? ` ${missed} couldn't be reached${why ? ` (${why})` : ": no phone or email on file"}.` : "");
+  return { told, said };
 }

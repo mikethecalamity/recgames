@@ -10,6 +10,9 @@ describe("activityDetail", () => {
     expect(line("admin_role_changed", { user_id: "u1", role: "owner" })).toBe("Jo Park as an owner");
     expect(line("season_archived", { season_id: "s1", archived: true })).toBe("Spring · archived");
   });
+  it("says who a message went to, not what it said", () => {
+    expect(line("message_sent", { season: "s1", name: "Aces", message: "Hi", people: 9 })).toBe("Spring · Aces");
+  });
   it("never shows contact info", () => {
     expect(line("org_admin_invited", { email: "sam@example.com", role: "admin" })).toBe("as an admin");
     expect(line("player_edited", { name: "Sam Lee", changes: [{ label: "Email", from: "a@example.com", to: "b@example.com" }] })).toBe(

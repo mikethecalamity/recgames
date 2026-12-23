@@ -130,6 +130,11 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
             Move or cancel a night and tell the players
           </Tile>
         )}
+        {!!teamCount && !season.archived_at && (
+          <Tile href={`${base}/message`} title="Send a message" icon="✉️">
+            Email or text a team, or everyone
+          </Tile>
+        )}
         <SeasonRefsTile href={`${base}/refs`} supabase={supabase} eventId={eid} />
         <ScoresTile href={`${base}/scores`} supabase={supabase} eventId={eid} />
         <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">

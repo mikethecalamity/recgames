@@ -25,6 +25,7 @@ export default function SmsPage() {
             <li>Players, including captains, and coaches: a scorecard link before their games, and a link to check or correct a score</li>
             <li>Refs: a scorecard link to enter the scores of the games they work</li>
             <li>Players and refs, when their league moves or cancels a night: a note saying what changed</li>
+            <li>Players and refs: a message their league&apos;s admin writes about the season, like a venue change</li>
             <li>League and organization admins who add their own player and phone number: a note when a score is disputed</li>
           </ul>
           <p>The texts are never marketing.</p>

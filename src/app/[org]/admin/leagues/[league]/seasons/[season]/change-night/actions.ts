@@ -79,10 +79,7 @@ export async function changeNight(leagueId: string, eventId: string, input: Nigh
   const done = change.kind === "cancel" ? "Cancelled." : "Moved.";
   let said = "";
   if (input.tell) {
-    const { told, error: why } = await tellPeople(ctx, reachable, `${shortNight(night.date)} games`, message, link);
-    const missed = ids.length - told.size;
-    said = ` Told ${told.size} of ${ids.length} people.`;
-    if (missed) said += ` ${missed} couldn't be reached${why ? ` (${why})` : ": no phone or email on file"}.`;
+    said = ` ${(await tellPeople(ctx, ids, reachable, `${shortNight(night.date)} games`, message, link)).said}`;
   }
   await logAdminAction(league, user, "night_changed", {
     detail: { season: ctx.seasonId, night: night.date, kind: change.kind, games, ...(input.tell && { message, people: ids.length }) },

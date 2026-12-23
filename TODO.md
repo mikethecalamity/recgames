@@ -204,7 +204,10 @@ Organization follow-ups:
 - [ ] Import teams and rosters from RecDraft.
 - [x] Captains see teammates' contacts per league privacy settings.
 - [ ] Invited site admins (RecDraft's phone + code flow).
-- [ ] Email the league or a team; alerts on the schedule; reminders and change notices.
+- [x] Email or text the league or a team (Send a message).
+- [ ] Attendance: captains (and players) say who is in or out, from the personal link they already get, no login (Mike,
+      Dec 23; waiting for his answer on how it should work).
+- [ ] Alerts on the schedule; reminders and change notices.
 - [ ] Reschedule requests between captains, approved by an admin.
 - [ ] Custom pages, copy season, standalone tournaments.
 - [ ] Analytics, like RecDraft's (`/<league>/analytics`, public, follows season privacy): from every finished or

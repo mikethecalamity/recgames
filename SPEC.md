@@ -263,6 +263,12 @@ For a night that can't be played, like snow. The season's **Change a night** pag
 - `change_night` does it all in one transaction and refuses if the schedule changed meanwhile. In Settings, a night that
   moved keeps its week counted, and a moved night stays when the dates are saved again.
 
+## Send a message (Mike, Dec 23)
+
+A tile on the season page: an admin writes a message (up to 500 characters) to one team or everyone in the season, with a
+box to add the refs. It shows the text and email first, goes the way the season sends scorecards, once per person, and
+says how many it reached. Each one is in Activity.
+
 ## Season engine (`src/lib/games`)
 
 All pure, all tested (`npx vitest run`).

@@ -6,7 +6,6 @@ import { Card, Checkbox, Field, Input, Radio, Select } from "@/components/ui";
 import {
   audience,
   changeMessage,
-  changeText,
   dayName,
   MESSAGE_MAX,
   planChange,
@@ -16,9 +15,8 @@ import {
   type People,
 } from "@/lib/games/night-change";
 import { shortNight, type SendBy } from "@/lib/games/scorecard-send";
+import { count, MessagePreview } from "../message/message-preview";
 import type { NightChange } from "./actions";
-
-const count = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 /** Pick a night, what happens to it, and what the players are told; one button does both. */
 export function NightForm({
@@ -81,7 +79,6 @@ export function NightForm({
   const players = ok ? audience(nights, plan, people, false) : [];
   const told = ok && refs ? audience(nights, plan, people, true) : players;
   const refCount = ok ? audience(nights, plan, people, true).length - players.length : 0;
-  const missing = told.filter((p) => !reachable.includes(p)).length;
   const day = dayName(night.date);
 
   /** A different change starts the answers and the message over */
@@ -238,26 +235,7 @@ export function NightForm({
                   </button>
                 )}
               </div>
-              <div className="space-y-2">
-                <p className="text-sm font-medium">What they get</p>
-                {by !== "email" && <Preview kind="Text">{changeText(league, message, link)}</Preview>}
-                <Preview kind={by === "text" ? "Email, for anyone without a phone" : "Email"}>
-                  <span className="mb-1 block font-semibold">
-                    {league}: {shortNight(night.date)} games
-                  </span>
-                  {message}
-                  {link && <span className="mt-1 block font-medium text-emerald-700 dark:text-emerald-400">See the schedule</span>}
-                </Preview>
-              </div>
-              <p className="text-sm text-neutral-500">
-                Goes to {count(told.length - missing, "person", "people")}.
-                {missing > 0 && (
-                  <span className="text-amber-700 dark:text-amber-400">
-                    {" "}
-                    {missing} more can&apos;t be reached: no contact info on file.
-                  </span>
-                )}
-              </p>
+              <MessagePreview {...{ league, message, link, by, reachable }} subject={`${shortNight(night.date)} games`} to={told} />
             </>
           )}
         </Card>
@@ -317,16 +295,5 @@ function Playoffs({
       disabled={pending}
       onChange={(e) => setPlayoffs(e.target.checked)}
     />
-  );
-}
-
-function Preview({ kind, children }: { kind: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <p className="mb-1 text-xs text-neutral-500">{kind}</p>
-      <div className="max-w-md rounded-2xl rounded-bl-sm bg-neutral-100 px-4 py-3 text-sm break-words whitespace-pre-wrap dark:bg-neutral-800">
-        {children}
-      </div>
-    </div>
   );
 }
