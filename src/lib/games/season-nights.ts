@@ -44,9 +44,9 @@ export function seasonNights(
   }
 }
 
-/** The most weeks (1 to 52) whose nights all fall by `endsOn`. */
+/** The most weeks (0 to 52) whose nights all fall by `endsOn`. */
 export function weeksUntil(startsOn: string, endsOn: string, weekdays: number[]): number {
-  let weeks = 1;
+  let weeks = 0;
   while (weeks < 52 && seasonNights(startsOn, weeks + 1, weekdays, []).at(-1)!.plays_on <= endsOn) weeks++;
   return weeks;
 }

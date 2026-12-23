@@ -82,7 +82,10 @@ export function ImportSeason({
     call(async () => {
       if (tooBig()) return setError("That file is too big: 250 KB at most. Split the season, or drop columns you don't need.");
       const r = await previewImport(leagueId, files, given);
-      if ("error" in r) return setError(r.error);
+      if ("error" in r) {
+        setPreview(null); // it was made from the earlier answers
+        return setError(r.error);
+      }
       setPreview(r);
     });
 

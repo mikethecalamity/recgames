@@ -47,5 +47,6 @@ it("weeksUntil never runs past the end date", () => {
   expect(weeksUntil("2027-01-06", "2027-01-16", [3, 6])).toBe(2);
   expect(weeksUntil("2027-01-05", "2027-04-06", [2])).toBe(14);
   expect(weeksUntil("2027-01-05", "2027-01-05", [2])).toBe(1);
+  expect(weeksUntil("2027-01-05", "2027-01-06", [4])).toBe(0);
   expect(weeksUntil("2027-01-05", "2099-01-05", [2])).toBe(52);
 });
