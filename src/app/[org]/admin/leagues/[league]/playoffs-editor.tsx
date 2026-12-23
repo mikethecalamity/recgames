@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AddButton, focusLeft, StatusText, TrashButton, type RowStatus } from "@/components/autosave";
+import { AddButton, afterPress, focusLeft, StatusText, TrashButton, type RowStatus } from "@/components/autosave";
 import { Segmented } from "@/components/segmented";
 import { Stepper } from "@/components/stepper";
 import { Card, Field, Input, Select, Switch } from "@/components/ui";
 import { FormatPicker } from "./settings/match-format";
 import { parsePlayoffs, roundsOf, type PlayoffBracket, type PlayoffConfig, type SeedPick } from "@/lib/games/playoffs";
+import { clock } from "@/lib/games/dates";
 
 type Result = { error?: string };
 type Draft = PlayoffBracket & { uid: string; saved?: PlayoffBracket };
@@ -39,10 +40,6 @@ const decode = (v: string): SeedPick => {
 };
 const dayLabel = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
-const clock = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-};
 const strip = (d: Draft): PlayoffBracket => {
   const b: Partial<Draft> = { ...d };
   delete b.uid;
@@ -125,8 +122,9 @@ function BracketCard({
     setWhen(w);
     setWhenError("");
   };
+  /** Whether the date box is done with: false while it has something to fix */
   const keepWhen = () => {
-    if (!when) return;
+    if (!when) return true;
     const rest = nights.filter((n) => n.date !== when.was);
     if (!when.date) setWhenError("Pick a date.");
     else if (!when.time) setWhenError("Pick a start time.");
@@ -134,8 +132,14 @@ function BracketCard({
     else {
       if (!nights.some((n) => n.date === when.date && n.time === when.time)) setNights([...rest, { date: when.date, time: when.time }]);
       openWhen(null);
+      return true;
     }
+    return false;
   };
+  const keepLatest = useRef(keepWhen);
+  useEffect(() => {
+    keepLatest.current = keepWhen;
+  });
 
   return (
     <Card>
@@ -317,7 +321,7 @@ function BracketCard({
               )}
             </div>
             {when && (
-              <div className="space-y-1.5" onBlur={(e) => focusLeft(e) && keepWhen()}>
+              <div className="space-y-1.5" onBlur={(e) => focusLeft(e) && afterPress(() => keepLatest.current())}>
                 <div className="flex flex-wrap items-end gap-2">
                   <Field label="Date">
                     <Input
@@ -377,7 +381,7 @@ function BracketCard({
               </button>
               <button
                 type="button"
-                onClick={onAdd}
+                onClick={() => keepWhen() && onAdd()}
                 disabled={status.state === "saving"}
                 className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-50"
               >

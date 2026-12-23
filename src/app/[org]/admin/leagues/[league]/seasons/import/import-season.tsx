@@ -12,6 +12,7 @@ import { dateRange } from "../format";
 import { matchedByName, MatchRow, playerOptions } from "../match-row";
 import { ImportPreview } from "./preview";
 import { importSeason, previewImport, type Files, type Preview } from "./actions";
+import { clock } from "@/lib/games/dates";
 
 const button = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";
 const primary = `${button} bg-emerald-600 text-white hover:bg-emerald-700`;
@@ -19,10 +20,6 @@ const secondary = `${button} border border-neutral-300 hover:bg-neutral-100 dark
 const link = "font-medium text-emerald-700 hover:underline dark:text-emerald-400";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const clock = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-};
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export function ImportSeason({

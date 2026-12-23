@@ -341,7 +341,7 @@ export async function testScorecard(eventId: string, user: User, origin: string)
   // Made-up games, so there's no real link to give
   const url = `${origin}/admin`;
   const message = {
-    text: `TEST: ${scorecardText({ name, league: ctx.league.name, night, first: "6:15 PM", games: 2, ref: false, url })}`,
+    text: scorecardText({ test: true, name, league: ctx.league.name, night, first: "6:15 PM", games: 2, ref: false, url }),
     subject: `Test scorecard: ${oneLine(ctx.league.name)}`,
     lines: [
       "This is a test. The games are made up, and a real scorecard carries the person's own link.",

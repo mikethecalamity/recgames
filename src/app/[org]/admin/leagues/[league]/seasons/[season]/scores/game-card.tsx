@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { type CSSProperties, useState, useTransition, type ReactNode } from "react";
 import { inputClass } from "@/components/autosave";
 import { Checkbox } from "@/components/ui";
 import { checkScore, type Score, type ResultStatus } from "@/lib/games/scorecard";
@@ -67,6 +67,7 @@ export function GameCard({
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
+  const many = format.sets > 3;
   const filled = rows.reduce((n, r, i) => (r[0] || r[1] ? i + 1 : n), 0);
   const typed = rows.slice(0, filled).map(([h, a]) => ({ home: h === "" ? null : Number(h), away: a === "" ? null : Number(a) }));
   const score = (): unknown => {
@@ -112,12 +113,17 @@ export function GameCard({
         <span>{statusText(now.score, now.result, home, away)}</span>
       </p>
       <div
-        className="grid items-center gap-1.5"
-        style={{ gridTemplateColumns: `minmax(0,1fr) repeat(${format.sets}, minmax(2.75rem, 3.5rem))` }}
+        // Beside the boxes, or above them on a phone when there are too many for both
+        className={`grid items-center gap-1.5 ${
+          many
+            ? "grid-cols-[repeat(var(--sets),minmax(0,3.5rem))] sm:grid-cols-[minmax(0,1fr)_repeat(var(--sets),minmax(2.25rem,3.5rem))]"
+            : "grid-cols-[minmax(0,1fr)_repeat(var(--sets),minmax(2.75rem,3.5rem))]"
+        }`}
+        style={{ "--sets": format.sets } as CSSProperties}
       >
         {format.sets > 1 && (
           <>
-            <span />
+            <span className={many ? "hidden sm:block" : ""} />
             {rows.map((_, i) => (
               <span key={i} className="text-center text-xs text-neutral-500">
                 {i + 1}
@@ -127,7 +133,7 @@ export function GameCard({
         )}
         {[home, away].map((team, side) => (
           <div key={side} className="contents">
-            <span className="truncate text-sm font-medium">{team}</span>
+            <span className={`min-w-0 text-sm font-medium break-words ${many ? "col-span-full sm:col-span-1" : ""}`}>{team}</span>
             {rows.map((r, i) => (
               <input
                 key={i}
@@ -144,7 +150,7 @@ export function GameCard({
                   setDirty(true);
                   setError("");
                 }}
-                className={`${inputClass} h-12 w-full px-1 text-center text-lg tabular-nums`}
+                className={`${inputClass} h-12 w-full px-0.5! text-center text-lg tabular-nums`}
               />
             ))}
           </div>

@@ -97,7 +97,7 @@ export interface EntryMatch {
   ref: string | null;
   /** The season is archived */
   archived: boolean;
-  /** The game's time (or night) has come */
+  /** Scores are open: from OPENS_EARLY before it starts */
   started: boolean;
   /** Cancelled or postponed */
   calledOff: boolean;
@@ -118,6 +118,9 @@ export type EntryDecision =
 
 const no = (reason: string): EntryDecision => ({ ok: false, reason });
 
+/** Minutes before a game that its score can be entered (Mike, Dec 23) */
+export const OPENS_EARLY = 5;
+
 export function decideEntry(entry: ScoreRole[], actor: Actor, m: EntryMatch, action: EntryAction = "save"): EntryDecision {
   if (m.archived) return no("This season is archived.");
   if (!m.home || !m.away) return no("Both teams aren't known yet.");
@@ -126,7 +129,7 @@ export function decideEntry(entry: ScoreRole[], actor: Actor, m: EntryMatch, act
     return { ok: true, status: "confirmed", enteredByTeam: null };
   }
   if (m.calledOff) return no("This game is off. Ask an admin.");
-  if (!m.started) return no("You can enter the score after the game.");
+  if (!m.started) return no("This game's score isn't open yet.");
   // A ref enters any game's score: a sub may leave theirs to another ref
   if (actor.kind !== "ref" && actor.teamId !== m.home && actor.teamId !== m.away) return no("Only the two teams in this game can do that.");
   if (m.disputed) return no("An admin is checking this score.");

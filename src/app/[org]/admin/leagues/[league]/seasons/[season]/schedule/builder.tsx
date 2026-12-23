@@ -32,6 +32,7 @@ import { TeamConflicts } from "./conflicts";
 import { ImportCard } from "./import-card";
 import { ScheduleChecker } from "./schedule-checker";
 import type { Job, Reply } from "./solve.worker";
+import { clock } from "@/lib/games/dates";
 
 /** Why a run ended */
 const ENDED: Record<Ended, string> = {
@@ -50,10 +51,6 @@ const chipOn = `${chip} border-emerald-600 bg-emerald-600 text-white`;
 const amber = "text-amber-700 dark:text-amber-400";
 const red = "text-red-600 dark:text-red-400";
 
-const clock = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-};
 const day = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;

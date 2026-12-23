@@ -43,3 +43,9 @@ export function playDates(start: string, count: number, blackouts: string[] = []
   }
   return out;
 }
+
+/** "19:00" → "7:00 PM" */
+export const clock = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};

@@ -25,7 +25,12 @@ export interface LinkCard {
   setWord: string;
   score: Score;
   result: ResultStatus;
+  /** Its score can be entered */
   started: boolean;
+  /** When it can, if not yet (ms) */
+  opensAt?: number | null;
+  /** That time where the league plays, "6:55 PM" */
+  opens?: string | null;
   /** Cancelled or postponed */
   off: boolean;
   canSave: boolean;

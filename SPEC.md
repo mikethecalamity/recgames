@@ -14,7 +14,8 @@ builder and generator, public season and team pages, scores with disputes, refs,
 schedule export. Pages don't update live. Not built: coaches, reminders and change notices, reschedule requests,
 analytics, TV view, tournaments, import from RecDraft.
 
-Never tried for real yet: a scorecard text or email to a real person, and saving a score from the current link page.
+A scorecard text to a real ref arrived on Dec 23, 15 minutes before the game. Never tried for real yet: a scorecard email to a real
+person, and saving a score from the current link page.
 
 ## Decisions to keep
 
@@ -181,6 +182,10 @@ RecDraft's sister app or talk about drafting.
 - **Organization admin** (`/<org>/admin`): settings, admins, leagues (with multiple leagues) and players.
 - **Dashboard order** (Mike, Dec 23): the organization and league dashboards follow the season's: admins, settings, venues,
   referees, players, playoffs, and activity last.
+- **Time slots:** changing a slot's time asks, then moves its unplayed games to the new time (Mike, Dec 23); one with a result keeps the
+  time it was played at. A new season with an end date works out its weeks from it when the game days are picked.
+- **Deleting a season** (Mike, Dec 23): the trash can on a past season asks for its name, then erases its scores too, after the Undo bar.
+  An active season with results can't be deleted; archive it first.
 - **Deleting a league** deletes its links too, old ones included, so other leagues can use those addresses (Mike, Dec 23).
 - **Activity in blocks** (Mike, Dec 23): one person's settings changes, or the same thing done again, with under 30 minutes
   between are one block ("changed the settings"), and **What changed** lists them.

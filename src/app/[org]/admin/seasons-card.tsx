@@ -33,7 +33,7 @@ export async function SeasonsCard({ org, league, past = 1 }: { org: Organization
         <span className="flex shrink-0 items-center">
           <VisibilityToggle seasonId={s.id} isPrivate={s.is_private} />
           <ArchiveButton seasonId={s.id} archived={archived} />
-          {!archived && <DeleteSeasonButton leagueId={league.id} seasonId={s.id} name={s.name} />}
+          <DeleteSeasonButton leagueId={league.id} seasonId={s.id} name={s.name} past={archived} />
         </span>
       </li>
     </HideWhilePending>

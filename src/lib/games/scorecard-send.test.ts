@@ -242,7 +242,13 @@ describe("settings, channels and words", () => {
     expect(body.length).toBeLessThanOrEqual(306);
     expect([...body].every((c) => c.charCodeAt(0) < 128)).toBe(true);
     expect(body).toContain("Reply STOP");
-    expect(body.startsWith("Maximiliana-..., Riverside Park")).toBe(true);
+    expect(body.startsWith("Riverside Park Recreational Volleyball...")).toBe(true);
+    expect(body).toContain(" via RecGames: Maximiliana-..., you're reffing");
+    const plain = { name: "Sam", league: "Sandbar", night: "2027-01-05", first: "6:15 PM", games: 2, ref: false, url: "u" };
+    expect(scorecardText(plain)).toBe(
+      "Sandbar via RecGames: Sam, your games Tue Jan 5, 2 games from 6:15 PM. Scores: u Reply STOP to opt out.",
+    );
+    expect(scorecardText({ ...plain, name: "", test: true })).toContain("Sandbar via RecGames: TEST. Your games");
   });
 
   it("offers the next night first", () => {

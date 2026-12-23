@@ -3,7 +3,7 @@
  * is affected and what they're told. Pure; the change_night database function applies it.
  */
 import { addDays, isDate, weekday } from "./dates";
-import { clip, shortNight } from "./scorecard-send";
+import { clip, shortNight, textFrom } from "./scorecard-send";
 
 export interface ChangeNight {
   id: string;
@@ -185,7 +185,7 @@ export const MESSAGE_MAX = 500;
 
 /** The text as it goes out: plain letters, the league first, how to stop last. */
 export const changeText = (league: string, message: string, url: string | null) =>
-  `${clip(league, 40)}: ${clip(message, MESSAGE_MAX)}${url ? ` ${url}` : ""} Reply STOP to opt out.`;
+  `${textFrom(league)} ${clip(message, MESSAGE_MAX)}${url ? ` ${url}` : ""} Reply STOP to opt out.`;
 
 /** The email's subject for an admin's own message, after the league's name. */
 export const messageSubject = (team?: string) => (team ? `message for ${team}` : "message for everyone");

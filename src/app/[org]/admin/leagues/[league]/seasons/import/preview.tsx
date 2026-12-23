@@ -6,11 +6,8 @@ import { ScrollRow } from "@/components/scroll-row";
 import { Card } from "@/components/ui";
 import type { ImportView } from "@/lib/season-import-preview";
 import { ScheduleChecker } from "../[season]/schedule/schedule-checker";
+import { clock } from "@/lib/games/dates";
 
-const clock = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-};
 const day = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 

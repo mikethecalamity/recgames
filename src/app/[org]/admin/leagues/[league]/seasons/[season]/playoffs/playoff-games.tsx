@@ -5,6 +5,7 @@ import { focusLeft, StatusText, type RowStatus } from "@/components/autosave";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { doubleBooked } from "@/lib/games/playoffs";
 import { movePlayoffGame, resetPlayoffGames } from "./actions";
+import { clock } from "@/lib/games/dates";
 
 export interface PlayoffGame {
   id: string;
@@ -30,10 +31,6 @@ export interface PlayoffGame {
 const chip = "rounded-full border px-3 py-1 text-xs font-medium transition disabled:opacity-50";
 const chipOff = `${chip} border-neutral-300 hover:border-emerald-500 dark:border-neutral-700`;
 const chipOn = `${chip} border-emerald-600 bg-emerald-600 text-white`;
-const clock = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-};
 const day = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 

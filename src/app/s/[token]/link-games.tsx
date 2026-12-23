@@ -20,8 +20,9 @@ import {
   type LinkCard,
   type Tone,
 } from "@/lib/games/link-page";
-import { checkScore } from "@/lib/games/scorecard";
+import { checkScore, OPENS_EARLY } from "@/lib/games/scorecard";
 import type { LinkPageData } from "@/lib/scores";
+import { OpenOnTime } from "./follow";
 import { confirmFromLink, disputeFromLink, saveFromLink } from "./actions";
 
 const primary =
@@ -53,6 +54,7 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
         </p>
         {hint && <p className="mt-2 text-xs text-neutral-500">{hint}</p>}
       </header>
+      <OpenOnTime at={cards.map((c) => (c.off || c.pending ? null : c.opensAt))} />
       {items.length === 0 && <p className="text-neutral-500">No games on this night.</p>}
       {/* One list, so a card keeps what's typed when it moves between sections */}
       <ul className="space-y-3">
@@ -94,8 +96,11 @@ export function SeasonGames({ token, data }: { token: string; data: LinkPageData
         <p className="text-sm break-words text-neutral-500">
           {person.league} · Ref: {person.name}
         </p>
-        <p className="mt-2 text-xs text-neutral-500">Open a night to enter or change the score of any game that has started.</p>
+        <p className="mt-2 text-xs text-neutral-500">
+          Open a night to enter or change a score, from {OPENS_EARLY} minutes before the game.
+        </p>
       </header>
+      <OpenOnTime at={cards.map((c) => (c.off || c.pending ? null : c.opensAt))} />
       {nights.length === 0 && <p className="text-neutral-500">No games yet.</p>}
       {nights.map(([date, list]) => {
         const missing = list.filter((c) => c.started && !c.off && c.result === "none").length;
@@ -233,6 +238,7 @@ function Card({
           {home} <span className="font-normal text-neutral-500">vs</span> {away}
         </p>
       )}
+      {state === "upcoming" && card.opens && <p className="text-xs text-neutral-500">You can enter the score from {card.opens}.</p>}
       {(mode !== "edit" || dirty || card.score.status === "forfeit") && hasScore && (
         <p className="text-sm break-words">
           <span className="text-neutral-500">{mode === "view" ? "Score: " : "Now: "}</span>

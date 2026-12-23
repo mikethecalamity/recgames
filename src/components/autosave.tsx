@@ -9,6 +9,15 @@ export function focusLeft(e: FocusEvent<HTMLElement>): boolean {
   return !e.currentTarget.contains(e.relatedTarget as Node | null);
 }
 
+/**
+ * In an onBlur handler that folds something away: waits until the tap or click that moved the focus is over. Folding it
+ * sooner moves what's below out from under the pointer, and the click misses.
+ */
+export function afterPress(fn: () => void) {
+  if (document.querySelector(":active")) window.addEventListener("mouseup", () => setTimeout(fn), { once: true });
+  else fn();
+}
+
 export function StatusText({ status }: { status: RowStatus }) {
   if (status.state === "saving") return <span className="text-xs text-neutral-500">Saving…</span>;
   if (status.state === "saved") return <span className="text-xs text-emerald-600 dark:text-emerald-400">Saved</span>;

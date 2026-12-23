@@ -206,8 +206,13 @@ export const clip = (s: string, n: number) => {
   return t.length > n ? `${t.slice(0, n - 3)}...` : t;
 };
 
+/** How every text starts, like RecDraft's: "Sandbar via RecGames:" */
+export const textFrom = (league: string) => `${clip(league, 40)} via RecGames:`;
+
 /** What a scorecard says. It starts with their first name (two people can share a phone). One or two SMS segments, a ref's up to three. */
 export function scorecardText(p: {
+  /** The admin's "Send me a test" */
+  test?: boolean;
   name: string;
   league: string;
   night: string;
@@ -227,7 +232,8 @@ export function scorecardText(p: {
     ? `you're reffing ${team(p.match.home)} vs ${team(p.match.away)}, ${shortNight(p.night)} ${p.first}.`
     : `${p.playoffs ? "the games" : p.ref ? "you're reffing" : "your games"} ${shortNight(p.night)}, ${p.games === 1 ? "at" : `${p.games} games from`} ${p.first}.`;
   const name = clip(p.name, 15);
-  return `${name ? `${name}, ` : ""}${clip(p.league, 40)}: ${what} Scores: ${p.url} ${p.schedule ? `View schedule: ${p.schedule} ` : ""}Reply STOP to opt out.`;
+  const line = name ? `${name}, ${what}` : what[0].toUpperCase() + what.slice(1);
+  return `${textFrom(p.league)} ${p.test ? "TEST. " : ""}${line} Scores: ${p.url} ${p.schedule ? `View schedule: ${p.schedule} ` : ""}Reply STOP to opt out.`;
 }
 
 /** The nights to offer an admin's link for: coming ones first, then past ones, latest first. */

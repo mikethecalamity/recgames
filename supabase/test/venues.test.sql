@@ -129,8 +129,35 @@ select pg_temp.check((select s.weekday from matches m join event_days d on d.id 
   'Thursday''s game moves to Thursday''s slot, Tuesday''s stays');
 select pg_temp.check(pg_temp.fails($q$select save_event_slots(event, '[{"starts_at":"20:15"}]') from day_ids$q$), 'the season can''t drop a time Tuesday''s game is at');
 select save_event_slots(event, '[]', 4::smallint) from day_ids;
+select save_event_slots(event, '[{"starts_at":"18:30","was":"19:00"},{"starts_at":"20:15","was":"20:15"}]', 4::smallint) from day_ids;
+select pg_temp.check((select s.starts_at = '18:30' and s.weekday = 4 from matches m join event_days d on d.id = m.day_id join event_slots s on s.id = m.slot_id where d.plays_on = '2027-01-07')
+  and (select s.starts_at = '19:00' and s.weekday is null from matches m join event_days d on d.id = m.day_id join event_slots s on s.id = m.slot_id where d.plays_on = '2027-01-05'),
+  'a day''s first own times take its games along, not the other days');
+select save_event_slots(event, '[{"starts_at":"19:00","was":"18:30"},{"starts_at":"20:15"}]', 4::smallint) from day_ids;
+select save_event_slots(event, '[]', 4::smallint) from day_ids;
 select pg_temp.check((select count(*) from event_slots) = 2 and (select count(*) from matches m join event_slots s on s.id = m.slot_id where s.starts_at = '19:00') = 2,
   'back to the season''s times: no day rows left, and no game lost its slot');
+-- A slot's new time takes its games along, except one with a result
+reset role;
+update matches m set starts_at = (d.plays_on + time '19:00') at time zone l.timezone, result_status = case when d.plays_on = '2027-01-05' then 'confirmed' else 'none' end::result_status
+  from event_days d, events e, leagues l where d.id = m.day_id and e.id = m.event_id and l.id = e.league_id;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c', 'leagueadmin@example.com');
+select save_event_slots(event, '[{"starts_at":"18:15","was":"19:00","label":"Early"},{"starts_at":"20:15","was":"20:15"}]') from day_ids;
+select pg_temp.check((select array_agg(d.plays_on || ' ' || (m.starts_at at time zone l.timezone)::time || ' ' || s.starts_at order by d.plays_on)
+  from matches m join event_days d on d.id = m.day_id join event_slots s on s.id = m.slot_id join events e on e.id = m.event_id join leagues l on l.id = e.league_id)
+  = '{"2027-01-05 19:00:00 18:15:00","2027-01-07 18:15:00 18:15:00"}', 'the games move with their slot; a played one keeps its time');
+select pg_temp.check((select count(*) from event_slots) = 2, 'and no slot is added');
+select save_event_slots(event, '[{"starts_at":"20:15","was":"18:15"},{"starts_at":"18:15","was":"20:15"}]') from day_ids;
+select pg_temp.check((select array_agg(s.starts_at order by s.starts_at) from event_slots s) = '{18:15,20:15}'
+  and (select (m.starts_at at time zone l.timezone)::time = '20:15' from matches m join event_days d on d.id = m.day_id join events e on e.id = m.event_id join leagues l on l.id = e.league_id where d.plays_on = '2027-01-07'), 'two slots trade times, games and all');
+select save_event_slots(event, '[{"starts_at":"18:15","was":"20:15"}]') from day_ids;
+select pg_temp.check((select count(*) = 1 from event_slots) and (select count(*) = 2 from matches m join event_slots s on s.id = m.slot_id where s.starts_at = '18:15'), 'a slot takes a removed one''s time');
+select save_event_slots(event, '[{"starts_at":"18:15"},{"starts_at":"20:15"}]') from day_ids;
+select pg_temp.check(pg_temp.fails($q$select save_event_slots(event, '[{"starts_at":"18:15","was":"20:15"}]') from day_ids$q$), 'but not while games are in it');
+select save_event_slots(event, '[{"starts_at":"19:00","was":"18:15"},{"starts_at":"20:15","was":"20:15"}]') from day_ids;
+reset role;
+update matches set result_status = 'none';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c', 'leagueadmin@example.com');
 select pg_temp.check(pg_temp.fails($q$select set_event_venues(event, array[park], '{}', 4::smallint) from day_ids$q$), 'a day can''t drop the court its game is on');
 select set_event_venues(event, array[gym], courts[1:1], 4::smallint) from day_ids;
 select pg_temp.check((select count(*) from event_courts where weekday = 4) = 1 and (select count(*) from event_courts where weekday is null) = 2,

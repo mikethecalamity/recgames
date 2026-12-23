@@ -1,5 +1,5 @@
 /** Team-by-something grids of game counts, with what's uneven marked. Pure. */
-import { mondayOf, weekday } from "./dates";
+import { clock, mondayOf, weekday } from "./dates";
 import type { Game, Setup, Team } from "./season-build";
 
 export interface Cell {
@@ -27,10 +27,6 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const dayOf = (date: string) => (weekday(date) + 6) % 7;
 const shortDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const clock = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-};
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
 /** More than one away from the share */
 const flagFor = (n: number, share: number): Cell => (Math.abs(n - share) > 1 + 1e-9 ? { n, flag: n > share ? "more" : "fewer" } : { n });

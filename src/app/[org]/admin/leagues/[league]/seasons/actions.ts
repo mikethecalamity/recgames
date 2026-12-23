@@ -4,7 +4,7 @@ import { hexColor } from "@/lib/hex-color";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { logAdminAction } from "@/lib/activity";
-import { isUuid } from "@/lib/accounts";
+import { isUuid, typedNameMatches } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { weeksUntil } from "@/lib/games/season-nights";
 import { parseTeamCsv } from "@/lib/games/team-import";
@@ -158,7 +158,8 @@ export async function setSeasonArchived(seasonId: string, archived: boolean): Pr
   return {};
 }
 
-export async function deleteSeason(leagueId: string, seasonId: string): Promise<Result> {
+/** A past (archived) season goes with its results once its name is `typed`; an active one only while it has no results. */
+export async function deleteSeason(leagueId: string, seasonId: string, typed?: string): Promise<Result> {
   const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   const season = await seasonInLeague(supabase, league.id, seasonId);
   if (!season) return { error: "That season isn't in this league." };
@@ -166,15 +167,16 @@ export async function deleteSeason(leagueId: string, seasonId: string): Promise<
   const { data: state, error: stateError } = await supabase.from("seasons").select("*").eq("id", seasonId).maybeSingle();
   const { data: ev, error: evError } = await supabase.from("events").select("id").eq("season_id", seasonId).maybeSingle();
   if (stateError || evError || !state) return { error: "Couldn't delete the season." };
-  if (state.archived_at) return { error: "Archived seasons can't be deleted. Unarchive it first." };
-  if (ev) {
+  if (state.archived_at) {
+    if (typeof typed !== "string" || !typedNameMatches(typed, season.name)) return { error: "Type the season's name to delete it." };
+  } else if (ev) {
     const { count, error: countError } = await supabase
       .from("matches")
       .select("id", { count: "exact", head: true })
       .eq("event_id", ev.id)
       .neq("result_status", "none");
     if (countError) return { error: "Couldn't delete the season." };
-    if (count) return { error: "This season has games with results, so it can't be deleted." };
+    if (count) return { error: "This season has games with results, so it can't be deleted. Archive it first." };
   }
   const { error } = await supabase.from("seasons").delete().eq("id", seasonId).eq("league_id", league.id);
   if (error) return { error: "Couldn't delete the season." };

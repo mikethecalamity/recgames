@@ -41,3 +41,33 @@ export function Follow({ eventId }: { eventId: string }) {
   }, [eventId, router]);
   return null;
 }
+
+/** Opens the boxes on a page that's already up, once a game's score can be entered. */
+export function OpenOnTime({ at }: { at: (number | null | undefined)[] }) {
+  const router = useRouter();
+  const next = Math.min(...at.filter((x) => typeof x === "number"));
+  useEffect(() => {
+    const look = () => document.visibilityState === "visible" && Date.now() >= next && router.refresh();
+    // The phone's clock may run ahead of the server's: keep looking until the boxes open, which gives a new `next`
+    let again: ReturnType<typeof setInterval> | undefined;
+    const wait = next - Date.now();
+    // setTimeout can't wait for weeks; coming back to the page looks too
+    const timer =
+      wait < 86_400_000
+        ? setTimeout(
+            () => {
+              look();
+              again = setInterval(look, 5000);
+            },
+            Math.max(wait, 0) + 1000,
+          )
+        : undefined;
+    document.addEventListener("visibilitychange", look);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(again);
+      document.removeEventListener("visibilitychange", look);
+    };
+  }, [next, router]);
+  return null;
+}

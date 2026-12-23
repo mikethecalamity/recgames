@@ -24,7 +24,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
    dispute.
 5. An admin changing a confirmed score doesn't ask anyone again.
    A ref may change any score in the season except one an admin saved last.
-6. Scores can be entered any time after the game, not only that night, until the season is archived.
+6. Scores can be entered any time from 5 minutes before the game, not only that night, until the season is archived.
 
 ## Disputes
 
@@ -75,6 +75,9 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - **The Scorecards switch** on the season sends them automatically. A new season starts with the league's switch (off until turned on). Emails about a score
   someone entered ("check this score", disputes) go out either way. "Send me a test" emails the signed-in account's own
   address, and texts it too only if that account has its own verified phone; one a minute, ten a day.
+- A game's score opens 5 minutes before it starts (`OPENS_EARLY`; Mike, Dec 23). Before that the link page says when, and a page
+  that's already open unlocks by itself.
+- Every text starts with who it's from: "BVLA via RecGames:" (`textFrom`; Mike, Dec 23), as RecDraft's do.
 - Text: a text, or an email for someone with no phone. Email: never a text. Both: a text and an email, each to whoever
   has that contact, with the same link. No text goes unless texting is ready (`textingStatus()`: Twilio campaign
   approved), and an organization that collects only email is never texted.

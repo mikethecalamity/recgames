@@ -12,6 +12,7 @@ import { bracketMatch, describeSource, gameName, secondFinal, type BracketRow, t
 import { scoreText, dayLabel, type LinkCard } from "./games/link-page";
 import { newToken, zonedInstant } from "./games/links";
 import {
+  textFrom,
   channelsFor,
   linkNights,
   nightOf,
@@ -26,6 +27,7 @@ import {
   askedToCheck,
   checkScore,
   decideEntry,
+  OPENS_EARLY,
   effectiveEntry,
   entrantRole,
   refFor,
@@ -155,10 +157,11 @@ export const scoreOf = (m: MatchRow): Score => ({
 /** Today where the league plays, as YYYY-MM-DD. */
 export const todayIn = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
 
-function hasStarted(m: MatchRow, timeZone: string): boolean {
-  if (m.starts_at) return new Date(m.starts_at).getTime() <= Date.now();
+/** When a game's score can first be entered: a few minutes before it starts, or on its day when it has no time. */
+function opensAt(m: MatchRow, timeZone: string): number {
+  if (m.starts_at) return new Date(m.starts_at).getTime() - OPENS_EARLY * 60_000;
   const day = m.event_days?.plays_on;
-  return !day || zonedInstant(day, "00:00", timeZone).getTime() <= Date.now();
+  return day ? zonedInstant(day, "00:00", timeZone).getTime() : 0;
 }
 
 interface RosterRow {
@@ -359,7 +362,7 @@ function entryMatch(person: LinkPerson, m: MatchRow, x: Extras): EntryMatch {
     enteredByTeam: m.entered_by_team_id,
     ref: refFor({ id: m.id, dayId: m.day_id, courtId: m.court_id }, x.assignments),
     archived: person.archived,
-    started: hasStarted(m, person.league.timezone),
+    started: opensAt(m, person.league.timezone) <= Date.now(),
     calledOff: m.status === "cancelled" || m.status === "postponed",
     disputed: x.disputed.has(m.id),
     asked: !!person.playerId && askedFor(person, m, x).includes(person.playerId),
@@ -496,6 +499,11 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
         score: scoreOf(m),
         result: m.result_status,
         started: e.started,
+        opensAt: e.started ? null : opensAt(m, zone),
+        opens:
+          e.started || !start
+            ? null
+            : new Date(opensAt(m, zone)).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone }),
         off: e.calledOff,
         canSave: known && decideEntry(person.entry, actor, e).ok,
         toCheck: decideEntry(person.entry, actor, e, "confirm").ok,
@@ -965,7 +973,7 @@ async function notifyCheck(ctx: SeasonContext, saved: MatchRow, by: string) {
           }),
         };
       }
-      if (texts && c.phone) message.text = { to: c.phone, body: `${ctx.league.name}: ${line}.${url ? ` Check it: ${url}` : ""}` };
+      if (texts && c.phone) message.text = { to: c.phone, body: `${textFrom(ctx.league.name)} ${line}.${url ? ` Check it: ${url}` : ""}` };
       messages.push(message);
     }
     const version = createHash("sha256")
@@ -1018,7 +1026,11 @@ async function notifyDispute(ctx: SeasonContext, m: MatchRow, d: { id: string; n
       );
       for (const p of players) {
         const to = phones.find((c) => c.player_id === p.player_id)?.phone;
-        if (to) messages.push({ person: p.user_id, text: { to, body: `${ctx.league.name} score dispute: ${home} vs ${away}. ${url}` } });
+        if (to)
+          messages.push({
+            person: p.user_id,
+            text: { to, body: `${textFrom(ctx.league.name)} Score dispute: ${home} vs ${away}. ${url}` },
+          });
       }
     }
     await deliver(`dispute-${d.id}`, messages);

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { focusLeft, StatusText, TrashButton, type RowStatus } from "@/components/autosave";
 import { Card, Field, Input } from "@/components/ui";
 import { isDate } from "@/lib/games/dates";
-import { seasonNights } from "@/lib/games/season-nights";
+import { seasonNights, weeksUntil } from "@/lib/games/season-nights";
 import { chipClass } from "../../../settings/league-venues";
 import { saveSeasonDates, saveTemplateDays } from "./actions";
 
@@ -19,6 +19,7 @@ type Dates = { starts: string; weeks: number; days: number[]; off: string[] };
 export function SeasonDates({
   seasonId,
   startsOn,
+  endsOn,
   weeks: initialWeeks,
   weekdays,
   blackouts,
@@ -26,13 +27,19 @@ export function SeasonDates({
 }: {
   seasonId: string;
   startsOn: string;
-  weeks: number;
+  endsOn: string | null;
+  /** Null until they're first saved */
+  weeks: number | null;
   weekdays: number[];
   blackouts: string[];
   /** Dates Change a night touched: the ones it emptied (skipped, but their week counts) and the ones it moved games to */
   moved: string[];
 }) {
-  const [d, setD] = useState<Dates>({ starts: startsOn, weeks: initialWeeks, days: weekdays, off: blackouts });
+  // A new season's end date decides the weeks, until someone types them (saving moves the end date to the last night)
+  const [until, setUntil] = useState(initialWeeks === null ? endsOn : null);
+  const fit = (next: Dates): Dates =>
+    until && isDate(next.starts) && next.days.length ? { ...next, weeks: weeksUntil(next.starts, until, next.days) } : next;
+  const [d, setD] = useState<Dates>(() => fit({ starts: startsOn, weeks: initialWeeks ?? 14, days: weekdays, off: blackouts }));
   const [dirty, setDirty] = useState(false);
   const [adding, setAdding] = useState("");
   const [status, setStatus] = useState<RowStatus>({ state: "idle" });
@@ -69,11 +76,12 @@ export function SeasonDates({
   }
   /** Typing waits for you to leave the box; taps save at once. */
   const type = (patch: Partial<Dates>) => {
-    setD({ ...d, ...patch });
+    setD("weeks" in patch ? { ...d, ...patch } : fit({ ...d, ...patch }));
+    if ("weeks" in patch) setUntil(null);
     setDirty(true);
   };
   const tap = (patch: Partial<Dates>) => {
-    const next = { ...d, ...patch };
+    const next = fit({ ...d, ...patch });
     setD(next);
     void save(next);
   };
@@ -99,9 +107,15 @@ export function SeasonDates({
               inputMode="numeric"
               min={1}
               max={52}
-              value={d.weeks || ""}
+              value={(until && !d.days.length ? 0 : d.weeks) || ""}
+              placeholder={until ? "Pick the days" : undefined}
               onChange={(e) => type({ weeks: Number(e.target.value) })}
             />
+            {until && d.days.length > 0 && d.weeks === 0 && (
+              <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">
+                No game day falls before {show(until)}, the end date.
+              </span>
+            )}
             {last && (
               <span className="mt-1 block text-xs text-neutral-500">
                 Ends {show(last)}

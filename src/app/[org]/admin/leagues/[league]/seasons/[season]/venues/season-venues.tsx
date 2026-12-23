@@ -9,9 +9,11 @@ import { uid } from "@/lib/uid";
 import type { OrgVenue } from "../../../../../venues/load";
 import { chipClass } from "../../../settings/league-venues";
 import { saveSeasonSlots, setSeasonVenues } from "../settings/actions";
+import { clock } from "@/lib/games/dates";
 
 type SlotValue = { starts_at: string; label: string };
-type Slot = SlotValue & { key: string };
+/** `was`: its saved time; none for a new one */
+type Slot = SlotValue & { key: string; was?: string };
 export interface DayPlan {
   weekday: number;
   /** Empty = same as the season */
@@ -22,11 +24,6 @@ export interface DayPlan {
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const link = "font-medium text-emerald-700 hover:underline disabled:opacity-50 dark:text-emerald-400";
-const clock = (t: string) => {
-  const h = Number(t.slice(0, 2));
-  return `${h % 12 || 12}:${t.slice(3, 5)} ${h < 12 ? "AM" : "PM"}`;
-};
-
 /** A season's venues, courts and time slots, then any game day that differs from them. */
 export function SeasonVenues({
   seasonId,
@@ -318,7 +315,7 @@ function PlacePicker({
 /** Start times, for the season (weekday null) or one day. A row saves when you leave it, if it changed. */
 function SlotEditor({ seasonId, weekday, initial }: { seasonId: string; weekday: number | null; initial: SlotValue[] }) {
   const { later } = useUndoLater();
-  const [slots, setSlots] = useState<Slot[]>(initial.map((s) => ({ ...s, key: uid() })));
+  const [slots, setSlots] = useState<Slot[]>(initial.map((s) => ({ ...s, key: uid(), was: s.starts_at })));
   const [sStatus, setSStatus] = useState<RowStatus>({ state: "idle" });
   const slotsRef = useRef(slots);
   const values = (xs: Slot[]) => xs.map((s) => ({ starts_at: s.starts_at, label: s.label }));
@@ -340,11 +337,20 @@ function SlotEditor({ seasonId, weekday, initial }: { seasonId: string; weekday:
     }
     setSStatus({ state: "saving" });
     try {
-      const r = await saveSeasonSlots(seasonId, values(next), weekday);
+      const sent = next.map((s) => ({ starts_at: s.starts_at, label: s.label, was: s.was }));
+      let r = await saveSeasonSlots(seasonId, sent, weekday);
+      if (r.ask) {
+        if (!confirm(r.ask)) {
+          commitSlots(next.map((s) => ({ ...s, starts_at: s.was ?? s.starts_at })));
+          setSStatus({ state: "idle" });
+          return { error: "Not changed." };
+        }
+        r = await saveSeasonSlots(seasonId, sent, weekday, true);
+      }
       setSStatus(r.error ? { state: "error", error: r.error } : { state: "saved" });
       if (!r.error) {
         savedRef.current = JSON.stringify(values(next));
-        commitSlots(next);
+        commitSlots(next.map((s) => ({ ...s, was: s.starts_at })));
       }
       return r;
     } catch {

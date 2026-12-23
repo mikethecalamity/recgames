@@ -6,7 +6,7 @@ import { venueLabel } from "./venue-label";
 import type { DiagramGame } from "@/app/[org]/bracket-diagram";
 import { describeSource, type BracketMatch } from "./games/brackets";
 import { checkSchedule, describeIssue, type CheckMatch } from "./games/check-schedule";
-import { addDays, weekday } from "./games/dates";
+import { clock, addDays, weekday } from "./games/dates";
 import { diagramGames } from "./games/diagram";
 import type { Game, Night, Setup } from "./games/season-build";
 import { forfeitSummary, summarizeSets } from "./games/sets";
@@ -30,10 +30,6 @@ export interface ImportView {
 }
 
 const day = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-const clock = (t: string) => {
-  const [h, m] = t.split(":").map(Number);
-  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
-};
 const monday = (d: string) => addDays(d, -((weekday(d) + 6) % 7));
 const median = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
 /** The value seen most; the larger of two seen equally often */

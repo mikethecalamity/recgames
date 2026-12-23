@@ -105,7 +105,8 @@ async function SeasonSettings({ params }: { params: Params }) {
             .join()}
           seasonId={season.id}
           startsOn={season.starts_on ?? ""}
-          weeks={event?.regular_weeks ?? 14}
+          endsOn={season.ends_on}
+          weeks={event?.regular_weeks ?? null}
           weekdays={event?.weekdays ?? []}
           blackouts={(days ?? []).filter((d) => d.is_blackout).map((d) => d.plays_on)}
           moved={(days ?? []).filter((d) => d.moved).map((d) => d.plays_on)}

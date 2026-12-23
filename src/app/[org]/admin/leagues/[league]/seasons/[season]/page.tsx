@@ -141,11 +141,15 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         <Link href={`${templates}?from=${season.id}`} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
           Save as template
         </Link>
-        {!season.archived_at && (
-          <span className="ml-auto">
-            <DeleteSeasonButton leagueId={league.id} seasonId={season.id} name={season.name} backTo={leagueHome(org, league).href} />
-          </span>
-        )}
+        <span className="ml-auto">
+          <DeleteSeasonButton
+            leagueId={league.id}
+            seasonId={season.id}
+            name={season.name}
+            backTo={leagueHome(org, league).href}
+            past={!!season.archived_at}
+          />
+        </span>
       </div>
 
       <ScorecardGaps supabase={supabase} org={org} seasonId={season.id} />

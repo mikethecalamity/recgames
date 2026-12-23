@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { logAdminAction } from "@/lib/activity";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
-import { isDate } from "@/lib/games/dates";
+import { clock, isDate, weekday as dayOfWeek } from "@/lib/games/dates";
 import { seasonNights } from "@/lib/games/season-nights";
 import { testScorecard } from "@/lib/scorecards";
 import { checkSeasonOverrides } from "@/lib/season-overrides";
@@ -115,25 +115,57 @@ export async function setSeasonVenues(
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 /**
- * The season's time slots, in order: [{ starts_at: "19:00", label? }]. A slot with games can't be removed.
+ * The season's time slots, in order: [{ starts_at: "19:00", label?, was? }]. A slot with games can't be removed. One whose
+ * time changed (`was`: its saved time) takes its unplayed games along: without `move`, a slot
+ * that has some comes back as `ask` for the admin to agree to, and nothing is saved.
  * With a weekday: only that day's; an empty list there goes back to the season's.
  */
 export async function saveSeasonSlots(
   seasonId: string,
-  slots: { starts_at: string; label?: string | null }[],
+  slots: { starts_at: string; label?: string | null; was?: string | null }[],
   weekday: number | null = null,
-): Promise<Result> {
+  move = false,
+): Promise<Result & { ask?: string }> {
   const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
   if (!isDay(weekday)) return { error: "Couldn't save that." };
   if (!Array.isArray(slots) || slots.length > 20) return { error: "A season can have up to 20 time slots." };
-  const clean: { starts_at: string; label: string | null }[] = [];
+  const clean: { starts_at: string; label: string | null; was?: string }[] = [];
   for (const s of slots) {
     const at = typeof s?.starts_at === "string" ? s.starts_at.slice(0, 5) : "";
     const label = typeof s.label === "string" ? s.label.trim() : "";
     if (!TIME.test(at) || label.length > 40) return { error: "Enter times like 19:00, and labels under 40 characters." };
-    clean.push({ starts_at: at, label: label || null });
+    const was = typeof s.was === "string" && TIME.test(s.was) && s.was !== at ? s.was : undefined;
+    clean.push({ starts_at: at, label: label || null, ...(was && { was }) });
   }
   if (new Set(clean.map((s) => s.starts_at)).size !== clean.length) return { error: "Two time slots start at the same time." };
+  const changed = clean.filter((s) => s.was);
+  if (changed.length && move !== true) {
+    const { data: all, error } = await supabase
+      .from("matches")
+      .select("event_slots!inner(starts_at, weekday), event_days(plays_on)")
+      .eq("event_id", event.id)
+      .eq("status", "scheduled")
+      .eq("result_status", "none")
+      .is("bracket_id", null)
+      .in(
+        "event_slots.starts_at",
+        changed.map((s) => s.was!),
+      )
+      .limit(1000)
+      .returns<{ event_slots: { starts_at: string; weekday: number | null }; event_days: { plays_on: string } | null }[]>();
+    if (error) return { error: "Couldn't save the time slots." };
+    // The season's list, or one day's games (which may still be on the season's times)
+    const data = all.filter((m) =>
+      weekday === null ? m.event_slots.weekday === null : !!m.event_days && dayOfWeek(m.event_days.plays_on) === weekday,
+    );
+    const lines = changed.flatMap((s) => {
+      const n = data.filter((m) => m.event_slots.starts_at.slice(0, 5) === s.was).length;
+      return n
+        ? [`${n} ${n === 1 ? "game is" : "games are"} at ${clock(s.was!)}. Move ${n === 1 ? "it" : "them"} to ${clock(s.starts_at)}?`]
+        : [];
+    });
+    if (lines.length) return { ask: lines.join("\n") };
+  }
   const { error } = await supabase.rpc("save_event_slots", { p_event: event.id, p_slots: clean, p_weekday: weekday });
   if (error) return fail(error, "Couldn't save the time slots.");
   refresh();
