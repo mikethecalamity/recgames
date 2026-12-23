@@ -35,6 +35,7 @@ describe("richText", () => {
       'image-set("/a" 1x)',
       'image\\-set("/a" 1x)',
       'src("/a")',
+      "url(\u00a0https://a/../../../../a)",
     ];
     for (const v of load) {
       expect(html(`<style>p{background:${v}}</style><p>x</p>`)).toContain("{background:blocked(");

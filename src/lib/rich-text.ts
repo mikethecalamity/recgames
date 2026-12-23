@@ -36,10 +36,13 @@ function safeCss(css: string): string {
       })
       .replace(/\\([g-z-])/gi, "$1");
   }
-  return css
-    .replace(/@import/gi, "@blocked")
-    .replace(/(image-set|image|src)\(/gi, "blocked(")
-    .replace(/url\((?!\s*["']?(https:\/\/|data:image\/))/gi, "blocked(");
+  return (
+    css
+      // CSS's own spaces only: \s has more, and CSS reads those as part of the address
+      .replace(/@import/gi, "@blocked")
+      .replace(/(image-set|image|src)\(/gi, "blocked(")
+      .replace(/url\((?![ \t\r\n\f]*["']?(https:\/\/|data:image\/))/gi, "blocked(")
+  );
 }
 
 /**

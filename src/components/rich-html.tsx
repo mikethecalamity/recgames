@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import type { richText } from "@/lib/rich-text";
 
 type Rich = Pick<ReturnType<typeof richText>, "html" | "styled">;
@@ -14,7 +14,7 @@ function Sealed({ html }: { html: string }) {
   const host = useRef<HTMLDivElement>(null);
   const shown = useRef(html);
   // The server's page arrives with the shadow root made. Coming here from another page, it isn't: make it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     const had = host.current!.shadowRoot;
     if (had && shown.current === html) return;
     (had ?? host.current!.attachShadow({ mode: "open" })).innerHTML = html;
