@@ -275,7 +275,8 @@ export async function resolveLink(token: unknown): Promise<LinkPerson | null> {
         .eq("official_id", link.official_id!)
         .maybeSingle(),
     );
-    if (listed?.active === false) return null;
+    // Marked inactive, or taken off the league's refs
+    if (!listed?.active) return null;
     return { ...base, name: fullName(official.players), playerId: null, officialId: link.official_id, teamId: null, role: "ref" };
   }
   const spot = must<RosterRow | null>(
