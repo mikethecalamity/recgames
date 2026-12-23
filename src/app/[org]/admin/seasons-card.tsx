@@ -1,12 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { publicLeaguePath } from "@/app/paths";
-import { ActionForm, SubmitButton } from "@/components/form";
-import { Card, Field, Input, Select } from "@/components/ui";
-import { NameAddress } from "@/components/web-address";
+import { Card } from "@/components/ui";
 import { HideWhilePending } from "@/components/undo-later";
 import { splitSeasons } from "@/lib/season-archive";
-import { createSeason } from "./leagues/[league]/seasons/actions";
 import { dateRange } from "./leagues/[league]/seasons/format";
 import { DeleteSeasonButton } from "./leagues/[league]/seasons/[season]/season-controls";
 import { ArchiveButton, VisibilityToggle } from "./privacy-buttons";
@@ -14,7 +10,7 @@ import { leagueAdminPath } from "@/lib/organizations";
 import { createClient } from "@/lib/supabase/server";
 import type { League, Organization } from "@/lib/types";
 
-/** A league's seasons: active ones, then past (archived) ones 5 a page (`?past=`), with the "New season" form. */
+/** A league's seasons: active ones, then past (archived) ones 5 a page (`?past=`), with the links to add one. */
 export async function SeasonsCard({ org, league, past = 1 }: { org: Organization; league: League; past?: number }) {
   const supabase = await createClient();
   // Archives seasons that ended over a month ago; it checks admin itself
@@ -25,10 +21,6 @@ export async function SeasonsCard({ org, league, past = 1 }: { org: Organization
     .eq("league_id", league.id)
     .returns<SeasonItem[]>();
   const { active, past: pastPage, page, pages } = splitSeasons(data ?? [], past);
-  const all = [
-    ...active,
-    ...(data ?? []).filter((s) => s.archived_at).sort((a, b) => (b.starts_on ?? "").localeCompare(a.starts_on ?? "")),
-  ];
   const base = leagueAdminPath(org.slug, league.slug);
   const row = (s: SeasonItem, archived: boolean) => (
     <HideWhilePending key={s.id} id={s.id}>
@@ -54,50 +46,18 @@ export async function SeasonsCard({ org, league, past = 1 }: { org: Organization
     <>
       <div>
         {/* Above the box, not in it: a finished season goes to Past seasons */}
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-x-4">
+          <Link href={`${base}/seasons/new`} className={`px-1 py-2 ${headerLink}`}>
+            + New season
+          </Link>
           <Link href={`${base}/seasons/import`} className={`px-1 py-2 ${headerLink}`}>
             + Import season
           </Link>
         </div>
         <Card>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-            <h2 className="mr-auto text-lg font-semibold">
-              Active seasons <span className="font-normal text-neutral-500">({active.length})</span>
-            </h2>
-            {/* Open, the form takes its own line below the title */}
-            <details id="new" className="open:order-last open:w-full">
-              <summary className={`cursor-pointer list-none ${headerLink}`}>+ New season</summary>
-              <ActionForm action={createSeason.bind(null, league.id)} className="mt-3 space-y-4">
-                <NameAddress base={publicLeaguePath(org.slug, league)} field="season_slug" placeholder="Fall 2026" />
-                {all.length > 0 && (
-                  <Field
-                    label="Start from"
-                    hint="A season's settings, venues, times, game days and playoff brackets are copied. Teams, games and sponsors aren't."
-                  >
-                    <Select name="from" defaultValue="">
-                      <option value="">League settings</option>
-                      {all.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </Field>
-                )}
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <Field label="Starts">
-                    <Input name="starts_on" type="date" />
-                  </Field>
-                  <Field label="Ends">
-                    <Input name="ends_on" type="date" />
-                  </Field>
-                </div>
-                <div className="flex justify-end">
-                  <SubmitButton>Create season</SubmitButton>
-                </div>
-              </ActionForm>
-            </details>
-          </div>
+          <h2 className="text-lg font-semibold">
+            Active seasons <span className="font-normal text-neutral-500">({active.length})</span>
+          </h2>
           {active.length ? (
             <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">{active.map((s) => row(s, false))}</ul>
           ) : (

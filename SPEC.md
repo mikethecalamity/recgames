@@ -201,7 +201,7 @@ RecDraft's sister app or talk about drafting.
 - **Seasons:** name, start date, weekdays, weeks and skipped dates; times, venues and places to play for all days or per weekday.
   Any league setting can be changed for one season (blank = the league's). Seasons archive by hand or a month after they
   end. Archiving fixes the logo and sponsors; a season archived with no logo shows whatever is added later.
-- **Start from** (Mike, Dec 23, instead of separate season templates): New season starts from the league's settings or from any
+- **Start from** (Mike, Dec 23, instead of separate season templates): New season is its own page and starts fresh from the league's settings or from any
   of its seasons, past ones too. That season's settings, venues, courts, times, game days, weeks, schedule options and playoff
   brackets are copied once (what followed the league still does); teams, games, dates, logo and sponsors aren't. A bracket's
   hand-picked teams become seeds. With a start date, the nights are made too.
