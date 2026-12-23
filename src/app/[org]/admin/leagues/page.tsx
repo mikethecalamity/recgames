@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { createLeague } from "@/app/org-actions";
 import { ActionForm, SubmitButton } from "@/components/form";
-import { Card, Page } from "@/components/ui";
+import { StartOptions } from "@/components/start-options";
+import { Card, Field, Page, Select } from "@/components/ui";
 import { HideWhilePending } from "@/components/undo-later";
 import { NameAddress } from "@/components/web-address";
 import { requireOrgAdmin } from "@/lib/auth";
@@ -28,7 +29,14 @@ async function Leagues({ params }: { params: PageProps<"/[org]/admin/leagues">["
   const { org: found } = await loadOrg(slug);
   const { org, supabase } = await requireOrgAdmin(found.id);
   if (!org.multiple_leagues) notFound();
-  const { data } = await supabase.from("leagues").select("*").eq("org_id", org.id).order("name").returns<League[]>();
+  const [{ data }, { data: templates }] = await Promise.all([
+    supabase.from("leagues").select("*").eq("org_id", org.id).order("name").returns<League[]>(),
+    supabase.from("league_templates").select("id, name").eq("org_id", org.id).order("name").returns<{ id: string; name: string }[]>(),
+  ]);
+  const starts = [
+    ...(templates ?? []).map((t) => ({ ...t, group: "Templates" })),
+    ...(data ?? []).map((l) => ({ id: l.id, name: l.name, group: "Leagues" })),
+  ];
 
   return (
     <Page title="Leagues" back={{ href: `/${org.slug}/admin`, label: org.name }}>
@@ -50,6 +58,15 @@ async function Leagues({ params }: { params: PageProps<"/[org]/admin/leagues">["
       <div id="new">
         <Card title="New league">
           <ActionForm action={createLeague.bind(null, org.id)}>
+            <Field
+              label="Start from"
+              hint="Picking a template or league copies its settings, privacy, venues and playoff brackets. Not its seasons."
+            >
+              <Select name="from" defaultValue="">
+                <option value="">Start fresh</option>
+                <StartOptions starts={starts} />
+              </Select>
+            </Field>
             <NameAddress base={`/${org.slug}`} field="slug" placeholder="Sunday Co-ed" />
             <div className="flex justify-end">
               <SubmitButton>Create league</SubmitButton>

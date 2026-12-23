@@ -201,12 +201,21 @@ RecDraft's sister app or talk about drafting.
 - **Seasons:** name, start date, weekdays, weeks and skipped dates; times, venues and places to play for all days or per weekday.
   Any league setting can be changed for one season (blank = the league's). Seasons archive by hand or a month after they
   end. Archiving fixes the logo and sponsors; a season archived with no logo shows whatever is added later.
-- **Start from** (Mike, Dec 23, instead of separate season templates): New season is its own page and starts fresh from the league's settings or from any
+- **Start from** (Mike, Dec 23): New season is its own page and starts fresh from the league's settings or from any
   of its seasons, past ones too. That season's settings, venues, courts, times, game days, weeks, schedule options and playoff
   brackets are copied once (what followed the league still does); teams, games, dates, logo and sponsors aren't. A bracket's
   hand-picked teams become seeds. With a start date, the nights are made too.
   An import has the same choice: the file sets teams, games, dates, venues, times and match format, and the chosen season the
   standings rules, scorecards, schedule options and brackets (so the seeds too).
+- **Season templates** (Mike, Dec 23): a named set of season settings, under the league's **Season templates** block (the
+  organization's, with one league). It has a season's Settings (name, game days, weeks, scorecards, standings, match format),
+  Venues and Playoffs screens and nothing else. Made fresh or copied from any season or template; a season's dashboard has
+  **Save as template**. Start from lists templates first, then the league's seasons, then templates of the organization's
+  other leagues in the same sport that the admin also runs; from another league, what followed that league is copied as that
+  league has it. Underneath, a template is a season marked `is_template`: always private, never in a list of seasons.
+- **League templates** (Mike, Dec 23): with several leagues, organization admins keep copies of a league's settings, privacy,
+  venues and brackets. A new league starts fresh, from a template or straight from one of the leagues. A league template
+  isn't edited: make a new one from the league and delete the old.
 - **Import a season** (one link above the Active seasons box, not in it; a finished season goes to Past seasons by itself; `season-import.ts`; the files are explained in `docs/season-import.md`): a schedule CSV and an optional teams CSV make a new season, scores and
   playoffs included. Before saving, a preview shows the schedule, the checker, filled brackets and what looks wrong.
 - **Brackets fit the season's teams** (Mike, Dec 23; `fitPlayoffs`): with Gold (seeds 1 to 4), Silver (5 to 8) and Plastic

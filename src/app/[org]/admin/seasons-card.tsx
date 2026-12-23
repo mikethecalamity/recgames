@@ -15,11 +15,12 @@ export async function SeasonsCard({ org, league, past = 1 }: { org: Organization
   const supabase = await createClient();
   // Archives seasons that ended over a month ago; it checks admin itself
   await supabase.rpc("auto_archive_seasons", { p_league: league.id });
-  const { data } = await supabase
+  const { data: rows } = await supabase
     .from("seasons")
-    .select("id, slug, name, is_private, starts_on, ends_on, archived_at")
+    .select("*") // "*": is_template may not have landed yet
     .eq("league_id", league.id)
     .returns<SeasonItem[]>();
+  const data = rows?.filter((s) => !s.is_template);
   const { active, past: pastPage, page, pages } = splitSeasons(data ?? [], past);
   const base = leagueAdminPath(org.slug, league.slug);
   const row = (s: SeasonItem, archived: boolean) => (
@@ -98,6 +99,7 @@ interface SeasonItem {
   starts_on: string | null;
   ends_on: string | null;
   archived_at: string | null;
+  is_template?: boolean;
 }
 
 export function Tile({

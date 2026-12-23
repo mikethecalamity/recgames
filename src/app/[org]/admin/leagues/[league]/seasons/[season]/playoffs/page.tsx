@@ -132,7 +132,7 @@ async function Playoffs({ params }: { params: Params }) {
         own={own}
         leagueConfig={leagueConfig}
         teams={teams ?? []}
-        teamCount={(teams ?? []).length || 2}
+        teamCount={season.is_template ? league.team_count : (teams ?? []).length || 2}
         sport={{ scoring: sport.scoring, set: sport.set }}
         save={saveSeasonPlayoffs.bind(null, season.id)}
       />

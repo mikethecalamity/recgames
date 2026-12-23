@@ -35,6 +35,8 @@ async function LeagueDashboard({
     .from("league_admins")
     .select("user_id", { count: "exact", head: true })
     .eq("league_id", league.id);
+  // League templates are the organization's: its own admins' (site admins count)
+  const { count: orgAdmin } = await supabase.from("org_admins").select("user_id", { count: "exact", head: true }).eq("org_id", org.id);
   const base = leagueAdminPath(org.slug, league.slug);
 
   return (
@@ -52,6 +54,14 @@ async function LeagueDashboard({
         <Link href={publicLeaguePath(org.slug, league)} className="text-emerald-700 hover:underline dark:text-emerald-400">
           Public page
         </Link>
+        {org.multiple_leagues && orgAdmin && (
+          <Link
+            href={`/${org.slug}/admin/league-templates?from=${league.id}`}
+            className="text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            Save as template
+          </Link>
+        )}
         {league.is_private && <span className="text-amber-700 dark:text-amber-400">🔒 Private: only admins can see this league</span>}
       </div>
       <ScorecardGaps supabase={supabase} org={org} leagueId={league.id} />
@@ -69,6 +79,9 @@ async function LeagueDashboard({
         <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
         <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
           Brackets each season starts with
+        </Tile>
+        <Tile href={`${base}/templates`} title="Season templates" icon="📋">
+          Settings new seasons can start from
         </Tile>
         <Tile href={`/${org.slug}/admin/activity${org.multiple_leagues ? `?league=${league.slug}` : ""}`} title="Activity" icon="📈">
           What admins changed, and when

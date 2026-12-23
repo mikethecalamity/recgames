@@ -6,7 +6,7 @@ import { Card, Field, Input } from "@/components/ui";
 import { isDate } from "@/lib/games/dates";
 import { seasonNights } from "@/lib/games/season-nights";
 import { chipClass } from "../../../settings/league-venues";
-import { saveSeasonDates } from "./actions";
+import { saveSeasonDates, saveTemplateDays } from "./actions";
 
 const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -110,27 +110,7 @@ export function SeasonDates({
             )}
           </Field>
         </div>
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium">Game days</p>
-          <div className="grid max-w-sm grid-cols-7 gap-1.5">
-            {WEEKDAYS.map((label, i) => {
-              const on = d.days.includes(i);
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={on}
-                  aria-label={label}
-                  title={label}
-                  onClick={() => tap({ days: on ? d.days.filter((x) => x !== i) : [...d.days, i].sort() })}
-                  className={`${chipClass(on)} !px-0 text-center`}
-                >
-                  {label.slice(0, 2)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <GameDays days={d.days} onChange={(days) => tap({ days })} />
         <div className="space-y-2">
           <p className="text-sm font-medium">Skipped dates</p>
           <p className="text-xs text-neutral-500">
@@ -187,6 +167,71 @@ export function SeasonDates({
           </ol>
         )}
       </div>
+    </Card>
+  );
+}
+
+function GameDays({ days, onChange }: { days: number[]; onChange: (days: number[]) => void }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-medium">Game days</p>
+      <div className="grid max-w-sm grid-cols-7 gap-1.5">
+        {WEEKDAYS.map((label, i) => {
+          const on = days.includes(i);
+          return (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={on}
+              aria-label={label}
+              title={label}
+              onClick={() => onChange(on ? days.filter((x) => x !== i) : [...days, i].sort())}
+              className={`${chipClass(on)} !px-0 text-center`}
+            >
+              {label.slice(0, 2)}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** A template's game days and number of weeks; the dates come with each season's start date. */
+export function TemplateDays({ seasonId, weeks: savedWeeks, weekdays }: { seasonId: string; weeks: number; weekdays: number[] }) {
+  const [weeks, setWeeks] = useState(savedWeeks);
+  const [days, setDays] = useState(weekdays);
+  const [status, setStatus] = useState<RowStatus>({ state: "idle" });
+  async function save(next: { weeks: number; weekdays: number[] }) {
+    setStatus({ state: "saving" });
+    try {
+      const r = await saveTemplateDays(seasonId, next);
+      setStatus(r.error ? { state: "error", error: r.error } : { state: "saved" });
+    } catch {
+      setStatus({ state: "error", error: "Couldn't save. Check your connection." });
+    }
+  }
+  return (
+    <Card title="Dates">
+      <GameDays
+        days={days}
+        onChange={(next) => {
+          setDays(next);
+          void save({ weeks, weekdays: next });
+        }}
+      />
+      <Field label="Regular-season weeks">
+        <Input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={52}
+          value={weeks || ""}
+          onChange={(e) => setWeeks(Number(e.target.value))}
+          onBlur={() => void save({ weeks, weekdays: days })}
+        />
+      </Field>
+      <StatusText status={status} />
     </Card>
   );
 }

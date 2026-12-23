@@ -47,7 +47,7 @@ export async function createSeason(leagueId: string, _: FormState, fd: FormData)
 
   const values = { p_league: league.id, p_name: name, p_slug: seasonSlug, p_starts_on: d.starts_on, p_ends_on: d.ends_on };
   const from = text(fd, "from");
-  const source = from ? await seasonSource(supabase, league.id, from) : null;
+  const source = from ? await seasonSource(supabase, league, from) : null;
   if (source && "error" in source) return source;
   const { data, error } = source
     ? await supabase.rpc("create_season_from", { ...values, p_from: from, p_playoffs: source.playoffs })
@@ -65,6 +65,27 @@ export async function createSeason(leagueId: string, _: FormState, fd: FormData)
     if (weeks) await saveSeasonDates(data as string, { starts_on: d.starts_on, weeks, weekdays: source.weekdays, blackouts: [] });
   }
   redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${seasonSlug}`);
+}
+
+/** Saves a season template. Fields: name, from (a season or template to copy; empty = the league's settings). */
+export async function createSeasonTemplate(leagueId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { league, org, supabase, user } = await requireLeagueAdmin(leagueId);
+  const name = text(fd, "name");
+  const bad = validName(name);
+  if (bad) return { error: bad };
+  const from = text(fd, "from");
+  const source = from ? await seasonSource(supabase, league, from) : null;
+  if (source && "error" in source) return source;
+  const { data: slug, error } = await supabase.rpc("create_season_template", {
+    p_league: league.id,
+    p_name: name,
+    p_from: source?.seasonId ?? null,
+    p_playoffs: source?.playoffs ?? null,
+  });
+  if (error?.code === "PGRST202") return { error: "Almost ready: try again in a minute." };
+  if (error) return { error: "Couldn't create the template." };
+  await logAdminAction(league, user, "season_template_saved", { detail: { name } });
+  redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${slug}`);
 }
 
 /** Changes a season's web address; the old one keeps leading here. Field: slug. */
@@ -142,7 +163,7 @@ export async function deleteSeason(leagueId: string, seasonId: string): Promise<
   const season = await seasonInLeague(supabase, league.id, seasonId);
   if (!season) return { error: "That season isn't in this league." };
   // A failed lookup must never read as "no results": that would delete a season with scores
-  const { data: state, error: stateError } = await supabase.from("seasons").select("archived_at").eq("id", seasonId).maybeSingle();
+  const { data: state, error: stateError } = await supabase.from("seasons").select("*").eq("id", seasonId).maybeSingle();
   const { data: ev, error: evError } = await supabase.from("events").select("id").eq("season_id", seasonId).maybeSingle();
   if (stateError || evError || !state) return { error: "Couldn't delete the season." };
   if (state.archived_at) return { error: "Archived seasons can't be deleted. Unarchive it first." };
@@ -157,7 +178,7 @@ export async function deleteSeason(leagueId: string, seasonId: string): Promise<
   }
   const { error } = await supabase.from("seasons").delete().eq("id", seasonId).eq("league_id", league.id);
   if (error) return { error: "Couldn't delete the season." };
-  await logAdminAction(league, user, "season_deleted", { detail: { name: season.name } });
+  await logAdminAction(league, user, state.is_template ? "season_template_deleted" : "season_deleted", { detail: { name: season.name } });
   refresh(); // no redirect: this runs when the Undo bar goes away, and the admin may be on another page by then
   return {};
 }

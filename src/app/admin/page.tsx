@@ -17,11 +17,11 @@ import { leagueAdminPath } from "@/lib/organizations";
 
 export const metadata = { title: "Organizations" };
 
-type Seasons = { archived_at: string | null }[];
+type Seasons = { archived_at: string | null; is_template?: boolean }[];
 
 /** "No active seasons", "2 active seasons" */
 function seasonSummary(seasons: Seasons): string {
-  const active = seasons.filter((s) => !s.archived_at).length;
+  const active = seasons.filter((s) => !s.archived_at && !s.is_template).length;
   return active ? `${active} active season${active === 1 ? "" : "s"}` : "No active seasons";
 }
 
@@ -45,12 +45,12 @@ async function Leagues() {
   const [{ data: orgRows }, { data: leagueRows }] = await Promise.all([
     supabase
       .from("org_admins")
-      .select("role, organizations(*, leagues(seasons(archived_at)))")
+      .select("role, organizations(*, leagues(seasons(*)))")
       .eq("user_id", user.id)
       .returns<{ role: AdminRole; organizations: Organization & { leagues: { seasons: Seasons }[] } }[]>(),
     supabase
       .from("league_admins")
-      .select("leagues(*, org:organizations(slug, name, logo_path), seasons(archived_at))")
+      .select("leagues(*, org:organizations(slug, name, logo_path), seasons(*))")
       .eq("user_id", user.id)
       .returns<{ leagues: (League & { org: { slug: string; name: string; logo_path: string | null }; seasons: Seasons }) | null }[]>(),
   ]);

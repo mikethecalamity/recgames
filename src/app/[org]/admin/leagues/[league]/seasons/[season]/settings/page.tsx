@@ -14,7 +14,7 @@ import { LogoCard } from "../../../../../brand/cards";
 import { SponsorModes } from "../../../../../brand/sponsor-modes";
 import { saveSeason, saveSeasonAddress } from "../../actions";
 import { loadSeason } from "../../load";
-import { SeasonDates } from "./season-dates";
+import { SeasonDates, TemplateDays } from "./season-dates";
 import { SeasonOverrides } from "./season-overrides";
 
 export const metadata: Metadata = { title: "Season settings" };
@@ -67,14 +67,14 @@ async function SeasonSettings({ params }: { params: Params }) {
 
   return (
     <Page title="Settings" back={{ href: base, label: season.name }}>
-      {season.archived_at ? (
+      {season.is_template ? null : season.archived_at ? (
         <p className="text-sm text-amber-700 dark:text-amber-400">
           This season is archived, so its logo and sponsors are read-only. Unarchive it to change them.
         </p>
       ) : (
         <LogoCard level="season" id={season.id} logoPath={season.logo_path ?? null} inherited={logoPathFor(org, league)} />
       )}
-      <Card title="Season">
+      <Card title={season.is_template ? "Template" : "Season"}>
         {/* saveSeason also writes the dates, so it carries the current ones along */}
         <AutoSaveForm key={`${season.starts_on}-${season.ends_on}`} action={saveSeason.bind(null, league.id, season.id)}>
           <Field label="Name">
@@ -83,32 +83,39 @@ async function SeasonSettings({ params }: { params: Params }) {
           <input type="hidden" name="starts_on" value={season.starts_on ?? ""} />
           <input type="hidden" name="ends_on" value={season.ends_on ?? ""} />
         </AutoSaveForm>
-        <AddressForm
-          key={season.slug}
-          action={saveSeasonAddress.bind(null, league.id, season.id)}
-          base={publicLeaguePath(org.slug, league)}
-          slug={season.slug}
-        />
+        {!season.is_template && (
+          <AddressForm
+            key={season.slug}
+            action={saveSeasonAddress.bind(null, league.id, season.id)}
+            base={publicLeaguePath(org.slug, league)}
+            slug={season.slug}
+          />
+        )}
       </Card>
-      <SeasonDates
-        // Next keeps a visited page as it was: start over once Change a night has moved something
-        key={(days ?? [])
-          .filter((d) => d.moved)
-          .map((d) => d.plays_on)
-          .sort()
-          .join()}
-        seasonId={season.id}
-        startsOn={season.starts_on ?? ""}
-        weeks={event?.regular_weeks ?? 14}
-        weekdays={event?.weekdays ?? []}
-        blackouts={(days ?? []).filter((d) => d.is_blackout).map((d) => d.plays_on)}
-        moved={(days ?? []).filter((d) => d.moved).map((d) => d.plays_on)}
-      />
+      {season.is_template ? (
+        <TemplateDays seasonId={season.id} weeks={event?.regular_weeks ?? 14} weekdays={event?.weekdays ?? []} />
+      ) : (
+        <SeasonDates
+          // Next keeps a visited page as it was: start over once Change a night has moved something
+          key={(days ?? [])
+            .filter((d) => d.moved)
+            .map((d) => d.plays_on)
+            .sort()
+            .join()}
+          seasonId={season.id}
+          startsOn={season.starts_on ?? ""}
+          weeks={event?.regular_weeks ?? 14}
+          weekdays={event?.weekdays ?? []}
+          blackouts={(days ?? []).filter((d) => d.is_blackout).map((d) => d.plays_on)}
+          moved={(days ?? []).filter((d) => d.moved).map((d) => d.plays_on)}
+        />
+      )}
       {event && (
         <SeasonOverrides
           seasonId={season.id}
           league={league}
           archived={!!season.archived_at}
+          template={season.is_template}
           next={next}
           textsOff={textsOff}
           season={{
@@ -126,15 +133,17 @@ async function SeasonSettings({ params }: { params: Params }) {
           }}
         />
       )}
-      <Card title="Sponsors">
-        <SponsorModes
-          level="season"
-          id={season.id}
-          mode={season.sponsors_mode ?? "league"}
-          initial={ownSponsors}
-          readOnly={!!season.archived_at}
-        />
-      </Card>
+      {!season.is_template && (
+        <Card title="Sponsors">
+          <SponsorModes
+            level="season"
+            id={season.id}
+            mode={season.sponsors_mode ?? "league"}
+            initial={ownSponsors}
+            readOnly={!!season.archived_at}
+          />
+        </Card>
+      )}
     </Page>
   );
 }

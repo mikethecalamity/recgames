@@ -225,13 +225,52 @@ export async function createLeague(orgId: string, _: FormState, fd: FormData): P
   const ask = await askBeforeReuse(supabase, org.id, slug, { kind: "league" }, fd);
   if (ask) return ask;
 
-  const { data, error } = await supabase.rpc("create_league", { p_org: org.id, p_name: name, p_slug: slug });
+  const from = text(fd, "from");
+  if (from && !isUuid(from)) return { error: "Pick a template or league to start from." };
+  const values = { p_org: org.id, p_name: name, p_slug: slug };
+  const { data, error } = from
+    ? await supabase.rpc("create_league_from", { ...values, p_from: from })
+    : await supabase.rpc("create_league", values);
+  if (error?.code === "PGRST202") return { error: "Almost ready: try again in a minute." };
   if (error)
     return {
       error: error.code === "23505" ? "That address is taken, or a season or old link uses it." : "Couldn't create the league.",
     };
   await logOrgAction(org.id, user, "league_created", { detail: { league_id: data, name } });
   redirect(leagueAdminPath(org.slug, slug));
+}
+
+/** Saves a league's settings as a template. Fields: name, league. */
+export async function saveLeagueTemplate(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { org, supabase, user } = await requireOrgAdmin(orgId);
+  const name = text(fd, "name");
+  if (!name) return { error: "Give the template a name." };
+  if (name.length > 100) return { error: "That name is too long." };
+  const leagueId = text(fd, "league");
+  if (!isUuid(leagueId)) return { error: "Pick a league to copy." };
+  const { data: league } = await supabase.from("leagues").select("id").eq("id", leagueId).eq("org_id", org.id).maybeSingle();
+  if (!league) return { error: "That league isn't available." };
+  const { error } = await supabase.rpc("save_league_template", { p_league: leagueId, p_name: name });
+  if (error?.code === "PGRST202") return { error: "Almost ready: try again in a minute." };
+  if (error) return { error: "Couldn't create the template." };
+  await logOrgAction(org.id, user, "league_template_saved", { detail: { name } });
+  redirect(`/${org.slug}/admin/league-templates`);
+}
+
+export async function deleteLeagueTemplate(orgId: string, templateId: string): Promise<{ error?: string }> {
+  const { org, supabase, user } = await requireOrgAdmin(orgId);
+  if (!isUuid(templateId)) return { error: "That template isn't available." };
+  const { data, error } = await supabase
+    .from("league_templates")
+    .delete()
+    .eq("id", templateId)
+    .eq("org_id", org.id)
+    .select("name")
+    .maybeSingle<{ name: string }>();
+  if (error) return { error: "Couldn't delete the template." };
+  if (data) await logOrgAction(org.id, user, "league_template_deleted", { detail: { name: data.name } });
+  refresh();
+  return {};
 }
 
 // ---------------------------------------------------------------------------------------------- organization admins

@@ -104,6 +104,16 @@ async function OrgDashboard({
             Brackets each season starts with
           </Tile>
         )}
+        {!org.multiple_leagues && main && (
+          <Tile href={`${leagueAdminPath(org.slug, main.slug)}/templates`} title="Season templates" icon="📋">
+            Settings new seasons can start from
+          </Tile>
+        )}
+        {org.multiple_leagues && orgAdmin && (
+          <Tile href={`${base}/league-templates`} title="League templates" icon="📋">
+            Settings new leagues can start from
+          </Tile>
+        )}
         {!org.multiple_leagues && (
           <Tile href={`${base}/activity`} title="Activity" icon="📈">
             What admins changed, and when

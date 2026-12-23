@@ -140,7 +140,7 @@ select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c');
 select pg_temp.expect_error($$select pg_temp.import_from(null)$$, '%Only league admins%');
 reset role;
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
-select pg_temp.expect_error($$select pg_temp.import_from(gen_random_uuid())$$, '%isn''t in this league%');
+select pg_temp.expect_error($$select pg_temp.import_from(gen_random_uuid())$$, '%isn''t in one of your leagues%');
 select pg_temp.check(not exists (select 1 from seasons where slug = 'winter-2021'), 'and nothing is imported');
 select pg_temp.import_from((select id from seasons where slug = 'winter-2020'));
 select pg_temp.check((select (tiebreakers, standings_columns, scorecard_lead, playoffs) = ('{point_diff}'::text[], '{played}'::text[], 30, '[]'::jsonb)

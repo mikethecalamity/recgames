@@ -31,6 +31,30 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   const { org: orgSlug, league: leagueSlug, season: seasonSlug } = await params;
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
+  const templates = `${leagueAdminPath(org.slug, league.slug)}/templates`;
+  if (season.is_template)
+    return (
+      <Page
+        title={season.name}
+        back={{ href: templates, label: "Season templates" }}
+        actions={<DeleteSeasonButton leagueId={league.id} seasonId={season.id} name={season.name} backTo={templates} template />}
+      >
+        <p className="-mt-4 text-sm text-neutral-500">
+          A template: new seasons that start from it copy what&apos;s here. Only admins see it.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
+            Name, game days, scorecards, standings and match format
+          </Tile>
+          <Tile href={`${base}/venues`} title="Venues" icon="📍">
+            Where and when it plays
+          </Tile>
+          <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
+            Brackets and seeds
+          </Tile>
+        </div>
+      </Page>
+    );
 
   const { data: event } = await supabase.from("events").select("id").eq("season_id", season.id).maybeSingle<{ id: string }>();
   const eid = event?.id ?? "";
@@ -96,6 +120,9 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         {dateRange(season.starts_on, season.ends_on) && <span>{dateRange(season.starts_on, season.ends_on)}</span>}
         <SeasonPrivacyButton seasonId={season.id} isPrivate={season.is_private} />
         {season.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only league admins can see this season</span>}
+        <Link href={`${templates}?from=${season.id}`} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+          Save as template
+        </Link>
         {!season.archived_at && (
           <span className="ml-auto">
             <DeleteSeasonButton leagueId={league.id} seasonId={season.id} name={season.name} backTo={leagueHome(org, league).href} />

@@ -72,7 +72,7 @@ async function read(admin: Admin, files: Files, answers: Answers) {
     return { error: "Choose your files again." };
   if ([files.schedule, files.teams].some((f) => Buffer.byteLength(f) > MAX_BYTES))
     return { error: "That file is too big: 250 KB at most. Split the season, or drop columns you don't need." };
-  const source = answers.from ? await seasonSource(supabase, league.id, answers.from) : null;
+  const source = answers.from ? await seasonSource(supabase, league, answers.from) : null;
   if (source && "error" in source) return source;
   const [{ data: venues, error: venueError }, players, { data: orgAdmin }, { data: defaults }] = await Promise.all([
     supabase.from("venues").select("*, courts(id, name)").eq("org_id", org.id).order("sort_order").returns<KnownVenue[]>(),

@@ -118,6 +118,7 @@ export function SeasonOverrides({
   league,
   season,
   archived,
+  template,
   next,
   textsOff,
 }: {
@@ -125,6 +126,8 @@ export function SeasonOverrides({
   league: League;
   season: Season;
   archived: boolean;
+  /** A season template sends nothing */
+  template?: boolean;
   next: string;
   textsOff: string | null;
 }) {
@@ -193,7 +196,7 @@ export function SeasonOverrides({
           defaultOn: season.scorecards_auto,
           disabled: archived,
         }}
-        footer={<ScorecardSending seasonId={seasonId} next={next} />}
+        footer={template ? undefined : <ScorecardSending seasonId={seasonId} next={next} />}
       >
         <ScorecardFields defaultValue={effectiveScorecards(league, season)} textsOff={textsOff} />
       </Override>

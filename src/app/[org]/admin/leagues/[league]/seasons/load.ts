@@ -11,6 +11,8 @@ export interface SeasonRow {
   starts_on: string | null;
   ends_on: string | null;
   archived_at?: string | null;
+  /** A season template: only its settings, venues and playoffs are shown */
+  is_template?: boolean;
   logo_path?: string | null;
   sponsors_mode?: SponsorsMode;
 }

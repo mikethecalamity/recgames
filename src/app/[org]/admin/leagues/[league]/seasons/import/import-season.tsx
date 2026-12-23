@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { FileBox } from "@/components/file-box";
+import { StartOptions } from "@/components/start-options";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { ROLES, type Role } from "@/lib/games/schedule-import";
 import type { Scoring } from "@/lib/games/sports";
@@ -26,7 +27,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export function ImportSeason({
   leagueId,
-  seasons,
+  starts,
   scoring,
   playoffsHref,
   addressBase,
@@ -35,7 +36,7 @@ export function ImportSeason({
 }: {
   leagueId: string;
   /** What it can start from */
-  seasons: { id: string; name: string }[];
+  starts: { id: string; name: string; group: string }[];
   scoring: Scoring;
   playoffsHref: string;
   addressBase: string;
@@ -130,7 +131,7 @@ export function ImportSeason({
           value={files.teams}
           onChange={(teams) => change({ teams })}
         />
-        {seasons.length > 0 && (
+        {starts.length > 0 && (
           <Field
             label="Start from"
             hint="A season's standings rules, scorecards and playoff brackets are used. The file still sets the teams, games, dates, venues and times."
@@ -146,11 +147,7 @@ export function ImportSeason({
               }}
             >
               <option value="">League settings</option>
-              {seasons.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
+              <StartOptions starts={starts} />
             </Select>
           </Field>
         )}
@@ -332,7 +329,7 @@ export function ImportSeason({
             onAnswer={(line, v) => answer({ ...answers, players: { ...answers.players, [line]: v } })}
           />
 
-          <Missing names={preview.playoffs.missing} href={playoffsHref} season={seasons.find((x) => x.id === answers.from)?.name} />
+          <Missing names={preview.playoffs.missing} href={playoffsHref} season={starts.find((x) => x.id === answers.from)?.name} />
           {preview.blocked && <p className="text-sm text-red-600 dark:text-red-400">{preview.blocked}</p>}
           <button
             type="button"
@@ -419,7 +416,7 @@ export function ImportSeason({
               {preview.columns.map((c) => `${c.index + 1} ${ROLES[c.role]}`).join(" · ")}. Back to change one.
             </p>
           )}
-          <Missing names={preview.playoffs.missing} href={playoffsHref} season={seasons.find((x) => x.id === answers.from)?.name} />
+          <Missing names={preview.playoffs.missing} href={playoffsHref} season={starts.find((x) => x.id === answers.from)?.name} />
           {preview.playoffs.summary.length > 0 && (
             <p className="text-sm text-neutral-500">
               {preview.playoffs.seeding === "games"

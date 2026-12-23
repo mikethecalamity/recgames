@@ -61,6 +61,22 @@ export async function saveSeasonOverrides(seasonId: string, overrides: unknown):
   return {};
 }
 
+/** A template's game days (0 = Sunday … 6 = Saturday) and number of weeks. A season's come with its dates (saveSeasonDates). */
+export async function saveTemplateDays(seasonId: string, input: { weeks: number; weekdays: number[] }): Promise<Result> {
+  const { supabase, event } = await adminOfSeason(seasonId);
+  const { data: season } = await supabase.from("seasons").select("id").eq("id", seasonId).eq("is_template", true).maybeSingle();
+  if (!season) return { error: "That template isn't available." };
+  if (!Number.isInteger(input?.weeks) || input.weeks < 1 || input.weeks > 52) return { error: "Enter how many weeks, 1 to 52." };
+  if (!Array.isArray(input.weekdays) || !input.weekdays.every((d) => d !== null && isDay(d))) return { error: "Pick the days it plays." };
+  const { error } = await supabase
+    .from("events")
+    .update({ regular_weeks: input.weeks, weekdays: [...new Set(input.weekdays)].sort() })
+    .eq("id", event.id);
+  if (error) return fail(error, "Couldn't save the days.");
+  refresh();
+  return {};
+}
+
 /** A made-up scorecard to the admin asking, nobody else. */
 export async function sendTestScorecard(seasonId: string): Promise<{ error: string } | { sent: "text" | "email" | "both" }> {
   const { league, user, event, season } = await adminOfSeason(seasonId);

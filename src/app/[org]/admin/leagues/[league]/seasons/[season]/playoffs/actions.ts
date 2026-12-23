@@ -20,9 +20,9 @@ async function adminOfSeason(seasonId: string) {
   if (!isUuid(seasonId)) notFound();
   const { data: season } = await (await createClient())
     .from("seasons")
-    .select("id, league_id")
+    .select("*")
     .eq("id", seasonId)
-    .maybeSingle<{ id: string; league_id: string }>();
+    .maybeSingle<{ id: string; league_id: string; is_template?: boolean }>();
   if (!season) notFound();
   const admin = await requireLeagueAdmin(season.league_id);
   const { data: event } = await admin.supabase
@@ -55,6 +55,17 @@ export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Pro
     }
   } catch (e) {
     return { error: (e as Error).message };
+  }
+
+  // A template only keeps the setup: it has no games
+  if (season.is_template) {
+    const { error } = await supabase
+      .from("events")
+      .update({ playoffs: own ? cfg : null })
+      .eq("id", event.id);
+    if (error) return { error: "Couldn't save the playoffs." };
+    refresh();
+    return {};
   }
 
   const [{ data: courts, error: courtsError }, { count: teamCount, error: teamsError }] = await Promise.all([

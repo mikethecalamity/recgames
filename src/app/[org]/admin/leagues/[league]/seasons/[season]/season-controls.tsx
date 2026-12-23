@@ -11,20 +11,25 @@ export function DeleteSeasonButton({
   seasonId,
   name,
   backTo,
+  template,
 }: {
   leagueId: string;
   seasonId: string;
   name: string;
   /** From the season's own page: where to go once it's deleted */
   backTo?: string;
+  template?: boolean;
 }) {
   const { later } = useUndoLater();
   const router = useRouter();
   return (
     <TrashButton
-      label="Delete season"
+      label={template ? "Delete template" : "Delete season"}
       onClick={() => {
-        if (!confirm(`Delete ${name}? Its teams, rosters and schedule are deleted. Players stay in the organization.`)) return;
+        const what = template
+          ? "Seasons made from it stay as they are."
+          : "Its teams, rosters and schedule are deleted. Players stay in the organization.";
+        if (!confirm(`Delete ${name}? ${what}`)) return;
         later(seasonId, `Deleted ${name}`, () => deleteSeason(leagueId, seasonId));
         if (backTo) router.push(backTo);
       }}

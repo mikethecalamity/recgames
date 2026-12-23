@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { publicLeaguePath } from "@/app/paths";
 import { ActionForm, SubmitButton } from "@/components/form";
+import { StartOptions } from "@/components/start-options";
 import { Card, Field, Input, Page, Select } from "@/components/ui";
 import { NameAddress } from "@/components/web-address";
 import { leagueHome } from "@/lib/organizations";
+import { seasonStarts } from "@/lib/season-source";
 import { adminLeague } from "../../../../admin-league";
 import { createSeason } from "../actions";
 
@@ -23,28 +25,19 @@ export default function NewSeasonPage({ params }: Props) {
 async function NewSeason({ params }: { params: Props["params"] }) {
   const { org: orgSlug, league: leagueSlug } = await params;
   const { league, org, supabase } = await adminLeague(orgSlug, leagueSlug);
-  const { data } = await supabase
-    .from("seasons")
-    .select("id, name")
-    .eq("league_id", league.id)
-    .order("starts_on", { ascending: false })
-    .returns<{ id: string; name: string }[]>();
+  const starts = await seasonStarts(supabase, league);
   return (
     <Page title="New season" back={leagueHome(org, league)}>
       <Card>
         <ActionForm action={createSeason.bind(null, league.id)} className="space-y-5">
-          {!!data?.length && (
+          {starts.length > 0 && (
             <Field
               label="Start from"
-              hint="Picking a season copies its settings, venues, times, game days and playoff brackets. Teams, games and sponsors aren't copied."
+              hint="Picking a season or template copies its settings, venues, times, game days and playoff brackets. Teams, games and sponsors aren't copied."
             >
               <Select name="from" defaultValue="">
                 <option value="">Start fresh (league settings)</option>
-                {data.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
+                <StartOptions starts={starts} />
               </Select>
             </Field>
           )}
