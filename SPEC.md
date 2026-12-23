@@ -68,7 +68,8 @@ RecDraft's sister app or talk about drafting.
 
 ## Design decisions: screens
 
-- **Phone first**, checked at 380px, with dark mode. Plain Tailwind, neutral grays, one emerald accent; amber means "needs a
+- **Phone first**, checked at 380px, with dark mode (a sun and a moon in the footer, as in RecDraft; it follows the device until one is
+  picked, Mike, Dec 23). Plain Tailwind, neutral grays, one emerald accent; amber means "needs a
   look", red is for errors and deleting.
 - **Dashboards are tiles.** No tab bars on admin screens; a back link goes up. Each tile sums up what's inside and flags
   what needs fixing.
