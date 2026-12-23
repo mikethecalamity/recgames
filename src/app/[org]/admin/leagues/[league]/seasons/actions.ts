@@ -1,5 +1,6 @@
 "use server";
 
+import { hexColor } from "@/lib/hex-color";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { logAdminAction } from "@/lib/activity";
@@ -78,7 +79,8 @@ export async function saveSeasonAddress(leagueId: string, seasonId: string, _: F
   const ask = await askBeforeReuse(supabase, org.id, slug, { kind: "season", id: seasonId, league }, fd);
   if (ask) return ask;
   const { error } = await supabase.rpc("set_season_address", { p_season: seasonId, p_slug: slug });
-  if (error) return { error: error.code === "23505" ? `"${slug}" is taken, or another league's old links use it.` : "Couldn't change the address." };
+  if (error)
+    return { error: error.code === "23505" ? `"${slug}" is taken, or another league's old links use it.` : "Couldn't change the address." };
   await logAdminAction(league, user, "season_address_changed", { detail: { season_id: seasonId, slug } });
   redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${slug}/settings`);
 }
@@ -254,12 +256,11 @@ export async function saveTeam(leagueId: string, teamId: string, _: FormState, f
   if (bad) return { error: bad };
   const div = await formDivision(admin, team.season_id, text(fd, "division_id"));
   if ("error" in div) return div;
-  const color = text(fd, "color");
-  if (color && !/^#[0-9a-fA-F]{6}$/.test(color)) return { error: "Pick a color like #1a73e8." };
-  const { error } = await supabase
-    .from("teams")
-    .update({ name, division_id: div.id, color: color || null })
-    .eq("id", teamId);
+  // Enter saves a hex code as it was typed, without the #, say
+  const typed = text(fd, "color");
+  const color = hexColor(typed);
+  if (typed && !color) return { error: "Pick a color like #1a73e8." };
+  const { error } = await supabase.from("teams").update({ name, division_id: div.id, color }).eq("id", teamId);
   if (error) return { error: dupe(error, "team") };
   await logAdminAction(league, user, "team_changed", { detail: { team_id: teamId } });
   refresh();

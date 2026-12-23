@@ -88,7 +88,6 @@ export const RULE_LABELS: Record<RankedRule, string> = {
 /** How hard the solver searches. Max is the full search; each step down does about half the work. */
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 export type Effort = (typeof EFFORTS)[number];
-export const EFFORT_LABELS: Record<Effort, string> = { low: "Low", medium: "Medium", high: "High", xhigh: "Extra high", max: "Max" };
 const EFFORT_MOVES: Record<Effort, number> = { low: 3_750, medium: 7_500, high: 15_000, xhigh: 30_000, max: 60_000 };
 
 /** One game in a lineup: the cell is slot * courts + court (slot 0 = earliest, court 0 = first court). */

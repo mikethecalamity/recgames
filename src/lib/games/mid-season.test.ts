@@ -18,7 +18,7 @@ const season = (n: number, nights: number, over: number, courts = 2): Setup => (
   requests: [],
   underway: { today: addDays("2027-01-05", 7 * over - 1), ranked: ids(n) },
 });
-const settings: Settings = { ...DEFAULT_SETTINGS, effort: "low" };
+const settings: Settings = { ...DEFAULT_SETTINGS };
 const make = (setup: Setup, kept: Game[], over: Partial<Settings> = {}) => {
   let out: Game[] = [];
   generate(setup, { ...settings, ...over }, kept, "low", (g) => g && (out = g));

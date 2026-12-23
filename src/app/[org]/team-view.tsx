@@ -73,9 +73,7 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
           </span>
         )}
       </p>
-      {(STATUS[g.status] || g.sets) && (
-        <p className="text-xs text-neutral-500">{[STATUS[g.status], g.sets].filter(Boolean).join(" · ")}</p>
-      )}
+      {(STATUS[g.status] || g.sets) && <p className="text-xs text-neutral-500">{[STATUS[g.status], g.sets].filter(Boolean).join(" · ")}</p>}
       {g.ref && <p className="text-xs text-neutral-500">Ref: {g.ref}</p>}
     </>
   );
@@ -101,6 +99,7 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
             standing?.played
               ? `${[standing.wins, standing.losses, ...(standing.ties ? [standing.ties] : [])].join("–")} · ${ordinal(standing.rank)} of ${data.teamsRanked}`
               : "No games played yet",
+            data.streak,
           ]
             .filter(Boolean)
             .join(" · ")}

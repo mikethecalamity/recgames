@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { forfeitSummary, summarizeSets, type MatchFormat } from "./sets";
-import { formatPct, standings, type StandingsMatch } from "./standings";
+import { formatPct, standings, streakText, type StandingsMatch } from "./standings";
 
 const fixed3: MatchFormat = { kind: "fixed", sets: 3 };
 const bo3: MatchFormat = { kind: "best_of", sets: 3 };
@@ -182,5 +182,15 @@ describe("standings", () => {
       [{ home: "Otters", away: "Herons", status: "forfeit", forfeitWinner: "away", format: fixed3, sets: [] }],
     );
     expect(rows[0]).toMatchObject({ team: "Herons", wins: 1, setsWon: 3, pointsFor: 0 });
+  });
+});
+
+describe("streakText", () => {
+  it("counts the latest run of wins or losses", () => {
+    expect(streakText(["L", "W", "W", "W"])).toBe("3-win streak");
+    expect(streakText(["L", "L"])).toBe("2-loss streak");
+  });
+  it("needs two in a row, and a tie ends it", () => {
+    for (const r of [[], ["W"], ["L", "W"], ["W", "W", "T"]] as ("W" | "L" | "T")[][]) expect(streakText(r)).toBeNull();
   });
 });

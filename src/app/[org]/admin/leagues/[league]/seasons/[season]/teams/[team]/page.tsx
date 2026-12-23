@@ -7,11 +7,10 @@ import { saveTeam } from "../../../actions";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { contactNeed, leagueAdminPath } from "@/lib/organizations";
 import { loadSeason } from "../../../load";
+import { ColorPicker } from "./color-picker";
 import { AddPlayer, DeleteTeam, Roster } from "./roster";
 
 export const metadata: Metadata = { title: "Team" };
-
-const SWATCHES = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#3b82f6", "#8b5cf6", "#ec4899", "#6b7280"];
 
 export default function TeamPage({ params }: PageProps<"/[org]/admin/leagues/[league]/seasons/[season]/teams/[team]">) {
   return (
@@ -78,7 +77,6 @@ async function Team({ params }: { params: PageProps<"/[org]/admin/leagues/[leagu
     }))
     .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
   const available = (everyone ?? []).filter((p) => !takenIds.has(p.id)).map((p) => ({ id: p.id, name: personName(p) }));
-  const swatches = team.color && !SWATCHES.includes(team.color) ? [team.color, ...SWATCHES] : SWATCHES;
 
   return (
     <Page title={team.name} back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}/teams`, label: "Teams" }}>
@@ -99,26 +97,7 @@ async function Team({ params }: { params: PageProps<"/[org]/admin/leagues/[leagu
               </Select>
             </Field>
           )}
-          <fieldset>
-            <legend className="mb-1 text-sm font-medium">Color</legend>
-            <div className="flex flex-wrap gap-2">
-              <label className="cursor-pointer">
-                <input type="radio" name="color" value="" defaultChecked={!team.color} className="peer sr-only" />
-                <span className="flex h-9 w-9 items-center justify-center rounded-full border border-dashed border-neutral-400 text-xs text-neutral-500 peer-checked:ring-2 peer-checked:ring-emerald-500 peer-checked:ring-offset-2 peer-focus-visible:ring-2 dark:peer-checked:ring-offset-neutral-950">
-                  None
-                </span>
-              </label>
-              {swatches.map((c) => (
-                <label key={c} className="cursor-pointer">
-                  <input type="radio" name="color" value={c} defaultChecked={team.color === c} className="peer sr-only" aria-label={c} />
-                  <span
-                    className="block h-9 w-9 rounded-full peer-checked:ring-2 peer-checked:ring-emerald-500 peer-checked:ring-offset-2 peer-focus-visible:ring-2 dark:peer-checked:ring-offset-neutral-950"
-                    style={{ backgroundColor: c }}
-                  />
-                </label>
-              ))}
-            </div>
-          </fieldset>
+          <ColorPicker color={team.color} />
         </AutoSaveForm>
       </Card>
 

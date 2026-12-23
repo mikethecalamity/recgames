@@ -258,3 +258,11 @@ export function columnValue(column: StandingsColumn, r: StandingRow): string {
 export function formatPct(v: number): string {
   return v >= 1 ? "1.000" : v.toFixed(3).replace(/^0/, "");
 }
+
+/** "3-win streak" or "2-loss streak" from a team's results, oldest first. Null under two in a row; a tie ends one. */
+export function streakText(results: ("W" | "L" | "T")[]): string | null {
+  const last = results.at(-1);
+  if (!last || last === "T") return null;
+  const n = results.length - 1 - results.findLastIndex((r) => r !== last);
+  return n < 2 ? null : `${n}-${last === "W" ? "win" : "loss"} streak`;
+}

@@ -45,12 +45,14 @@ export async function saveSeasonOverrides(seasonId: string, overrides: unknown):
   if ("error" in checked) return checked;
   if (!Object.keys(checked.patch).length) return {};
   let { error } = await supabase.from("events").update(checked.patch).eq("id", event.id);
-  // The scorecard_channel column hasn't landed yet: save the rest
+  // A column hasn't landed yet: save the rest
   if (error?.code === "PGRST204") {
     if (checked.patch.scorecard_channel && checked.patch.scorecard_channel !== "text")
       return { error: "Sending by email or both isn't available yet. Try again later." };
     const rest = { ...checked.patch };
     delete rest.scorecard_channel;
+    if (rest.show_captains) return { error: "Captains' names aren't available yet. Try again in a minute." };
+    delete rest.show_captains;
     ({ error } = await supabase.from("events").update(rest).eq("id", event.id));
   }
   if (error) return { error: "Couldn't save settings." };

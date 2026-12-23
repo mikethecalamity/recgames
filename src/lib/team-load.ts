@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { gameName, type BracketMatch, type Source } from "./games/brackets";
 import { standingsMatches, type PlayedMatch } from "./games/season-playoffs";
 import { sportOf } from "./games/sports";
-import { standings, type StandingRow, type Tiebreaker } from "./games/standings";
+import { standings, streakText, type StandingRow, type Tiebreaker } from "./games/standings";
 import { matchMinutes, publicName } from "./games/team-schedule";
 import { publicRefs } from "./public-refs";
 import type { League, Organization } from "./types";
@@ -253,10 +253,14 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     sport.scoring === "sets" ? "sets" : "wins",
   );
 
+  // Until every game is played, playoffs included
+  const streak = matches.some((r) => r.status === "scheduled") ? streakText(games.flatMap((g) => g.result ?? [])) : null;
+
   return {
     org,
     league,
     season,
+    streak,
     isPrivate: org.is_private || league.is_private || season.is_private,
     team: { id: team.id, name: team.name, color: team.color },
     division: divisions.find((d) => d.id === team.division_id)?.name ?? null,

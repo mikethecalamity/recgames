@@ -5,9 +5,6 @@ import { StatusText, type RowStatus } from "@/components/autosave";
 import { Card, Field, Select } from "@/components/ui";
 import {
   DEFAULT_SETTINGS,
-  EFFORT_LABELS,
-  EFFORT_SECONDS,
-  EFFORTS,
   freeFirst,
   issuesOf,
   keepIds,
@@ -19,7 +16,7 @@ import {
   planSeason,
   sortGames,
   unevenLine,
-  type Effort,
+  runSeconds,
   type Ended,
   type Game,
   type Night,
@@ -34,7 +31,6 @@ import { ScheduleChecker } from "./schedule-checker";
 import type { Job, Reply } from "./solve.worker";
 
 /** "30 sec", "2 min" */
-const length = (seconds: number) => (seconds < 60 ? `${seconds} sec` : `${seconds / 60} min`);
 /** Why a run ended */
 const ENDED: Record<Ended, string> = {
   best: "Done. No schedule can score better on your rules with these teams and locked games, so more time wouldn't help.",
@@ -101,7 +97,7 @@ export function ScheduleBuilder({
   const [saved, setSaved] = useState(savedGames);
   const [settingsStatus, setSettingsStatus] = useState<RowStatus>({ state: "idle" });
   const settingsSave = useRef(0);
-  const [run, setRun] = useState<{ ms: number; got: boolean; found: number } | null>(null);
+  const [run, setRun] = useState<{ ms: number; seconds: number; got: boolean; found: number } | null>(null);
   /** The newest schedule of the run, not yet on the page (it changes at most once a second) */
   const pending = useRef<Game[] | null>(null);
   const [ask, setAsk] = useState<Job["kind"] | null>(null);
@@ -192,7 +188,8 @@ export function ScheduleBuilder({
     let heard = false;
     let latest = games;
     let got = false;
-    setRun({ ms: 0, got, found: 0 });
+    const seconds = runSeconds(plan, games.filter((g) => g.locked).length);
+    setRun({ ms: 0, seconds, got, found: 0 });
     ticker.current = setInterval(() => {
       show();
       setRun((r) => r && { ...r, ms: r.ms + 1000 });
@@ -228,13 +225,13 @@ export function ScheduleBuilder({
       setNote({
         error: true,
         text: heard
-          ? "The generator stopped unexpectedly. Try a lower effort."
+          ? "The generator stopped unexpectedly. Try again; if it keeps happening, close other tabs first."
           : "The generator didn't load. Check your connection, reload the page and try again.",
       });
       stop();
     };
-    // A safety net well past the level's own time, for seasons too big to finish a run in it
-    const cap = Math.max(300, EFFORT_SECONDS[settings.effort] * 1.5) * 1000;
+    // A safety net well past the run's own time, for seasons too big to finish a run in it
+    const cap = Math.max(300, seconds * 1.5) * 1000;
     timer.current = setTimeout(() => {
       setNote({ text: "Stopped at the time limit. Any schedule shown is the best found by then; Improve can carry on." });
       stop();
@@ -244,7 +241,7 @@ export function ScheduleBuilder({
       setup,
       settings,
       games: kind === "generate" ? games.filter((g) => g.locked) : games,
-      effort: settings.effort,
+      seconds,
       seed: seed.current++,
     };
     w.postMessage(job);
@@ -570,22 +567,6 @@ export function ScheduleBuilder({
                   onChange={setPairs}
                 />
               )}
-              <Field
-                label="Effort"
-                hint="More effort gives a fairer schedule and takes longer. It stops sooner when nothing better turns up."
-              >
-                <Select
-                  value={settings.effort}
-                  disabled={busy}
-                  onChange={(e) => changeSettings({ ...settings, effort: e.target.value as Effort })}
-                >
-                  {EFFORTS.map((e) => (
-                    <option key={e} value={e}>
-                      {EFFORT_LABELS[e]} · up to {length(EFFORT_SECONDS[e])}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
             </div>
           )}
           <div role="status">
@@ -772,16 +753,10 @@ export function ScheduleBuilder({
       {run && (
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center gap-3 border-t border-neutral-200 bg-white py-3 dark:border-neutral-800 dark:bg-neutral-950">
           <span className="text-sm" role="status">
-            {run.ms < EFFORT_SECONDS[settings.effort] * 1000
-              ? `${elapsed(EFFORT_SECONDS[settings.effort] * 1000 - run.ms)} left`
-              : "Finishing up"}
+            {run.ms < run.seconds * 1000 ? `${elapsed(run.seconds * 1000 - run.ms)} left` : "Finishing up"}
             {run.got && ` · Better schedule found ${Math.round((run.ms - run.found) / 1000)} s ago`}
           </span>
-          <progress
-            className="h-2 w-32 accent-emerald-600"
-            value={Math.min(run.ms / 1000, EFFORT_SECONDS[settings.effort])}
-            max={EFFORT_SECONDS[settings.effort]}
-          />
+          <progress className="h-2 w-32 accent-emerald-600" value={Math.min(run.ms / 1000, run.seconds)} max={run.seconds} />
           <button type="button" onClick={stop} className={run.got ? primary : secondary}>
             {run.got ? "This is good" : "Cancel"}
           </button>

@@ -15,7 +15,6 @@ import type { Calendar } from "./multi-day";
 import { roundRobin } from "./round-robin";
 import {
   EFFORTS,
-  EFFORT_LABELS,
   RANKED,
   withSoft,
   rng,
@@ -70,8 +69,6 @@ export interface Settings {
   rules: RankedRule[];
   /** Games a week for each team, with more than one game night a week; null = whatever the room gives */
   perWeek: number | null;
-  /** How long to try */
-  effort: Effort;
   /** Once the season is under way: match teams by the standings for this many nights (0 = all left); null = everyone plays everyone */
   swiss: number | null;
 }
@@ -89,7 +86,7 @@ export interface Game {
   played?: string;
 }
 
-export const DEFAULT_SETTINGS: Settings = { meetings: null, rules: [...RANKED], perWeek: null, effort: "high", swiss: null };
+export const DEFAULT_SETTINGS: Settings = { meetings: null, rules: [...RANKED], perWeek: null, swiss: null };
 export const PER_WEEK = [1, 2, 3];
 
 /** events.schedule_rules → settings; anything odd falls back to the default. */
@@ -112,7 +109,6 @@ export function readSettings(json: unknown): Settings {
     meetings: Number.isInteger(m) && (m as number) >= 1 && (m as number) <= 10 ? (m as number) : null,
     rules,
     perWeek: PER_WEEK.includes(o.perWeek as number) ? (o.perWeek as number) : null,
-    effort: EFFORTS.includes(o.effort as Effort) ? (o.effort as Effort) : DEFAULT_SETTINGS.effort,
     swiss: Number.isInteger(o.swiss) && (o.swiss as number) >= 0 && (o.swiss as number) <= 100 ? (o.swiss as number) : null,
   };
 }
@@ -661,8 +657,14 @@ function lockProblem(setup: Setup, plan: Plan, locked: Game[]): string | null {
   return null;
 }
 
-/** How long each effort searches, in seconds. */
-export const EFFORT_SECONDS: Record<Effort, number> = { low: 30, medium: 45, high: 120, xhigh: 300, max: 600 };
+/**
+ * How long a run gets: about a second for each game that isn't locked. Measured on seasons of 4 to 24 teams (Dec 23):
+ * the last real gain came at about half that, which leaves room for a slower computer or phone.
+ */
+export function runSeconds(plan: Plan, locked: number): number {
+  const open = Math.max(0, plan.groups.reduce((sum, g) => sum + g.weeks * g.perNight, 0) - locked);
+  return Math.min(180, Math.max(20, 5 * Math.round(open / 5)));
+}
 
 /** The part of the time that may pass with nothing better before a run stops. */
 export const PATIENCE = 1 / 3;
@@ -1015,7 +1017,7 @@ export function improve(setup: Setup, settings: Settings, games: Game[], effort:
   return "timesOnly";
 }
 
-export { EFFORT_LABELS, EFFORTS, type Effort };
+export { type Effort };
 
 // ---------------------------------------------------------------------------
 // Checking, reporting, saving

@@ -9,11 +9,12 @@ const secondary =
 
 /** Asks before adding a team's games to a calendar; picking the calendar is the yes. */
 export function AddToCalendar({ team, feed }: { team: string; feed: string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<boolean | null>(null);
+  // null until it has been opened, so Cancel puts the focus back on the button
   const webcal = feed.replace(/^https?:/, "webcal:");
   if (!open)
     return (
-      <button type="button" className={primary} onClick={() => setOpen(true)}>
+      <button type="button" className={primary} autoFocus={open === false} onClick={() => setOpen(true)}>
         Add to calendar
       </button>
     );

@@ -38,8 +38,7 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
 ## Schedule generator (`src/lib/games/season-solver.ts`)
 
 Built: rules met one at a time in priority order, locked week 1 lineups, mirrored final week, exact splits, streaks,
-kept-apart teams, team requests, a report like the verify script. Full nights use `full-nights.ts`. Effort levels
-(low to max), locked games, and improving a schedule the admin already has.
+kept-apart teams, team requests, a report like the verify script. Full nights use `full-nights.ts`. Locked games, and improving a schedule the admin already has.
 
 - [x] Match BVLA's Spring 2027 benchmark: `two-halves.ts` finds the best there is in about a second. Fewest time
       back-to-backs / court back-to-backs, with no 3-week runs and every split even, by weeks between rematches: 4 weeks
@@ -55,12 +54,10 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
       teams never play at the same time, unless they play each other."
 - [ ] From code review: full nights without a locked week 1 keep a random week 1 (could be searched); a round robin
       check that hits its search budget counts as "no round robin" (could be "unknown").
-- [x] Bigger full nights were far too slow (12 teams could take many minutes at the lowest effort): past 8 teams the
+- [x] Bigger full nights were far too slow (12 teams could take many minutes): past 8 teams the
       general search takes them, in seconds, and just as well.
-- [x] Run the generator in a browser worker with a progress bar; the admin picks the effort (low, medium, high, extra
-      high, max: `EFFORTS`), locks games, and presses Improve as often as they like (a new seed each time).
-- [x] Generator time limits: extra high finishes in 5 minutes or less (in the admin's browser); max warns up front that
-      it may take a long time. At any effort the admin can press "This is good" mid-run: the generator wraps up at once
+- [x] Run the generator in a browser worker with a countdown worked out from the season (`runSeconds`); the admin locks games, and presses Improve as often as they like (a new seed each time).
+- [x] At any time the admin can press "This is good" mid-run: the generator wraps up at once
       with a complete, valid schedule (every hard rule met), the best it has found so far, even if not every ranked rule
       is as good as it could get. Needs the search to keep its best complete schedule at all times and stop cleanly
       between moves.

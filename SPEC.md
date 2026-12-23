@@ -120,8 +120,9 @@ RecDraft's sister app or talk about drafting.
   runs, so the season is the best of all the pairs of halves that fit. With the first and last weeks locked that's proven the
   best possible, in seconds; otherwise those weeks are drawn at random, again and again. With team requests, or when no
   such season meets every rule, the usual searches run. A separate solver (CP-SAT) agrees on the best.
-- **It runs in the admin's browser**, in a worker: no server cost or time limit. Effort is a time (30 seconds to 10
-  minutes), the best so far is always complete and valid, and the admin can stop at any point. It stops itself when the
+- **It runs in the admin's browser**, in a worker: no server cost or time limit. There's no effort to pick (Mike,
+  Dec 23): a run's time comes from the season (`runSeconds`: about a second a game that isn't locked, 20 seconds to 3 minutes)
+  and counts down on the page, the same for Generate and Improve. The best so far is always complete and valid, and the admin can stop at any point. It stops itself when the
   schedule is proven the best possible, or after a third of the time with nothing better, and says which. The third restarts at every
   gain. Among equally good schedules the exact search takes the one where the team with the
   most back-to-backs (times and courts together) has the fewest, then the one that shares each kind most evenly (Mike, Dec 23).
@@ -179,6 +180,7 @@ RecDraft's sister app or talk about drafting.
   end. Archiving fixes the logo and sponsors; a season archived with no logo shows whatever is added later.
 - **Import a season** (`season-import.ts`): a schedule CSV and an optional teams CSV make a new season, scores and
   playoffs included. Before saving, a preview shows the schedule, the checker, filled brackets and what looks wrong.
+- **Team color:** a swatch, the color wheel or a hex code (Mike, Dec 23).
 - **Import teams** (season → Teams): Team, First name, Last name, Captain, Division. No contact info.
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
 - **Public season page:** standings (columns and order are a league setting a season can change), schedule by week,
@@ -186,7 +188,8 @@ RecDraft's sister app or talk about drafting.
   schedule on desktop. Team pages are as public as their season: an Add to calendar
   button (it asks first, then Apple or Outlook, Google, or copy the link), the roster, then the schedule (Mike, Dec 23). A
   season setting, off to start, shows captains under team names on the schedule: "(Ashley)", with a last initial only when
-  two captains in the season share a first name (`captain-names.ts`). Playoff games never count in the standings; once
+  two captains in the season share a first name (`captain-names.ts`). Under the team name: record, place, and a win or loss
+  streak of two or more until the season's last game is in. Playoff games never count in the standings; once
   the season has a champion (the winner of the top seed's bracket, so never the Toilet Bowl's), a small gold trophy sits
   by their name there (`champions`, Mike, Dec 23). The schedule (Mike, Dec 22):
   - A block per week (Monday to Sunday) under a heading that stays on screen: week number, a big date, and badges for
@@ -255,7 +258,7 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
   are picked and focus leaves them, no Add button), or found
   from the players' own rules. For someone on two teams, or two people who can't play at once.
 - **Schedule checker** (beside the games; a tab on a phone): grids of each team's games by time, venue, opponent and week. The week grid only shows when the counts differ (a bye, a missing or extra game).
-- **The generator's settings save as they change**, effort included, with no games needed. **Save schedule** saves the
+- **The generator's settings save as they change**, with no games needed. **Save schedule** saves the
   games and locks. Someone else's newer schedule is never overwritten, and a schedule with
   results can't be replaced.
 
@@ -299,7 +302,6 @@ All pure, all tested (`npx vitest run`).
     on 8 spots play once, 8 teams twice, never twice in a night), or from "Games per week for each team", which caps
     them. Each team's games split evenly over the weekdays. A same-time or same-court streak counts only weeks where
     all of a team's games shared it. Leagues with divisions don't have this yet.
-  - Effort is shown as time. Shorter runs are quick drafts that can miss a rule near the bottom of the list.
   - Locked games: the admin can lock any game (its week, time, court and home team) except in week 1 when it comes
     from lineups, or the mirrored final week (lock its week 1 game instead). Locks outrank every rule; if they can't
     all fit a round robin, the generator says so instead of returning a schedule.
