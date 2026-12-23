@@ -205,7 +205,10 @@ Organization follow-ups:
       Dec 23; waiting for his answer on how it should work).
 - [ ] Alerts on the schedule; reminders and change notices.
 - [ ] Reschedule requests between captains, approved by an admin.
-- [ ] Custom pages, copy season, standalone tournaments.
+- [ ] Custom pages, sooner rather than later (Mike, Dec 23; how they work is still to be agreed). BVLA's on LeagueLobster are
+      Rules, Champions, Past champions, Finals matches, Toilet Bowl: a little text, then YouTube videos, Google Docs and
+      Google Sheets embedded by link, and pictures. Pages sit in a menu on the organization's page, some under another.
+- [ ] Copy season, standalone tournaments.
 - [ ] Analytics, like RecDraft's (`/<league>/analytics`, public, follows season privacy): from every finished or
       imported season, e.g. totals, team and player records, champions, head-to-head and set records.
 - [ ] Scheduler tuning: reach the `aim` values in `season-basics.test.ts` (10 teams is weakest), then make them `must`. If tuning falls
