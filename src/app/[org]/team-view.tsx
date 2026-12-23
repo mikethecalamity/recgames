@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { publicSeasonPath } from "@/app/paths";
-import { CopyIcon } from "@/components/copy-icon";
 import { linkOrigin } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
 import { loadTeam, type TeamGame } from "@/lib/team-load";
 import { notFound } from "next/navigation";
+import { AddToCalendar } from "./add-to-calendar";
 
 const ORDINAL: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
 const ordinal = (n: number) => `${n}${ORDINAL[new Intl.PluralRules("en-US", { type: "ordinal" }).select(n)]}`;
@@ -19,8 +19,6 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
   const seasonPath = publicSeasonPath(org.slug, league, season.slug);
   const origin = await linkOrigin();
   const feed = `${origin}/api/calendar/${team.id}.ics`;
-  const webcal = feed.replace(/^https?:/, "webcal:");
-  const calendarButton = "rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700";
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
   const next = games.find((g) => g.date && g.date >= today && g.status === "scheduled");
@@ -37,6 +35,7 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
   };
   const game = (g: TeamGame) => (
     <>
+      {g.playoff && <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">{g.playoff}</p>}
       <p className="text-xs text-neutral-500">
         {when(g)}
         {g.place && (
@@ -74,8 +73,8 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
           </span>
         )}
       </p>
-      {(g.playoff || STATUS[g.status] || g.sets) && (
-        <p className="text-xs text-neutral-500">{[g.playoff, STATUS[g.status], g.sets].filter(Boolean).join(" · ")}</p>
+      {(STATUS[g.status] || g.sets) && (
+        <p className="text-xs text-neutral-500">{[STATUS[g.status], g.sets].filter(Boolean).join(" · ")}</p>
       )}
       {g.ref && <p className="text-xs text-neutral-500">Ref: {g.ref}</p>}
     </>
@@ -110,33 +109,25 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
 
       {data.isPrivate ? (
         <p className="text-sm text-amber-700 dark:text-amber-400">
-          Only admins see this page. &ldquo;Add to calendar&rdquo; shows here once it&apos;s public.
+          This season is private, so only admins see this page. Make it public and everyone can, with an &ldquo;Add to calendar&rdquo;
+          button here.
         </p>
       ) : (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">Add to calendar</h2>
-          <div className="flex flex-wrap items-center gap-2 text-sm">
-            <a href={webcal} className={calendarButton}>
-              Apple or Outlook
-            </a>
-            <a
-              href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`}
-              target="_blank"
-              rel="noreferrer"
-              className={calendarButton}
-            >
-              Google
-            </a>
-            <span className="flex items-center gap-1">
-              Copy link <CopyIcon text={feed} label="Copy calendar link" />
-            </span>
-          </div>
-          <p className="text-xs text-neutral-500">
-            Every game, kept up to date if the schedule changes. If Google doesn&apos;t ask to add it, open Google Calendar on a computer:
-            Other calendars, From URL, paste the link.
-          </p>
-        </section>
+        <AddToCalendar team={team.name} feed={feed} />
       )}
+
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold">Roster</h2>
+        <ul className={`space-y-0.5 p-3 text-sm ${box}`}>
+          {roster.map((p, i) => (
+            <li key={i}>
+              {p.name}
+              {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
+            </li>
+          ))}
+          {roster.length === 0 && <li className="text-neutral-500">No players yet</li>}
+        </ul>
+      </section>
 
       {next && (
         <section className="space-y-2">
@@ -158,19 +149,6 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
             ))}
           </ul>
         )}
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Roster</h2>
-        <ul className={`space-y-0.5 p-3 text-sm ${box}`}>
-          {roster.map((p, i) => (
-            <li key={i}>
-              {p.name}
-              {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
-            </li>
-          ))}
-          {roster.length === 0 && <li className="text-neutral-500">No players yet</li>}
-        </ul>
       </section>
     </>
   );

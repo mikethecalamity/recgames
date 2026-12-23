@@ -404,6 +404,37 @@ function finalOf(matches: BracketMatch[], bracket: string, defs: BracketDef[], v
   return winners.find((m) => m.round === last) ?? null;
 }
 
+/**
+ * Who won the whole thing, once it's decided: the winner of the bracket the top seed plays in, or of the bracket that
+ * one's winner goes on to. The Toilet Bowl doesn't count. One team per division when each has its own bracket.
+ */
+export function champions(matches: BracketMatch[], results: Map<string, { winner: string; homeWon: boolean }>): string[] {
+  const keys = [...new Set(matches.map((m) => m.bracket))];
+  const own = (key: string) => matches.filter((m) => m.bracket === key);
+  const topSeed = keys.filter((k) => own(k).some((m) => [m.home, m.away].some((s) => s.kind === "seed" && s.seed === 1)));
+  const last = (key: string): BracketMatch[] => {
+    const finals = own(key).filter((m) => m.part === "final" && !m.key.endsWith(":3RD"));
+    if (finals.length) return finals.sort((a, b) => a.round - b.round);
+    return own(key)
+      .filter((m) => m.part === "winners")
+      .sort((a, b) => b.round - a.round)
+      .slice(0, 1);
+  };
+  const winnerOf = (key: string, seen: string[] = []): string | null => {
+    const deciding = last(key);
+    const next = matches.find(
+      (m) => m.bracket !== key && [m.home, m.away].some((s) => s.kind === "winner" && deciding.some((d) => d.key === s.match)),
+    );
+    if (next && !seen.includes(next.bracket)) return winnerOf(next.bracket, [...seen, key]);
+    const [first, reset] = deciding.map((m) => results.get(m.key));
+    // With a second final, the first only settles it when the unbeaten (home) team wins
+    if (deciding.length > 1) return reset?.winner ?? (first?.homeWon ? first.winner : null);
+    return first?.winner ?? null;
+  };
+  const from = topSeed.length ? topSeed : keys.length === 1 ? keys : [];
+  return [...new Set(from.map((k) => winnerOf(k)).filter((t) => t !== null))];
+}
+
 /** A side that isn't known yet, for display: "Seed 3", "Winner of Semifinal 1", "Loser of Winners round 1, game 2". */
 export function describeSource(s: Source, matches: BracketMatch[], bracketNames?: Map<string, string>): string {
   switch (s.kind) {

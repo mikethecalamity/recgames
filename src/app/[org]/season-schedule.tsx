@@ -3,7 +3,7 @@ import { venueLabel } from "@/lib/venue-label";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { diagramGames } from "@/lib/games/diagram";
-import { describeSource, gameName, type BracketMatch, type Source } from "@/lib/games/brackets";
+import { champions, describeSource, gameName, type BracketMatch, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
 import { getSignedIn } from "@/lib/auth";
 import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
@@ -11,6 +11,8 @@ import { setRulesFor, type ResultStatus } from "@/lib/games/scorecard";
 import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
 import { standingsMatches, type PlayedMatch } from "@/lib/games/season-playoffs";
 import { columnValue, standings, type StandingsMatch, type Tiebreaker } from "@/lib/games/standings";
+import { captainNames } from "@/lib/captain-names";
+import { Trophy } from "@/components/trophy";
 import { ScrollRow } from "@/components/scroll-row";
 import { disputableSeason, GameDispute } from "./game-dispute";
 import { BracketDiagram } from "./bracket-diagram";
@@ -96,8 +98,11 @@ function Standings({
   tiebreakers,
   columns,
   teamBase,
+  won = [],
 }: {
   league: League;
+  /** The season's champion, once there is one */
+  won?: string[];
   teamBase: string;
   teams: Team[];
   divisions: { id: string; name: string }[];
@@ -163,6 +168,7 @@ function Standings({
                       <Link href={`${teamBase}/${r.team}`} className="hover:underline">
                         {teamName.get(r.team)}
                       </Link>
+                      {won.includes(r.team) && <Trophy className="ml-1" />}
                     </th>
                     {shown.map((c) => (
                       <td key={c} className="px-2 py-2 text-right tabular-nums last:pr-3">
@@ -191,8 +197,11 @@ export async function SeasonSchedule({
   teams,
   divisions,
   teamBase,
+  roster,
   children,
 }: {
+  /** For the captains' names */
+  roster: Parameters<typeof captainNames>[0];
   teamBase: string;
   seasonId: string;
   league: League;
@@ -206,8 +215,9 @@ export async function SeasonSchedule({
     .from("events")
     .select("*") // tolerates columns that haven't landed yet
     .eq("season_id", seasonId)
-    .maybeSingle<{ id: string; tiebreakers: Tiebreaker[] | null; standings_columns?: string[] | null }>();
-  const table = (matches: StandingsMatch[]) => (
+    .maybeSingle<{ id: string; tiebreakers: Tiebreaker[] | null; standings_columns?: string[] | null; show_captains?: boolean }>();
+  const captains = event?.show_captains ? captainNames(roster) : null;
+  const table = (matches: StandingsMatch[], won?: string[]) => (
     <Standings
       league={league}
       teams={teams}
@@ -216,6 +226,7 @@ export async function SeasonSchedule({
       tiebreakers={event?.tiebreakers ?? null}
       columns={event?.standings_columns ?? null}
       teamBase={teamBase}
+      won={won}
     />
   );
   const noGames = <p className="text-neutral-500">The schedule isn&apos;t out yet.</p>;
@@ -276,6 +287,14 @@ export async function SeasonSchedule({
   const bracketRows = rows.filter((r) => r.bracket_key && r.part && r.bracket_round && r.position);
   const everything = bracketRows.map(asMatch);
   const asMatchOf = new Map(bracketRows.map((r) => [r.id, asMatch(r)]));
+  const won = champions(
+    everything,
+    new Map(
+      bracketRows
+        .filter((r) => (r.status === "final" || r.status === "forfeit") && r.winner_team_id)
+        .map((r) => [r.bracket_key!, { winner: r.winner_team_id!, homeWon: r.winner_team_id === r.home_team_id }]),
+    ),
+  );
   const label = (r: MatchRow) => {
     const m = asMatchOf.get(r.id);
     return m ? `${bracketName.get(m.bracket) ?? "Playoffs"} · ${gameName(m, everything)}` : null;
@@ -325,6 +344,7 @@ export async function SeasonSchedule({
     name: side(id, source),
     href: id ? `${teamBase}/${id}` : undefined,
     color: id ? color.get(id) : null,
+    captain: id ? captains?.get(id) : undefined,
   });
   const listGame = (g: MatchRow, dated: boolean): ListGame => {
     const sets = [...g.match_sets].sort((a, b) => a.set_number - b.set_number).map((s): [number, number] => [s.home_points, s.away_points]);
@@ -447,7 +467,7 @@ export async function SeasonSchedule({
   return (
     <SeasonTabs
       schedule={schedule}
-      standings={teams.length > 0 && table(standingsMatches(played, sportOf(league.sport).ties))}
+      standings={teams.length > 0 && table(standingsMatches(played, sportOf(league.sport).ties), won)}
       playoffs={playoffs}
       teams={children}
       checker={checked && checked.games.length > 0 && <ScheduleChecker setup={checked.setup} games={checked.games} />}

@@ -183,7 +183,12 @@ RecDraft's sister app or talk about drafting.
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
 - **Public season page:** standings (columns and order are a league setting a season can change), schedule by week,
   playoffs and brackets. Tabs on a phone, Standings first but the schedule opens by default; standings beside the
-  schedule on desktop. Team pages have a calendar feed, offered above the schedule (Mike, Dec 22): Apple or Outlook, Google, or copy the link. The schedule (Mike, Dec 22):
+  schedule on desktop. Team pages are as public as their season: an Add to calendar
+  button (it asks first, then Apple or Outlook, Google, or copy the link), the roster, then the schedule (Mike, Dec 23). A
+  season setting, off to start, shows captains under team names on the schedule: "(Ashley)", with a last initial only when
+  two captains in the season share a first name (`captain-names.ts`). Playoff games never count in the standings; once
+  the season has a champion (the winner of the top seed's bracket, so never the Toilet Bowl's), a small gold trophy sits
+  by their name there (`champions`, Mike, Dec 23). The schedule (Mike, Dec 22):
   - A block per week (Monday to Sunday) under a heading that stays on screen: week number, a big date, and badges for
     this week (or up next), playoffs and no games.
   - A card per game: time and court on top, "vs" in the middle, one team on the left and the other on the right. A

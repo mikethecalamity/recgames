@@ -10,6 +10,8 @@ export interface ListSide {
   name: string;
   href?: string;
   color?: string | null;
+  /** "Ashley", under the name */
+  captain?: string;
 }
 export interface ListGame {
   id: string;
@@ -54,19 +56,24 @@ const short = (date: string) => format(date, { month: "short", day: "numeric" })
 
 function Team({ side, result, end }: { side: ListSide; result: "won" | "lost" | null; end?: boolean }) {
   return (
-    <span
-      className={`line-clamp-3 min-w-0 break-words leading-tight ${end ? "text-right" : "text-left"} ${
-        result === "lost" ? "font-medium text-neutral-500 dark:text-neutral-400" : result === "won" ? "font-extrabold" : "font-semibold"
-      }`}
-    >
-      {side.href ? (
-        <Link href={side.href} title={side.name} className="hover:underline">
-          {side.name}
-        </Link>
-      ) : (
-        <span className="text-neutral-500 dark:text-neutral-400">{side.name}</span>
+    <span className={`flex min-w-0 flex-col items-center ${end ? "justify-self-end" : "justify-self-start"}`}>
+      <span
+        className={`line-clamp-3 max-w-full break-words leading-tight ${end ? "text-right" : "text-left"} ${
+          result === "lost" ? "font-medium text-neutral-500 dark:text-neutral-400" : result === "won" ? "font-extrabold" : "font-semibold"
+        }`}
+      >
+        {side.href ? (
+          <Link href={side.href} title={side.name} className="hover:underline">
+            {side.name}
+          </Link>
+        ) : (
+          <span className="text-neutral-500 dark:text-neutral-400">{side.name}</span>
+        )}
+        {result === "won" && <span className="sr-only"> (won)</span>}
+      </span>
+      {side.captain && (
+        <span className="max-w-full break-words text-center text-xs text-neutral-500 dark:text-neutral-400">({side.captain})</span>
       )}
-      {result === "won" && <span className="sr-only"> (won)</span>}
     </span>
   );
 }

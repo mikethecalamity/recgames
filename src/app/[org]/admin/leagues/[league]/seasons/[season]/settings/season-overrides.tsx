@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { AutoSaveForm } from "@/components/form";
-import { Card } from "@/components/ui";
+import { Card, Switch } from "@/components/ui";
 import { entryLabel, type ScoreRole } from "@/lib/games/scorecard";
 import { effectiveScorecards, type RefCards, type SendBy } from "@/lib/games/scorecard-send";
 import { columnLabel, sportOf, standingsColumns, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
@@ -21,6 +21,7 @@ type Season = {
   scorecard_days: number | null;
   scorecard_channel: SendBy | null;
   scorecards_auto: boolean;
+  show_captains: boolean;
   tiebreakers: string[] | null;
   standings_columns: string[] | null;
   set_format: "fixed" | "best_of" | null;
@@ -142,6 +143,7 @@ export function SeasonOverrides({
       scorecard_days: fd.get("o_scores") ? Number(fd.get("scorecard_days")) : null,
       scorecard_channel: fd.get("o_scores") ? fd.get("scorecard_channel") : null,
       scorecards_auto: fd.get("scorecards_auto") === "on",
+      show_captains: fd.get("show_captains") === "on",
       tiebreakers: fd.get("o_ties") ? fd.getAll("tiebreakers") : null,
       standings_columns: fd.get("o_columns") ? fd.getAll("standings_columns") : null,
     };
@@ -160,6 +162,14 @@ export function SeasonOverrides({
       <p className="text-sm text-neutral-500">
         Each setting follows the league until you change it here. &ldquo;Same as the league&rdquo; goes back.
       </p>
+      <Card title="Public schedule">
+        <Switch
+          name="show_captains"
+          label="Show captains' names"
+          hint="First names, under each team's name on the schedule. A last initial is added when two captains share a first name."
+          defaultChecked={season.show_captains}
+        />
+      </Card>
       <Override
         name="scores"
         title="Scorecards"

@@ -11,6 +11,8 @@ export interface SeasonOverrides {
   scorecard_channel?: SendBy | null;
   /** The season's sending switch: not an override, so never null */
   scorecards_auto?: boolean;
+  /** Captains' names on the public schedule: the season's alone too */
+  show_captains?: boolean;
   tiebreakers?: string[] | null;
   standings_columns?: string[] | null;
   set_format?: "fixed" | "best_of" | null;
@@ -25,6 +27,7 @@ const KEYS = [
   "scorecard_days",
   "scorecard_channel",
   "scorecards_auto",
+  "show_captains",
   "tiebreakers",
   "standings_columns",
   "set_format",
@@ -57,7 +60,8 @@ export function checkSeasonOverrides(
   if (patch.scorecard_refs != null && !isRefCards(patch.scorecard_refs)) return { error: "Pick what refs get." };
   if (patch.scorecard_days != null && !isLinkDays(patch.scorecard_days)) return { error: "The link can work for 1 to 30 days." };
   if (patch.scorecard_channel != null && !isSendBy(patch.scorecard_channel)) return { error: "Pick how scorecards are sent." };
-  if ("scorecards_auto" in patch && typeof patch.scorecards_auto !== "boolean") return { error: "Couldn't save that." };
+  for (const k of ["scorecards_auto", "show_captains"])
+    if (k in patch && typeof patch[k] !== "boolean") return { error: "Couldn't save that." };
   const sport = sportOf(league.sport);
   if (patch.tiebreakers != null && !isPickList(patch.tiebreakers, tiebreakersFor(sport))) {
     return { error: "Those tiebreakers aren't valid." };

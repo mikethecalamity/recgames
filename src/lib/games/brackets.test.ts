@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  champions,
   buildBrackets,
   describeSource,
   feedsOf,
@@ -88,6 +89,42 @@ describe("single elimination", () => {
     expect(third.home).toEqual({ kind: "loser", match: "finals:W1-1" });
     expect(roundName(third, ms)).toBe("Third place");
     expect(playOut(ms, teams.slice(0, 4)).get("finals:3RD")).toEqual({ winner: "T3", loser: "T4" });
+  });
+});
+
+describe("champions", () => {
+  const win = (winner: string, homeWon = true) => ({ winner, homeWon });
+  it("is the winner of the top seed's bracket, not the Toilet Bowl's", () => {
+    const ms = buildBrackets([
+      def({ key: "toilet-bowl", name: "Toilet Bowl", kind: "double", grandFinalReset: true, entrants: seeds(4, 8) }),
+      def({ entrants: [...seeds(1, 3), { kind: "championOf", bracket: "toilet-bowl", viaReset: true }] }),
+    ]);
+    const results = new Map([["toilet-bowl:F2", win("T5")]]);
+    expect(champions(ms, results)).toEqual([]);
+    expect(champions(ms, results.set("finals:W2-1", win("T2", false)))).toEqual(["T2"]);
+  });
+  it("waits for the second final when the unbeaten team loses the first", () => {
+    const ms = buildBrackets([def({ kind: "double", grandFinalReset: true, entrants: seeds(1, 4) })]);
+    expect(champions(ms, new Map([["finals:F1", win("T1")]]))).toEqual(["T1"]);
+    const lost = new Map([["finals:F1", win("T2", false)]]);
+    expect(champions(ms, lost)).toEqual([]);
+    expect(champions(ms, lost.set("finals:F2", win("T2", false)))).toEqual(["T2"]);
+  });
+  it("follows the top seed's bracket into the one its winner goes on to", () => {
+    const ms = buildBrackets([
+      def({ key: "gold", name: "Gold", entrants: seeds(1, 4) }),
+      def({
+        key: "last",
+        name: "Last",
+        entrants: [
+          { kind: "championOf", bracket: "gold" },
+          { kind: "seed", seed: 5 },
+        ],
+      }),
+    ]);
+    const gold = new Map([["gold:W2-1", win("T1")]]);
+    expect(champions(ms, gold)).toEqual([]);
+    expect(champions(ms, gold.set("last:W1-1", win("T5", false)))).toEqual(["T5"]);
   });
 });
 

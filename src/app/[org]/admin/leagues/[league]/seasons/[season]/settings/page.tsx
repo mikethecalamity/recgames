@@ -46,6 +46,7 @@ async function SeasonSettings({ params }: { params: Params }) {
       scorecard_days?: number | null;
       scorecard_channel?: SendBy | null;
       scorecards_auto?: boolean;
+      show_captains?: boolean;
       tiebreakers: string[] | null;
       standings_columns?: string[] | null;
       set_format: "fixed" | "best_of" | null;
@@ -117,6 +118,7 @@ async function SeasonSettings({ params }: { params: Params }) {
             scorecard_days: event.scorecard_days ?? null,
             scorecard_channel: event.scorecard_channel ?? null,
             scorecards_auto: !!event.scorecards_auto,
+            show_captains: !!event.show_captains,
             tiebreakers: event.tiebreakers,
             standings_columns: event.standings_columns ?? null,
             set_format: event.set_format,
