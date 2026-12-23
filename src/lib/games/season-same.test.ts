@@ -32,7 +32,8 @@ it("solves one-night-a-week seasons as before", () => {
   `);
 });
 
-// Recorded again Dec 22, when the default rule order changed (home and away last)
+// Recorded again Dec 22, when the default rule order changed (home and away last), and Dec 23, when rules that can't matter in
+// the season (byes and rematches here) stopped being passed on: another schedule, just as good by every rule
 it("builds and improves a one-night-a-week season as before", () => {
   const setup: Setup = {
     teams: ids(8).map((name) => ({ id: name, name })),
@@ -55,8 +56,8 @@ it("builds and improves a one-night-a-week season as before", () => {
   improve(setup, DEFAULT_SETTINGS, games, "low", keep);
   expect([first, hash(games)]).toMatchInlineSnapshot(`
     [
-      "5d1e41e7a587",
-      "5d1e41e7a587",
+      "8f20a6cac9c4",
+      "8f20a6cac9c4",
     ]
   `);
 });
