@@ -18,6 +18,7 @@ import { ScorecardSending } from "./scorecard-sending";
 type Season = {
   score_entry: ScoreRole[] | null;
   scorecard_lead: number | null;
+  scorecard_remind: number | null;
   scorecard_refs: RefCards | null;
   scorecard_playoffs: PlayoffRefs | null;
   scorecard_days: number | null;
@@ -30,12 +31,12 @@ type Season = {
   sets_per_match: number | null;
 };
 
-/** "Captains, 15 min before, links work 7 days" */
+/** "Captains, 15 min before, reminded after 18 h, by text, links work 7 days" */
 function scorecardLabel(league: League) {
   const s = effectiveScorecards(league);
   const when = s.lead === 0 ? "at the first game" : `${s.lead >= 60 ? `${s.lead / 60} h` : `${s.lead} min`} before`;
   const how = s.channel === "both" ? "text and email" : s.channel;
-  return `${entryLabel(s.entry)}, ${when}, by ${how}, links work ${s.days} day${s.days === 1 ? "" : "s"}`;
+  return `${entryLabel(s.entry)}, ${when}, reminded after ${s.remind} h, by ${how}, links work ${s.days} day${s.days === 1 ? "" : "s"}`;
 }
 
 /** One league setting this season can change: shows the league's value until changed, with a way back. */
@@ -140,6 +141,7 @@ export function SeasonOverrides({
     scores: [
       season.score_entry,
       season.scorecard_lead,
+      season.scorecard_remind,
       season.scorecard_refs,
       season.scorecard_playoffs,
       season.scorecard_days,
@@ -159,6 +161,7 @@ export function SeasonOverrides({
     const patch: Record<string, unknown> = {
       score_entry: fd.get("o_scores") ? fd.getAll("score_entry") : null,
       scorecard_lead: fd.get("o_scores") ? Number(fd.get("scorecard_lead")) : null,
+      scorecard_remind: fd.get("o_scores") ? Number(fd.get("scorecard_remind")) : null,
       scorecard_refs: fd.get("o_scores") ? fd.get("scorecard_refs") : null,
       scorecard_playoffs: fd.get("o_scores") ? fd.get("scorecard_playoffs") : null,
       scorecard_days: fd.get("o_scores") ? Number(fd.get("scorecard_days")) : null,

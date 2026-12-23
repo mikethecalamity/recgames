@@ -4,6 +4,7 @@ import { isScoreEntry, type ScoreRole } from "./games/scorecard";
 import {
   isLead,
   isLinkDays,
+  isRemind,
   isPlayoffRefs,
   isRefCards,
   isSendBy,
@@ -20,6 +21,7 @@ export interface LeagueSettingsInput {
   score_entry: ScoreRole[];
   scorecards_auto: boolean;
   scorecard_lead?: number;
+  scorecard_remind?: number;
   scorecard_refs?: RefCards;
   scorecard_playoffs?: PlayoffRefs;
   scorecard_days?: number;
@@ -72,12 +74,17 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
 
   const scorecard: Pick<
     LeagueSettingsInput,
-    "scorecard_lead" | "scorecard_refs" | "scorecard_playoffs" | "scorecard_days" | "scorecard_channel"
+    "scorecard_lead" | "scorecard_remind" | "scorecard_refs" | "scorecard_playoffs" | "scorecard_days" | "scorecard_channel"
   > = {};
   const lead = form.get("scorecard_lead");
   if (lead !== null) {
     if (!isLead(Number(lead)) || lead === "") return { error: "Pick when scorecards go out." };
     scorecard.scorecard_lead = Number(lead);
+  }
+  const remind = form.get("scorecard_remind");
+  if (remind !== null) {
+    if (!isRemind(Number(remind))) return { error: "Pick when to remind them." };
+    scorecard.scorecard_remind = Number(remind);
   }
   const refs = form.get("scorecard_refs");
   if (refs !== null) {

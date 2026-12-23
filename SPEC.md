@@ -184,6 +184,8 @@ RecDraft's sister app or talk about drafting.
   referees, players, playoffs, and activity last.
 - **Social media** (Mike, Dec 23): Facebook, Instagram and TikTok handles in Organization settings (a pasted link works too). Their logos
   show at the bottom of every public page of the organization and open its page there in a new tab; one left empty isn't shown.
+- **Missing-score reminder** (Mike, Dec 23): one text or email a night to whoever still has scores to enter, 18 hours after their last
+  game unless the league or season picks another time (`docs/scores.md`).
 - **Leagues without refs** (Mike, Dec 23): **This league has refs** in League settings. Off hides the Referees screens, the Refs scorecard
   choice, **Change ref** and ref names everywhere in the league and its seasons, and nothing is sent to refs. Who refs what is kept for
   turning it back on. If only refs entered scores, captains do.

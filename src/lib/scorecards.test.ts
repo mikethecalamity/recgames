@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A fake Twilio, and a database that keeps scorecard_sends the way claim_scorecard does (supabase/test covers the real one)
 const sends: Record<string, unknown>[] = [];
+const links: { revoked_at: string | null; expires_at: string }[] = [];
 let email: string | null = null;
 let channel: "text" | "email" | "both" = "text";
 let entry = ["captains"];
@@ -16,6 +17,7 @@ const tables = (): Record<string, unknown[]> => ({
     { id: "p2", first_name: "Pat", last_name: "Gray" },
   ],
   scorecard_sends: sends,
+  access_links: links,
 });
 
 function query(table: string) {
@@ -44,12 +46,12 @@ function query(table: string) {
 
 const db = {
   from: query,
-  rpc: async (name: string, args: { p_channel: string | null }) => {
+  rpc: async (name: string, args: { p_channel: string | null; p_kind: string }) => {
     if (name !== "claim_scorecard") throw new Error(name);
-    const row = sends.find((r) => r.channel === args.p_channel);
+    const row = sends.find((r) => r.channel === args.p_channel && r.kind === args.p_kind);
     if (!row) {
       const id = `s${sends.length + 1}`;
-      const card = { player_id: "p1", kind: "team", plays_on: "2027-01-05", game: "", channel: args.p_channel };
+      const card = { player_id: "p1", kind: args.p_kind, plays_on: "2027-01-05", game: "", channel: args.p_channel };
       sends.push({ id, ...card, status: "sending", attempts: 1 });
       return { data: id, error: null };
     }
@@ -59,7 +61,8 @@ const db = {
   },
 };
 
-const start = new Date(Date.now() + 5 * 60_000).toISOString();
+let start = new Date(Date.now() + 5 * 60_000).toISOString();
+let done = false;
 vi.mock("server-only", () => ({}));
 vi.mock("./supabase/server", () => ({ createAdminClient: () => db, createClient: async () => db }));
 vi.mock("./scores", () => ({
@@ -68,11 +71,11 @@ vi.mock("./scores", () => ({
   seasonContext: async () => ({
     eventId: "e1",
     seasonId: "se1",
-    settings: { entry, lead: 15, refs: "night", days: 7, channel },
+    settings: { entry, lead: 15, remind: 18, refs: "night", days: 7, channel },
     league: { org_id: "o1", name: "Riverside Rec", slug: "rp", timezone: "America/New_York" },
   }),
   sendData: async () => ({
-    games: [{ id: "g1", night: "2027-01-05", startsAt: start, dayId: null, courtId: null, home: "a", away: "b", off: false }],
+    games: [{ id: "g1", night: "2027-01-05", startsAt: start, dayId: null, courtId: null, home: "a", away: "b", off: false, done }],
     roster: [{ playerId: "p1", teamId: "a", isCaptain: true }],
     officials: entry.includes("refs")
       ? [
@@ -146,6 +149,52 @@ describe("a text is never sent twice", () => {
   it("starts nothing when the run is out of time", async () => {
     await runScorecards("https://example.com", Date.now() - 1);
     expect([texts, sends.length]).toEqual([0, 0]);
+  });
+});
+
+describe("missing scores", () => {
+  beforeEach(() => {
+    // Noon where they play, 18 hours after a 6 PM game
+    vi.useFakeTimers({ now: new Date("2027-01-06T17:01:00Z"), toFake: ["Date"] });
+    start = "2027-01-05T23:00:00Z";
+    answer = async () => Response.json({ sid: "SM1" });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    start = new Date(Date.now() + 5 * 60_000).toISOString();
+    done = false;
+  });
+  const run = () => runScorecards("https://x.app", Date.now() + 10_000);
+
+  it("texts one reminder, whether or not the scorecard went", async () => {
+    sends.push({ id: "s0", player_id: "p1", kind: "team", plays_on: "2027-01-05", game: "", channel: "text", status: "sent", attempts: 1 });
+    await run();
+    await run();
+    expect(texts).toBe(1);
+    expect(decodeURIComponent(bodies.at(-1)!.replaceAll("+", " "))).toContain(
+      "Sam, a score is missing for a game on Tue Jan 5. Please enter it: https://x.app/s/t",
+    );
+    expect(sends[1]).toMatchObject({ kind: "remind_team", status: "sent" });
+  });
+
+  it("sends a ref whose links were turned off nothing", async () => {
+    entry = ["refs"];
+    links.push({ revoked_at: "2027-01-06T01:00:00Z", expires_at: "2027-01-13T05:00:00Z" });
+    await run();
+    expect(texts).toBe(0);
+    expect(sends.find((x) => x.kind === "remind_ref")).toMatchObject({ status: "failed", error: expect.stringContaining("turned off") });
+    links.length = sends.length = 0;
+    await run();
+    expect(texts).toBe(1);
+  });
+
+  it("sends nothing once the score is in, or long after", async () => {
+    done = true;
+    await run();
+    done = false;
+    vi.setSystemTime(new Date("2027-01-06T19:05:00Z"));
+    await run();
+    expect(texts).toBe(0);
   });
 });
 

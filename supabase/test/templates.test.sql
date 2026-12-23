@@ -107,12 +107,12 @@ select pg_temp.check(pg_temp.denied($q$select count(*) from league_templates$q$)
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
 -- One made from nothing, then changed: only what's sent, and only what a league keeps
 select put_league_template('a0000000-0000-0000-0000-000000000001', null, ' Fresh ', '{"sport":"basketball","is_main":true}');
-select put_league_template('a0000000-0000-0000-0000-000000000001', (select id from league_templates where name = 'Fresh'), null, '{"has_refs":false,"scorecard_lead":5}',
+select put_league_template('a0000000-0000-0000-0000-000000000001', (select id from league_templates where name = 'Fresh'), null, '{"has_refs":false,"scorecard_lead":5,"scorecard_remind":36}',
   array['50000000-0000-0000-0000-000000000001']::uuid[]);
-select pg_temp.check((select settings = '{"sport":"basketball","has_refs":false,"scorecard_lead":5}' and cardinality(venues) = 1 from league_templates where name = 'Fresh'),
+select pg_temp.check((select settings = '{"sport":"basketball","has_refs":false,"scorecard_lead":5,"scorecard_remind":36}' and cardinality(venues) = 1 from league_templates where name = 'Fresh'),
   'a fresh template, changed bit by bit');
 select create_league_from('a0000000-0000-0000-0000-000000000001', 'No refs', 'no-refs', (select id from league_templates where name = 'Fresh'));
-select pg_temp.check((select not has_refs and sport = 'basketball' and scorecard_lead = 5 and score_entry = '{captains}' and not is_main from leagues where slug = 'no-refs'),
+select pg_temp.check((select not has_refs and sport = 'basketball' and scorecard_lead = 5 and scorecard_remind = 36 and score_entry = '{captains}' and not is_main from leagues where slug = 'no-refs'),
   'a league made from it has its settings, and the defaults for the rest');
 select pg_temp.check((select count(*) = 1 from league_venues v join leagues l on l.id = v.league_id where l.slug = 'no-refs'), 'and its venues');
 update venues set hidden = true where id = '50000000-0000-0000-0000-000000000001';

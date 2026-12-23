@@ -8,6 +8,8 @@ import {
   nextOut,
   nextOutLine,
   nightOf,
+  reminders,
+  reminderText,
   scorecards,
   scorecardText,
   type ScorecardSettings,
@@ -42,6 +44,7 @@ const people: SendPeople = {
 const settings = (over: Partial<ScorecardSettings> = {}): ScorecardSettings => ({
   entry: ["captains"],
   lead: 15,
+  remind: 18,
   refs: "night",
   playoffs: "assigned",
   days: 7,
@@ -50,6 +53,56 @@ const settings = (over: Partial<ScorecardSettings> = {}): ScorecardSettings => (
 });
 const night = [game("g2", "2027-01-05", "19:30"), game("g1", "2027-01-05", "18:30")];
 const who = (cards: { playerId: string }[]) => cards.map((c) => c.playerId).sort();
+
+describe("reminders", () => {
+  const due = (over: Partial<ScorecardSettings>, games: SendGame[]) =>
+    reminders(settings(over), games, people, ZONE).map((c) => `${c.playerId} ${c.gameIds} ${clockTime(c.sendAt, ZONE)}`);
+
+  it("goes once to each person with a missing score, counted from their last game", () => {
+    // 7:30 PM + 18 hours
+    expect(due({}, night)).toEqual(["ana g1,g2 1:30 PM", "cy g1,g2 1:30 PM"]);
+    // Entering the late game doesn't bring the reminder forward
+    expect(due({}, [{ ...night[0], done: true }, night[1]])).toEqual(["ana g1 1:30 PM", "cy g1 1:30 PM"]);
+    expect(
+      due(
+        {},
+        night.map((g) => ({ ...g, done: true })),
+      ),
+    ).toEqual([]);
+    expect(
+      due(
+        {},
+        night.map((g) => ({ ...g, off: true })),
+      ),
+    ).toEqual([]);
+    // Half entered by an admin: nobody else can finish it
+    expect(due({}, [{ ...night[0], confirmed: true }, night[1]])).toEqual(["ana g1 1:30 PM", "cy g1 1:30 PM"]);
+    expect(due({ entry: ["refs"], refs: "game" }, night)).toEqual(["ref g1,g2 1:30 PM"]);
+  });
+
+  it("waits for the morning rather than text at night", () => {
+    const day = (over: Partial<ScorecardSettings>, time: string) => {
+      const [card] = reminders(settings(over), [game("g", "2027-01-05", time)], people, ZONE);
+      return new Date(card.sendAt).toISOString();
+    };
+    expect(day({ remind: 6 }, "18:30")).toBe(at("2027-01-06", "08:00")); // 12:30 AM
+    expect(day({ remind: 12 }, "19:30")).toBe(at("2027-01-06", "08:00")); // 7:30 AM
+    expect(day({ remind: 24 }, "21:15")).toBe(at("2027-01-07", "08:00")); // 9:15 PM
+    expect(day({ remind: 48 }, "18:30")).toBe(at("2027-01-07", "18:30"));
+  });
+
+  it("says how many are missing, in two plain segments at most", () => {
+    const p = { name: "Sam", league: "Sandbar", night: "2027-01-05", games: 2, url: "u" };
+    expect(reminderText(p)).toBe(
+      "Sandbar via RecGames: Sam, scores are missing for 2 games on Tue Jan 5. Please enter them: u Reply STOP to opt out.",
+    );
+    expect(reminderText({ ...p, name: "", games: 1 })).toContain(
+      "RecGames: A score is missing for a game on Tue Jan 5. Please enter it: u",
+    );
+    const long = reminderText({ ...p, name: "x".repeat(40), league: "y".repeat(80), url: `https://www.recgames.app/s/${"a".repeat(24)}` });
+    expect(long.length).toBeLessThanOrEqual(306);
+  });
+});
 
 describe("scorecards", () => {
   it("sends every ref that night's playoff games, and only that night's, when the league says so", () => {
@@ -166,6 +219,7 @@ describe("settings, channels and words", () => {
     const league = {
       score_entry: ["refs"],
       scorecard_lead: 30,
+      scorecard_remind: 48,
       scorecard_refs: "game",
       scorecard_playoffs: "all",
       scorecard_days: 10,
@@ -174,6 +228,7 @@ describe("settings, channels and words", () => {
     expect(effectiveScorecards(league, { scorecard_lead: 0, scorecard_days: null })).toEqual({
       entry: ["refs"],
       lead: 0,
+      remind: 48,
       refs: "game",
       playoffs: "all",
       days: 10,
@@ -182,6 +237,7 @@ describe("settings, channels and words", () => {
     expect(effectiveScorecards({}, null)).toEqual({
       entry: ["captains"],
       lead: 15,
+      remind: 18,
       refs: "night",
       playoffs: "assigned",
       days: 7,

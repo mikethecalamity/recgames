@@ -9,6 +9,8 @@ import {
   dueNow,
   nextOut,
   nextOutLine,
+  reminders,
+  reminderText,
   scorecards,
   scorecardText,
   shortNight,
@@ -40,9 +42,9 @@ function must<T>({ data, error }: { data: unknown; error: { message: string } | 
 
 const DAY = 24 * 60 * 60_000;
 
-/** The season's scorecards from yesterday on, with what's needed to send them. */
+/** The season's scorecards and reminders for the last few nights on, with what's needed to send them. */
 async function upcoming(db: Db, ctx: SeasonContext) {
-  const data = await sendData(db, ctx, new Date(Date.now() - DAY));
+  const data = await sendData(db, ctx, new Date(Date.now() - 4 * DAY)); // a reminder can be due two and a half days after
   const [org, texting] = await Promise.all([
     db.from("organizations").select("contact_rule").eq("id", ctx.league.org_id).single(),
     textingStatus(),
@@ -50,6 +52,7 @@ async function upcoming(db: Db, ctx: SeasonContext) {
   return {
     data,
     cards: scorecards(ctx.settings, data.games, data),
+    reminders: reminders(ctx.settings, data.games, data, ctx.league.timezone),
     rule: must<{ contact_rule: string }>(org).contact_rule,
     textsReady: texting.ready,
   };
@@ -120,7 +123,7 @@ function cardMessage(
   ctx: SeasonContext,
   all: SendGame[],
   names: Names,
-  card: Pick<Scorecard, "playerId" | "kind" | "night" | "matchId" | "gameIds" | "playoffs">,
+  card: Pick<Scorecard, "playerId" | "kind" | "night" | "matchId" | "gameIds" | "playoffs" | "reminder">,
   url: string,
 ) {
   const schedule = card.kind === "ref" ? `${url}/schedule` : undefined;
@@ -128,6 +131,20 @@ function cardMessage(
   const games = card.gameIds.map((id) => all.find((g) => g.id === id)!);
   const team = (id: string | null) => (id && oneLine(names.teams.get(id))) || "Team";
   const name = names.players.get(card.playerId) ?? "";
+  const list = games.map((g) =>
+    [clockTime(g.startsAt!, zone), g.courtId && names.courts.get(g.courtId), `${team(g.home)} vs ${team(g.away)}`]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  const keep = "Keep this link to yourself: anyone with it can act as you.";
+  if (card.reminder)
+    return {
+      text: reminderText({ name, league: ctx.league.name, night: card.night, games: games.length, url }),
+      subject: `Scores missing for ${shortNight(card.night)}: ${oneLine(ctx.league.name)}`,
+      lines: [`Hi ${name || "there"},`, `These games on ${shortNight(card.night)} have no score yet. Please enter them:`, ...list, keep],
+      url,
+      schedule,
+    };
   return {
     text: scorecardText({
       name,
@@ -149,12 +166,8 @@ function cardMessage(
         : card.kind === "ref"
           ? `You're reffing on ${shortNight(card.night)}:`
           : `Your games on ${shortNight(card.night)}:`,
-      ...games.map((g) =>
-        [clockTime(g.startsAt!, zone), g.courtId && names.courts.get(g.courtId), `${team(g.home)} vs ${team(g.away)}`]
-          .filter(Boolean)
-          .join(" · "),
-      ),
-      "Keep this link to yourself: anyone with it can act as you.",
+      ...list,
+      keep,
     ],
     url,
     schedule,
@@ -170,6 +183,20 @@ interface Run {
 /** Resend takes about two emails a second. */
 const EMAIL_GAP_MS = 600;
 
+/** A ref's reminder is for the night: their links for single games, once turned off, count as off too. */
+async function refTurnedOff(eventId: string, card: Scorecard) {
+  if (!card.officialId) return false;
+  const links = must<{ revoked_at: string | null; expires_at: string }[]>(
+    await createAdminClient()
+      .from("access_links")
+      .select("revoked_at, expires_at")
+      .eq("event_id", eventId)
+      .eq("official_id", card.officialId)
+      .eq("plays_on", card.night),
+  );
+  return links.every((l) => l.revoked_at) && links.some((l) => Date.parse(l.revoked_at!) < Date.parse(l.expires_at));
+}
+
 async function sendOne(
   ctx: SeasonContext,
   origin: string,
@@ -182,7 +209,7 @@ async function sendOne(
   const db = createAdminClient();
   if (channel === "email" && run.emailBusy) return;
   const by = ctx.settings.channel;
-  const args = { p_event: ctx.eventId, p_player: card.playerId, p_kind: card.kind, p_night: card.night, p_game: card.game };
+  const args = { p_event: ctx.eventId, p_player: card.playerId, p_kind: sendKind(card), p_night: card.night, p_game: card.game };
   let { data: claim, error } = await db.rpc("claim_scorecard", { ...args, p_channel: channel, p_both: by === "both" });
   // The channel's migration hasn't landed (nor has the setting, so it's one message each)
   if (error?.code === "PGRST202") ({ data: claim, error } = await db.rpc("claim_scorecard", args));
@@ -196,7 +223,8 @@ async function sendOne(
       result.error = canText ? "No phone or email on file." : "No email on file.";
     } else {
       const who = card.officialId ? { officialId: card.officialId } : { playerId: card.playerId };
-      const token = await nightLink(ctx.eventId, who, card.night, card.matchId);
+      const token =
+        card.reminder && (await refTurnedOff(ctx.eventId, card)) ? null : await nightLink(ctx.eventId, who, card.night, card.matchId);
       if (!token) result.error = "Their link for this night was turned off.";
       else {
         result = await send(ctx, channel, contact!, {
@@ -252,6 +280,9 @@ async function loadNames(db: Db, ctx: SeasonContext, playerIds: string[], courtI
   };
 }
 
+/** Its kind in scorecard_sends: a reminder is claimed apart from the scorecard before it */
+const sendKind = (card: Scorecard) => (card.reminder ? `remind_${card.kind}` : card.kind);
+
 /** One message to send. Null channel: nobody to reach, which is logged as a failure. */
 interface Job {
   card: Scorecard;
@@ -282,7 +313,7 @@ async function unsent(db: Db, ctx: SeasonContext, jobs: Job[]) {
   const done = new Set(
     rows.filter((r) => r.status !== "failed" || r.attempts >= 3).map((r) => key(r.player_id, r.kind, r.plays_on, r.game, r.channel)),
   );
-  return jobs.filter((j) => !done.has(key(j.card.playerId, j.card.kind, j.card.night, j.card.game, j.channel)));
+  return jobs.filter((j) => !done.has(key(j.card.playerId, sendKind(j.card), j.card.night, j.card.game, j.channel)));
 }
 
 /** One run of the scheduler: sends what's due for every season with sending on, until `stopAt`. */
@@ -302,7 +333,7 @@ export async function runScorecards(origin: string, stopAt: number) {
       const ctx = await seasonContext(db, id);
       if (!ctx) continue;
       const season = await upcoming(db, ctx);
-      const due = dueNow(season.cards, Date.now());
+      const due = dueNow([...season.cards, ...season.reminders], Date.now());
       if (!due.length) continue;
       const contacts = await contactsOf(
         db,

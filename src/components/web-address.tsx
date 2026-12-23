@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useState, useTransition, type ReactNode } from "react";
 import { Field, Input } from "@/components/ui";
 import { slugify } from "@/lib/slug";
 import type { FormState } from "@/lib/types";
 
-const slugInput = { autoCapitalize: "none", autoComplete: "off", spellCheck: false } as const;
+export const slugInput = { autoCapitalize: "none", autoComplete: "off", spellCheck: false } as const;
 
 /** The whole address, as it's typed. `base` is the path it sits under, like "/riverside". */
-function Shown({ base, slug }: { base: string; slug: string }) {
+export function Shown({ base, slug }: { base: string; slug: string }) {
   return (
     <span className="block break-all text-xs text-neutral-500">
       recgames.app{base}/{slug || "…"}
@@ -30,6 +30,25 @@ export function NameAddress({ base, field, placeholder }: { base: string; field:
         <Shown base={base} slug={slugify(typed ?? name)} />
       </Field>
     </>
+  );
+}
+
+/** Boxes inside a settings form that saves by itself, but that wait for a button of their own. */
+export function OwnButton({ onEnter, children }: { onEnter: () => void; children: ReactNode }) {
+  return (
+    <div
+      className="space-y-2"
+      onChange={(e) => e.stopPropagation()}
+      onBlur={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+        e.preventDefault();
+        onEnter();
+      }}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -55,18 +74,7 @@ export function AddressForm({
     start(() => run(fd));
   }
   return (
-    // The settings form around it saves by itself; the address waits for its button
-    <div
-      className="space-y-2"
-      onChange={(e) => e.stopPropagation()}
-      onBlur={(e) => e.stopPropagation()}
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
-        e.preventDefault();
-        if (changed && !pending) save();
-      }}
-    >
+    <OwnButton onEnter={() => changed && !pending && save()}>
       <Field label="Web address">
         <Input {...slugInput} value={typed} onChange={(e) => setTyped(e.target.value)} />
         <Shown base={base} slug={next} />
@@ -102,8 +110,8 @@ export function AddressForm({
           </button>
         </div>
       )}
-    </div>
+    </OwnButton>
   );
 }
 
-const btn = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";
+export const btn = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";

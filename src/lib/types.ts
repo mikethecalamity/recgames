@@ -61,6 +61,7 @@ export interface League extends PrivacyColumns {
   /** False: no ref screens or choices anywhere (true when it hasn't landed) */
   has_refs?: boolean;
   scorecard_lead?: number;
+  scorecard_remind?: number;
   scorecard_refs?: "night" | "game";
   scorecard_playoffs?: "assigned" | "all";
   scorecard_days?: number;

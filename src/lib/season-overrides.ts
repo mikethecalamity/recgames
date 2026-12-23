@@ -3,6 +3,7 @@ import { isScoreEntry, type ScoreRole } from "./games/scorecard";
 import {
   isLead,
   isLinkDays,
+  isRemind,
   isPlayoffRefs,
   isRefCards,
   isSendBy,
@@ -15,6 +16,7 @@ import {
 export interface SeasonOverrides {
   score_entry?: ScoreRole[] | null;
   scorecard_lead?: number | null;
+  scorecard_remind?: number | null;
   scorecard_refs?: RefCards | null;
   scorecard_playoffs?: PlayoffRefs | null;
   scorecard_days?: number | null;
@@ -33,6 +35,7 @@ type Rules = { set_format: "fixed" | "best_of" | null; sets_per_match: number | 
 const KEYS = [
   "score_entry",
   "scorecard_lead",
+  "scorecard_remind",
   "scorecard_refs",
   "scorecard_playoffs",
   "scorecard_days",
@@ -68,6 +71,7 @@ export function checkSeasonOverrides(
     return { error: "Pick who can enter scores." };
   }
   if (patch.scorecard_lead != null && !isLead(patch.scorecard_lead)) return { error: "Pick when scorecards go out." };
+  if (patch.scorecard_remind != null && !isRemind(patch.scorecard_remind)) return { error: "Pick when to remind them." };
   if (patch.scorecard_refs != null && !isRefCards(patch.scorecard_refs)) return { error: "Pick what refs get." };
   if (patch.scorecard_playoffs != null && !isPlayoffRefs(patch.scorecard_playoffs)) return { error: "Pick which refs get the playoffs." };
   if (patch.scorecard_days != null && !isLinkDays(patch.scorecard_days)) return { error: "The link can work for 1 to 30 days." };

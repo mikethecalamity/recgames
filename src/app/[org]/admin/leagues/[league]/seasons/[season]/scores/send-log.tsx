@@ -5,7 +5,7 @@ import type { createClient } from "@/lib/supabase/server";
 
 interface Row {
   id: string;
-  kind: "team" | "ref";
+  kind: "team" | "ref" | "remind_team" | "remind_ref";
   plays_on: string;
   status: "sending" | "sent" | "failed" | "unknown";
   channel: "text" | "email" | null;
@@ -53,7 +53,8 @@ export async function SendLog({
               <p className="break-words font-medium">
                 {r.players ? `${r.players.first_name} ${r.players.last_name}`.trim() : "Player"}
                 <span className="font-normal text-neutral-500">
-                  {r.kind === "ref" ? " · Ref" : ""} · for {shortNight(r.plays_on)}
+                  {r.kind.endsWith("ref") ? " · Ref" : ""}
+                  {r.kind.startsWith("remind") ? " · Reminder" : ""} · for {shortNight(r.plays_on)}
                 </span>
               </p>
               {r.status === "sent" ? (

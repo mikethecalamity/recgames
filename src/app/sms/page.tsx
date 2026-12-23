@@ -52,6 +52,10 @@ export default function SmsPage() {
           <p className={box}>
             Riverside Rec via RecGames: Games on Tue Jan 12 are cancelled. https://www.recgames.app/riverside/spring Reply STOP to opt out.
           </p>
+          <p className={box}>
+            Riverside Rec via RecGames: Sam, scores are missing for 2 games on Tue Jan 5. Please enter them: https://www.recgames.app/s/…
+            Reply STOP to opt out.
+          </p>
           <p>Message frequency varies with how many games you have.</p>
         </LegalSection>
 

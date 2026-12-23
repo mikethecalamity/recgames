@@ -83,6 +83,10 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - **Send scorecards now** (Mike, Dec 23), on a season's dashboard, is the backup: a pop-up lists the season's refs with a Text and an Email
   checkbox each, for tonight or the next night with games. It works with the Scorecards switch off, a ref with no games that night gets
   the whole night's (they're filling in), and whoever was sent one doesn't get the automatic one after it.
+- **Missing-score reminder** (Mike, Dec 23): whoever would be sent a scorecard and still has games with no score is sent one reminder a
+  night (someone who also refs that night gets one as a ref too), a set time after the last of their games starts (6, 12, 18, 24, 36 or 48 hours, on a slider; default 18). It goes the way
+  scorecards do, with the same link, while the Scorecards switch is on. One due between 9 PM and 8 AM waits for 8 AM. A score only an
+  admin can finish (one an admin saved with sets missing) isn't chased.
 - Text: a text, or an email for someone with no phone. Email: never a text. Both: a text and an email, each to whoever
   has that contact, with the same link. No text goes unless texting is ready (`textingStatus()`: Twilio campaign
   approved), and an organization that collects only email is never texted.

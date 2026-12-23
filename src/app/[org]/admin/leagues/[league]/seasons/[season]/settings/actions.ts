@@ -44,14 +44,8 @@ export async function saveSeasonOverrides(seasonId: string, overrides: unknown):
   const checked = checkSeasonOverrides(overrides, league, event);
   if ("error" in checked) return checked;
   if (!Object.keys(checked.patch).length) return {};
-  let { error } = await supabase.from("events").update(checked.patch).eq("id", event.id);
-  // A column hasn't landed yet: save the rest
-  if (error?.code === "PGRST204") {
-    if (checked.patch.scorecard_playoffs === "all") return { error: "Almost ready: try again in a minute." };
-    const rest = { ...checked.patch };
-    delete rest.scorecard_playoffs;
-    ({ error } = await supabase.from("events").update(rest).eq("id", event.id));
-  }
+  const { error } = await supabase.from("events").update(checked.patch).eq("id", event.id);
+  if (error?.code === "PGRST204") return { error: "Almost ready: try again in a minute." };
   if (error) return { error: "Couldn't save settings." };
   refresh();
   await logAdminAction(league, user, "season_overrides_saved", { detail: { season: season.id, changed: Object.keys(checked.patch) } });

@@ -4,9 +4,13 @@
  * Captains and players get one a night with all their team's games. A ref gets one for the night, or one per game.
  * Each goes out `lead` minutes before its first game, and never more than two hours late.
  */
+import { addDays } from "./dates";
+import { zonedInstant } from "./links";
 import { effectiveEntry, refFor, type RefAssignment, type ScoreRole } from "./scorecard";
 
 export const LEADS = [0, 5, 10, 15, 30, 60, 120] as const;
+/** Hours after their last game of the night that someone is reminded of missing scores */
+export const REMINDS = [6, 12, 18, 24, 36, 48] as const;
 export type RefCards = "night" | "game";
 /** Who gets one on a playoff night: the refs on its games, or every ref of the season */
 export type PlayoffRefs = "assigned" | "all";
@@ -15,6 +19,8 @@ export type SendBy = "text" | "email" | "both";
 export interface ScorecardSettings {
   entry: ScoreRole[];
   lead: number;
+  /** Hours, one of REMINDS */
+  remind: number;
   refs: RefCards;
   playoffs: PlayoffRefs;
   days: number;
@@ -23,6 +29,7 @@ export interface ScorecardSettings {
 
 export const DEFAULT_SCORECARDS = {
   lead: 15,
+  remind: 18,
   refs: "night" as RefCards,
   playoffs: "assigned" as PlayoffRefs,
   days: 7,
@@ -30,6 +37,7 @@ export const DEFAULT_SCORECARDS = {
 };
 
 export const isLead = (v: unknown): v is number => (LEADS as readonly unknown[]).includes(v);
+export const isRemind = (v: unknown): v is number => (REMINDS as readonly unknown[]).includes(v);
 export const isRefCards = (v: unknown): v is RefCards => v === "night" || v === "game";
 export const isPlayoffRefs = (v: unknown): v is PlayoffRefs => v === "assigned" || v === "all";
 export const isSendBy = (v: unknown): v is SendBy => v === "text" || v === "email" || v === "both";
@@ -50,6 +58,7 @@ export function effectiveScorecards(league: object, event?: object | null): Scor
   return {
     entry: withoutRefs(effectiveEntry(l.score_entry, e.score_entry), l.has_refs !== false),
     lead: pick("scorecard_lead", isLead, DEFAULT_SCORECARDS.lead),
+    remind: pick("scorecard_remind", isRemind, DEFAULT_SCORECARDS.remind),
     refs: pick("scorecard_refs", isRefCards, DEFAULT_SCORECARDS.refs),
     playoffs: pick("scorecard_playoffs", isPlayoffRefs, DEFAULT_SCORECARDS.playoffs),
     days: pick("scorecard_days", isLinkDays, DEFAULT_SCORECARDS.days),
@@ -73,6 +82,8 @@ export interface SendGame {
   off: boolean;
   /** Finished or forfeited */
   done?: boolean;
+  /** Its score is locked: not `done` when an admin saved it with sets missing, which only an admin can finish */
+  confirmed?: boolean;
   playoffs?: boolean;
 }
 
@@ -92,6 +103,8 @@ export interface Scorecard {
   night: string;
   /** Has playoff games sent to every ref, whoever is on each. One link a night, so a ref's regular games that night are in it too */
   playoffs?: boolean;
+  /** Not the scorecard but the reminder after it: `gameIds` are the games still missing a score */
+  reminder?: boolean;
   /** Set on a per-game ref scorecard */
   matchId: string | null;
   /** What a per-game one is for, so a game deleted and made again isn't sent twice: the two teams and which of their
@@ -146,6 +159,34 @@ export function scorecards(settings: ScorecardSettings, games: SendGame[], peopl
     }
   }
   return [...cards.values()];
+}
+
+/** Nobody is reminded between 9 PM and 8 AM where the league plays: it waits for the morning. */
+function daytime(at: number, timeZone: string): number {
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(at));
+  const morning = zonedInstant(date, "08:00", timeZone).getTime();
+  if (at < morning) return morning;
+  return at < zonedInstant(date, "21:00", timeZone).getTime() ? at : zonedInstant(addDays(date, 1), "08:00", timeZone).getTime();
+}
+
+/**
+ * One reminder a night for each person who'd be sent a scorecard and still has games with no score, `remind` hours after
+ * the last of their games starts. A ref's is for the whole night, even when they get a scorecard for each game.
+ */
+export function reminders(settings: ScorecardSettings, games: SendGame[], people: SendPeople, timeZone: string): Scorecard[] {
+  const byId = new Map(games.map((g) => [g.id, g]));
+  // Scored games still say when their night ended
+  const nights = scorecards(
+    { ...settings, refs: "night" },
+    games.map((g) => ({ ...g, done: false })),
+    people,
+  );
+  return nights.flatMap((card) => {
+    const gameIds = card.gameIds.filter((id) => !byId.get(id)!.done && !byId.get(id)!.confirmed);
+    if (!gameIds.length) return [];
+    const last = Date.parse(byId.get(card.gameIds.at(-1)!)!.startsAt!);
+    return [{ ...card, gameIds, reminder: true, sendAt: daytime(last + settings.remind * 60 * 60_000, timeZone) }];
+  });
 }
 
 /** Still worth sending this long after it was due. */
@@ -241,6 +282,16 @@ export function scorecardText(p: {
   const name = clip(p.name, 15);
   const line = name ? `${name}, ${what}` : what[0].toUpperCase() + what.slice(1);
   return `${textFrom(p.league)} ${p.test ? "TEST. " : ""}${line} Scores: ${p.url} ${p.schedule ? `View schedule: ${p.schedule} ` : ""}Reply STOP to opt out.`;
+}
+
+/** What the reminder says, in one or two SMS segments. */
+export function reminderText(p: { name: string; league: string; night: string; games: number; url: string }): string {
+  const name = clip(p.name, 15);
+  const what =
+    p.games === 1
+      ? `a score is missing for a game on ${shortNight(p.night)}. Please enter it:`
+      : `scores are missing for ${p.games} games on ${shortNight(p.night)}. Please enter them:`;
+  return `${textFrom(p.league)} ${name ? `${name}, ${what}` : what[0].toUpperCase() + what.slice(1)} ${p.url} Reply STOP to opt out.`;
 }
 
 /** The nights to offer an admin's link for: coming ones first, then past ones, latest first. */

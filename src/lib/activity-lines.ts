@@ -27,6 +27,7 @@ const SETTINGS: Record<string, string> = {
   scorecard_mode: "Scorecards",
   has_refs: "Has refs",
   scorecard_lead: "When scorecards go out",
+  scorecard_remind: "Missing-score reminder",
   scorecard_days: "How long links work",
   scorecard_channel: "Text or email",
   scorecard_refs: "Refs' scorecards",

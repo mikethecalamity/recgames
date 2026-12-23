@@ -34,7 +34,7 @@ create temp table ids as
   from events e join leagues l on l.id = e.league_id where l.slug = 'heron';
 grant select on ids to anon, authenticated, service_role;
 select pg_temp.check(
-  (select (scorecard_lead, scorecard_refs, scorecard_days) = (15, 'night', 7) from leagues where slug = 'heron'), 'the defaults');
+  (select (scorecard_lead, scorecard_refs, scorecard_days, scorecard_remind) = (15, 'night', 7, 18) from leagues where slug = 'heron'), 'the defaults');
 select pg_temp.check((select not scorecards_auto from events where id = (select event from ids)), 'sending starts off');
 savepoint league_switch;
 update leagues set scorecards_auto = true;
@@ -136,6 +136,8 @@ update scorecard_sends set status = 'sent';
 select pg_temp.check(pg_temp.claim() is null, 'sent is sent');
 update scorecard_sends set status = 'unknown', attempts = 1;
 select pg_temp.check(pg_temp.claim() is null, 'one that may have gone is never sent again');
+select pg_temp.check(pg_temp.claim('', 'remind_team') is not null and pg_temp.claim('', 'remind_team') is null, 'its reminder is claimed apart, once');
+delete from scorecard_sends where kind = 'remind_team';
 update scorecard_sends set status = 'sending';
 select release_scorecard((select id from scorecard_sends));
 select pg_temp.check((select status = 'failed' and attempts = 0 from scorecard_sends), 'too fast: not a try');
@@ -264,6 +266,7 @@ select pg_temp.err($q$select pg_temp.link('51000000-0000-0000-0000-0000000000c1'
   '%permission denied%');
 update events set scorecard_lead = 5 where id = (select event from ids);
 select pg_temp.check((select scorecard_lead = 5 from events where id = (select event from ids)), '5 minutes before');
+select pg_temp.err('update events set scorecard_remind = 7', '%events_scorecard_remind_check%');
 select pg_temp.err('update events set scorecard_lead = 45', '%events_scorecard_lead_check%');
 update leagues set scorecard_lead = 10 where id = (select league from ids);
 select pg_temp.err('update leagues set scorecard_lead = 45', '%leagues_scorecard_lead_check%');

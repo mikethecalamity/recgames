@@ -56,6 +56,7 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
           <Field label="Organization name">
             <Input name="name" defaultValue={org.name} required />
           </Field>
+          <OrgAddress orgId={org.id} slug={org.slug} requested={request?.slug ?? null} />
           <Segmented name="contact_rule" label="Player contact info" defaultValue={org.contact_rule} options={CONTACT_OPTIONS} />
           <Segmented name="name_sort" label="Default sort" defaultValue={org.name_sort ?? "first"} options={SORT_OPTIONS} />
         </Card>
@@ -76,7 +77,6 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
         </Card>
       </AutoSaveForm>
       <MultipleLeagues orgId={org.id} orgSlug={org.slug} on={org.multiple_leagues} />
-      <OrgAddress orgId={org.id} slug={org.slug} requested={request?.slug ?? null} />
       <PrivacySettings action={saveOrgPrivacy.bind(null, org.id)} values={org} />
       <Card title="Player info fields">
         <p className="text-sm text-neutral-500">Extra info for every player, shown on their card and usable as filters.</p>

@@ -728,11 +728,23 @@ export async function nightLink(eventId: string, who: LinkFor, night: string, ma
 export async function sendData(db: Db, ctx: SeasonContext, from?: Date): Promise<{ games: SendGame[] } & SendPeople> {
   const [games, roster, officials, inactive, assignments] = await Promise.all([
     everyRow<
-      Pick<MatchRow, "id" | "starts_at" | "day_id" | "court_id" | "home_team_id" | "away_team_id" | "status" | "bracket_id" | "event_days">
+      Pick<
+        MatchRow,
+        | "id"
+        | "starts_at"
+        | "day_id"
+        | "court_id"
+        | "home_team_id"
+        | "away_team_id"
+        | "status"
+        | "result_status"
+        | "bracket_id"
+        | "event_days"
+      >
     >((a, b) => {
       const q = db
         .from("matches")
-        .select("id, starts_at, day_id, court_id, home_team_id, away_team_id, status, bracket_id, event_days(plays_on)")
+        .select("id, starts_at, day_id, court_id, home_team_id, away_team_id, status, result_status, bracket_id, event_days(plays_on)")
         .eq("event_id", ctx.eventId);
       return (from ? q.gte("starts_at", from.toISOString()) : q).order("starts_at").order("id").range(a, b);
     }),
@@ -775,6 +787,7 @@ export async function sendData(db: Db, ctx: SeasonContext, from?: Date): Promise
       away: m.away_team_id,
       off: m.status === "cancelled" || m.status === "postponed",
       done: m.status === "final" || m.status === "forfeit",
+      confirmed: m.result_status === "confirmed",
       playoffs: !!m.bracket_id,
     })),
     roster: roster.map((r) => ({ playerId: r.player_id, teamId: r.team_id, isCaptain: r.is_captain })),

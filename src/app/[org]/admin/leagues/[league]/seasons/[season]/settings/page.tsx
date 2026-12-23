@@ -42,6 +42,7 @@ async function SeasonSettings({ params }: { params: Params }) {
       regular_weeks: number | null;
       score_entry?: ScoreRole[] | null;
       scorecard_lead?: number | null;
+      scorecard_remind?: number | null;
       scorecard_refs?: RefCards | null;
       scorecard_playoffs?: PlayoffRefs | null;
       scorecard_days?: number | null;
@@ -123,6 +124,7 @@ async function SeasonSettings({ params }: { params: Params }) {
           season={{
             score_entry: event.score_entry ?? null,
             scorecard_lead: event.scorecard_lead ?? null,
+            scorecard_remind: event.scorecard_remind ?? null,
             scorecard_refs: event.scorecard_refs ?? null,
             scorecard_playoffs: event.scorecard_playoffs ?? null,
             scorecard_days: event.scorecard_days ?? null,
