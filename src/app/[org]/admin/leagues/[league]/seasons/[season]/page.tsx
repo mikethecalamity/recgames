@@ -125,6 +125,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
             </span>
           )}
         </Tile>
+        <SeasonRefsTile href={`${base}/refs`} supabase={supabase} eventId={eid} />
         <Tile href={`${base}/schedule`} title="Schedule" icon="📅">
           {gamesError
             ? "Couldn't load the schedule"
@@ -142,7 +143,6 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
             Email or text a team, or everyone
           </Tile>
         )}
-        <SeasonRefsTile href={`${base}/refs`} supabase={supabase} eventId={eid} />
         <ScoresTile href={`${base}/scores`} supabase={supabase} eventId={eid} />
         <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
           {playoffSummary}

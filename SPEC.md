@@ -171,8 +171,8 @@ RecDraft's sister app or talk about drafting.
 - **Dashboards** are tiles with back links, no tab bars. A one-league organization has separate **Organization
   settings** and **League settings** blocks, plus Referees, and its league and season pages go back there (Mike, Dec 23).
   An admin on a season's public page goes back to that season's dashboard; everyone else to the league's public page.
-  Lists of organizations show their logos. Season tiles: Settings, Venues, Teams, Playoffs, Schedule,
-  Scores and Referees; **View schedule** opens the public page.
+  Lists of organizations show their logos. Season tiles: Settings, Venues, Teams, Referees,
+  Schedule (Referees above it: Mike, Dec 23), Scores and Playoffs; **View schedule** opens the public page.
 - **Players** belong to the organization: contacts, photos, extra fields, history, merge duplicates, CSV in and out.
   Adding someone to a roster (by hand or CSV) links them by name and asks when unsure. Seasons flag missing contacts.
 - **Seasons:** name, start date, weekdays, weeks and skipped dates; times, venues and places to play for all days or per weekday.
