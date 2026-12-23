@@ -196,7 +196,7 @@ RecDraft's sister app or talk about drafting.
 - **Seasons:** name, start date, weekdays, weeks and skipped dates; times, venues and places to play for all days or per weekday.
   Any league setting can be changed for one season (blank = the league's). Seasons archive by hand or a month after they
   end. Archiving fixes the logo and sponsors; a season archived with no logo shows whatever is added later.
-- **Import a season** (`season-import.ts`; the files are explained in `docs/season-import.md`): a schedule CSV and an optional teams CSV make a new season, scores and
+- **Import a season** (one link above the Active seasons box, not in it; a finished season goes to Past seasons by itself; `season-import.ts`; the files are explained in `docs/season-import.md`): a schedule CSV and an optional teams CSV make a new season, scores and
   playoffs included. Before saving, a preview shows the schedule, the checker, filled brackets and what looks wrong.
 - **Brackets fit the season's teams** (Mike, Dec 23; `fitPlayoffs`): with Gold (seeds 1 to 4), Silver (5 to 8) and Plastic
   (9 and 10), an 8-team season skips Plastic. A bracket left with one team is skipped too, and a partly filled one gets

@@ -48,48 +48,48 @@ export async function SeasonsCard({ org, league, past = 1 }: { org: Organization
   );
   return (
     <>
-      <Card>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <h2 className="mr-auto text-lg font-semibold">
-            Active seasons <span className="font-normal text-neutral-500">({active.length})</span>
-          </h2>
-          {/* Open, the form takes its own line below the title */}
-          <details id="new" className="open:order-last open:w-full">
-            <summary className={`cursor-pointer list-none ${headerLink}`}>+ New season</summary>
-            <ActionForm action={createSeason.bind(null, league.id)} className="mt-3 space-y-4">
-              <NameAddress base={publicLeaguePath(org.slug, league)} field="season_slug" placeholder="Fall 2026" />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <Field label="Starts">
-                  <Input name="starts_on" type="date" />
-                </Field>
-                <Field label="Ends">
-                  <Input name="ends_on" type="date" />
-                </Field>
-              </div>
-              <div className="flex justify-end">
-                <SubmitButton>Create season</SubmitButton>
-              </div>
-            </ActionForm>
-          </details>
-          <Link href={`${base}/seasons/import`} className={headerLink}>
-            + Import
+      <div>
+        {/* Above the box, not in it: a finished season goes to Past seasons */}
+        <div className="flex justify-end">
+          <Link href={`${base}/seasons/import`} className={`px-1 py-2 ${headerLink}`}>
+            + Import season
           </Link>
         </div>
-        {active.length ? (
-          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">{active.map((s) => row(s, false))}</ul>
-        ) : (
-          <p className="text-sm text-neutral-500">No active seasons.</p>
-        )}
-      </Card>
+        <Card>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <h2 className="mr-auto text-lg font-semibold">
+              Active seasons <span className="font-normal text-neutral-500">({active.length})</span>
+            </h2>
+            {/* Open, the form takes its own line below the title */}
+            <details id="new" className="open:order-last open:w-full">
+              <summary className={`cursor-pointer list-none ${headerLink}`}>+ New season</summary>
+              <ActionForm action={createSeason.bind(null, league.id)} className="mt-3 space-y-4">
+                <NameAddress base={publicLeaguePath(org.slug, league)} field="season_slug" placeholder="Fall 2026" />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field label="Starts">
+                    <Input name="starts_on" type="date" />
+                  </Field>
+                  <Field label="Ends">
+                    <Input name="ends_on" type="date" />
+                  </Field>
+                </div>
+                <div className="flex justify-end">
+                  <SubmitButton>Create season</SubmitButton>
+                </div>
+              </ActionForm>
+            </details>
+          </div>
+          {active.length ? (
+            <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">{active.map((s) => row(s, false))}</ul>
+          ) : (
+            <p className="text-sm text-neutral-500">No active seasons.</p>
+          )}
+        </Card>
+      </div>
       <Card>
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="text-lg font-semibold">
-            Past seasons <span className="font-normal text-neutral-500">({(data?.length ?? 0) - active.length})</span>
-          </h2>
-          <Link href={`${base}/seasons/import`} className={headerLink}>
-            + Import
-          </Link>
-        </div>
+        <h2 className="text-lg font-semibold">
+          Past seasons <span className="font-normal text-neutral-500">({(data?.length ?? 0) - active.length})</span>
+        </h2>
         {pastPage.length ? (
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">{pastPage.map((s) => row(s, true))}</ul>
         ) : (

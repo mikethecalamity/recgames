@@ -5,7 +5,7 @@ Two CSV files make a whole season, past or upcoming:
 1. **Schedule** (required): one row per game, with scores for the ones that were played. Playoff games go in here too.
 2. **Teams** (optional): one row per player. Without it, the teams come from the schedule, with no players.
 
-Go to the league → **Import** (next to Active seasons or Past seasons), add the files and press **Read the files**. You see a
+Go to the league → **Import season** (above Active seasons), add the files and press **Read the files**. You see a
 preview and answer any questions first. Nothing is saved until you press **Import season**.
 
 Set these up in the league **before** importing:
