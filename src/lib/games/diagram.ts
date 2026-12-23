@@ -32,19 +32,25 @@ const PART: Record<BracketMatch["part"], number> = { winners: 0, losers: 1, fina
 
 /** One bracket's games: numbered in play order; a line stands for "winner of" inside the bracket. */
 export function diagramGames<R extends DiagramRow>(own: R[], words: DiagramWords<R>): DiagramGame[] {
-  const sorted = [...own].sort(
-    (a, c) =>
-      (a.starts_at ?? "~").localeCompare(c.starts_at ?? "~") ||
-      PART[a.part!] - PART[c.part!] ||
-      a.bracket_round! - c.bracket_round! ||
-      a.position! - c.position!,
-  );
+  // A second final that wasn't needed isn't drawn
+  const sorted = own
+    .filter((r) => secondFinal(r, own) !== "no")
+    .sort(
+      (a, c) =>
+        (a.starts_at ?? "~").localeCompare(c.starts_at ?? "~") ||
+        PART[a.part!] - PART[c.part!] ||
+        a.bracket_round! - c.bracket_round! ||
+        a.position! - c.position!,
+    );
   const number = new Map(sorted.map((r, i) => [r.bracket_key!, i + 1]));
-  // The bracket's winner: the last decided final (a second final when it was needed), else the last winners' round
+  // The bracket's winner: the last game played of its final, or its last winners' round. Nobody yet while a second final is on
   const finals = own.filter((r) => r.part === "final" && !r.bracket_key!.endsWith(":3RD"));
   const lastWinners = Math.max(0, ...own.filter((r) => r.part === "winners").map((r) => r.bracket_round!));
   const deciding = finals.length ? finals : own.filter((r) => r.part === "winners" && r.bracket_round === lastWinners);
-  const champion = [...deciding].sort((a, c) => c.bracket_round! - a.bracket_round!).find((r) => r.winner_team_id)?.winner_team_id ?? null;
+  const last = deciding
+    .filter((r) => !r.if_necessary || secondFinal(r, own) === "yes")
+    .sort((a, c) => c.bracket_round! - a.bracket_round!)[0];
+  const champion = last?.winner_team_id ?? null;
   return sorted.map((g) => {
     const sideOf = (s: "home" | "away"): DiagramSide => {
       const id = g[`${s}_team_id`];

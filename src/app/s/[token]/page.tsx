@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { linkGames } from "@/lib/scores";
 import { Contacts } from "./contacts";
+import { Follow } from "./follow";
 import { LinkFooter, LinkGames } from "./link-games";
 
 /** No name or token in the title; never indexed; sends no referrer (next.config.ts also sets the headers). */
@@ -25,6 +26,7 @@ async function Games({ params }: { params: PageProps<"/s/[token]">["params"] }) 
   const data = await linkGames(token);
   return (
     <>
+      {data?.follow && <Follow eventId={data.follow} />}
       <LinkGames token={data ? token : ""} data={data} />
       {data?.person.role === "ref" && (
         <Link

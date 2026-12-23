@@ -40,6 +40,7 @@ const card = (over: Partial<LinkCard> = {}): LinkCard => ({
 describe("cardState", () => {
   it("covers every state", () => {
     const states = [
+      card({ pending: "teams", off: true, canSave: false }),
       card({ off: true, withAdmins: true }),
       card({ withAdmins: true, toCheck: true }),
       card({ result: "entered", toCheck: true, canSave: false }),
@@ -50,7 +51,11 @@ describe("cardState", () => {
       card(),
       card({ canSave: false }),
     ].map(cardState);
-    expect(states).toEqual(["off", "admins", "check", "confirmed", "waiting", "entered", "upcoming", "open", "closed"]);
+    expect(states).toEqual(["pending", "off", "admins", "check", "confirmed", "waiting", "entered", "upcoming", "open", "closed"]);
+  });
+  it("says what a playoff game waits for", () => {
+    const wait = (pending: LinkCard["pending"]) => cardPill(card({ pending, off: true, canSave: false }), false).label;
+    expect([wait("teams"), wait("if-needed")]).toEqual(["Waiting for teams", "If needed"]);
   });
   it("shows boxes only to someone who may save", () => {
     expect(cardMode(card({ toCheck: true, canSave: false }))).toBe("check");

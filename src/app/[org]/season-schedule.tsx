@@ -302,13 +302,15 @@ export async function SeasonSchedule({
       court: where,
     });
 
+  // A second final that wasn't needed disappears
+  const real = rows.filter((r) => secondFinal(r, bracketRows) !== "no");
   const nights = days ?? [];
   const today = todayIn(tz);
   const now = msNow();
   const playoffSettings = event.playoffs ?? (league as { playoffs?: unknown }).playoffs;
   const dateOf = new Map(nights.map((d) => [d.id, d.plays_on]));
   const byDay = Map.groupBy(
-    rows.filter((r) => r.day_id),
+    real.filter((r) => r.day_id),
     (r) => r.day_id!,
   );
   const hasGames = nights.some((d) => !d.is_blackout && byDay.get(d.id)?.length);
@@ -339,8 +341,7 @@ export async function SeasonSchedule({
     const points = sport.scoring !== "sets" && g.status === "final" ? sets[0] : undefined;
     const home = side(g.home_team_id, g.home_source, g);
     const away = side(g.away_team_id, g.away_source, g);
-    const second = secondFinal(g, bracketRows);
-    const canEnter = scoring && !!g.home_team_id && !!g.away_team_id && second !== "no";
+    const canEnter = scoring && !!g.home_team_id && !!g.away_team_id;
     // When it should be on, by the clock: scores only come in at the end
     const from = g.starts_at ? Date.parse(g.starts_at) : null;
     const to = from && from + matchMinutes(slots ?? [], playoffSettings, g.bracket_key?.split(":")[0] ?? null, g.sets) * 60_000;
@@ -352,9 +353,9 @@ export async function SeasonSchedule({
       time: dated || g.starts_at ? time(g.starts_at) : null,
       where: where(g),
       label: label(g),
-      second,
+      waiting: secondFinal(g, bracketRows) === "maybe",
       live: g.status === "scheduled" && g.home_team_id && g.away_team_id && from && to ? { from, to } : null,
-      past: second === "no" || isPast({ status: g.status, ends: to }, dateOf.get(g.day_id ?? "") ?? null, today, now),
+      past: isPast({ status: g.status, ends: to }, dateOf.get(g.day_id ?? "") ?? null, today, now),
       home: sideOf(g.home_team_id, g.home_source, g),
       away: sideOf(g.away_team_id, g.away_source, g),
       score: played ? (points ?? [g.home_sets, g.away_sets]) : null,
@@ -407,8 +408,8 @@ export async function SeasonSchedule({
     ];
   });
   const bracketOrder = [...bracketName.keys()];
-  const undated = bracketRows
-    .filter((r) => !r.day_id)
+  const undated = real
+    .filter((r) => asMatchOf.has(r.id) && !r.day_id)
     .sort((a, b) => {
       const [x, y] = [asMatchOf.get(a.id)!, asMatchOf.get(b.id)!];
       return (

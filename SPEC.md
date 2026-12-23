@@ -61,7 +61,7 @@ RecDraft's sister app or talk about drafting.
 - **Also from RecDraft** (`src/lib`): accounts, sign-in and invites, site admin and its console, contact form, email and
   texting, players (table, CSV, merge, photos, name matching), logos and sponsors, lock buttons, activity log, season
   import's shape, privacy, terms and texting pages.
-- **Different on purpose:** organizations sit above leagues, no live updates, more than one sport, and everything about
+- **Different on purpose:** organizations sit above leagues, no live updates (except a ref's page on a playoff night), more than one sport, and everything about
   games.
 - **Coming from RecDraft later:** its analytics, "copy season", and importing a drafted season's teams.
 - What still differs, screen by screen: `docs/recdraft-parity.md`.
@@ -182,9 +182,10 @@ RecDraft's sister app or talk about drafting.
   **IN SEASON** badge from its start date to its end date, and a gray **UPCOMING** one before. The logo is big and washed
   out behind every public page (Mike, Dec 23).
 - **Custom pages** (`/<org>/pages/<page>`, Mike, Dec 23): a title and one block of text, Markdown or HTML. Organization admins write
-  them under Pages, with an **About** block for the homepage (above the seasons), in a pop-out with Write and Preview. Once
-  there's a page, public pages get a menu on top: Home, then the pages in the admin's order; the pages under one show in a
-  second row when it's open. No Seasons in the menu: Home lists them. The menu stays on top while the page scrolls; the open page
+  them under Pages, with an **About** block for the homepage (above the seasons), in a pop-out with Write and Preview. Public pages
+  have a menu on top: Home, **Standings** and **Schedule** while there's an active season (public, not archived; Mike, Dec 23), then the pages in
+  the admin's order; the pages under one show in a second row when it's open. With several active seasons, Standings and Schedule open the
+  newest one and list them all in the second row. No menu without an active season or a page. The menu stays on top while the page scrolls; the open page
   is underlined in green, and the page it's under is only bold (Mike, Dec 23). A page's address never changes. `rich-text.ts` cleans
   the HTML each time it's shown: no scripts or forms, embeds only from YouTube and Google, and pictures
   only from other sites (one on ours could act as the visitor; email sign-in links also refuse to load as a picture). HTML with its own `<style>` keeps its design, sealed in a box: it can't
@@ -284,7 +285,7 @@ RecDraft's sister app or talk about drafting.
     show last names, see full names.
   - Placeholders (Mike, Dec 23) leave out the game's own bracket ("Winner of Losers round 2"); from another bracket it's only
     "Winner of Toilet Bowl" or "Runner-up of Toilet Bowl".
-  - A double elimination's second final is greyed out until the losers' side wins the first one, and reads "Not needed" if the unbeaten
+  - A double elimination's second final is greyed out until the losers' side wins the first one, and disappears if the unbeaten
     team does (Mike, Dec 23; `secondFinal`). It isn't "Postponed", and isn't on a team's page unless it's played.
   - Admins of the league (and its organization) get **Add score** / **Edit score** on every game with two teams, until
     the season is archived.
@@ -301,6 +302,7 @@ RecDraft's sister app or talk about drafting.
   seeds and the streak. Playoff seeds don't wait for one without a score.
 - **Playoff scorecards** (Mike, Dec 23): when refs get scorecards, those for playoff nights go to **All refs** of the season, in case they switch
   (one each, with only that night's playoff games), or to **Specified refs**, the ones on the games (to start).
+  A ref's open page updates itself when another ref saves a playoff score, so the next game's teams fill in: the one live page (Mike, Dec 23).
 - **Scorecards on or off** (Mike, Dec 23): a switch by the block's title, on the league and the season. On opens the settings; off
   folds them away (kept) and sends nothing. New seasons start with the league's switch, or with that of the season they start from.
 - **League settings with one league** (Mike, Dec 23) leave out the league's name, web address and homepage: they're the

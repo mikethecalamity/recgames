@@ -62,7 +62,14 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
               {item.heading}
             </li>
           ) : (
-            <Card key={item.card.id} token={token} card={item.card} number={numbers.get(item.card.id)!} isRef={person.role === "ref"} />
+            // New teams start the card over, so a score typed for the old ones can't go to them
+            <Card
+              key={[item.card.id, item.card.home, item.card.away].join()}
+              token={token}
+              card={item.card}
+              number={numbers.get(item.card.id)!}
+              isRef={person.role === "ref"}
+            />
           ),
         )}
       </ul>
@@ -207,17 +214,19 @@ function Card({
 
   return (
     <li
-      className={`space-y-3 rounded-xl border p-4 ${state === "check" ? "border-amber-400 dark:border-amber-600" : "border-neutral-200 dark:border-neutral-800"}`}
+      className={`space-y-3 rounded-xl border p-4 ${state === "check" ? "border-amber-400 dark:border-amber-600" : "border-neutral-200 dark:border-neutral-800"} ${card.pending ? "opacity-60" : ""}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[17px] font-bold">{card.time ?? "Time not set"}</p>
           <p className="text-xs break-words text-neutral-500">
-            {[card.playoffs && "Playoffs", `Match ${number.n} of ${number.of}`, card.court].filter(Boolean).join(" · ")}
+            {[card.label ?? (card.playoffs && "Playoffs"), `Match ${number.n} of ${number.of}`, card.court].filter(Boolean).join(" · ")}
           </p>
           {card.ref && !isRef && <p className="text-xs text-neutral-500">Ref: {card.ref}</p>}
         </div>
-        <span className={`rounded-full px-2.5 py-1 text-right text-xs font-semibold ${TONES[pill.tone]}`}>{pill.label}</span>
+        <span className={`shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold ${TONES[pill.tone]}`}>
+          {pill.label}
+        </span>
       </div>
       {mode !== "edit" && (
         <p className="font-semibold break-words">

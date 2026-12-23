@@ -61,6 +61,31 @@ export const loadOrg = cache(async (typed: string) => {
   return { org, supabase };
 });
 
+export interface ActiveSeason {
+  id: string;
+  slug: string;
+  name: string;
+  starts_on: string | null;
+  ends_on: string | null;
+  leagues: Pick<League, "name" | "slug" | "is_main" | "timezone">;
+}
+
+/** An organization's active (not archived) seasons the public can see, newest first. Row-level security would show admins private ones too. */
+export const activeSeasons = cache(async (org: Organization) => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("seasons")
+    .select("id, slug, name, starts_on, ends_on, leagues!inner(name, slug, is_main, org_id, timezone)")
+    .eq("leagues.org_id", org.id)
+    .eq("leagues.is_private", false)
+    .eq("is_private", false)
+    .is("archived_at", null)
+    .order("starts_on", { ascending: false, nullsFirst: true })
+    .order("created_at", { ascending: false })
+    .returns<ActiveSeason[]>();
+  return data ?? [];
+});
+
 /**
  * A league by addresses. No leagueSlug means the organization's only league; with several, the one whose seasons used to
  * live at the organization's address (not `is_main` any more). Null when it isn't visible (private).

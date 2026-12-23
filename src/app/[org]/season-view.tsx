@@ -4,7 +4,7 @@ import { publicLeaguePath, publicSeasonPath } from "@/app/paths";
 import { Logo, Watermark } from "@/components/logo";
 import { SponsorStrip } from "@/components/sponsor-strip";
 import { loadSponsors, logoPathFor, type SponsorsMode } from "@/lib/sponsors";
-import { findLeague, findSeason } from "@/lib/org-load";
+import { activeSeasons, findLeague, findSeason } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { runsLeague, SeasonSchedule } from "@/app/[org]/season-schedule";
 import { todayIn } from "@/lib/scores";
@@ -71,18 +71,8 @@ function SeasonCard({ href, season, leagueName, today }: { href: string; season:
 
 /** Every league's active seasons, one block for each league and season, newest first. For organizations with several leagues. */
 export async function ActiveSeasons({ org }: { org: Organization }) {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("seasons")
-    .select("id, slug, name, starts_on, ends_on, leagues!inner(name, slug, is_main, org_id, timezone)")
-    .eq("leagues.org_id", org.id)
-    .eq("leagues.is_private", false)
-    .eq("is_private", false)
-    .is("archived_at", null)
-    .order("starts_on", { ascending: false, nullsFirst: true })
-    .order("created_at", { ascending: false })
-    .returns<(SeasonItem & { id: string; leagues: Pick<League, "name" | "slug" | "is_main" | "timezone"> })[]>();
-  if (!data?.length) return <p className="text-neutral-500">No seasons yet.</p>;
+  const data = await activeSeasons(org);
+  if (!data.length) return <p className="text-neutral-500">No seasons yet.</p>;
   return (
     <ul className="space-y-2">
       {data.map((s) => (

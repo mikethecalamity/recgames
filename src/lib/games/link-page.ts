@@ -14,6 +14,10 @@ export interface LinkCard {
   /** Their name as the link holder may see it */
   ref?: string;
   playoffs: boolean;
+  /** "Gold · Semifinal 1" for a playoff game */
+  label?: string | null;
+  /** A playoff game nobody can score yet: its teams aren't known, or it's a second final that may not be played */
+  pending?: "teams" | "if-needed" | null;
   home: string;
   away: string;
   format: MatchFormat;
@@ -34,9 +38,10 @@ export interface LinkCard {
   withAdmins: boolean;
 }
 
-export type CardState = "off" | "admins" | "check" | "confirmed" | "waiting" | "entered" | "upcoming" | "open" | "closed";
+export type CardState = "pending" | "off" | "admins" | "check" | "confirmed" | "waiting" | "entered" | "upcoming" | "open" | "closed";
 
 export function cardState(c: LinkCard): CardState {
+  if (c.pending) return "pending";
   if (c.off) return "off";
   if (c.withAdmins) return "admins";
   if (c.toCheck) return "check";
@@ -47,6 +52,7 @@ export function cardState(c: LinkCard): CardState {
 }
 
 export const STATE_LABEL: Record<CardState, string> = {
+  pending: "Waiting for teams",
   off: "Off",
   admins: "With the admins",
   check: "Check this score",
@@ -156,7 +162,7 @@ export function cardPill(c: LinkCard, dirty: boolean): { label: string; tone: To
   if (editing && (dirty || state === "open")) return { label: "Not saved", tone: "gray" };
   if (editing && (state === "confirmed" || state === "waiting")) return { label: "Saved", tone: "green" };
   const tone = state === "confirmed" ? "green" : state === "admins" || state === "check" || state === "waiting" ? "amber" : "gray";
-  return { label: STATE_LABEL[state], tone };
+  return { label: c.pending === "if-needed" ? "If needed" : STATE_LABEL[state], tone };
 }
 
 /** What takes the Save button's place. `at` is set when they saved it just now. */

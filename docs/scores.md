@@ -56,6 +56,9 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
   Changing the days moves every link that hasn't expired. It also stops when the season is archived or an admin turns
   it off, and taking someone off the roster stops it at once. A link never signs anyone in and never opens admin pages.
   The page isn't indexed and sends no referrer.
+- On a playoff night a ref's page lists their games from the start, each with its own Save. Ones whose teams aren't known yet show
+  placeholders ("Winner of Semifinal 1") and can't be scored. A saved score fills in the teams on every ref's open page, right
+  away or within 15 seconds; what's being typed stays (`follow.tsx`; Mike, Dec 23).
 - Ref scorecards go only to this season's refs, as `refFor` picks them ("no ref" means none). Removing a ref from the
   season, or deactivating them in the league, stops what's unsent and their open links. "Turn off" on the Referees
   page turns off all of that ref's nights.

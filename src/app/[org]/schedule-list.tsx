@@ -24,8 +24,8 @@ export interface ListGame {
   where: string | null;
   /** "Gold · Semifinal" */
   label: string | null;
-  /** A bracket's second final: "yes" once it's on, "no" once it isn't needed. Not a postponed game */
-  second?: "yes" | "no" | "maybe" | null;
+  /** A bracket's second final until the first one decides it. The database has it as postponed */
+  waiting: boolean;
   /** While it should be going on (ms), for a game with no result */
   live?: { from: number; to: number } | null;
   /** Over with, for "Hide past games" */
@@ -94,9 +94,7 @@ const Stripe = ({ color, className }: { color?: string | null; className: string
 );
 
 function Game({ game, span }: { game: ListGame; span: string }) {
-  const { home, away, score, winner, second } = game;
-  // It waits as "postponed" in the database until it's needed
-  const waiting = second === "maybe" || second === "no";
+  const { home, away, score, winner, waiting } = game;
   const status = waiting ? "scheduled" : game.status;
   const result = (s: "home" | "away") => (winner ? (winner === s ? "won" : "lost") : null);
   const digit = (s: "home" | "away") => (result(s) === "lost" ? "text-neutral-400 dark:text-neutral-500" : "");
@@ -113,7 +111,6 @@ function Game({ game, span }: { game: ListGame; span: string }) {
           {game.label && (
             <span className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">{game.label}</span>
           )}
-          {second === "no" && <span className={`${pill} bg-neutral-100 dark:bg-neutral-800`}>Not needed</span>}
           {status in WORD && <span className={`${pill} ${amber}`}>{WORD[status as keyof typeof WORD]}</span>}
         </p>
       )}

@@ -8,6 +8,7 @@ import { isUuid } from "./accounts";
 import { logAdminAction } from "./activity";
 import { requireLeagueAdmin } from "./auth";
 import { leagueSender, noticeEmail, sendEmail } from "./email";
+import { bracketMatch, describeSource, gameName, secondFinal, type BracketRow, type Source } from "./games/brackets";
 import { scoreText, dayLabel, type LinkCard } from "./games/link-page";
 import { newToken, zonedInstant } from "./games/links";
 import {
@@ -373,10 +374,43 @@ export interface LinkPageData {
   /** The last day the link works, where the league plays */
   until: string | null;
   cards: LinkCard[];
+  /** Set for a ref with a playoff game today: the page follows this event, as one game's score fills in another's teams */
+  follow: string | null;
+}
+
+/** What to call an event's playoff games, and their sides that aren't known yet. */
+async function playoffNames(db: Db, eventId: string) {
+  const [brackets, rows] = await Promise.all([
+    db.from("brackets").select("key, name").eq("event_id", eventId),
+    db
+      .from("matches")
+      .select(
+        "id, bracket_key, part, bracket_round, position, home_source, away_source, if_necessary, format, sets, home_team_id, winner_team_id",
+      )
+      .eq("event_id", eventId)
+      .not("bracket_key", "is", null)
+      .limit(2000),
+  ]);
+  const name = new Map(must<{ key: string; name: string }[]>(brackets).map((b) => [b.key, b.name]));
+  const games = must<(BracketRow & { id: string; home_team_id: string | null; winner_team_id: string | null })[]>(rows);
+  const all = games.map(bracketMatch);
+  return new Map(
+    games.map((g, i) => {
+      const own = all[i];
+      const second = secondFinal(g, games);
+      const side = (s: Source | null) => (s ? describeSource(s, all, name, own.bracket) : "To be set");
+      const game = second === "yes" ? gameName(own, all).replace(" (if needed)", "") : gameName(own, all);
+      return [
+        g.id,
+        { label: `${name.get(own.bracket) ?? "Playoffs"} · ${game}`, home: side(g.home_source), away: side(g.away_source), second },
+      ];
+    }),
+  );
 }
 
 /**
- * A link holder's games (their team's, or the ones they ref) with what they may do on each. `season`: every game of the
+ * A link holder's games (their team's, or the ones they ref) with what they may do on each. A ref's night has its
+ * playoff games from the start, with placeholders until the teams are known. `season`: every game of the
  * season, for refs only. Null: the link is no good.
  */
 export async function linkGames(token: unknown, season = false): Promise<LinkPageData | null> {
@@ -385,7 +419,12 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
   const db = createAdminClient();
   let q = db.from("matches").select(MATCH_COLUMNS).eq("event_id", person.eventId).order("starts_at").order("id").limit(2000);
   if (person.teamId) q = q.or(`home_team_id.eq.${person.teamId},away_team_id.eq.${person.teamId}`);
-  const all = must<MatchRow[]>(await q).filter((m) => m.home_team_id && m.away_team_id && (season || onNight(person, m)));
+  const waits = person.role === "ref" && !season;
+  const found = must<MatchRow[]>(await q).filter(
+    (m) => ((m.home_team_id && m.away_team_id) || (waits && m.bracket_id)) && (season || onNight(person, m)),
+  );
+  const playoffs = found.some((m) => m.bracket_id) ? await playoffNames(db, person.eventId) : null;
+  const all = found.filter((m) => playoffs?.get(m.id)?.second !== "no");
   const x = await loadExtras(db, person, all);
   const mine = all.filter(
     (m) =>
@@ -437,15 +476,19 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
       const e = entryMatch(person, m, x);
       const format = formatOf(person.league.sport, m);
       const start = m.starts_at ? new Date(m.starts_at) : null;
+      const names = playoffs?.get(m.id);
+      const known = !!m.home_team_id && !!m.away_team_id && names?.second !== "maybe";
       return {
         id: m.id,
+        pending: known ? null : names?.second === "maybe" ? "if-needed" : e.calledOff ? null : "teams",
         date: m.event_days?.plays_on ?? (start ? new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(start) : null),
         time: start ? start.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: zone }) : null,
         court: (m.court_id && courtName.get(m.court_id)) || null,
         ref: refs.get(m.id),
         playoffs: !!m.bracket_id,
-        home: teamName.get(m.home_team_id!) ?? "Team",
-        away: teamName.get(m.away_team_id!) ?? "Team",
+        label: names?.label ?? null,
+        home: m.home_team_id ? (teamName.get(m.home_team_id) ?? "Team") : (names?.home ?? "To be set"),
+        away: m.away_team_id ? (teamName.get(m.away_team_id) ?? "Team") : (names?.away ?? "To be set"),
         format,
         rules: setRulesFor(sport.key, format),
         setWord: sport.set,
@@ -453,7 +496,7 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
         result: m.result_status,
         started: e.started,
         off: e.calledOff,
-        canSave: decideEntry(person.entry, actor, e).ok,
+        canSave: known && decideEntry(person.entry, actor, e).ok,
         toCheck: decideEntry(person.entry, actor, e, "confirm").ok,
         canDispute:
           (m.status === "final" || m.status === "forfeit") && !theirs.has(m.id) && decideEntry(person.entry, actor, e, "dispute").ok,
@@ -461,6 +504,10 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
         withAdmins: x.disputed.has(m.id) || theirs.has(m.id),
       };
     }),
+    follow:
+      person.role === "ref" && mine.some((m) => m.bracket_id && nightOf(m.event_days?.plays_on, m.starts_at, zone) === todayIn(zone))
+        ? person.eventId
+        : null,
   };
 }
 
