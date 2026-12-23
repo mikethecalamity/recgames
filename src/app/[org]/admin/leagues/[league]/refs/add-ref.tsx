@@ -80,11 +80,11 @@ export function AddRef({
             <Field label="Last name">
               <Input name="last_name" autoComplete="off" placeholder="Okafor" />
             </Field>
-            <Field label="Email">
-              <Input name="email" type="email" autoComplete="off" placeholder="maya@example.com" />
-            </Field>
             <Field label="Phone">
-              <Input name="phone" type="tel" autoComplete="off" placeholder="555 010 0123" />
+              <Input name="phone" type="tel" required autoComplete="off" placeholder="555 010 0123" />
+            </Field>
+            <Field label="Email (optional)">
+              <Input name="email" type="email" autoComplete="off" placeholder="maya@example.com" />
             </Field>
           </div>
           <div className="flex justify-end">

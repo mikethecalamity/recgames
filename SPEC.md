@@ -285,7 +285,7 @@ RecDraft's sister app or talk about drafting.
 ```
 Organization      ("multiple leagues", phone/email rule, private)
  ├─ Player        (+ private contacts; + conflict rules "never at the same time")
- │   └─ Official  (a ref; non-playing refs are players who aren't on a team)
+ │   └─ Official  (a ref; non-playing refs are players who aren't on a team; adding a new one needs a phone, email optional)
 League            (sport, time zone, privacy, who enters scores, tiebreaker order, set format and scoring)
  ├─ Venue ─ Court (zero or more; a park has none)
  └─ Season ─ Team ─ roster (captain flag)

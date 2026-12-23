@@ -51,7 +51,7 @@ export async function addRef(
   if (playerId) {
     if (!(await playerInOrg(supabase, org.id, playerId))) return { error: "That player isn't in this organization." };
   } else {
-    const parsed = readContact(fd, org.contact_rule);
+    const parsed = readContact(fd, "phone");
     if ("error" in parsed) return parsed;
     const ask = samePersonCheck(parsed.contact, await allPlayers(supabase, org.id), text(fd, "new_person"));
     if (ask) return ask;
