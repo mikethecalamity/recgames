@@ -234,7 +234,7 @@ RecDraft's sister app or talk about drafting.
   standings rules, scorecards, schedule options and brackets (so the seeds too).
 - **Season templates** (Mike, Dec 23): a named set of season settings, under the league's **Season templates** block (the
   organization's, with one league). It has a season's Settings (name, game days, weeks, scorecards, standings, match format),
-  Venues and Playoffs screens and nothing else. Made fresh or copied from any season or template; a season's dashboard has
+  Venues and Playoffs screens (without When: dates are picked per season; Mike, Dec 23) and nothing else. Made fresh or copied from any season or template; a season's dashboard has
   **Save as template**. Start from lists templates first, then the league's seasons, then templates of the organization's
   other leagues in the same sport that the admin also runs; from another league, what followed that league is copied as that
   league has it. Underneath, a template is a season marked `is_template`: always private, never in a list of seasons.
@@ -343,6 +343,8 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
 - **Generate** fills in the rest around locked games. The admin sets how many games, the
   rule order, team conflicts, games per week (several game days) and how long to try. **This is good** stops early with the
   best so far; **Improve** works from the schedule on the page.
+- **Clear unlocked** (Mike, Dec 23), by Generate: removes every unlocked game after a confirm. Locked games, exhibitions and games
+  with a result stay.
 - **A day's lock** (Mike, Dec 23), by its trash can, locks or unlocks all its games at once. It only shows whether they're all
   locked: unlock one and the day's opens while the others stay locked.
 - **Rule order** is a list the admin rearranges with up and down arrows; "Usual order" puts it back. An order saved before repeats left the list

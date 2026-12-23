@@ -131,6 +131,7 @@ async function Playoffs({ params }: { params: Params }) {
         initial={own ? config : []}
         own={own}
         leagueConfig={leagueConfig}
+        template={season.is_template}
         teams={teams ?? []}
         teamCount={season.is_template ? league.team_count : (teams ?? []).length || 2}
         sport={{ scoring: sport.scoring, set: sport.set }}

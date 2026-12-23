@@ -177,7 +177,7 @@ function BracketCard({
 
         <fieldset className="space-y-2">
           <legend className="mb-1.5 text-sm font-medium">Seeds</legend>
-          {teamCount === null && !withSchedule && <p className="text-xs text-neutral-500">Set the number of teams in Settings.</p>}
+          {teamCount === null && <p className="text-xs text-neutral-500">Set the number of teams in the league&apos;s settings.</p>}
           {d.seeds.map((s, i) => (
             <div key={i} className="flex items-center gap-3">
               <span className="w-6 shrink-0 text-right text-sm tabular-nums text-neutral-500">{i + 1}</span>
@@ -348,6 +348,7 @@ export function PlayoffsEditor({
   initial,
   own: initialOwn = true,
   leagueConfig,
+  template = false,
   teams = [],
   teamCount,
   sport,
@@ -357,6 +358,8 @@ export function PlayoffsEditor({
   /** Season only: false = following the league */
   own?: boolean;
   leagueConfig?: PlayoffConfig;
+  /** A season template: no dates to pick */
+  template?: boolean;
   teams?: { id: string; name: string }[];
   teamCount: number | null;
   sport: EditorSport;
@@ -467,7 +470,7 @@ export function PlayoffsEditor({
               setOwn(true);
             }}
           >
-            Change for this season
+            Change for this {template ? "template" : "season"}
           </button>
         </div>
       </Card>
@@ -484,7 +487,10 @@ export function PlayoffsEditor({
             </button>
           ) : (
             <p className="text-sm text-neutral-500">
-              These are the league&apos;s brackets. Pick each one&apos;s dates below; any change makes them this season&apos;s own.
+              These are the league&apos;s brackets.{" "}
+              {template
+                ? "Any change makes them this template's own."
+                : "Pick each one's dates below; any change makes them this season's own."}
             </p>
           )}
           <StatusText status={top} />
@@ -500,7 +506,7 @@ export function PlayoffsEditor({
           teams={season ? teams : []}
           teamCount={teamCount}
           sport={sport}
-          withSchedule={season}
+          withSchedule={season && !template}
           status={status[d.uid] ?? { state: "idle" }}
           onChange={(b, now) => {
             setDrafts((l) => l.map((x) => (x.uid === b.uid ? b : x)));

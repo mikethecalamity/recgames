@@ -339,6 +339,7 @@ export function ScheduleBuilder({
     setNote({ text: `${plural(list.length, "game")} loaded. Look them over, then Save schedule.` });
   };
   const locked = games.filter((g) => g.locked).length;
+  const unlocked = games.flatMap((g, i) => (g.locked ? [] : [i]));
   const lockedText = `${locked} ${underway ? "played or " : ""}locked game${locked === 1 ? "" : "s"}`;
   const nightsLeft = setup.nights.filter((n) => !nightOver(setup, n)).length;
   const swiss = underway && settings.swiss !== null;
@@ -671,6 +672,21 @@ export function ScheduleBuilder({
                 {!underway && (
                   <button type="button" disabled={busy} onClick={() => setImporting(true)} className={secondary}>
                     Import schedule
+                  </button>
+                )}
+                {unlocked.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      remove(
+                        unlocked,
+                        `Remove ${unlocked.length === 1 ? "the 1 unlocked game" : `all ${unlocked.length} unlocked games`}?${locked ? ` Your ${lockedText} will stay.` : ""}`,
+                      )
+                    }
+                    className={secondary}
+                  >
+                    Clear unlocked
                   </button>
                 )}
               </>
