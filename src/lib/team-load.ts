@@ -5,13 +5,14 @@ import { bracketMatch, gameName, secondFinal, type BracketRow } from "./games/br
 import { countedMatches, standingsMatches } from "./games/season-playoffs";
 import { sportOf } from "./games/sports";
 import { standings, streakText, type StandingRow, type Tiebreaker } from "./games/standings";
-import { matchMinutes, publicName } from "./games/team-schedule";
+import { matchMinutes, playoffNights, publicName } from "./games/team-schedule";
 import { publicRefs } from "./public-refs";
 import type { League, Organization } from "./types";
 
 export interface TeamGame {
-  /** null = a playoff night whose games aren't set yet */
+  /** null = a playoff night this team may play on (`night`), its game not known yet */
   id: string | null;
+  night?: string;
   date: string | null;
   startsAt: string | null;
   opponentId: string | null;
@@ -138,11 +139,13 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   const refs = await publicRefs(db, season.id);
   const mine = matches.filter((m) => m.home_team_id === team.id || m.away_team_id === team.id);
   const ids = (list: (string | null | undefined)[]) => [...new Set(list.filter((x): x is string => !!x))];
-  const courtIds = ids(mine.map((m) => m.court_id));
+  // Every playoff game's place too, for the nights the team may still play on
+  const placed = [...mine, ...matches.filter((m) => m.bracket_key)];
+  const courtIds = ids(placed.map((m) => m.court_id));
   const courts = courtIds.length
     ? ok<{ id: string; name: string; venue_id: string }[]>(await db.from("courts").select("id, name, venue_id").in("id", courtIds))
     : [];
-  const venueIds = ids([...courts.map((c) => c.venue_id), ...mine.map((m) => m.venue_id)]);
+  const venueIds = ids([...courts.map((c) => c.venue_id), ...placed.map((m) => m.venue_id)]);
   const venues = venueIds.length ? ok<Venue[]>(await db.from("venues").select("*").in("id", venueIds)) : [];
 
   const sport = sportOf(league.sport);
@@ -196,28 +199,47 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     };
   });
 
-  // Until any playoff game has a team, the playoff nights are everyone's, opponent unknown
-  if (bracketRows.length && bracketRows.every((r) => !r.home_team_id && !r.away_team_id)) {
-    for (const d of days.filter((d) => d.is_playoffs && !d.is_blackout)) {
-      games.push({
-        id: null,
-        date: d.plays_on,
-        startsAt: null,
-        opponentId: null,
-        opponent: "TBD",
-        place: null,
-        venue: null,
-        court: null,
-        address: null,
-        status: "scheduled",
-        label: "Playoffs",
-        result: null,
-        score: null,
-        sets: "",
-        minutes: 0,
-      });
-    }
+  // Playoff nights they may play on: one row a night, for its whole length, until their game is known
+  const length = (m: MatchRow) => matchMinutes(slots, playoffSettings, m.bracket_key!.split(":")[0], m.sets);
+  const placeholder = (night: string, over: Partial<TeamGame>): TeamGame => ({
+    id: null,
+    night,
+    date: dayOf.get(night) ?? null,
+    startsAt: null,
+    opponentId: null,
+    opponent: "TBD",
+    place: null,
+    venue: null,
+    court: null,
+    address: null,
+    status: "scheduled",
+    label: "Playoffs",
+    result: null,
+    score: null,
+    sets: "",
+    minutes: 0,
+    ...over,
+  });
+  const today = localDate.format(new Date());
+  const open = days.filter((d) => !d.is_blackout && d.plays_on >= today);
+  for (const n of playoffNights(bracketRows, team.id, length).filter((n) => open.some((d) => d.id === n.day))) {
+    const at = [...new Set(n.games.map((m) => courts.find((c) => c.id === m.court_id)?.venue_id ?? m.venue_id))];
+    const venue = at.length === 1 ? venues.find((v) => v.id === at[0]) : undefined;
+    games.push(
+      placeholder(n.day, {
+        startsAt: n.startsAt,
+        minutes: n.minutes,
+        // Gold and Silver on one night are just the playoffs
+        label: n.brackets.length === 1 ? (bracketName.get(n.brackets[0]) ?? "Playoffs") : "Playoffs",
+        place: venueLabel(venue) || null,
+        venue: venue?.name ?? null,
+        address: venue?.address ?? null,
+      }),
+    );
   }
+  // A playoff night with no games on it yet is everyone's, until a playoff game has a team
+  if (bracketRows.length && bracketRows.every((r) => !r.home_team_id && !r.away_team_id))
+    for (const d of open.filter((d) => d.is_playoffs && !bracketRows.some((r) => r.day_id === d.id))) games.push(placeholder(d.id, {}));
   games.sort((a, b) => (a.date ?? "~").localeCompare(b.date ?? "~") || (a.startsAt ?? "~").localeCompare(b.startsAt ?? "~"));
 
   // Ranked as the season page does: on regular-season games

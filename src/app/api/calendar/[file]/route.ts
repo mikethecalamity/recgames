@@ -22,24 +22,25 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
 
   const events = data.games.flatMap((g): CalendarEvent[] => {
     const start = g.startsAt ?? g.date;
-    if (!g.id || !start) return [];
+    if (!start) return [];
     const off = g.status === "cancelled" ? "Cancelled: " : g.status === "postponed" ? "Postponed: " : "";
     return [
       {
-        uid: `${g.id}@recgames.app`,
+        // A night's placeholder goes from the feed once their game that night is known
+        uid: `${g.id ?? `${g.night}-${team.id}`}@recgames.app`,
         start: g.startsAt ? new Date(start).toISOString() : start,
         minutes: g.minutes,
-        summary: `${off}${team.name} vs ${g.opponent}`,
+        summary: g.id ? `${off}${team.name} vs ${g.opponent}` : `${g.label} (${team.name})`,
         location: [g.venue, g.court, g.address].filter(Boolean).join(", "),
         description: [
           league.name,
-          g.label,
+          g.id ? g.label : "Held for the whole night: your team may play. The game's own time replaces this once it's known.",
           g.result && `${g.status === "forfeit" ? "Forfeit: " : ""}${g.result} ${g.score}${g.sets ? ` (${g.sets})` : ""}`,
         ]
           .filter(Boolean)
           .join("\n"),
         url,
-        status: g.status === "cancelled" ? "CANCELLED" : g.status === "postponed" ? "TENTATIVE" : "CONFIRMED",
+        status: g.status === "cancelled" ? "CANCELLED" : g.status === "postponed" || !g.id ? "TENTATIVE" : "CONFIRMED",
       },
     ];
   });

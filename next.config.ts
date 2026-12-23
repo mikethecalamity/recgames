@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
@@ -12,6 +13,8 @@ const nextConfig: NextConfig = {
   // Private network ranges only; this has no effect in production.
   allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "172.*.*.*", "*.local"],
   partialPrefetching: true,
+  // Apps that read only a page's head for a link preview: Next's list, plus GroupMe and anything else that says it's a bot
+  htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|GroupMe|bot|preview`, "i"),
   // Personal score links: the token is in the address, so it must not be cached, indexed, sent as a referrer or logged
   async headers() {
     return [

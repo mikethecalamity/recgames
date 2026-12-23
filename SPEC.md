@@ -262,11 +262,16 @@ RecDraft's sister app or talk about drafting.
   group that plays only itself is its own league.
 - **Captains:** a team can have any number (the star on its roster), and each gets the same links and scorecards (Mike, Dec 23).
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
+- **Link previews:** a public link in a text or chat app shows the organization's logo, the page's name and one line about
+  the organization (Mike, Dec 23).
 - **Public season page:** standings (columns and order are a league setting a season can change), schedule by week,
   playoffs and brackets. Tabs on a phone, Standings first but the schedule opens by default; standings left of
   the schedule on desktop, and the schedule checker, when switched on, right of it (above it
   in a window under 1280px) (Mike, Dec 23). Team pages are as public as their season: an Add to calendar
-  button (it asks first, then Apple or Outlook, Google, or copy the link), the roster, then the schedule (Mike, Dec 23). A
+  button (it asks first, then Apple or Outlook, Google, or copy the link), the roster, then the schedule (Mike, Dec 23).
+  Each playoff night the team may still play on holds one tentative entry, from the night's first game to the end of its
+  last (minutes per set × the most sets): named for its bracket, or "Playoffs" when several share the night. The team's own
+  game replaces it once known, and a night they can't reach any more goes (`playoffNights`, Mike, Dec 23). A
   season setting, off to start, shows captains under team names on the schedule: "(Ashley)", with a last initial only when
   two captains in the season share a first name (`captain-names.ts`). Under the team name: record, place, and a win or loss
   streak of two or more until the season's last game is in. Playoff games never count in the standings; once

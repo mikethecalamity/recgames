@@ -1,3 +1,5 @@
+import { secondFinal, type Source } from "./brackets";
+
 /** What a team's public page and calendar feed show. Pure. */
 
 /** The one place a public name is written out. */
@@ -26,4 +28,65 @@ export function matchMinutes(
   });
   const gap = Math.min(...gaps.filter((g) => g >= 20 && g <= 240));
   return Number.isFinite(gap) ? gap : DEFAULT_MINUTES;
+}
+
+/** A playoff game as playoffNights needs it. */
+export interface NightGame {
+  bracket_key: string | null;
+  day_id: string | null;
+  starts_at: string | null;
+  status: string;
+  home_team_id: string | null;
+  away_team_id: string | null;
+  winner_team_id: string | null;
+  home_source: Source | null;
+  away_source: Source | null;
+  if_necessary?: boolean | null;
+  sets: number;
+}
+
+/**
+ * The playoff nights a team may still play on but has no game for yet: one per night, however many brackets share it.
+ * From the night's first game to the end of its last (`minutes` is a game's length); no start when no game has a time.
+ */
+export function playoffNights<T extends NightGame>(games: T[], team: string, minutes: (g: T) => number) {
+  const real = games.filter((g) => g.status !== "cancelled" && secondFinal(g, games) !== "no");
+  const byKey = new Map(games.map((g) => [g.bracket_key, g]));
+  const sides = (g: T) => [
+    { id: g.home_team_id, source: g.home_source },
+    { id: g.away_team_id, source: g.away_source },
+  ];
+  // Once it has its seed, the other seeds aren't its own
+  const seeded = games.some((g) => sides(g).some((s) => s.id === team && s.source?.kind === "seed"));
+  /** Whether the team may still come out of a side nobody is in yet */
+  const mayFill = (side: ReturnType<typeof sides>[number], seen: Set<T>): boolean => {
+    if (side.id) return side.id === team;
+    if (!side.source || side.source.kind === "seed") return !seeded;
+    if (side.source.kind === "team") return side.source.team === team;
+    if (side.source.kind === "bye") return false;
+    const from = byKey.get(side.source.match);
+    if (!from) return false;
+    if (from.winner_team_id)
+      return (from.winner_team_id === team) === (side.source.kind === "winner") && sides(from).some((s) => s.id === team);
+    if (seen.has(from)) return false;
+    seen.add(from);
+    return sides(from).some((s) => mayFill(s, seen));
+  };
+  return [...Map.groupBy(real, (g) => g.day_id)].flatMap(([day, night]) => {
+    if (!day || games.some((g) => g.day_id === day && (g.home_team_id === team || g.away_team_id === team))) return [];
+    if (!night.some((g) => sides(g).some((s) => !s.id && mayFill(s, new Set())))) return [];
+    const timed = night
+      .filter((g) => g.starts_at)
+      .map((g) => ({ from: Date.parse(g.starts_at!), to: Date.parse(g.starts_at!) + minutes(g) * 60_000 }));
+    const from = Math.min(...timed.map((t) => t.from));
+    return [
+      {
+        day,
+        games: night,
+        startsAt: timed.length ? new Date(from).toISOString() : null,
+        minutes: timed.length ? (Math.max(...timed.map((t) => t.to)) - from) / 60_000 : 0,
+        brackets: [...new Set(night.map((g) => g.bracket_key!.split(":")[0]))],
+      },
+    ];
+  });
 }
