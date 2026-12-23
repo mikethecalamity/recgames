@@ -6,8 +6,8 @@ import { confirmScore, openDispute, saveScoreByLink, type SaveResult } from "@/l
 // The personal link page. Each function in src/lib/scores.ts looks the token up and checks the game is one this person
 // may act on. The page is refreshed after a refusal too, so it shows what's there now (typed boxes are kept).
 
-export async function saveFromLink(token: string, matchId: string, score: unknown): Promise<SaveResult> {
-  const r = await saveScoreByLink(token, matchId, score);
+export async function saveFromLink(token: string, matchId: string, score: unknown, seen: unknown): Promise<SaveResult> {
+  const r = await saveScoreByLink(token, matchId, score, seen);
   refresh();
   return r;
 }

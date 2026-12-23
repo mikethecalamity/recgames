@@ -161,7 +161,9 @@ RecDraft's sister app or talk about drafting.
 - **Public pages** (`/<org>`, `/<org>/<x>`, `/<org>/<league>/<season>`): private organizations and leagues show as
   not found to anyone but their admins.
 - **Dashboards** are tiles with back links, no tab bars. A one-league organization has separate **Organization
-  settings** and **League settings** blocks, plus Referees. Season tiles: Settings, Venues, Teams, Playoffs, Schedule,
+  settings** and **League settings** blocks, plus Referees, and its league and season pages go back there (Mike, Dec 23).
+  An admin on a season's public page goes back to that season's dashboard; everyone else to the league's public page.
+  Lists of organizations show their logos. Season tiles: Settings, Venues, Teams, Playoffs, Schedule,
   Scores and Referees; **View schedule** opens the public page.
 - **Players** belong to the organization: contacts, photos, extra fields, history, merge duplicates, CSV in and out.
   Adding someone to a roster (by hand or CSV) links them by name and asks when unsure. Seasons flag missing contacts.
@@ -244,6 +246,22 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
 - **The generator's settings save as they change**, effort included, with no games needed. **Save schedule** saves the
   games and locks. Someone else's newer schedule is never overwritten, and a schedule with
   results can't be replaced.
+
+## Change a night (Mike, Dec 23)
+
+For a night that can't be played, like snow. The season's **Change a night** page (a tile, and a link on Schedule):
+
+- Pick the night, then one of: **another date**; **back a week**, where every later night on the same weekday moves too
+  (Tuesdays to the next Tuesday, never to Thursday; skipped dates are jumped); **the end of the regular season**, the week
+  after the last night on that weekday; or **cancel**. Playoff nights can only move or go back a week, with every later
+  playoff night.
+- When the regular season gets longer it asks whether the playoffs move too, ticked when they'd otherwise overlap.
+- Games keep their times and places. Games with a score, or already cancelled, stay. It never lands on a night with games.
+- **Tell the players:** a ready-made message the admin can edit, with a preview of the text and email. It goes once to
+  each player on the teams affected and, if ticked, the refs, the way the season sends scorecards. It says how many it
+  reached and how many have no contact info. The schedule link is left out while the season is private.
+- `change_night` does it all in one transaction and refuses if the schedule changed meanwhile. In Settings, a night that
+  moved keeps its week counted, and a moved night stays when the dates are saved again.
 
 ## Season engine (`src/lib/games`)
 

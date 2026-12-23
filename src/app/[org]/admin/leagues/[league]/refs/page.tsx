@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
-import { leagueAdminPath } from "@/lib/organizations";
+import { leagueHome } from "@/lib/organizations";
 import { allPlayers } from "@/lib/roster";
 import { adminLeague } from "../../../admin-league";
 import { setRefActive } from "./actions";
@@ -30,14 +30,7 @@ async function Refs({ params }: { params: Params }) {
   const taken = new Set(refs.map((r) => r.playerId));
 
   return (
-    <Page
-      title="Referees"
-      back={
-        org.multiple_leagues
-          ? { href: leagueAdminPath(org.slug, league.slug), label: league.name }
-          : { href: `/${org.slug}/admin`, label: org.name }
-      }
-    >
+    <Page title="Referees" back={leagueHome(org, league)}>
       <Card title={`Refs (${refs.length})`}>
         {refs.length === 0 && <p className="text-sm text-neutral-500">No refs yet. They don&apos;t have to be on a team.</p>}
         <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">

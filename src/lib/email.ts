@@ -1,4 +1,5 @@
 import "server-only";
+import { chunks } from "./paged";
 import { MAYBE_SENT, type SendResult } from "./send-result";
 
 /** Where RecGames's own emails come from (the domain verified in Resend). */
@@ -55,6 +56,40 @@ export async function sendEmail(email: {
   }
 }
 
+/**
+ * One email each to many people, 100 a request (Resend's limit), so a whole season takes seconds. A bad address fails
+ * alone. Results are in the order given.
+ */
+export async function sendEmails(
+  emails: { from: string; to: string; subject: string; html: string; text: string }[],
+): Promise<SendResult[]> {
+  const key = process.env.RESEND_API_KEY;
+  if (!key) return emails.map(() => ({ error: "Email isn't set up yet (RESEND_API_KEY is missing)" }));
+  const out: SendResult[] = [];
+  for (const part of chunks(emails, 100)) {
+    // Resend takes about two requests a second
+    if (out.length) await new Promise((done) => setTimeout(done, 600));
+    const all = (r: SendResult) => part.map(() => r);
+    try {
+      const res = await fetch("https://api.resend.com/emails/batch", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "x-batch-validation": "permissive" },
+        body: JSON.stringify(part.map((e) => ({ ...e, to: [e.to] }))),
+        signal: AbortSignal.timeout(15_000),
+      });
+      const body = (await res.json().catch(() => null)) as { message?: string; errors?: { index: number; message: string }[] } | null;
+      if (res.ok) {
+        const bad = new Map(body?.errors?.map((e) => [e.index, e.message]));
+        out.push(...part.map((_, i) => (bad.has(i) ? { error: bad.get(i)! } : {})));
+      } else if (res.status >= 500) out.push(...all({ error: `${MAYBE_SENT} (email error ${res.status}).`, unknown: true }));
+      else out.push(...all({ error: body?.message ?? `Couldn't send (${res.status})` }));
+    } catch {
+      out.push(...all({ error: `${MAYBE_SENT}: no answer from the email service`, unknown: true }));
+    }
+  }
+  return out;
+}
+
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Tells a site admin about a new Contact / Report a problem / Request access message. */
@@ -81,12 +116,19 @@ export function contactAlertEmail(p: {
   return { subject, text, html };
 }
 
-/** A short league email: a heading, a few lines, and one link. Everything is escaped (names and notes are typed by anyone). */
-export function noticeEmail(p: { subject: string; lines: string[]; link: string | null; linkText: string }) {
-  const text = [...p.lines, ...(p.link ? ["", `${p.linkText}: ${p.link}`] : [])].join("\n");
+/** A short league email: a heading, a few lines, and one link (`more`: a second one). Everything is escaped (names and notes are typed by anyone). */
+export function noticeEmail(p: {
+  subject: string;
+  lines: string[];
+  link: string | null;
+  linkText: string;
+  more?: { link: string; linkText: string };
+}) {
+  const links = [...(p.link ? [{ link: p.link, linkText: p.linkText }] : []), ...(p.more ? [p.more] : [])];
+  const text = [...p.lines, ...(links.length ? [""] : []), ...links.map((l) => `${l.linkText}: ${l.link}`)].join("\n");
   const html = `<div style="font-family:system-ui,-apple-system,Segoe UI,sans-serif;font-size:15px;line-height:1.5;color:#111">
 ${p.lines.map((l) => `<p style="margin:0 0 8px;white-space:pre-wrap">${escape(l)}</p>`).join("")}
-${p.link ? `<p><a href="${escape(p.link)}" style="color:#059669;font-weight:600">${escape(p.linkText)}</a></p>` : ""}
+${links.map((l) => `<p><a href="${escape(l.link)}" style="color:#059669;font-weight:600">${escape(l.linkText)}</a></p>`).join("\n")}
 </div>`;
   return { subject: p.subject.slice(0, 150), text, html };
 }

@@ -187,6 +187,8 @@ Organization follow-ups:
 
 ## Later
 
+- [ ] When an admin edits a week of a season under way, ask whether to tell people: captains only, coaches only or all
+      players, with a box to include the refs (Mike, Dec 23). Change a night already sends to all players and refs.
 - [ ] An "Other" sport (pick sets or one score).
 - [ ] Games across divisions.
 - [ ] How many games a park can hold at once (a court count for court-less venues).

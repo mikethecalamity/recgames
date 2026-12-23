@@ -66,3 +66,9 @@ export function leadsTo(
 
 /** Admin address of a league (what /<league>/admin was). */
 export const leagueAdminPath = (orgSlug: string, leagueSlug: string) => `/${orgSlug}/admin/leagues/${leagueSlug}`;
+
+/** Where a league's admin pages go back to: with one league, the organization's dashboard is its home. */
+export const leagueHome = (org: { slug: string; name: string; multiple_leagues: boolean }, league: { slug: string; name: string }) =>
+  org.multiple_leagues
+    ? { href: leagueAdminPath(org.slug, league.slug), label: league.name }
+    : { href: `/${org.slug}/admin`, label: org.name };

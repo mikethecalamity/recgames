@@ -24,6 +24,7 @@ export default function SmsPage() {
           <ul className="list-disc space-y-1 pl-5">
             <li>Players, including captains, and coaches: a scorecard link before their games, and a link to check or correct a score</li>
             <li>Refs: a scorecard link to enter the scores of the games they work</li>
+            <li>Players and refs, when their league moves or cancels a night: a note saying what changed</li>
             <li>League and organization admins who add their own player and phone number: a note when a score is disputed</li>
           </ul>
           <p>The texts are never marketing.</p>
@@ -45,6 +46,9 @@ export default function SmsPage() {
         <LegalSection title="What the texts will look like">
           <p className={box}>
             Sam, Riverside Rec: your games Tue Jan 5, 2 games from 6:15 PM. Scores: https://www.recgames.app/s/… Reply STOP to opt out.
+          </p>
+          <p className={box}>
+            Riverside Rec: Games on Tue Jan 12 are cancelled. https://www.recgames.app/riverside/spring Reply STOP to opt out.
           </p>
           <p>Message frequency varies with how many games you have.</p>
         </LegalSection>

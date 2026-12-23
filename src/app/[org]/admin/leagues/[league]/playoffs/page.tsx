@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { Page } from "@/components/ui";
 import { parsePlayoffs, type PlayoffConfig } from "@/lib/games/playoffs";
 import { sportOf } from "@/lib/games/sports";
-import { leagueAdminPath } from "@/lib/organizations";
+import { leagueHome } from "@/lib/organizations";
 import { savePlayoffs } from "../actions";
 import { PlayoffsEditor } from "../playoffs-editor";
 import { adminLeague } from "../../../admin-league";
@@ -31,10 +31,7 @@ async function LeaguePlayoffs({ params }: { params: PageProps<"/[org]/admin/leag
     playoffs = parsePlayoffs(data?.playoffs ?? []);
   } catch {} // a stored setup that no longer parses starts over rather than breaking the page
   const sport = sportOf(league.sport);
-  // A one-league organization's dashboard is the league's home
-  const back = org.multiple_leagues
-    ? { href: leagueAdminPath(org.slug, league.slug), label: league.name }
-    : { href: `/${org.slug}/admin`, label: org.name };
+  const back = leagueHome(org, league);
   return (
     <Page title="Playoffs" back={back}>
       <p className="text-sm text-neutral-500">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Page } from "@/components/ui";
-import { leagueAdminPath } from "@/lib/organizations";
+import { leagueHome } from "@/lib/organizations";
 import { adminLeague } from "../../../admin-league";
 import { loadVenues } from "../../../venues/load";
 import { LeagueVenues } from "../settings/league-venues";
@@ -24,7 +24,7 @@ async function Venues({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     supabase.from("league_venues").select("venue_id").eq("league_id", league.id).order("sort_order").returns<{ venue_id: string }[]>(),
   ]);
   return (
-    <Page title="Venues" back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}>
+    <Page title="Venues" back={leagueHome(org, league)}>
       <LeagueVenues
         leagueId={league.id}
         venues={venues}

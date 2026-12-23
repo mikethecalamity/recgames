@@ -6,7 +6,8 @@ import { SponsorStrip } from "@/components/sponsor-strip";
 import { photoUrl } from "@/lib/photos";
 import { loadSponsors, logoPathFor, type SponsorsMode } from "@/lib/sponsors";
 import { findLeague, findSeason } from "@/lib/org-load";
-import { SeasonSchedule } from "@/app/[org]/season-schedule";
+import { leagueAdminPath } from "@/lib/organizations";
+import { runsLeague, SeasonSchedule } from "@/app/[org]/season-schedule";
 import { createClient } from "@/lib/supabase/server";
 import type { League, Organization } from "@/lib/types";
 
@@ -104,7 +105,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
   const supabase = await createClient();
 
   // Names only: contact details are in a table the public can't read
-  const [{ data: divisions }, { data: teams }, names, sponsors] = await Promise.all([
+  const [{ data: divisions }, { data: teams }, names, sponsors, admin] = await Promise.all([
     supabase
       .from("divisions")
       .select("id, name")
@@ -115,6 +116,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
     supabase.from("teams").select("id, name, color, division_id").eq("season_id", season.id).order("name").returns<TeamRow[]>(),
     publicRoster(supabase, season.id),
     loadSponsors(supabase, org, league.id, season),
+    runsLeague(league.id, org.id),
   ]);
   const logo = logoPathFor(org, league, season);
   const divs = divisions ?? [];
@@ -137,8 +139,12 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
         />
       )}
       <header>
-        <Link href={publicLeaguePath(org.slug, league)} className="text-sm text-neutral-500 hover:underline">
-          ← {league.is_main ? org.name : league.name}
+        {/* Admins come here from the season's dashboard, so back takes them there */}
+        <Link
+          href={admin ? `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}` : publicLeaguePath(org.slug, league)}
+          className="text-sm text-neutral-500 hover:underline"
+        >
+          ← {admin ? "Season admin" : league.is_main ? org.name : league.name}
         </Link>
         <div className="flex items-center gap-3">
           <Logo path={logo} />

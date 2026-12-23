@@ -4,6 +4,14 @@ import { seasonNights } from "./season-nights";
 const dates = (n: { plays_on: string; blackout: boolean }[]) => n.map((x) => (x.blackout ? `${x.plays_on} off` : x.plays_on));
 
 describe("seasonNights", () => {
+  it("counts the week of a night whose games moved to another date", () => {
+    expect(dates(seasonNights("2027-01-05", 3, [2], ["2027-01-12"], ["2027-01-12"]))).toEqual([
+      "2027-01-05",
+      "2027-01-12 off",
+      "2027-01-19",
+    ]);
+  });
+
   it("plays one weekday for the given number of weeks", () => {
     // 2027-01-05 is a Tuesday
     expect(dates(seasonNights("2027-01-05", 3, [2]))).toEqual(["2027-01-05", "2027-01-12", "2027-01-19"]);

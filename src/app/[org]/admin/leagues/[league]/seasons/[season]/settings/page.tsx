@@ -52,7 +52,12 @@ async function SeasonSettings({ params }: { params: Params }) {
       sets_per_match: number | null;
     }>();
   const { data: days } = event
-    ? await supabase.from("event_days").select("plays_on").eq("event_id", event.id).eq("is_blackout", true).eq("is_playoffs", false)
+    ? await supabase
+        .from("event_days")
+        .select("*")
+        .eq("event_id", event.id)
+        .eq("is_playoffs", false)
+        .returns<{ plays_on: string; is_blackout: boolean; moved?: boolean }[]>()
     : { data: [] };
   const next = event ? await nextScorecards(event.id) : "";
   const textsOff = await textsBlocked(org.contact_rule);
@@ -85,11 +90,18 @@ async function SeasonSettings({ params }: { params: Params }) {
         />
       </Card>
       <SeasonDates
+        // Next keeps a visited page as it was: start over once Change a night has moved something
+        key={(days ?? [])
+          .filter((d) => d.moved)
+          .map((d) => d.plays_on)
+          .sort()
+          .join()}
         seasonId={season.id}
         startsOn={season.starts_on ?? ""}
         weeks={event?.regular_weeks ?? 14}
         weekdays={event?.weekdays ?? []}
-        blackouts={(days ?? []).map((d: { plays_on: string }) => d.plays_on)}
+        blackouts={(days ?? []).filter((d) => d.is_blackout).map((d) => d.plays_on)}
+        moved={(days ?? []).filter((d) => d.moved).map((d) => d.plays_on)}
       />
       {event && (
         <SeasonOverrides

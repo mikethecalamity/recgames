@@ -107,11 +107,11 @@ select save_match_result('70000000-0000-0000-0000-0000000000e1', '[{"home":25,"a
 select pg_temp.check((select result_status = 'confirmed' from matches where id = '70000000-0000-0000-0000-0000000000e1'), 'confirmed');
 select pg_temp.err($q$select save_match_result('70000000-0000-0000-0000-0000000000e1', '[{"home":25,"away":1}]', 'final', null, 'entered',
   '40000000-0000-0000-0000-0000000000b1', '90000000-0000-0000-0000-000000000001')$q$, '%is confirmed%');
-select pg_temp.err($q$select save_match_result('70000000-0000-0000-0000-0000000000e1', '[{"home":25,"away":1}]', 'final', null, 'confirmed',
-  null, '90000000-0000-0000-0000-000000000003')$q$, '%is confirmed%');
 select pg_temp.err($q$select save_match_result('70000000-0000-0000-0000-0000000000e2', null, 'cancelled', null, 'confirmed',
   null, '90000000-0000-0000-0000-000000000003')$q$, '%Only an admin%');
--- A ref fixes their own, not a team's confirmed one
+-- A ref changes one two teams confirmed, and fixes their own
+select save_match_result('70000000-0000-0000-0000-0000000000e1', '[{"home":25,"away":22}]', 'final', null, 'confirmed', null,
+  '90000000-0000-0000-0000-000000000003');
 select save_match_result('70000000-0000-0000-0000-0000000000e2', '[{"home":25,"away":20}]', 'final', null, 'confirmed', null,
   '90000000-0000-0000-0000-000000000003');
 select save_match_result('70000000-0000-0000-0000-0000000000e2', '[{"home":25,"away":21}]', 'final', null, 'confirmed', null,

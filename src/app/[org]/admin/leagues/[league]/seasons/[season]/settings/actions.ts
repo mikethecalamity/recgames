@@ -142,16 +142,32 @@ export async function saveSeasonDates(
   ) {
     return { error: "A day off isn't a date." };
   }
+  const { data: moved, error: movedError } = await supabase
+    .from("event_days")
+    .select("plays_on, is_blackout, matches(id)")
+    .eq("event_id", event.id)
+    .eq("moved", true)
+    .eq("is_playoffs", false)
+    .limit(1, { referencedTable: "matches" })
+    .returns<{ plays_on: string; is_blackout: boolean; matches: unknown[] }[]>();
+  if (movedError) return fail(movedError, "Couldn't save the dates.");
   let nights;
   try {
-    nights = seasonNights(input.starts_on, input.weeks, input.weekdays, input.blackouts);
+    nights = seasonNights(
+      input.starts_on,
+      input.weeks,
+      input.weekdays,
+      input.blackouts,
+      moved.map((d) => d.plays_on),
+    );
   } catch (e) {
     return { error: (e as Error).message };
   }
   const { error } = await supabase.rpc("save_event_nights", {
     p_event: event.id,
     p_starts: input.starts_on,
-    p_ends: nights[nights.length - 1].plays_on, // the season ends on its last night
+    // The season ends on its last night, which may be one Change a night moved past the pattern
+    p_ends: [nights[nights.length - 1].plays_on, ...moved.filter((d) => d.matches.length).map((d) => d.plays_on)].sort().at(-1),
     p_every: 7, // shortcut: every_days is unused now that weekdays drive the nights; drop it with the old column later
     p_nights: nights,
   });

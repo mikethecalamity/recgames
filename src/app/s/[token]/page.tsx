@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { connection } from "next/server";
+import Link from "next/link";
 import { Suspense } from "react";
 import { linkGames } from "@/lib/scores";
 import { Contacts } from "./contacts";
@@ -25,6 +26,14 @@ async function Games({ params }: { params: PageProps<"/s/[token]">["params"] }) 
   return (
     <>
       <LinkGames token={data ? token : ""} data={data} />
+      {data?.person.role === "ref" && (
+        <Link
+          href={`/s/${token}/schedule`}
+          className="block rounded-lg border border-neutral-300 py-3 text-center text-sm font-medium transition hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+        >
+          View schedule
+        </Link>
+      )}
       {data?.person.role === "captain" && <Contacts token={token} />}
       {data && <LinkFooter until={data.until} />}
     </>

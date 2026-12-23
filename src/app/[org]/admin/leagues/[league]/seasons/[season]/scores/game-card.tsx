@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { inputClass } from "@/components/autosave";
 import { checkScore, type Score, type ResultStatus } from "@/lib/games/scorecard";
 import type { MatchFormat, SetRules } from "@/lib/games/sets";
@@ -28,7 +28,7 @@ export function GameCard({
   leagueId,
   matchId,
   when,
-  refName,
+  refLine,
   home,
   away,
   format,
@@ -41,7 +41,8 @@ export function GameCard({
   leagueId: string;
   matchId: string;
   when: string;
-  refName?: string;
+  /** Who refs it, with a way to change that */
+  refLine?: ReactNode;
   home: string;
   away: string;
   format: MatchFormat;
@@ -173,7 +174,7 @@ export function GameCard({
           {pending ? "Saving…" : "Save"}
         </button>
       </div>
-      {refName && <p className="text-xs text-neutral-500">Ref: {refName}</p>}
+      {refLine}
     </li>
   );
 }

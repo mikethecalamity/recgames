@@ -105,7 +105,7 @@ export interface EntryMatch {
   disputed: boolean;
   /** This person is one of those asked to check the entered score (askedToCheck) */
   asked: boolean;
-  /** The confirmed score was last saved by this ref, so they may still fix it */
+  /** The confirmed score was last saved from a link, not by an admin, so a ref may change it */
   refCanChange: boolean;
 }
 
@@ -127,9 +127,8 @@ export function decideEntry(entry: ScoreRole[], actor: Actor, m: EntryMatch, act
   }
   if (m.calledOff) return no("This game is off. Ask an admin.");
   if (!m.started) return no("You can enter the score after the game.");
-  if (actor.kind === "ref" ? m.ref !== actor.officialId : actor.teamId !== m.home && actor.teamId !== m.away) {
-    return no(actor.kind === "ref" ? "This game has another ref." : "Only the two teams in this game can do that.");
-  }
+  // A ref enters any game's score: a sub may leave theirs to another ref
+  if (actor.kind !== "ref" && actor.teamId !== m.home && actor.teamId !== m.away) return no("Only the two teams in this game can do that.");
   if (m.disputed) return no("An admin is checking this score.");
   if (action === "dispute") {
     if (m.resultStatus === "none") return no("There's no score yet.");
@@ -139,7 +138,7 @@ export function decideEntry(entry: ScoreRole[], actor: Actor, m: EntryMatch, act
   if (actor.kind === "ref") {
     if (action === "confirm") return no("A ref's score doesn't need confirming.");
     if (!entry.includes("refs")) return no("Refs don't enter scores here.");
-    if (m.resultStatus === "confirmed" && !m.refCanChange) return no("This score is confirmed. Ask an admin to change it.");
+    if (m.resultStatus === "confirmed" && !m.refCanChange) return no("An admin entered this score. Ask an admin to change it.");
     return { ok: true, status: "confirmed", enteredByTeam: null };
   }
 

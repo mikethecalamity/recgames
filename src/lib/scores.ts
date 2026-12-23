@@ -39,7 +39,7 @@ import type { MatchFormat, SetScore } from "./games/sets";
 import { sportOf } from "./games/sports";
 import { oneLine } from "./one-line";
 import { linkRefNames } from "./public-refs";
-import { everyRow } from "./paged";
+import { chunks, everyRow } from "./paged";
 import { leagueAdminPath } from "./organizations";
 import { senderKey } from "./sender-key";
 import { linkOrigin, NO_SITE_URL, outboundOrigin } from "./site-url";
@@ -175,22 +175,32 @@ async function loadRoster(db: Db, teamIds: (string | null)[]) {
       .select("team_id, player_id, is_captain, players(first_name, last_name)")
       .in(
         "team_id",
-        teamIds.filter((t): t is string => !!t),
+        [...new Set(teamIds)].filter((t): t is string => !!t),
       )
       .limit(5000),
   );
 }
 
+/** Rows for a list of ids of any length (each piece a request of its own, side by side). */
+async function inChunks<T>(
+  ids: string[],
+  page: (ids: string[], from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>,
+) {
+  return (await Promise.all(chunks(ids).map((part) => everyRow<T>((a, b) => page(part, a, b))))).flat();
+}
+
 /** Who saved each match's score last (through a link: which player or ref). */
 async function lastSaves(db: Db, matchIds: string[]) {
-  const rows = must<{ match_id: string; access_links: { player_id: string | null; official_id: string | null } | null }[]>(
-    await db
-      .from("activity_log")
-      .select("match_id, access_links(player_id, official_id)")
-      .in("match_id", matchIds)
-      .in("action", ["result", "result_admin"])
-      .order("id", { ascending: false })
-      .limit(5000),
+  const rows = await inChunks<{ match_id: string; access_links: { player_id: string | null; official_id: string | null } | null }>(
+    matchIds,
+    (ids, a, b) =>
+      db
+        .from("activity_log")
+        .select("match_id, access_links(player_id, official_id)")
+        .in("match_id", ids)
+        .in("action", ["result", "result_admin"])
+        .order("id", { ascending: false })
+        .range(a, b),
   );
   const last = new Map<string, { player_id: string | null; official_id: string | null } | null>();
   for (const r of rows) if (!last.has(r.match_id)) last.set(r.match_id, r.access_links);
@@ -215,10 +225,11 @@ export interface LinkPerson extends SeasonContext {
   expiresAt: string | null;
 }
 
-/** Whether a game is one this link is for (the database checks it again). */
-const covers = (p: LinkPerson, m: MatchRow) =>
-  m.event_id === p.eventId &&
-  (p.matchId ? m.id === p.matchId : nightOf(m.event_days?.plays_on, m.starts_at, p.league.timezone) === p.night);
+const onNight = (p: LinkPerson, m: MatchRow) =>
+  p.matchId ? m.id === p.matchId : nightOf(m.event_days?.plays_on, m.starts_at, p.league.timezone) === p.night;
+
+/** Whether this link may act on a game: its night's, or any of the season's for a ref (the database checks it again). */
+const covers = (p: LinkPerson, m: MatchRow) => m.event_id === p.eventId && (p.role === "ref" || onNight(p, m));
 
 interface LinkRow {
   id: string;
@@ -303,7 +314,16 @@ async function loadExtras(db: Db, ctx: SeasonContext, matches: MatchRow[]): Prom
     ),
     lastSaves(db, ids),
     db.from("ref_assignments").select("official_id, match_id, day_id, court_id").eq("event_id", ctx.eventId).limit(2000),
-    db.from("score_disputes").select("match_id").in("match_id", ids).eq("status", "open").not("link_id", "is", null),
+    inChunks<{ match_id: string }>(ids, (part, a, b) =>
+      db
+        .from("score_disputes")
+        .select("match_id")
+        .in("match_id", part)
+        .eq("status", "open")
+        .not("link_id", "is", null)
+        .order("id")
+        .range(a, b),
+    ),
   ]);
   return {
     roster,
@@ -311,7 +331,7 @@ async function loadExtras(db: Db, ctx: SeasonContext, matches: MatchRow[]): Prom
     assignments: must<{ official_id: string | null; match_id: string | null; day_id: string | null; court_id: string | null }[]>(
       assignments,
     ).map((a) => ({ officialId: a.official_id, matchId: a.match_id, dayId: a.day_id, courtId: a.court_id })),
-    disputed: new Set(must<{ match_id: string }[]>(disputes).map((d) => d.match_id)),
+    disputed: new Set(disputes.map((d) => d.match_id)),
   };
 }
 
@@ -339,7 +359,7 @@ function entryMatch(person: LinkPerson, m: MatchRow, x: Extras): EntryMatch {
     calledOff: m.status === "cancelled" || m.status === "postponed",
     disputed: x.disputed.has(m.id),
     asked: !!person.playerId && askedFor(person, m, x).includes(person.playerId),
-    refCanChange: !!person.officialId && x.last.get(m.id)?.official_id === person.officialId,
+    refCanChange: !!x.last.get(m.id),
   };
 }
 
@@ -352,25 +372,25 @@ export interface LinkPageData {
   cards: LinkCard[];
 }
 
-/** A link holder's games (their team's, or the ones they ref) with what they may do on each. Null: the link is no good. */
-export async function linkGames(token: unknown): Promise<LinkPageData | null> {
+/**
+ * A link holder's games (their team's, or the ones they ref) with what they may do on each. `season`: every game of the
+ * season, for refs only. Null: the link is no good.
+ */
+export async function linkGames(token: unknown, season = false): Promise<LinkPageData | null> {
   const person = await resolveLink(token);
-  if (!person) return null;
+  if (!person || (season && person.role !== "ref")) return null;
   const db = createAdminClient();
   let q = db.from("matches").select(MATCH_COLUMNS).eq("event_id", person.eventId).order("starts_at").order("id").limit(2000);
   if (person.teamId) q = q.or(`home_team_id.eq.${person.teamId},away_team_id.eq.${person.teamId}`);
-  const all = must<MatchRow[]>(await q).filter((m) => m.home_team_id && m.away_team_id && covers(person, m));
+  const all = must<MatchRow[]>(await q).filter((m) => m.home_team_id && m.away_team_id && (season || onNight(person, m)));
   const x = await loadExtras(db, person, all);
-  const mine = all.filter((m) => person.role !== "ref" || entryMatch(person, m, x).ref === person.officialId);
+  const mine = all.filter((m) => season || person.role !== "ref" || entryMatch(person, m, x).ref === person.officialId);
   const [teams, courts, asked] = await Promise.all([
     db.from("teams").select("id, name").eq("season_id", person.seasonId),
     db
       .from("courts")
       .select("id, name, venues(name, nickname)")
-      .in(
-        "id",
-        mine.flatMap((m) => m.court_id ?? []),
-      ),
+      .in("id", [...new Set(mine.flatMap((m) => m.court_id ?? []))]),
     // Their own "That's not right" that's still waiting
     db.from("score_disputes").select("match_id").eq("status", "open").eq("link_id", person.linkId),
   ]);
@@ -475,12 +495,15 @@ export async function saveScoreAsAdmin(leagueId: string, matchId: string, input:
   return { status: (data as MatchRow).result_status, warnings: checked.warnings, moved: !!m.bracket_id };
 }
 
-async function linkSave(token: unknown, matchId: string, input: unknown, action: "save" | "confirm"): Promise<SaveResult> {
+async function linkSave(token: unknown, matchId: string, input: unknown, action: "save" | "confirm", seen?: unknown): Promise<SaveResult> {
   const person = await resolveLink(token);
   if (!person) return { error: NOT_WORKING };
   const db = createAdminClient();
   const m = await loadMatch(db, matchId);
   if (!m || !covers(person, m)) return { error: NOT_WORKING };
+  // shortcut: two saves in the same instant still both land (the last one wins); compare in save_match_result if that ever matters
+  if (action === "save" && JSON.stringify(seen) !== JSON.stringify(scoreOf(m)))
+    return { error: "Someone else saved this score. Check it, then save again if it's wrong." };
   const x = await loadExtras(db, person, [m]);
   const decision = decideEntry(person.entry, actorOf(person), entryMatch(person, m, x), action);
   if (!decision.ok) return { error: decision.reason };
@@ -500,9 +523,9 @@ async function linkSave(token: unknown, matchId: string, input: unknown, action:
   return { status: (data as MatchRow).result_status, warnings: checked.warnings, moved: !!m.bracket_id };
 }
 
-/** A captain, player or ref saves a score from their link. */
-export async function saveScoreByLink(token: unknown, matchId: string, input: unknown) {
-  return linkSave(token, matchId, input, "save");
+/** A captain, player or ref saves a score from their link. `seen`: the score their page showed, so an old page can't replace a newer score. */
+export async function saveScoreByLink(token: unknown, matchId: string, input: unknown, seen: unknown) {
+  return linkSave(token, matchId, input, "save", seen);
 }
 
 /** "Confirm": `seen` is the score they were shown, so one that changed meanwhile isn't confirmed. */
@@ -745,6 +768,7 @@ export async function emailLink(leagueId: string, seasonId: string, who: LinkFor
       ],
       link: `${origin}${linkPath(r.token)}`,
       linkText: "Open your games",
+      ...("officialId" in who && { more: { link: `${origin}${linkPath(r.token)}/schedule`, linkText: "View schedule" } }),
     }),
   });
   if (sent.error) return { error: sent.error };

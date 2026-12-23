@@ -73,15 +73,13 @@ select pg_temp.check((select kind = 'captain' and team_id = '41000000-0000-0000-
   and expires_at = '2027-03-17 00:00 America/New_York'::timestamptz from access_links where token = 'night-one-token-0000000000'),
   'captain, their team, and seven days across daylight saving');
 
--- A night's link saves and disputes that night's games only
+-- A player's link saves and disputes its night's games only; a ref's covers the season
 select pg_temp.act('service_role');
 select save_match_result('71000000-0000-0000-0000-0000000000a1', '[{"home":25,"away":20}]', 'final', null, 'entered',
   '41000000-0000-0000-0000-0000000000b1', (select id from access_links where token = 'night-one-token-0000000000'));
 select pg_temp.err($q$select save_match_result('71000000-0000-0000-0000-0000000000a3', '[{"home":25,"away":20}]', 'final', null, 'entered',
   '41000000-0000-0000-0000-0000000000b1', (select id from access_links where token = 'night-one-token-0000000000'))$q$,
   '%link isn''t working%');
-select pg_temp.err($q$select save_match_result('71000000-0000-0000-0000-0000000000a1', '[{"home":25,"away":20}]', 'final', null, 'confirmed',
-  null, (select id from access_links where token = 'ref-game-token-00000000000'))$q$, '%link isn''t working%');
 select pg_temp.err($q$select open_score_dispute('71000000-0000-0000-0000-0000000000a3', '[]', null, 'x', null, null,
   (select id from access_links where token = 'night-one-token-0000000000'), null)$q$, '%link isn''t working%');
 reset role;
@@ -150,14 +148,9 @@ select pg_temp.check(pg_temp.claim('a:b#1', 'ref') is null, 'the same two teams 
 reset role;
 delete from scorecard_sends where kind = 'ref';
 
--- A deleted game leaves its per-game link covering that night
-insert into matches (id, event_id, home_team_id, away_team_id, format, sets, starts_at)
-  select '71000000-0000-0000-0000-0000000000a9', event, '41000000-0000-0000-0000-0000000000b1',
-    '41000000-0000-0000-0000-0000000000b2', 'fixed', 1, '2027-03-10 00:30+00' from ids;
 delete from matches where id = '71000000-0000-0000-0000-0000000000a2';
-select pg_temp.check((select private.link_covers(id, '71000000-0000-0000-0000-0000000000a9')
-  and not private.link_covers(id, '71000000-0000-0000-0000-0000000000a3')
-  from access_links where token = 'ref-game-token-00000000000'), 'the remade game, and only that night');
+select pg_temp.check((select private.link_covers(id, '71000000-0000-0000-0000-0000000000a3')
+  from access_links where token = 'ref-game-token-00000000000'), 'a ref''s link covers another night');
 
 -- Merging players moves what they were sent; where both had one, the sent one stays
 insert into scorecard_sends (event_id, player_id, kind, plays_on, status)

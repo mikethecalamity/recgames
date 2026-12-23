@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ActionForm, SubmitButton } from "@/components/form";
 import { Card, Field, Input, Page } from "@/components/ui";
-import { leagueAdminPath } from "@/lib/organizations";
+import { leagueHome } from "@/lib/organizations";
 import { adminLeague } from "../../../admin-league";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { AdminRole } from "@/lib/types";
@@ -49,7 +49,7 @@ async function Admins({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   const playerLine = await alsoAPlayer(supabase, org.id, user.id);
 
   return (
-    <Page title="Admins" back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}>
+    <Page title="Admins" back={leagueHome(org, league)}>
       <p className="-mt-2 text-sm text-neutral-500">
         Admins can change settings and manage players and seasons. Owners can also add and remove admins. Anyone who also plays can link
         their player under &ldquo;Also a player&rdquo;.

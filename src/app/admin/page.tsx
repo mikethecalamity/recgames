@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { LogoMark } from "@/components/logo";
 import { Page } from "@/components/ui";
 import { requireUser } from "@/lib/auth";
 import { accountName } from "@/lib/account-name";
@@ -49,9 +50,9 @@ async function Leagues() {
       .returns<{ role: AdminRole; organizations: Organization & { leagues: { seasons: Seasons }[] } }[]>(),
     supabase
       .from("league_admins")
-      .select("leagues(*, org:organizations(slug, name), seasons(archived_at))")
+      .select("leagues(*, org:organizations(slug, name, logo_path), seasons(archived_at))")
       .eq("user_id", user.id)
-      .returns<{ leagues: (League & { org: { slug: string; name: string }; seasons: Seasons }) | null }[]>(),
+      .returns<{ leagues: (League & { org: { slug: string; name: string; logo_path: string | null }; seasons: Seasons }) | null }[]>(),
   ]);
   const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
   const orgs = (orgRows ?? [])
@@ -60,11 +61,14 @@ async function Leagues() {
     .sort(byName);
   // Leagues they admin in organizations they don't admin, grouped by organization
   const orgIds = new Set(orgs.map((o) => o.id));
-  const leagueGroups = new Map<string, { name: string; leagues: (League & { orgSlug: string; seasons: Seasons })[] }>();
+  const leagueGroups = new Map<
+    string,
+    { name: string; leagues: (League & { orgSlug: string; orgLogo: string | null; seasons: Seasons })[] }
+  >();
   for (const r of leagueRows ?? []) {
     if (!r.leagues || orgIds.has(r.leagues.org_id)) continue;
     const g = leagueGroups.get(r.leagues.org_id) ?? { name: r.leagues.org.name, leagues: [] };
-    g.leagues.push({ ...r.leagues, orgSlug: r.leagues.org.slug });
+    g.leagues.push({ ...r.leagues, orgSlug: r.leagues.org.slug, orgLogo: r.leagues.org.logo_path });
     leagueGroups.set(r.leagues.org_id, g);
   }
   const groups = [...leagueGroups.values()].sort(byName);
@@ -80,6 +84,7 @@ async function Leagues() {
           {orgs.map((org) => (
             <li key={org.id}>
               <Link href={`/${org.slug}/admin`} className={card}>
+                <LogoMark path={org.logo_path} name={org.name} />
                 <span className="min-w-0">
                   <span className="block font-semibold">{org.name}</span>
                   <span className="block text-sm text-neutral-500">{seasonSummary(org.leagues.flatMap((l) => l.seasons))}</span>
@@ -96,6 +101,7 @@ async function Leagues() {
             {g.leagues.sort(byName).map((l) => (
               <li key={l.id}>
                 <Link href={leagueAdminPath(l.orgSlug, l.slug)} className={card}>
+                  <LogoMark path={l.logo_path || l.orgLogo} name={l.name} />
                   <span className="min-w-0">
                     <span className="block font-semibold">{l.name}</span>
                     <span className="block text-sm text-neutral-500">{seasonSummary(l.seasons)}</span>

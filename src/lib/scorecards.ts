@@ -93,14 +93,20 @@ async function send(
   ctx: SeasonContext,
   channel: Channel,
   to: Contact,
-  message: { text: string; subject: string; lines: string[]; url: string; key: string },
+  message: { text: string; subject: string; lines: string[]; url: string; schedule?: string; key: string },
 ): Promise<SendResult> {
   if (channel === "text") return sendText(to.phone!, message.text);
   return sendEmail({
     from: leagueSender(ctx.league),
     to: to.email!,
     idempotencyKey: message.key,
-    ...noticeEmail({ subject: message.subject, lines: message.lines, link: message.url, linkText: "Open your games" }),
+    ...noticeEmail({
+      subject: message.subject,
+      lines: message.lines,
+      link: message.url,
+      linkText: "Open your games",
+      ...(message.schedule && { more: { link: message.schedule, linkText: "View schedule" } }),
+    }),
   });
 }
 
@@ -143,6 +149,7 @@ async function sendOne(
       if (!token) result.error = "Their link for this night was turned off.";
       else {
         const url = `${origin}${linkPath(token)}`;
+        const schedule = card.kind === "ref" ? `${url}/schedule` : undefined;
         const zone = ctx.league.timezone;
         const games = card.gameIds.map((id) => season.data.games.find((g) => g.id === id)!);
         const team = (id: string | null) => oneLine(names.teams.get(id!)) || "Team";
@@ -159,6 +166,7 @@ async function sendOne(
             ref: card.kind === "ref",
             match,
             url,
+            schedule,
           }),
           subject: `Your scorecard for ${shortNight(card.night)}: ${oneLine(ctx.league.name)}`,
           lines: [
@@ -172,6 +180,7 @@ async function sendOne(
             "Keep this link to yourself: anyone with it can act as you.",
           ],
           url,
+          schedule,
           // The same on every try, so the email service sends it once
           key: `scorecard-${claim}`,
         });

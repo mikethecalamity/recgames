@@ -68,6 +68,7 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   season_overrides_saved: "Changed a season's own settings",
   season_venues_saved: "Changed a season's venues",
   season_slots_saved: "Changed a season's time slots",
+  night_changed: "Moved or cancelled a night",
   season_dates_saved: "Changed a season's dates",
   league_playoffs_saved: "Changed the league's playoffs",
   season_playoffs_saved: "Changed a season's playoffs",

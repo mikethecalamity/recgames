@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Beta } from "@/components/beta";
+import { LogoMark } from "@/components/logo";
 import { Wordmark } from "@/components/wordmark";
 import { SITE_TAGLINE } from "@/lib/seo";
 import { getUser } from "@/lib/auth";
@@ -66,6 +67,8 @@ async function Results({ searchParams }: { searchParams: PageProps<"/">["searchP
   );
 }
 
+type Mine = { slug: string; name: string; logo_path: string | null };
+
 /** Like RecDraft: people who run something get their organizations first; everyone else gets Run a league. */
 async function HomeBody({ searchParams }: { searchParams: PageProps<"/">["searchParams"] }) {
   const user = await getUser();
@@ -82,22 +85,29 @@ async function HomeBody({ searchParams }: { searchParams: PageProps<"/">["search
     canCreateOrganization(user),
     supabase
       .from("org_admins")
-      .select("organizations(slug, name)")
+      .select("organizations(slug, name, logo_path)")
       .eq("user_id", user.id)
-      .returns<{ organizations: { slug: string; name: string } | null }[]>(),
+      .returns<{ organizations: Mine | null }[]>(),
     supabase
       .from("league_admins")
-      .select("leagues(slug, name, org:organizations(slug, name))")
+      .select("leagues(slug, name, logo_path, org:organizations(slug, name, logo_path))")
       .eq("user_id", user.id)
-      .returns<{ leagues: { slug: string; name: string; org: { slug: string; name: string } | null } | null }[]>(),
+      .returns<{ leagues: (Mine & { org: Mine | null }) | null }[]>(),
   ]);
   const orgs = (orgRows ?? []).flatMap((r) => (r.organizations ? [r.organizations] : []));
   const mine = [
-    ...orgs.map((o) => ({ key: o.slug, name: o.name, href: `/${o.slug}/admin` })),
+    ...orgs.map((o) => ({ key: o.slug, name: o.name, logo: o.logo_path, href: `/${o.slug}/admin` })),
     // Leagues they admin in organizations they don't run
     ...(leagueRows ?? []).flatMap(({ leagues: l }) =>
       l?.org && !orgs.some((o) => o.slug === l.org!.slug)
-        ? [{ key: `${l.org.slug}/${l.slug}`, name: `${l.name} · ${l.org.name}`, href: leagueAdminPath(l.org.slug, l.slug) }]
+        ? [
+            {
+              key: `${l.org.slug}/${l.slug}`,
+              name: `${l.name} · ${l.org.name}`,
+              logo: l.logo_path || l.org.logo_path,
+              href: leagueAdminPath(l.org.slug, l.slug),
+            },
+          ]
         : [],
     ),
   ].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
@@ -123,12 +133,7 @@ async function HomeBody({ searchParams }: { searchParams: PageProps<"/">["search
             {mine.map((m) => (
               <li key={m.key}>
                 <Link href={m.href} className="flex items-center gap-3 py-3 last:pb-0 hover:text-emerald-700 dark:hover:text-emerald-400">
-                  <span
-                    aria-hidden
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-sm font-semibold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-                  >
-                    {m.name.slice(0, 2).toUpperCase()}
-                  </span>
+                  <LogoMark path={m.logo} name={m.name} />
                   <span className="min-w-0 flex-1 truncate font-medium">{m.name}</span>
                   <span aria-hidden className="text-neutral-400">
                     ›

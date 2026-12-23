@@ -112,12 +112,13 @@ describe("decideEntry", () => {
         expect(allowed(all, actor, { ...waiting, disputed: true }, action)).toBe(false);
       }
     }
-    for (const actor of [{ kind: "ref", officialId: "jordan" } as Actor, team("captain", "foxes"), team("player", "foxes")]) {
+    for (const actor of [team("captain", "foxes"), team("player", "foxes")]) {
       for (const action of actions) expect(allowed(all, actor, waiting, action)).toBe(false);
     }
   });
 
-  it("lets the game's ref save a confirmed score, and fix only their own", () => {
+  it("lets any ref save a confirmed score, but not change an admin's", () => {
+    expect(allowed(["refs"], { kind: "ref", officialId: "jordan" }, fresh)).toBe(true);
     expect(decideEntry(["refs"], ref, fresh)).toMatchObject({ ok: true, status: "confirmed" });
     expect(allowed(["refs"], ref, waiting)).toBe(true);
     expect(allowed(["refs"], ref, confirmed)).toBe(false);

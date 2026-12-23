@@ -175,7 +175,7 @@ export function nextOutLine(cards: Scorecard[], unreachable: number, timeZone: s
 }
 
 /** Plain letters only: one emoji or ł would more than double what a text costs. */
-const clip = (s: string, n: number) => {
+export const clip = (s: string, n: number) => {
   const t = s
     .replace(/[\u2018\u2019]/g, "'")
     .normalize("NFKD")
@@ -185,7 +185,7 @@ const clip = (s: string, n: number) => {
   return t.length > n ? `${t.slice(0, n - 3)}...` : t;
 };
 
-/** What a scorecard says. It starts with their first name (two people can share a phone). One or two SMS segments. */
+/** What a scorecard says. It starts with their first name (two people can share a phone). One or two SMS segments, a ref's up to three. */
 export function scorecardText(p: {
   name: string;
   league: string;
@@ -196,13 +196,15 @@ export function scorecardText(p: {
   /** A per-game ref scorecard names the game */
   match?: { home: string; away: string };
   url: string;
+  /** A ref's: every game of the season, to see and to score */
+  schedule?: string;
 }): string {
   const team = (s: string) => clip(s, 20) || "a team";
   const what = p.match
     ? `you're reffing ${team(p.match.home)} vs ${team(p.match.away)}, ${shortNight(p.night)} ${p.first}.`
     : `${p.ref ? "you're reffing" : "your games"} ${shortNight(p.night)}, ${p.games === 1 ? "at" : `${p.games} games from`} ${p.first}.`;
   const name = clip(p.name, 15);
-  return `${name ? `${name}, ` : ""}${clip(p.league, 40)}: ${what} Scores: ${p.url} Reply STOP to opt out.`;
+  return `${name ? `${name}, ` : ""}${clip(p.league, 40)}: ${what} Scores: ${p.url} ${p.schedule ? `View schedule: ${p.schedule} ` : ""}Reply STOP to opt out.`;
 }
 
 /** The nights to offer an admin's link for: coming ones first, then past ones, latest first. */

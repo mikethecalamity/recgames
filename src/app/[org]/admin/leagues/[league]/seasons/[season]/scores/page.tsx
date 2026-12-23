@@ -1,17 +1,21 @@
 import { venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { dayLabel, scoreText } from "@/lib/games/link-page";
 import { linkNights } from "@/lib/games/scorecard-send";
-import { effectiveEntry, orderNights, setRulesFor } from "@/lib/games/scorecard";
+import { effectiveEntry, orderNights, refFor, setRulesFor } from "@/lib/games/scorecard";
 import { sportOf } from "@/lib/games/sports";
 import { normalizeName } from "@/lib/name-match";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
-import { publicRefs } from "@/lib/public-refs";
 import { formatOf, scoreOf, todayIn, type MatchRow } from "@/lib/scores";
+import { setRef } from "../../../refs/actions";
+import { Chips } from "../../../refs/controls";
+import { leagueRefs } from "../../../refs/load";
 import { loadSeason } from "../../load";
+import { seasonRefs } from "../refs/load";
 import { DisputeButtons } from "./dispute-buttons";
 import { GameCard } from "./game-card";
 import { LinkNights } from "./link-nights";
@@ -115,7 +119,43 @@ async function Scores({ params }: { params: Params }) {
       .then((r) => must<{ id: string; player_id: string; plays_on: string }[]>(r)),
   ]);
 
-  const refs = await publicRefs(supabase, season.id);
+  const [reffing, allRefs] = await Promise.all([seasonRefs(supabase, eid), leagueRefs(supabase, league.id, org.contact_rule)]);
+  const refName = new Map(allRefs.map((r) => [r.id, r.active ? r.name : `${r.name} (inactive)`]));
+  /** Who refs a game, and a tap to swap them for that game only */
+  const refLine = (m: Game) => {
+    const id = refFor({ id: m.id, dayId: m.day_id, courtId: m.court_id }, reffing.assignments);
+    const name = id ? (refName.get(id) ?? "A ref") : "none";
+    if (season.archived_at || !event) return id && <p className="text-xs text-neutral-500">Ref: {name}</p>;
+    const own = reffing.assignments.find((a) => a.matchId === m.id);
+    const value = own ? (own.officialId ?? "none") : "usual";
+    return (
+      <details>
+        <summary className="cursor-pointer text-xs text-neutral-500">
+          Ref: {name} · <span className="font-medium text-emerald-700 dark:text-emerald-400">Change ref</span>
+        </summary>
+        <div className="space-y-2 pt-2">
+          <Chips
+            label="Ref for this game"
+            value={value}
+            options={[
+              { value: "usual", label: "Usual" },
+              ...allRefs
+                .filter((r) => (r.active && reffing.ids.includes(r.id)) || r.id === value)
+                .map((r) => ({ value: r.id, label: refName.get(r.id)! })),
+              { value: "none", label: "No ref" },
+            ]}
+            save={setRef.bind(null, league.id, event.id, { matchId: m.id })}
+          />
+          <p className="text-xs text-neutral-500">
+            Only for this game.{entry.includes("refs") && " The scorecard goes to them."}{" "}
+            <Link href={`${back.href}/refs`} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+              Add a sub or swap a whole night
+            </Link>
+          </p>
+        </div>
+      </details>
+    );
+  };
   const sport = sportOf(league.sport);
   const zone = league.timezone;
   const team = new Map(teams.map((t) => [t.id, t.name]));
@@ -254,7 +294,7 @@ async function Scores({ params }: { params: Params }) {
                   leagueId={league.id}
                   matchId={m.id}
                   when={when(m)}
-                  refName={refs.get(m.id)}
+                  refLine={refLine(m)}
                   {...sides(m)}
                   format={format}
                   rules={setRulesFor(sport.key, format)}

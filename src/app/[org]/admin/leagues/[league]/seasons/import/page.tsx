@@ -4,7 +4,7 @@ import { Page } from "@/components/ui";
 import { publicSeasonPath } from "@/app/paths";
 import { exampleScheduleCsv, EXAMPLE_TEAMS_CSV } from "@/lib/games/schedule-import";
 import { sportOf } from "@/lib/games/sports";
-import { leagueAdminPath } from "@/lib/organizations";
+import { leagueAdminPath, leagueHome } from "@/lib/organizations";
 import { adminLeague } from "../../../../admin-league";
 import { ImportSeason } from "./import-season";
 
@@ -25,7 +25,7 @@ async function Import({ params }: { params: Props["params"] }) {
   const { league, org } = await adminLeague(orgSlug, leagueSlug);
   const sport = sportOf(league.sport);
   return (
-    <Page title="Import a season" back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }} wide>
+    <Page title="Import a season" back={leagueHome(org, league)} wide>
       <p className="mx-auto -mt-2 max-w-2xl text-sm text-neutral-500">
         Bring in a past season, or one that&apos;s half played: teams, schedule and scores. It starts private.
       </p>

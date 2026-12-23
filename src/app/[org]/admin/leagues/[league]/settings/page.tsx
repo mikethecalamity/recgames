@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { PrivacySettings } from "@/components/privacy-settings";
 import { Card, Page } from "@/components/ui";
 import { AddressForm } from "@/components/web-address";
-import { leagueAdminPath } from "@/lib/organizations";
+import { leagueHome } from "@/lib/organizations";
 import { textsBlocked } from "@/lib/scorecards";
 import { adminLeague } from "../../../admin-league";
 import { LogoCard, SponsorsCard } from "../../../brand/cards";
@@ -24,15 +24,7 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[org]/admin/leagues
   const { org: orgSlug, league: leagueSlug } = await params;
   const { league, org } = await adminLeague(orgSlug, leagueSlug);
   return (
-    <Page
-      title="League settings"
-      // With one league, the organization's dashboard is its home
-      back={
-        org.multiple_leagues
-          ? { href: leagueAdminPath(org.slug, league.slug), label: league.name }
-          : { href: `/${org.slug}/admin`, label: org.name }
-      }
-    >
+    <Page title="League settings" back={leagueHome(org, league)}>
       <p className="text-sm text-neutral-500">
         These are the league&apos;s defaults. Each new season starts with them and can change them for that season.
       </p>

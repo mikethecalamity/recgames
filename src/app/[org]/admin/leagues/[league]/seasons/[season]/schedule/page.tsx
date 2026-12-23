@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { Page } from "@/components/ui";
 import { loadLeagueBySlugs } from "@/lib/org-load";
@@ -36,6 +37,11 @@ async function Schedule({ params }: { params: Params }) {
 
   return (
     <Page wide title="Schedule" back={{ href: base, label: season.name }}>
+      {data.games.length > 0 && !season.archived_at && (
+        <Link href={`${base}/change-night`} className="text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+          Move or cancel a whole night →
+        </Link>
+      )}
       <ScheduleBuilder
         setup={data.setup}
         sport={sportOf(league.sport)}

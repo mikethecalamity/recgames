@@ -183,8 +183,9 @@ describe("settings, channels and words", () => {
     expect(nextOutLine(nextOut(cards, Date.parse("2027-02-01T00:00:00Z")), 0, ZONE, "text", true)).toBe("Nothing coming up.");
   });
 
-  it("keeps a text to two plain segments", () => {
-    const body = scorecardText({
+  it("keeps a text to two plain segments, and a ref's to three", () => {
+    const url = `https://www.recgames.app/s/${"a".repeat(24)}`;
+    const p = {
       name: "Maximiliana-Józefina",
       league: "Riverside Park Recreational Volleyball Association of the North",
       night: "2027-01-05",
@@ -192,8 +193,12 @@ describe("settings, channels and words", () => {
       games: 2,
       ref: true,
       match: { home: "The Extremely Long Team Name Club", away: "Another Rather Long Team Name" },
-      url: `https://www.recgames.app/s/${"a".repeat(24)}`,
-    });
+      url,
+    };
+    const body = scorecardText(p);
+    const refs = scorecardText({ ...p, schedule: `${url}/schedule` });
+    expect(refs.length).toBeLessThanOrEqual(459);
+    expect(refs).toContain(`View schedule: ${url}/schedule Reply STOP`);
     expect(body.length).toBeLessThanOrEqual(306);
     expect([...body].every((c) => c.charCodeAt(0) < 128)).toBe(true);
     expect(body).toContain("Reply STOP");

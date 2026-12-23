@@ -22,12 +22,15 @@ export function SeasonDates({
   weeks: initialWeeks,
   weekdays,
   blackouts,
+  moved,
 }: {
   seasonId: string;
   startsOn: string;
   weeks: number;
   weekdays: number[];
   blackouts: string[];
+  /** Dates Change a night touched: the ones it emptied (skipped, but their week counts) and the ones it moved games to */
+  moved: string[];
 }) {
   const [d, setD] = useState<Dates>({ starts: startsOn, weeks: initialWeeks, days: weekdays, off: blackouts });
   const [dirty, setDirty] = useState(false);
@@ -36,15 +39,22 @@ export function SeasonDates({
 
   const preview = useMemo(() => {
     try {
-      return { nights: seasonNights(d.starts, d.weeks, d.days, d.off) };
+      const nights = seasonNights(d.starts, d.weeks, d.days, d.off, moved);
+      // Nights games were moved to, off the pattern, stay
+      const extra = moved.filter((m) => !d.off.includes(m) && !blackouts.includes(m) && !nights.some((n) => n.plays_on === m));
+      return {
+        nights: [...nights, ...extra.map((plays_on) => ({ plays_on, blackout: false }))].sort((a, b) =>
+          a.plays_on.localeCompare(b.plays_on),
+        ),
+      };
     } catch (e) {
       return { error: (e as Error).message };
     }
-  }, [d]);
+  }, [d, moved, blackouts]);
 
   async function save(next: Dates) {
     try {
-      seasonNights(next.starts, next.weeks, next.days, next.off);
+      seasonNights(next.starts, next.weeks, next.days, next.off, moved);
     } catch {
       return; // not complete yet: the preview says what's missing
     }

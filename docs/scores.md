@@ -23,7 +23,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 4. The team that entered it can fix its own score until the other team confirms. After that it takes an admin or a
    dispute.
 5. An admin changing a confirmed score doesn't ask anyone again.
-   A ref may change a confirmed score only if theirs was the last save.
+   A ref may change any score in the season except one an admin saved last.
 6. Scores can be entered any time after the game, not only that night, until the season is archived.
 
 ## Disputes
@@ -48,7 +48,9 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 ## Personal links
 
 - One link per person per **night** (a ref sent one per game: per game), `/s/<token>`, for captains, players and refs
-  who may enter scores. It shows and saves that night's games only (checked in the database too). It works for the
+  who may enter scores. It shows and saves that night's games only (checked in the database too). A **ref's** link also
+  has **View schedule** (`/s/<token>/schedule`, at the end of their text and email too): every game of the season, any of
+  whose scores they can enter or change, so a ref can cover for a sub who doesn't want the text (Mike, Dec 23). It works for the
   league's number of days after the night (1 to 30, default 7; a season can change it), to the end of that day in the
   league's time zone. One made after its night (a late score, an admin's copy) counts from the day it was made.
   Changing the days moves every link that hasn't expired. It also stops when the season is archived or an admin turns
@@ -57,7 +59,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - Ref scorecards go only to this season's refs, as `refFor` picks them ("no ref" means none). Removing a ref from the
   season, or deactivating them in the league, stops what's unsent and their open links. "Turn off" on the Referees
   page turns off all of that ref's nights.
-- A night that's moved: the old link shows no games, and the new date gets its own scorecard and link.
+- A night that's moved: a captain's or player's old link shows no games, and the new date gets its own scorecard and link.
 - "Check this score" messages carry the receiver's link for that game's night, made if needed. A link the admin turned
   off isn't replaced by anything automatic.
 - Admins copy or email links from the season's Scores page: pick the night, the next one first.
@@ -113,6 +115,7 @@ Use the address that doesn't redirect (a redirect drops the header). Check it wi
 
 ## Refs
 
+- **Change ref** on any game of the Scores page swaps the ref for that game only; the scorecard goes to the new one.
 - The season's Refs page: pick refs from the organization's players, a usual ref per court or for every game, and
   swaps for one night (all courts or one) or one game, including "no ref". Rules already in
   `src/lib/games/scorecard.ts` (`refFor`).

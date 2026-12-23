@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 import { inputClass } from "@/components/autosave";
 import { SetBoxes } from "@/components/set-boxes";
@@ -69,6 +70,48 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
   );
 }
 
+/** The season's schedule from a ref's link: every night, the latest one played open, each game with its score to enter or change. */
+export function SeasonGames({ token, data }: { token: string; data: LinkPageData | null }) {
+  if (!data) return <LinkGames token="" data={null} />;
+  const { cards, today, person } = data;
+  const numbers = matchNumbers(cards);
+  const nights = [...Map.groupBy(cards, (c) => c.date)].sort(([a], [b]) => (a ?? "9999").localeCompare(b ?? "9999"));
+  const open = nights.findLast(([date]) => date && date <= today)?.[0] ?? nights[0]?.[0];
+  return (
+    <>
+      <header>
+        <Link href={`/s/${token}`} className="text-sm text-neutral-500 hover:underline">
+          ← Your games
+        </Link>
+        <h1 className="text-2xl font-bold">{person.season} schedule</h1>
+        <p className="text-sm break-words text-neutral-500">
+          {person.league} · Ref: {person.name}
+        </p>
+        <p className="mt-2 text-xs text-neutral-500">Open a night to enter or change the score of any game that has started.</p>
+      </header>
+      {nights.length === 0 && <p className="text-neutral-500">No games yet.</p>}
+      {nights.map(([date, list]) => {
+        const missing = list.filter((c) => c.started && !c.off && c.result === "none").length;
+        return (
+          <details key={date ?? "none"} open={date === open} className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
+            <summary className="cursor-pointer font-semibold">
+              {dayLabel(date)}
+              <span className={`ml-2 text-sm font-normal ${missing ? "text-amber-700 dark:text-amber-400" : "text-neutral-500"}`}>
+                {missing ? `${missing} without a score` : `${list.length} ${list.length === 1 ? "game" : "games"}`}
+              </span>
+            </summary>
+            <ul className="mt-3 space-y-3">
+              {list.map((c) => (
+                <Card key={c.id} token={token} card={c} number={numbers.get(c.id)!} isRef={false} forfeits />
+              ))}
+            </ul>
+          </details>
+        );
+      })}
+    </>
+  );
+}
+
 export function LinkFooter({ until }: { until: string | null }) {
   return (
     <footer className="space-y-1 text-center text-xs text-neutral-500">
@@ -78,7 +121,20 @@ export function LinkFooter({ until }: { until: string | null }) {
   );
 }
 
-function Card({ token, card, number, isRef }: { token: string; card: LinkCard; number: { n: number; of: number }; isRef: boolean }) {
+function Card({
+  token,
+  card,
+  number,
+  isRef,
+  forfeits = isRef,
+}: {
+  token: string;
+  card: LinkCard;
+  number: { n: number; of: number };
+  /** Their own games: no need to say who the ref is */
+  isRef: boolean;
+  forfeits?: boolean;
+}) {
   const { home, away, format } = card;
   const saved = JSON.stringify(card.score);
   const [rows, setRows] = useState(() => scoreRows(card.score, format.sets));
@@ -127,7 +183,7 @@ function Card({ token, card, number, isRef }: { token: string; card: LinkCard; n
   function send() {
     if ("error" in check) return setMessage({ error: true, text: check.error });
     if (mode === "dispute") run(() => disputeFromLink(token, card.id, check.score, note), "Sent. An admin will take a look.");
-    else run(() => saveFromLink(token, card.id, check.score));
+    else run(() => saveFromLink(token, card.id, check.score, card.score));
   }
 
   const pill = cardPill(card, dirty);
@@ -175,7 +231,7 @@ function Card({ token, card, number, isRef }: { token: string; card: LinkCard; n
         </p>
       )}
       {(mode === "edit" || mode === "dispute") && boxes}
-      {mode === "edit" && isRef && (
+      {mode === "edit" && forfeits && (
         <select
           aria-label={`Forfeit, ${home} vs ${away}`}
           value={forfeit}

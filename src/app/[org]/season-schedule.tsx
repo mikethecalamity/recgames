@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { venueLabel } from "@/lib/venue-label";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -67,17 +68,23 @@ interface Venue {
   nickname: string | null;
 }
 
-/** Whether to offer this visitor score buttons: the league's or organization's admin, on a season that isn't archived. */
-async function canScore(supabase: Awaited<ReturnType<typeof createClient>>, league: League, seasonId: string) {
+/** Whether this visitor is the league's or its organization's admin. Only decides what's drawn: every save checks again. */
+export const runsLeague = cache(async (leagueId: string, orgId: string) => {
   const user = await getUser();
   if (!user) return false;
-  // saveGameScore checks again; this only decides what's drawn
-  const [{ data: admin }, { data: orgAdmin }, { data: season }] = await Promise.all([
-    supabase.from("league_admins").select("role").eq("league_id", league.id).eq("user_id", user.id).maybeSingle(),
-    supabase.from("org_admins").select("role").eq("org_id", league.org_id).eq("user_id", user.id).maybeSingle(),
-    supabase.from("seasons").select("*").eq("id", seasonId).maybeSingle<{ archived_at?: string | null }>(),
+  const supabase = await createClient();
+  const [{ data: admin }, { data: orgAdmin }] = await Promise.all([
+    supabase.from("league_admins").select("role").eq("league_id", leagueId).eq("user_id", user.id).maybeSingle(),
+    supabase.from("org_admins").select("role").eq("org_id", orgId).eq("user_id", user.id).maybeSingle(),
   ]);
-  return !!(admin || orgAdmin) && !!season && !season.archived_at;
+  return !!(admin || orgAdmin);
+});
+
+/** Whether to offer this visitor score buttons: an admin, on a season that isn't archived. */
+async function canScore(supabase: Awaited<ReturnType<typeof createClient>>, league: League, seasonId: string) {
+  if (!(await runsLeague(league.id, league.org_id))) return false;
+  const { data: season } = await supabase.from("seasons").select("*").eq("id", seasonId).maybeSingle<{ archived_at?: string | null }>();
+  return !!season && !season.archived_at;
 }
 
 /** One table per division (teams without one last), each ranked as playoff seeds are: on the games among its own teams. */

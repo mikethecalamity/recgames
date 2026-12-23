@@ -6,7 +6,7 @@ import { publicSeasonPath } from "@/app/paths";
 import { parsePlayoffs } from "@/lib/games/playoffs";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { missingContacts } from "@/lib/missing-contacts";
-import { leagueAdminPath } from "@/lib/organizations";
+import { leagueAdminPath, leagueHome } from "@/lib/organizations";
 import { ScorecardGaps } from "../../../../scorecard-gaps";
 import { Tile } from "../../../../seasons-card";
 import { SeasonPrivacyButton } from "../../../../privacy-buttons";
@@ -78,7 +78,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   return (
     <Page
       title={season.name}
-      back={{ href: leagueAdminPath(org.slug, league.slug), label: league.name }}
+      back={leagueHome(org, league)}
       actions={
         <Link
           href={publicSeasonPath(org.slug, league, season.slug)}
@@ -94,12 +94,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         {season.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only league admins can see this season</span>}
         {!season.archived_at && (
           <span className="ml-auto">
-            <DeleteSeasonButton
-              leagueId={league.id}
-              seasonId={season.id}
-              name={season.name}
-              backTo={leagueAdminPath(org.slug, league.slug)}
-            />
+            <DeleteSeasonButton leagueId={league.id} seasonId={season.id} name={season.name} backTo={leagueHome(org, league).href} />
           </span>
         )}
       </div>
@@ -130,6 +125,11 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
               ? `${plural(games.length, "game")} · ${plural(new Set(games.map((g) => g.day_id)).size, "night")}`
               : "Not made yet"}
         </Tile>
+        {!!games?.length && !season.archived_at && (
+          <Tile href={`${base}/change-night`} title="Change a night" icon="🌧️">
+            Move or cancel a night and tell the players
+          </Tile>
+        )}
         <SeasonRefsTile href={`${base}/refs`} supabase={supabase} eventId={eid} />
         <ScoresTile href={`${base}/scores`} supabase={supabase} eventId={eid} />
         <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
