@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parsePlayoffs } from "./playoffs";
-import { buildSeasonPlayoffs, countedMatches, seedStandings } from "./season-playoffs";
+import { doubleBooked, outOfOrder, parsePlayoffs } from "./playoffs";
+import { asSaved, buildSeasonPlayoffs, countedMatches, placedMatches, seedStandings } from "./season-playoffs";
 
 const seeds = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "seed", seed: from + i }));
 const one = { all: { kind: "best_of", sets: 1 } };
@@ -88,5 +88,78 @@ describe("seedStandings", () => {
     });
     const s = seedStandings(teams, [win("b", "a"), win("c", "a")], ["match_pct", "point_diff"], "wins", false);
     expect(s[2]).toBe("a");
+  });
+});
+
+describe("outOfOrder and doubleBooked", () => {
+  const zone = "America/New_York";
+  const names = new Map(config.map((b) => [b.key, b.name]));
+  const { matches } = buildSeasonPlayoffs(config, ["c1", "c2"]);
+  const put = (key: string, starts_at: string, court_id = "c1") =>
+    placedMatches(asSaved(matches, zone, [{ bracket_key: key, starts_at, court_id }]), config, names);
+  const key = (bracket: string, last: boolean) => {
+    const all = matches.filter((m) => m.bracket === bracket).sort((a, b) => a.time!.localeCompare(b.time!));
+    return (last ? all.at(-1)! : all[0]).key;
+  };
+
+  it("finds nothing wrong with the default times, whatever the bracket and venues", () => {
+    expect(outOfOrder(placedMatches(asSaved(matches, zone), config, names))).toEqual([]);
+    for (const kind of ["single", "double"] as const)
+      for (let size = 2; size <= 24; size++)
+        for (const courts of [1, 2, 3, 5]) {
+          const cfg = parsePlayoffs([
+            {
+              ...config[0],
+              kind,
+              size,
+              seeds: seeds(1, size),
+              thirdPlace: true,
+              schedule: { dates: ["2027-04-20", "2027-04-21"], startTime: "00:00", minutesPerSet: 10 },
+            },
+          ]);
+          const built = buildSeasonPlayoffs(
+            cfg,
+            Array.from({ length: courts }, (_, i) => `c${i}`),
+          );
+          expect(outOfOrder(placedMatches(asSaved(built.matches, zone), cfg, names)).map((x) => x.text)).toEqual([]);
+          expect(doubleBooked(placedMatches(asSaved(built.matches, zone), cfg, names))).toEqual([]);
+        }
+  });
+
+  it("refuses a game before the one that feeds it, in its bracket or another", () => {
+    expect(outOfOrder(put(key("toilet-bowl", false), "2027-04-21T03:00:00Z"))[0].text).toMatch(
+      /can't start until Toilet Bowl · .* is over/,
+    );
+    // The last Toilet Bowl game after the finals its winner plays in
+    const late = put(key("toilet-bowl", true), "2027-04-29T22:00:00Z");
+    expect(outOfOrder(late)[0].text).toMatch(/^Finals · .* can't start until Toilet Bowl · /);
+    expect(outOfOrder(late, new Set([key("finals", true)]))).toEqual([]);
+    expect(outOfOrder(late, new Set([key("toilet-bowl", true)]))).toHaveLength(1);
+  });
+
+  it("keeps rounds in order even where a game feeds neither", () => {
+    const g = (round: number, startsAt: string) => ({
+      key: `r${round}`,
+      bracket: "b",
+      part: "winners" as const,
+      round,
+      name: `Round ${round}`,
+      startsAt,
+      minutes: 30,
+      court: null,
+      home: { kind: "seed" as const, seed: 1 },
+      away: { kind: "seed" as const, seed: 2 },
+    });
+    expect(outOfOrder([g(1, "2027-04-20T23:00:00Z"), g(2, "2027-04-20T22:00:00Z")])).toEqual([
+      { key: "r2", text: "Round 2 can't start before Round 1: earlier rounds go first." },
+    ]);
+    expect(outOfOrder([g(1, "2027-04-20T22:00:00Z"), g(2, "2027-04-20T22:00:00Z")])).toEqual([]);
+  });
+
+  it("says when two games share a venue and time", () => {
+    const finals = matches.filter((m) => m.bracket === "finals" && m.round === 1);
+    const at = asSaved(finals, zone)[0].starts_at!;
+    const both = doubleBooked(put(finals[1].key, at, finals[0].court_id!));
+    expect(both.map((x) => x.key).sort()).toEqual(finals.map((m) => m.key).sort());
   });
 });

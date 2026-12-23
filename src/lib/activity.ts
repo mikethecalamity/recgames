@@ -77,6 +77,8 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   season_dates_saved: "Changed a season's dates",
   league_playoffs_saved: "Changed the league's playoffs",
   season_playoffs_saved: "Changed a season's playoffs",
+  playoff_game_moved: "Moved a playoff game",
+  playoff_games_reset: "Reset playoff games to their default times",
   playoff_seeds_filled: "Filled the playoff seeds",
   playoff_seeds_cleared: "Cleared playoff seeds",
   logo_changed: "Changed a logo",

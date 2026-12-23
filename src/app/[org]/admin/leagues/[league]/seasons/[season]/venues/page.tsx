@@ -71,6 +71,7 @@ async function Venues({ params }: { params: Params }) {
         picked={pickedVenues}
         pickedCourts={pickedCourts}
         fromLeague={fromLeague}
+        leagueVenues={leagueIds}
         slots={slotsOn(null)}
         // One game day needs nothing here: its times and places are the season's
         days={gameDays.length > 1 ? gameDays.map((d) => ({ weekday: d, venues: venuesOn(d), courts: courtsOn(d), slots: slotsOn(d) })) : []}

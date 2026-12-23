@@ -1,9 +1,11 @@
 "use client";
 
+import { arrayMove } from "@dnd-kit/sortable";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AddressInput } from "@/components/address-input";
 import { AddButton, focusLeft, inputClass, StatusText, TrashButton, type RowStatus } from "@/components/autosave";
+import { SortableItem, SortableList, useReordered } from "@/components/sortable";
 import { HideWhilePending, useUndoLater } from "@/components/undo-later";
 import { uid } from "@/lib/uid";
 import { deleteVenue, reorderVenues, saveVenue } from "./actions";
@@ -19,42 +21,56 @@ export function VenuesEditor({ orgId, initial }: { orgId: string; initial: OrgVe
   const [drafts, setDrafts] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  async function move(i: number, d: -1 | 1) {
-    const ids = initial.map((v) => v.id);
-    [ids[i], ids[i + d]] = [ids[i + d], ids[i]];
+  const [venues, show] = useReordered(initial);
+  const ids = venues.map((v) => v.id);
+
+  async function reorder(order: string[]) {
+    show(order);
     setError(null);
+    let failed: string | undefined;
     try {
-      const r = await reorderVenues(orgId, ids);
-      if (r.error) setError(r.error);
-      else router.refresh();
+      failed = (await reorderVenues(orgId, order)).error;
     } catch {
-      setError("Couldn't save the order. Check your connection.");
+      failed = "Couldn't save the order. Check your connection.";
     }
+    if (failed) {
+      show(null);
+      setError(failed);
+    } else router.refresh();
   }
 
   return (
     <div className="space-y-4">
       {initial.length === 0 && drafts.length === 0 && <p className="text-sm text-neutral-500">No venues yet.</p>}
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      {initial.map((v, i) => (
-        <HideWhilePending key={v.id} id={v.id}>
-          <VenueCard
-            key={`${v.id}:${v.courts.map((c) => c.id).join(",")}`}
-            orgId={orgId}
-            venue={v}
-            onSaved={() => router.refresh()}
-            onDelete={() =>
-              later(v.id, `Deleted ${v.name}`, async () => {
-                const r = await deleteVenue(orgId, v.id);
-                router.refresh();
-                return r;
-              })
-            }
-            onUp={i > 0 ? () => move(i, -1) : undefined}
-            onDown={i < initial.length - 1 ? () => move(i, 1) : undefined}
-          />
-        </HideWhilePending>
-      ))}
+      <SortableList ids={ids} onReorder={reorder}>
+        <ul className="space-y-4 empty:hidden">
+          {venues.map((v, i) => (
+            <HideWhilePending key={v.id} id={v.id}>
+              <SortableItem id={v.id} label={v.name} byGrip>
+                {(grip) => (
+                  <VenueCard
+                    key={`${v.id}:${v.courts.map((c) => c.id).join(",")}`}
+                    orgId={orgId}
+                    venue={v}
+                    onSaved={() => router.refresh()}
+                    onDelete={() =>
+                      later(v.id, `Deleted ${v.name}`, async () => {
+                        const r = await deleteVenue(orgId, v.id);
+                        router.refresh();
+                        return r;
+                      })
+                    }
+                    grip={venues.length > 1 && grip}
+                    onUp={i > 0 ? () => reorder(arrayMove(ids, i, i - 1)) : undefined}
+                    onDown={i < venues.length - 1 ? () => reorder(arrayMove(ids, i, i + 1)) : undefined}
+                  />
+                )}
+              </SortableItem>
+            </HideWhilePending>
+          ))}
+        </ul>
+      </SortableList>
       {drafts.map((k) => (
         <VenueCard
           key={k}
@@ -78,6 +94,7 @@ function VenueCard({
   venue,
   onSaved,
   onDelete,
+  grip,
   onUp,
   onDown,
 }: {
@@ -85,6 +102,7 @@ function VenueCard({
   venue?: OrgVenue;
   onSaved: () => void;
   onDelete: () => void;
+  grip?: React.ReactNode;
   onUp?: () => void;
   onDown?: () => void;
 }) {
@@ -151,6 +169,7 @@ function VenueCard({
       className="space-y-3 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800"
     >
       <div className="flex items-center gap-1">
+        {grip}
         <input
           value={name}
           onChange={(e) => edit({ name: e.target.value })}

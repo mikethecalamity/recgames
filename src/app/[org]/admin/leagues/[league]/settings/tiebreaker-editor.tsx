@@ -1,6 +1,8 @@
 "use client";
 
+import { arrayMove } from "@dnd-kit/sortable";
 import { useRef, useState } from "react";
+import { SortableItem, SortableList } from "@/components/sortable";
 import { Tip } from "@/components/tip";
 import { columnLabel, columnsFor, sportOf, tiebreakerHelp, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
 import type { StandingsColumn, Tiebreaker } from "@/lib/games/standings";
@@ -48,11 +50,7 @@ function OrderEditor<T extends string>({
     setOrder(next);
     setTimeout(() => root.current?.closest("form")?.requestSubmit(), 50);
   };
-  const move = (i: number, d: -1 | 1) => {
-    const next = [...order];
-    [next[i], next[i + d]] = [next[i + d], next[i]];
-    change(next);
-  };
+  const move = (i: number, d: -1 | 1) => change(arrayMove(order, i, i + d));
   const left = all.filter((t) => !order.includes(t));
   return (
     <div ref={root} className="space-y-2">
@@ -61,36 +59,48 @@ function OrderEditor<T extends string>({
       {order.map((t) => (
         <input key={t} type="hidden" name={name} value={t} />
       ))}
-      <ol className="space-y-1">
-        {order.map((t, i) => (
-          <li key={t} className="flex items-center gap-2 rounded-lg border border-neutral-200 px-3 py-1.5 dark:border-neutral-800">
-            <span className="w-5 text-sm text-neutral-500">{i + 1}</span>
-            <span className="min-w-0 flex-1 text-sm">{label(t)}</span>
-            {help && <Info label={label(t)} help={help(t)} />}
-            <button type="button" className={small} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${label(t)} up`}>
-              ↑
-            </button>
-            <button
-              type="button"
-              className={small}
-              disabled={i === order.length - 1}
-              onClick={() => move(i, 1)}
-              aria-label={`Move ${label(t)} down`}
+      <SortableList ids={order} onReorder={change}>
+        <ol className="space-y-1">
+          {order.map((t, i) => (
+            <SortableItem
+              key={t}
+              id={t}
+              label={label(t)}
+              className="flex items-center gap-2 rounded-lg border border-neutral-200 py-1.5 pr-3 pl-1.5 dark:border-neutral-800"
             >
-              ↓
-            </button>
-            <button
-              type="button"
-              className={`${small} hover:text-red-600 dark:hover:text-red-400`}
-              disabled={order.length === 1}
-              onClick={() => change(order.filter((x) => x !== t))}
-              aria-label={`Remove ${label(t)}`}
-            >
-              ✕
-            </button>
-          </li>
-        ))}
-      </ol>
+              {(grip) => (
+                <>
+                  {grip}
+                  <span className="w-5 text-sm text-neutral-500">{i + 1}</span>
+                  <span className="min-w-0 flex-1 text-sm">{label(t)}</span>
+                  {help && <Info label={label(t)} help={help(t)} />}
+                  <button type="button" className={small} disabled={i === 0} onClick={() => move(i, -1)} aria-label={`Move ${label(t)} up`}>
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className={small}
+                    disabled={i === order.length - 1}
+                    onClick={() => move(i, 1)}
+                    aria-label={`Move ${label(t)} down`}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className={`${small} hover:text-red-600 dark:hover:text-red-400`}
+                    disabled={order.length === 1}
+                    onClick={() => change(order.filter((x) => x !== t))}
+                    aria-label={`Remove ${label(t)}`}
+                  >
+                    ✕
+                  </button>
+                </>
+              )}
+            </SortableItem>
+          ))}
+        </ol>
+      </SortableList>
       {left.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {left.map((t) => (

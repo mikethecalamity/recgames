@@ -106,6 +106,39 @@ select change_night(pg_temp.ev(), schedule_version, jsonb_build_array(jsonb_buil
   from events e join event_days d on d.event_id = e.id and d.plays_on = '2027-04-27' where e.id = pg_temp.ev();
 select pg_temp.check(pg_temp.ends() = '2027-05-04', 'moving a playoff night moves it too');
 
+-- Moving a game by hand: it keeps its place when the playoffs are saved again, until it's reset
+create function pg_temp.mv(p_key text, p_day text, p_time text, p_moved boolean default true, p_court text default null) returns jsonb language sql as $$
+  select jsonb_build_array(jsonb_build_object('id', id, 'plays_on', p_day, 'time', p_time, 'court_id', p_court, 'moved', p_moved))
+  from matches where bracket_key = p_key $$;
+create function pg_temp.at(p_key text) returns text language sql as $$
+  select to_char(m.starts_at at time zone 'America/New_York', 'MM-DD HH24:MI') || ' ' || to_char(d.plays_on, 'MM-DD') || ' ' || m.moved
+  from matches m join event_days d on d.id = m.day_id where m.bracket_key = p_key $$;
+select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matches());
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F2', '2027-05-01', '18:00'))$$, '%before one its teams come from%');
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-20', '18:30'))$$, '%before one its teams come from%');
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-13', '18:00'))$$, '%regular-season night%');
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-19', null))$$, '%Pick a date and a time%');
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-19', '18:00', true, '30000000-0000-0000-0000-000000000001'))$$,
+  '%isn''t one of this season%');
+select pg_temp.check(move_playoff_games(pg_temp.ev(), pg_temp.mv('finals:W1-1', '2027-05-01', '19:15')) = 1
+  and pg_temp.at('finals:W1-1') = '05-01 19:15 05-01 true', 'a game moves to a new date and time');
+select pg_temp.check(not exists (select 1 from event_days where plays_on = '2027-04-27') and pg_temp.ends() = '2027-05-01',
+  'the night it left goes, and the season ends on the new one');
+select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matches());
+select pg_temp.check(pg_temp.at('finals:W1-1') = '05-01 19:15 05-01 true' and pg_temp.at('toilet-bowl:F1') = '04-20 18:00 04-20 false',
+  'saving the playoffs again keeps a moved game where it is');
+select pg_temp.check(not exists (select 1 from event_days where plays_on = '2027-04-27'), 'and leaves no empty night');
+select move_playoff_games(pg_temp.ev(), pg_temp.mv('finals:W1-1', '2027-04-27', '18:00', false));
+select pg_temp.check(pg_temp.at('finals:W1-1') = '04-27 18:00 04-27 false', 'a reset puts it back');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b');
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), '[{"id":"30000000-0000-0000-0000-000000000001","plays_on":"2027-04-21","time":"18:00"}]')$$, '%Only league admins%');
+reset role;
+select pg_temp.act('anon');
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), '[]')$$, '%permission denied%');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+
 -- Fill seeds: only this season's teams
 select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":["40000000-0000-0000-0000-000000000009"]}')$$, '%isn''t in this season%');
 select pg_temp.check(fill_playoff_seeds(pg_temp.ev(), '{"all":["40000000-0000-0000-0000-000000000001","40000000-0000-0000-0000-000000000002","40000000-0000-0000-0000-000000000003"]}') = 2,
@@ -150,6 +183,7 @@ select pg_temp.check((select home_team_id is null and away_team_id = '40000000-0
   'clearing the finals keeps the toilet bowl winner');
 
 -- Results freeze the structure
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-19', '18:00'))$$, '%with a score%');
 select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', '[]', '[]')$$, '%already have scores%');
 
 -- A score locks only its own bracket: the finals can be filled again, the toilet bowl and its winner's seat stay put

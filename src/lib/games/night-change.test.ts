@@ -47,6 +47,13 @@ describe("planChange", () => {
     expect(dates(plan(nights, TUE[0], { kind: "shift" }))).toEqual(["2027-01-05>2027-01-19", "2027-01-19>2027-01-26"]);
   });
 
+  it("keeps playoff nights in order", () => {
+    const second = night("2027-02-02", { playoffs: true, games: final.games });
+    const p = planChange([final, second], final.id, { kind: "move", to: "2027-02-03" }, today);
+    expect(p).toEqual({ error: "Playoff nights have to stay in order: this one can't pass Tue Feb 2." });
+    expect(planChange([final, second], final.id, { kind: "move", to: "2027-01-28" }, today)).not.toHaveProperty("error");
+  });
+
   it("moves the playoffs when the regular season runs into them, unless told not to", () => {
     const p = plan([...season, final], TUE[1], { kind: "shift" });
     expect(p.playoffs).toEqual({ from: "2027-01-26", to: "2027-02-02", must: true });

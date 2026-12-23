@@ -220,6 +220,21 @@ describe("placePlayoffGames", () => {
     }
   });
 
+  it("starts each date at its own time", () => {
+    const dates = ["2026-04-20", "2026-04-21"];
+    const placed = placePlayoffGames(tb, { ...sched(dates), startTimes: ["19:00", "18:30"], courts: 2 });
+    check(tb, placed, 2, 15);
+    const first = (d: string) => [...placed.values()].flatMap((p) => (p.date === d ? [p.startsAt] : [])).sort()[0];
+    expect(dates.map(first)).toEqual(["19:00", "18:30"]);
+  });
+
+  it("keeps a start time for each date, and none for a new season", () => {
+    const [b] = parsePlayoffs([{ ...toilet, schedule: { ...sched(["2026-04-20", "2026-04-21"]), startTimes: ["19:00"] } }]);
+    expect(b.schedule.startTimes).toEqual(["19:00", "18:00"]);
+    expect(freshPlayoffs([b])[0].schedule).toEqual(sched([]));
+    expect(() => parsePlayoffs([{ ...toilet, schedule: { ...sched([]), startTimes: ["7pm"] } }])).toThrow(/start time/);
+  });
+
   it("rejects no dates and games past midnight", () => {
     expect(() => placePlayoffGames(fin, { ...sched([]), courts: 1 })).toThrow(/date/);
     expect(() => placePlayoffGames(fin, { dates: ["2026-04-27"], startTime: "23:30", minutesPerSet: 60, courts: 1 })).toThrow(/midnight/);

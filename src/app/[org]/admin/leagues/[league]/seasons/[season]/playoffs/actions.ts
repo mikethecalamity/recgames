@@ -5,9 +5,11 @@ import { refresh } from "next/cache";
 import { logAdminAction } from "@/lib/activity";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
-import type { Source } from "@/lib/games/brackets";
-import { fitPlayoffs, parsePlayoffs, playoffsOutdated } from "@/lib/games/playoffs";
-import { buildSeasonPlayoffs, seedStandings, countedMatches } from "@/lib/games/season-playoffs";
+import type { BracketRow, Source } from "@/lib/games/brackets";
+import { isDate } from "@/lib/games/dates";
+import { zonedInstant } from "@/lib/games/links";
+import { fitPlayoffs, isTime, outOfOrder, parsePlayoffs, playoffsOutdated, type PlayoffConfig } from "@/lib/games/playoffs";
+import { asSaved, buildSeasonPlayoffs, countedMatches, placedMatches, seedStandings, type MatchRow } from "@/lib/games/season-playoffs";
 import { sportOf } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import { createClient } from "@/lib/supabase/server";
@@ -39,6 +41,133 @@ const fail = (e: { code?: string; message: string }, fallback: string): Result =
   error: e.code === "22023" || e.code === "55000" ? e.message : fallback,
 });
 
+type Db = Awaited<ReturnType<typeof createClient>>;
+
+/** The brackets and games a setup makes, each game on its default date, time and venue. */
+async function build(db: Db, seasonId: string, eventId: string, cfg: PlayoffConfig) {
+  const [{ data: courts, error: courtsError }, { count: teamCount, error: teamsError }] = await Promise.all([
+    db.from("event_courts").select("court_id").eq("event_id", eventId).is("weekday", null).order("sort_order").limit(200),
+    db.from("teams").select("id", { count: "exact", head: true }).eq("season_id", seasonId),
+  ]);
+  if (courtsError || teamsError) return { error: "Couldn't read the season. Try again." };
+  try {
+    // Before any team is in, every bracket is made; the season's own setup keeps the skipped ones
+    return buildSeasonPlayoffs(
+      teamCount ? fitPlayoffs(cfg, teamCount).config : cfg,
+      (courts ?? []).map((c) => c.court_id as string),
+    );
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+}
+
+interface GameRow extends BracketRow {
+  id: string;
+  bracket_key: string;
+  starts_at: string | null;
+  court_id: string | null;
+  result_status: string;
+  status: string;
+  /** Put where it is by hand (undefined until the column lands) */
+  moved?: boolean;
+}
+
+/** The season's playoff games as they are; null when they couldn't be read. */
+async function playoffGames(db: Db, eventId: string) {
+  const { data } = await db
+    .from("matches")
+    .select("*")
+    .eq("event_id", eventId)
+    .not("bracket_id", "is", null)
+    .limit(2000)
+    .returns<GameRow[]>();
+  return data;
+}
+
+/** The setup the season uses: its own, else the league's. */
+async function currentSetup(db: Db, eventId: string, leagueId: string) {
+  const [{ data: own }, { data: shared }] = await Promise.all([
+    db.from("events").select("playoffs").eq("id", eventId).maybeSingle<{ playoffs: unknown }>(),
+    db.from("leagues").select("playoffs").eq("id", leagueId).maybeSingle<{ playoffs: unknown }>(),
+  ]);
+  return own?.playoffs ?? shared?.playoffs ?? [];
+}
+
+/** Puts one playoff game on a date, time and venue. Refused when a game would start before one its teams come from is over. */
+export async function movePlayoffGame(
+  seasonId: string,
+  gameId: string,
+  to: { date: string; time: string; court: string | null },
+): Promise<Result> {
+  if (!isUuid(gameId) || (to?.court != null && !isUuid(to.court))) notFound();
+  if (!isDate(to?.date) || !isTime(to?.time)) return { error: "Pick a date and a time." };
+  return place(seasonId, (games) => {
+    const game = games.find((g) => g.id === gameId);
+    return game ? [{ game, plays_on: to.date, time: to.time, court_id: to.court, moved: true }] : [];
+  });
+}
+
+/** Puts a game moved by hand, or every one, back where the settings place it. */
+export async function resetPlayoffGames(seasonId: string, gameId: string | null): Promise<Result> {
+  if (gameId !== null && !isUuid(gameId)) notFound();
+  return place(seasonId, (games, usual) =>
+    games
+      .filter((g) => (gameId ? g.id === gameId : g.moved && g.result_status === "none" && ["scheduled", "postponed"].includes(g.status)))
+      .flatMap((game) => {
+        const at = usual.find((m) => m.key === game.bracket_key);
+        return at ? [{ game, plays_on: at.plays_on, time: at.time, court_id: at.court_id, moved: false }] : [];
+      }),
+  );
+}
+
+interface Move {
+  game: GameRow;
+  plays_on: string | null;
+  time: string | null;
+  court_id: string | null;
+  moved: boolean;
+}
+
+async function place(seasonId: string, pick: (games: GameRow[], usual: MatchRow[]) => Move[]): Promise<Result> {
+  const { league, supabase, user, season, event } = await adminOfSeason(seasonId);
+  const [setup, games] = await Promise.all([currentSetup(supabase, event.id, league.id), playoffGames(supabase, event.id)]);
+  let cfg: PlayoffConfig;
+  try {
+    cfg = parsePlayoffs(setup);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  const built = await build(supabase, season.id, event.id, cfg);
+  if ("error" in built) return built;
+  if (!games) return { error: "Couldn't read the playoff games. Try again." };
+  const moves = pick(games, built.matches);
+  if (!moves.length) return { error: "The playoffs changed since this was opened. Reload the page." };
+
+  const after = games.map((g) => {
+    const m = moves.find((x) => x.game === g);
+    if (!m) return g;
+    return {
+      ...g,
+      starts_at: m.plays_on && m.time ? zonedInstant(m.plays_on, m.time, league.timezone).toISOString() : null,
+      court_id: m.court_id,
+    };
+  });
+  const names = new Map(cfg.map((b) => [b.key, b.name]));
+  const [wrong] = outOfOrder(placedMatches(after, cfg, names), new Set(moves.map((m) => m.game.bracket_key)));
+  if (wrong) return { error: wrong.text };
+
+  const { error } = await supabase.rpc("move_playoff_games", {
+    p_event: event.id,
+    p_moves: moves.map(({ game, ...to }) => ({ id: game.id, ...to })),
+  });
+  if (error) return error.code === "PGRST202" ? { error: "Almost ready: try again in a minute." } : fail(error, "Couldn't move the game.");
+  refresh();
+  await logAdminAction(league, user, moves[0].moved ? "playoff_game_moved" : "playoff_games_reset", {
+    detail: { season: season.id, games: moves.length },
+  });
+  return {};
+}
+
 /**
  * Saves the season's playoffs (config = its own, or null for "same as the league") and rebuilds its brackets and
  * placeholder games, placed on the checked dates, in one database call. Refused once a playoff game has a score.
@@ -68,21 +197,25 @@ export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Pro
     return {};
   }
 
-  const [{ data: courts, error: courtsError }, { count: teamCount, error: teamsError }] = await Promise.all([
-    supabase.from("event_courts").select("court_id").eq("event_id", event.id).is("weekday", null).order("sort_order").limit(200),
-    supabase.from("teams").select("id", { count: "exact", head: true }).eq("season_id", season.id),
-  ]);
-  if (courtsError || teamsError) return { error: "Couldn't save the playoffs." };
-  let built;
-  try {
-    // Before any team is in, every bracket is made; the season's own setup keeps the skipped ones
-    built = buildSeasonPlayoffs(
-      teamCount ? fitPlayoffs(cfg, teamCount).config : cfg,
-      (courts ?? []).map((c) => c.court_id as string),
+  const [built, games] = await Promise.all([build(supabase, season.id, event.id, cfg), playoffGames(supabase, event.id)]);
+  if ("error" in built) return built;
+  if (!games) return { error: "Couldn't save the playoffs." };
+  // Games moved by hand stay put while their bracket has the same games (save_season_playoffs)
+  const keys = (list: { key: string }[]) =>
+    list
+      .map((x) => x.key)
+      .sort()
+      .join();
+  const kept = built.brackets.filter((b) => {
+    const mine = (key: string) => key.split(":")[0] === b.key;
+    return (
+      keys(built.matches.filter((m) => mine(m.key))) === keys(games.filter((g) => mine(g.bracket_key)).map((g) => ({ key: g.bracket_key })))
     );
-  } catch (e) {
-    return { error: (e as Error).message };
-  }
+  });
+  const moved = games.filter((g) => g.moved && kept.some((b) => b.key === g.bracket_key.split(":")[0]));
+  const names = new Map(built.brackets.map((b) => [b.key, b.name]));
+  const [wrong] = outOfOrder(placedMatches(asSaved(built.matches, league.timezone, moved), cfg, names));
+  if (wrong) return { error: `${wrong.text}${moved.length ? " If a game was moved by hand, move or reset it first." : ""}` };
   const { error } = await supabase.rpc("save_season_playoffs", {
     p_event: event.id,
     p_config: own ? cfg : null,
@@ -130,7 +263,7 @@ export async function fillPlayoffSeeds(seasonId: string, bracketId: string): Pro
   const games = (rows ?? []).filter((m) => !m.exhibition);
   if (!games.some((m) => m.status === "final" || m.status === "forfeit")) return { error: "No regular-season games have been played yet." };
   if (games.some((m) => m.status === "scheduled")) return { error: "The regular season isn't finished: some games have no result yet." };
-  const [{ data: slots }, { data: teams }, { data: own }, { data: shared }] = await Promise.all([
+  const [{ data: slots }, { data: teams }, setup] = await Promise.all([
     supabase
       .from("matches")
       .select("home:home_source, away:away_source, result_status")
@@ -139,12 +272,11 @@ export async function fillPlayoffSeeds(seasonId: string, bracketId: string): Pro
       .limit(2000)
       .returns<{ home: Source; away: Source; result_status: string }[]>(),
     supabase.from("teams").select("id").eq("season_id", season.id).limit(1000),
-    supabase.from("events").select("playoffs").eq("id", event.id).maybeSingle<{ playoffs: unknown }>(),
-    supabase.from("leagues").select("playoffs").eq("id", league.id).maybeSingle<{ playoffs: unknown }>(),
+    currentSetup(supabase, event.id, league.id),
   ]);
   if (!slots?.length || !teams?.length) return { error: "Set up the playoffs first." };
   try {
-    const { config } = fitPlayoffs(parsePlayoffs(own?.playoffs ?? shared?.playoffs ?? []), teams.length);
+    const { config } = fitPlayoffs(parsePlayoffs(setup), teams.length);
     if (slots.every((m) => m.result_status === "none") && playoffsOutdated(config, slots)) {
       return {
         error: `The brackets were made for a different number of teams (there are ${teams.length} now). Update them on the Playoffs page.`,

@@ -2,8 +2,9 @@
  * Glue between a playoff config and the database: the payload for save_season_playoffs (brackets and placeholder
  * games with sources, feed pointers, dates, times and courts) and the standings fill_playoff_seeds needs. Pure.
  */
-import { buildBrackets, feedsOf, type BracketMatch, type Source } from "./brackets";
-import { placePlayoffGames, toBracketDefs, type PlayoffConfig } from "./playoffs";
+import { bracketMatch, buildBrackets, feedsOf, gameName, type BracketMatch, type BracketRow as GameRow, type Source } from "./brackets";
+import { zonedInstant } from "./links";
+import { placePlayoffGames, toBracketDefs, type PlacedMatch, type PlayoffConfig } from "./playoffs";
 import { standings, type HeadToHead, type StandingsMatch, type Tiebreaker } from "./standings";
 
 export interface BracketRow {
@@ -50,8 +51,7 @@ export function buildSeasonPlayoffs(config: PlayoffConfig, courtIds: string[]): 
     const games = built.filter((m) => m.bracket === b.key);
     // A bracket without dates yet still gets its games; they're placed once its dates are picked
     if (games.length && b.schedule.dates.length) {
-      const { dates, startTime, minutesPerSet } = b.schedule;
-      for (const [k, v] of placePlayoffGames(games, { dates, startTime, minutesPerSet, courts: courtIds.length || 1 })) placed.set(k, v);
+      for (const [k, v] of placePlayoffGames(games, { ...b.schedule, courts: courtIds.length || 1 })) placed.set(k, v);
     }
   }
   const team = (s: Source) => (s.kind === "team" ? s.team : null);
@@ -93,6 +93,54 @@ export function buildSeasonPlayoffs(config: PlayoffConfig, courtIds: string[]): 
     }),
   );
   return { brackets, matches };
+}
+
+/** Playoff games as outOfOrder and doubleBooked take them. `names`: each bracket's, by key. */
+export function placedMatches(
+  rows: (GameRow & { starts_at: string | null; court_id: string | null })[],
+  config: PlayoffConfig,
+  names: Map<string, string>,
+): PlacedMatch[] {
+  const all = rows.map(bracketMatch);
+  return rows.map((r, i) => {
+    const m = all[i];
+    return {
+      key: m.key,
+      bracket: m.bracket,
+      part: m.part,
+      round: m.round,
+      name: `${names.get(m.bracket) ?? "Playoffs"} · ${gameName(m, all)}`,
+      startsAt: r.starts_at,
+      minutes: (config.find((b) => b.key === m.bracket)?.schedule.minutesPerSet ?? 30) * r.sets,
+      court: r.court_id,
+      home: m.home,
+      away: m.away,
+    };
+  });
+}
+
+/** Games about to be saved, as if they were: `moved` ones stay where they were put, as save_season_playoffs leaves them. */
+export function asSaved(
+  matches: MatchRow[],
+  timeZone: string,
+  moved: { bracket_key: string; starts_at: string | null; court_id: string | null }[] = [],
+) {
+  return matches.map((m) => {
+    const kept = moved.find((x) => x.bracket_key === m.key);
+    return {
+      bracket_key: m.key,
+      part: m.part,
+      bracket_round: m.round,
+      position: m.position,
+      home_source: m.home_source,
+      away_source: m.away_source,
+      if_necessary: m.if_necessary,
+      format: m.format,
+      sets: m.sets,
+      starts_at: kept ? kept.starts_at : m.plays_on && m.time ? zonedInstant(m.plays_on, m.time, timeZone).toISOString() : null,
+      court_id: kept ? kept.court_id : m.court_id,
+    };
+  });
 }
 
 export interface PlayedMatch {

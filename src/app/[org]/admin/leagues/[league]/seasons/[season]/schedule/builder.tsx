@@ -1,5 +1,7 @@
 "use client";
 
+import { arrayMove } from "@dnd-kit/sortable";
+import { SortableItem, SortableList } from "@/components/sortable";
 import { useEffect, useRef, useState } from "react";
 import { StatusText, TrashButton, type RowStatus } from "@/components/autosave";
 import { Card, Field, Select } from "@/components/ui";
@@ -304,10 +306,10 @@ export function ScheduleBuilder({
   const severalDays = multiDay(setup.nights);
   const ranked = settings.rules.filter((r) => severalDays || r !== "day_split");
   /** Moves a rule above the one shown before it */
-  const moveUp = (i: number) => {
-    const rules = settings.rules.filter((r) => r !== ranked[i]);
-    rules.splice(rules.indexOf(ranked[i - 1]), 0, ranked[i]);
-    changeSettings({ ...settings, rules });
+  /** The rules shown here in a new order; one that isn't (day_split) keeps its place. */
+  const rank = (order: typeof ranked) => {
+    const next = [...order];
+    changeSettings({ ...settings, rules: settings.rules.map((r) => (ranked.includes(r) ? next.shift()! : r)) });
   };
 
   const next = nextGame(setup, games, lastNight);
@@ -575,35 +577,47 @@ export function ScheduleBuilder({
                   A rule never gives way to one below it. After all of these, teams get as few repeats of the same time
                   {severalDays ? ", venue or day" : " or venue"} in a row as possible.
                 </p>
-                <ol className="mt-2 space-y-1">
-                  {ranked.map((r, i) => (
-                    <li key={r} className="flex items-center justify-between gap-2 text-sm">
-                      <span>
-                        {i + 1}. {RULE_LABELS[r]}
-                      </span>
-                      <span className="flex shrink-0 gap-1">
-                        <button
-                          type="button"
-                          className={chipOff}
-                          disabled={busy || i === 0}
-                          onClick={() => moveUp(i)}
-                          aria-label={`Move up: ${RULE_LABELS[r]}`}
-                        >
-                          ↑
-                        </button>
-                        <button
-                          type="button"
-                          className={chipOff}
-                          disabled={busy || i === ranked.length - 1}
-                          onClick={() => moveUp(i + 1)}
-                          aria-label={`Move down: ${RULE_LABELS[r]}`}
-                        >
-                          ↓
-                        </button>
-                      </span>
-                    </li>
-                  ))}
-                </ol>
+                <SortableList ids={ranked} onReorder={rank}>
+                  <ol className="mt-2 space-y-1">
+                    {ranked.map((r, i) => (
+                      <SortableItem
+                        key={r}
+                        id={r}
+                        label={RULE_LABELS[r]}
+                        disabled={busy}
+                        className="flex items-center justify-between gap-2 text-sm"
+                      >
+                        {(grip) => (
+                          <>
+                            <span>
+                              {grip} {i + 1}. {RULE_LABELS[r]}
+                            </span>
+                            <span className="flex shrink-0 gap-1">
+                              <button
+                                type="button"
+                                className={chipOff}
+                                disabled={busy || i === 0}
+                                onClick={() => rank(arrayMove(ranked, i, i - 1))}
+                                aria-label={`Move up: ${RULE_LABELS[r]}`}
+                              >
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                className={chipOff}
+                                disabled={busy || i === ranked.length - 1}
+                                onClick={() => rank(arrayMove(ranked, i, i + 1))}
+                                aria-label={`Move down: ${RULE_LABELS[r]}`}
+                              >
+                                ↓
+                              </button>
+                            </span>
+                          </>
+                        )}
+                      </SortableItem>
+                    ))}
+                  </ol>
+                </SortableList>
                 <button
                   type="button"
                   className={`${chipOff} mt-2`}

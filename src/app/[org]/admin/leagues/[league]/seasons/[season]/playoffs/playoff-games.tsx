@@ -1,0 +1,197 @@
+"use client";
+
+import { useState } from "react";
+import { focusLeft, StatusText, type RowStatus } from "@/components/autosave";
+import { Card, Field, Input, Select } from "@/components/ui";
+import { movePlayoffGame, resetPlayoffGames } from "./actions";
+
+export interface PlayoffGame {
+  id: string;
+  /** "Toilet Bowl · Semifinal 1" */
+  name: string;
+  home: string;
+  away: string;
+  ref: string | null;
+  /** In the league's time zone; "" until its bracket's dates are picked */
+  date: string;
+  time: string;
+  court: string;
+  /** Put where it is by hand */
+  moved: boolean;
+  /** Why it can't be moved any more: "Scored", or "Off" when cancelled */
+  done: string | null;
+  warnings: string[];
+}
+
+// The schedule builder's look (schedule/builder.tsx)
+const chip = "rounded-full border px-3 py-1 text-xs font-medium transition disabled:opacity-50";
+const chipOff = `${chip} border-neutral-300 hover:border-emerald-500 dark:border-neutral-700`;
+const chipOn = `${chip} border-emerald-600 bg-emerald-600 text-white`;
+const clock = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
+const day = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+
+/** Date, time and venue of one game: saved when focus leaves them, like the rest of the page. */
+function Editor({
+  game,
+  courts,
+  save,
+}: {
+  game: PlayoffGame;
+  courts: { id: string; name: string }[];
+  save: (to: { date: string; time: string; court: string | null }) => Promise<void>;
+}) {
+  const [to, setTo] = useState({ date: game.date, time: game.time, court: game.court });
+  return (
+    <div
+      className="grid gap-3 pt-2 sm:grid-cols-3"
+      onBlur={(e) => {
+        if (!focusLeft(e) || (to.date === game.date && to.time === game.time && to.court === game.court)) return;
+        void save({ ...to, court: to.court || null });
+      }}
+    >
+      <Field label="Date">
+        <Input type="date" value={to.date} onChange={(e) => setTo({ ...to, date: e.target.value })} />
+      </Field>
+      <Field label="Time">
+        <Input type="time" value={to.time} onChange={(e) => setTo({ ...to, time: e.target.value })} />
+      </Field>
+      <Field label="Venue">
+        <Select value={to.court} onChange={(e) => setTo({ ...to, court: e.target.value })}>
+          <option value="">No venue</option>
+          {courts.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+    </div>
+  );
+}
+
+/** The season's playoff games by night. Each can be moved by hand, and reset to where the brackets' settings put it. */
+export function PlayoffGames({
+  seasonId,
+  games,
+  courts,
+  canEdit,
+}: {
+  seasonId: string;
+  games: PlayoffGame[];
+  courts: { id: string; name: string }[];
+  canEdit: boolean;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [status, setStatus] = useState<Record<string, RowStatus>>({});
+  const busy = Object.values(status).some((s) => s.state === "saving");
+
+  async function run(id: string, action: () => Promise<{ error?: string }>) {
+    setStatus({ [id]: { state: "saving" } });
+    let error: string | undefined;
+    try {
+      error = (await action()).error;
+    } catch {
+      error = "Couldn't reach the server. Check your connection and try again.";
+    }
+    setStatus({ [id]: error ? { state: "error", error } : { state: "saved" } });
+  }
+
+  const dates = [...new Set(games.map((g) => g.date))].sort((a, b) => (a || "9").localeCompare(b || "9"));
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Playoff games</h2>
+        {canEdit && games.some((g) => g.moved && !g.done) && (
+          <button
+            type="button"
+            className={chipOff}
+            disabled={busy}
+            onClick={() =>
+              confirm("Put every game you moved back on its default date, time and venue?") &&
+              void run("all", () => resetPlayoffGames(seasonId, null))
+            }
+          >
+            Reset all
+          </button>
+        )}
+      </div>
+      <p className="text-sm text-neutral-500">
+        The brackets&apos; dates and start times above place these. Move a game with Edit; it stays there until you reset it. A game
+        can&apos;t start before the ones its teams come from are over.
+      </p>
+      <div role="status">
+        <StatusText status={status.all ?? { state: "idle" }} />
+      </div>
+      {dates.map((date) => (
+        <Card key={date} title={date ? day(date) : "No date yet"}>
+          <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
+            {games
+              .filter((g) => g.date === date)
+              .map((g) => (
+                <li key={g.id} className={`py-2 ${g.warnings.length ? "border-l-4 border-amber-500 pl-2" : ""}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs text-neutral-500">
+                        {g.time ? clock(g.time) : "No time"} · {courts.find((c) => c.id === g.court)?.name ?? "No venue"} · {g.name}
+                        {g.moved && " · Moved"}
+                      </p>
+                      <p className="text-sm">
+                        {g.home} <span className="text-neutral-500">vs</span> {g.away}
+                      </p>
+                      {g.ref && <p className="text-xs text-neutral-500">Ref: {g.ref}</p>}
+                      {g.warnings.map((w) => (
+                        <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
+                          ⚠ {w}
+                        </p>
+                      ))}
+                    </div>
+                    {g.done ? (
+                      <span className="shrink-0 text-xs text-neutral-500">🔒 {g.done}</span>
+                    ) : (
+                      canEdit && (
+                        <div className="flex shrink-0 items-center gap-1">
+                          {g.moved && (
+                            <button
+                              type="button"
+                              className={chipOff}
+                              disabled={busy}
+                              aria-label={`Reset ${g.name}`}
+                              onClick={() => {
+                                setOpen(null);
+                                void run(g.id, () => resetPlayoffGames(seasonId, g.id));
+                              }}
+                            >
+                              Reset
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className={open === g.id ? chipOn : chipOff}
+                            aria-expanded={open === g.id}
+                            aria-label={`${open === g.id ? "Done with" : "Edit"} ${g.name}`}
+                            onClick={() => setOpen(open === g.id ? null : g.id)}
+                          >
+                            {open === g.id ? "Done" : "Edit"}
+                          </button>
+                        </div>
+                      )
+                    )}
+                  </div>
+                  {open === g.id && !g.done && (
+                    <Editor game={g} courts={courts} save={(to) => run(g.id, () => movePlayoffGame(seasonId, g.id, to))} />
+                  )}
+                  <div role="status">
+                    <StatusText status={status[g.id] ?? { state: "idle" }} />
+                  </div>
+                </li>
+              ))}
+          </ul>
+        </Card>
+      ))}
+    </section>
+  );
+}

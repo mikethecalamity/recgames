@@ -99,6 +99,14 @@ RecDraft's sister app or talk about drafting.
   one rule for the whole site; Mike, Dec 22 and 23), and buzzes the phone (`press-buzz.tsx`; Mike, Dec 23). Android only: iPhones don't let
   websites buzz.
 
+- **Lists with an order** (Mike, Dec 23; `sortable.tsx`): drag them, or use the arrows. With a mouse it's immediate; on a phone, hold for
+  0.3 s until it buzzes (iPhones don't buzz), like RecDraft's queue. Tiebreakers, standings columns, the scheduler's rule order, custom
+  pages, sponsors and venues.
+- **Settings that follow the level above** (Mike, Dec 23) can always go back to it: "Same as the league" on a season (scorecards,
+  standings, columns, match format, playoffs, logo, sponsors), "Same as the organization" on a league (privacy, logo, sponsors). Two are
+  a season's own copy, made when it starts, so later changes on the league don't reach them: its venues ("Same as the league" copies
+  them again) and the Scorecards on/off switch.
+
 ## Design decisions: algorithms
 
 - **Pure and seeded.** Schedules, standings, brackets and scorecard rules live in `src/lib/games` with no database code.
@@ -258,6 +266,15 @@ RecDraft's sister app or talk about drafting.
   after they were made (Fill playoff seeds waits for that).
 - **Playoff seeds** (Mike, Dec 23): a **Fill** button for each bracket, and a red **Clear** beside it once it's filled, which goes back to the
   placeholders. Both ask first. A score locks its own bracket: its row disappears, and the whole box once every bracket has one. A bracket's winner moves into the next bracket by itself (Mike, Dec 23).
+- **Playoff dates** (Mike, Dec 23): **+ Add date** opens a date and a start time; leaving them makes a bubble ("Tue, Apr 20 · 6:30 PM"),
+  or says in red what's missing. Each date has its own start time; tap a bubble to change it.
+- **Playoff games** (Mike, Dec 23): under the brackets, by night, looking like the schedule builder. **Edit** changes a game's date,
+  time or venue. A game moved that way says "Moved" and stays put when the brackets are saved again, unless its bracket's games change;
+  **Reset** (or **Reset all**) puts it back where the settings place it. Scored games are locked.
+- **Playoff order is kept** (Mike, Dec 23; `outOfOrder`): a game can't start before the games its teams come from are over, in its own
+  bracket or another (the Toilet Bowl before the Finals its winner goes on to), and a bracket's earlier rounds don't start after later
+  ones. Neither the settings nor Edit saves otherwise, and Change a night can't move a playoff night past another. Two games at one
+  venue at the same time only get a warning.
 - **A season's end date** is its last night, playoffs included, kept by the database as nights are added, moved or removed (Mike, Dec 23).
 - **Team color:** a swatch, the color wheel or a hex code (Mike, Dec 23).
 - **Import teams** (season → Teams): Team, First name, Last name, Captain. No contact info. No divisions anywhere (Mike, Dec 23): a
@@ -374,7 +391,7 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
   ones and exhibitions too. Games with a result always stay, and nothing is final until Save schedule.
 - **A day's lock** (Mike, Dec 23), by its trash can, locks or unlocks all its games at once. It only shows whether they're all
   locked: unlock one and the day's opens while the others stay locked.
-- **Rule order** is a list the admin rearranges with up and down arrows; "Usual order" puts it back. An order saved before repeats left the list
+- **Rule order** is a list the admin rearranges by dragging or with the arrows; "Usual order" puts it back. An order saved before repeats left the list
   becomes today's usual order if it was never changed, and otherwise keeps the admin's choices.
 - A final week that repeats week 1 has no setting of its own (Mike, Dec 22): enter or import those games and lock them.
 - **Team conflicts:** two teams that never play at the same time, unless they play each other: added here with **+ Conflict** (two boxes appear, and the pair saves once both

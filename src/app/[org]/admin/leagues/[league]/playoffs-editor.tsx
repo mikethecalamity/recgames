@@ -39,6 +39,10 @@ const decode = (v: string): SeedPick => {
 };
 const dayLabel = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+const clock = (t: string) => {
+  const [h, m] = t.split(":").map(Number);
+  return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+};
 const strip = (d: Draft): PlayoffBracket => {
   const b: Partial<Draft> = { ...d };
   delete b.uid;
@@ -95,7 +99,9 @@ function BracketCard({
   onDelete: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
-  const [newDate, setNewDate] = useState("");
+  // The date being added, or changed (`was`)
+  const [when, setWhen] = useState<{ was: string | null; date: string; time: string } | null>(null);
+  const [whenError, setWhenError] = useState("");
   // Keep per-round formats to rounds that still exist after a change
   const patch = (p: Partial<Draft>, now = true) => {
     const next = { ...d, ...p };
@@ -110,7 +116,26 @@ function BracketCard({
   const allFormat = "all" in d.format ? d.format.all : (Object.values(d.format.byRound)[0] ?? { kind: "fixed" as const, sets: 1 });
   const seedCount = Math.max(teamCount ?? d.size, d.size);
   const isNew = !d.saved;
-  const setDates = (dates: string[]) => patch({ schedule: { ...d.schedule, dates: [...dates].sort() } });
+  const nights = d.schedule.dates.map((date, i) => ({ date, time: d.schedule.startTimes?.[i] ?? d.schedule.startTime }));
+  const setNights = (list: { date: string; time: string }[]) => {
+    const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+    patch({ schedule: { ...d.schedule, dates: sorted.map((n) => n.date), startTimes: sorted.map((n) => n.time) } });
+  };
+  const openWhen = (w: typeof when) => {
+    setWhen(w);
+    setWhenError("");
+  };
+  const keepWhen = () => {
+    if (!when) return;
+    const rest = nights.filter((n) => n.date !== when.was);
+    if (!when.date) setWhenError("Pick a date.");
+    else if (!when.time) setWhenError("Pick a start time.");
+    else if (rest.some((n) => n.date === when.date)) setWhenError("That date is already picked.");
+    else {
+      setNights([...rest, { date: when.date, time: when.time }]);
+      openWhen(null);
+    }
+  };
 
   return (
     <Card>
@@ -261,54 +286,80 @@ function BracketCard({
         {withSchedule && (
           <fieldset className="space-y-3">
             <legend className="mb-1.5 text-sm font-medium">When</legend>
-            <div className="flex flex-wrap gap-2">
-              {d.schedule.dates.map((x) => (
-                <button
-                  key={x}
-                  type="button"
-                  aria-label={`Remove ${dayLabel(x)}`}
-                  onClick={() => setDates(d.schedule.dates.filter((y) => y !== x))}
-                  className="rounded-full bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700"
-                >
-                  {dayLabel(x)} ×
-                </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {nights.map((n) => (
+                <span key={n.date} className="flex rounded-full bg-emerald-600 text-sm font-medium text-white">
+                  <button
+                    type="button"
+                    title="Change"
+                    onClick={() => openWhen({ was: n.date, ...n })}
+                    className="rounded-l-full py-1.5 pl-3 pr-1 hover:bg-emerald-700"
+                  >
+                    {dayLabel(n.date)} · {clock(n.time)}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${dayLabel(n.date)}`}
+                    onClick={() => {
+                      openWhen(null);
+                      setNights(nights.filter((x) => x.date !== n.date));
+                    }}
+                    className="rounded-r-full py-1.5 pl-1 pr-3 hover:bg-emerald-700"
+                  >
+                    ×
+                  </button>
+                </span>
               ))}
-              {!d.schedule.dates.length && <p className="text-sm text-neutral-500">No dates yet.</p>}
+              {!when && (
+                <AddButton onClick={() => openWhen({ was: null, date: "", time: nights.at(-1)?.time ?? d.schedule.startTime })}>
+                  Add date
+                </AddButton>
+              )}
             </div>
-            <div className="flex items-center gap-2">
-              <Input type="date" aria-label="Add a date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
-              <button
-                type="button"
-                disabled={!newDate || d.schedule.dates.includes(newDate)}
-                onClick={() => {
-                  setDates([...d.schedule.dates, newDate]);
-                  setNewDate("");
-                }}
-                className="shrink-0 rounded-lg border border-neutral-300 px-3 py-2 text-sm font-medium hover:border-emerald-500 disabled:opacity-40 dark:border-neutral-700"
-              >
-                Add date
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="Start time">
-                <Input
-                  type="time"
-                  value={d.schedule.startTime}
-                  onChange={(e) => patch({ schedule: { ...d.schedule, startTime: e.target.value } }, false)}
-                />
-              </Field>
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Minutes per {sport.set.toLowerCase()}</p>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    patch({ schedule: { ...d.schedule, minutesPerSet: Number(new FormData(e.currentTarget).get("minutes")) } });
-                  }}
-                  onBlur={(e) => e.currentTarget.requestSubmit()}
-                >
-                  <Stepper name="minutes" label="minutes" min={1} max={120} defaultValue={d.schedule.minutesPerSet} />
-                </form>
+            {when && (
+              <div className="space-y-1.5" onBlur={(e) => focusLeft(e) && keepWhen()}>
+                <div className="flex flex-wrap items-end gap-2">
+                  <Field label="Date">
+                    <Input
+                      type="date"
+                      autoFocus
+                      value={when.date}
+                      aria-invalid={!!whenError}
+                      className={whenError ? "border-red-500! dark:border-red-500!" : ""}
+                      onChange={(e) => openWhen({ ...when, date: e.target.value })}
+                    />
+                  </Field>
+                  <Field label="Start time">
+                    <Input type="time" value={when.time} onChange={(e) => openWhen({ ...when, time: e.target.value })} />
+                  </Field>
+                  <button
+                    type="button"
+                    // Safari doesn't focus a tapped button: without this, leaving the date would save it first
+                    onPointerDown={(e) => e.preventDefault()}
+                    onClick={() => openWhen(null)}
+                    className="rounded-lg px-2 py-2 text-sm text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  >
+                    Cancel
+                  </button>
+                </div>
+                {whenError && (
+                  <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+                    {whenError}
+                  </p>
+                )}
               </div>
+            )}
+            <div className="space-y-1">
+              <p className="text-sm font-medium">Minutes per {sport.set.toLowerCase()}</p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  patch({ schedule: { ...d.schedule, minutesPerSet: Number(new FormData(e.currentTarget).get("minutes")) } });
+                }}
+                onBlur={(e) => e.currentTarget.requestSubmit()}
+              >
+                <Stepper name="minutes" label="minutes" min={1} max={120} defaultValue={d.schedule.minutesPerSet} />
+              </form>
             </div>
           </fieldset>
         )}
@@ -422,7 +473,9 @@ export function PlayoffsEditor({
     busy.current.delete(id);
     if (error) mark(id, { state: "error", error });
     else {
-      setDrafts((l) => l.map((x) => (x.uid === id ? { ...x, key, name: x.name === d.name ? name : x.name, saved: b } : x)));
+      const done = (l: Draft[]) => l.map((x) => (x.uid === id ? { ...x, key, name: x.name === d.name ? name : x.name, saved: b } : x));
+      latest.current = done(latest.current); // a save waiting for this one sees it at once
+      setDrafts(done);
       mark(id, { state: "saved" });
       setOwn(true); // a season's first save makes the brackets its own
     }

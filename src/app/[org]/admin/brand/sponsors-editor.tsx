@@ -1,7 +1,9 @@
 "use client";
 
+import { arrayMove } from "@dnd-kit/sortable";
 import { useState } from "react";
 import { inputClass } from "@/components/autosave";
+import { SortableItem, SortableList } from "@/components/sortable";
 import { tileClass } from "@/lib/sponsor-tile";
 import { PHOTO_BUCKET } from "@/lib/photos";
 import { decodeImage, resizeLogo } from "@/lib/resize-image";
@@ -142,15 +144,10 @@ export function SponsorsEditor({ level, id: owner, initial }: { level: BrandLeve
     if (result.error) setList((l) => l.map((s) => (s.id === id ? before : s)));
   }
 
-  async function move(index: number, by: -1 | 1) {
-    const next = [...list];
-    [next[index], next[index + by]] = [next[index + by], next[index]];
-    setList(next);
-    const result = await reorderSponsors(
-      level,
-      owner,
-      next.map((s) => s.id),
-    );
+  const ids = list.map((s) => s.id);
+  async function reorder(order: string[]) {
+    setList((l) => order.flatMap((id) => l.find((s) => s.id === id) ?? []));
+    const result = await reorderSponsors(level, owner, order);
     if (result.error) setError(result.error);
   }
 
@@ -164,64 +161,77 @@ export function SponsorsEditor({ level, id: owner, initial }: { level: BrandLeve
   return (
     <div className="space-y-4">
       {list.length > 0 && (
-        <ul className="space-y-3">
-          {list.map((s, i) => (
-            <li key={s.id} className="space-y-2 rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
-                <BothThemes src={s.logoUrl} tile={s.tile} name={s.name} />
-                <div className="w-full min-w-0 flex-1 space-y-2">
-                  <input
-                    defaultValue={s.name}
-                    onBlur={(e) => e.target.value.trim() !== s.name && save(s.id, { name: e.target.value.trim() })}
-                    aria-label="Sponsor name"
-                    placeholder="Sponsor name"
-                    className={`${inputClass} w-full`}
-                  />
-                  <input
-                    defaultValue={s.url ?? ""}
-                    onBlur={(e) => e.target.value.trim() !== (s.url ?? "") && save(s.id, { url: e.target.value.trim() || null })}
-                    aria-label="Sponsor link"
-                    placeholder="Link (optional)"
-                    inputMode="url"
-                    autoCapitalize="none"
-                    className={`${inputClass} w-full`}
-                  />
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <TilePicker value={s.tile} onChange={(tile) => save(s.id, { tile })} />
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => move(i, -1)}
-                    disabled={i === 0}
-                    aria-label={`Move ${s.name} up`}
-                    className="rounded-md px-2 py-1 text-sm hover:bg-neutral-100 disabled:opacity-30 dark:hover:bg-neutral-800"
-                  >
-                    ↑
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => move(i, 1)}
-                    disabled={i === list.length - 1}
-                    aria-label={`Move ${s.name} down`}
-                    className="rounded-md px-2 py-1 text-sm hover:bg-neutral-100 disabled:opacity-30 dark:hover:bg-neutral-800"
-                  >
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => remove(s)}
-                    className="rounded-md px-2 py-1 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
-                  >
-                    Remove
-                  </button>
-                </div>
-              </div>
-              {rowError[s.id] && <p className="text-xs text-red-600 dark:text-red-400">{rowError[s.id]}</p>}
-            </li>
-          ))}
-        </ul>
+        <SortableList ids={ids} onReorder={reorder}>
+          <ul className="space-y-3">
+            {list.map((s, i) => (
+              <SortableItem
+                key={s.id}
+                id={s.id}
+                label={s.name}
+                byGrip
+                className="space-y-2 rounded-xl border border-neutral-200 p-3 dark:border-neutral-800"
+              >
+                {(grip) => (
+                  <>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
+                      <BothThemes src={s.logoUrl} tile={s.tile} name={s.name} />
+                      <div className="w-full min-w-0 flex-1 space-y-2">
+                        <input
+                          defaultValue={s.name}
+                          onBlur={(e) => e.target.value.trim() !== s.name && save(s.id, { name: e.target.value.trim() })}
+                          aria-label="Sponsor name"
+                          placeholder="Sponsor name"
+                          className={`${inputClass} w-full`}
+                        />
+                        <input
+                          defaultValue={s.url ?? ""}
+                          onBlur={(e) => e.target.value.trim() !== (s.url ?? "") && save(s.id, { url: e.target.value.trim() || null })}
+                          aria-label="Sponsor link"
+                          placeholder="Link (optional)"
+                          inputMode="url"
+                          autoCapitalize="none"
+                          className={`${inputClass} w-full`}
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <TilePicker value={s.tile} onChange={(tile) => save(s.id, { tile })} />
+                      <div className="flex items-center gap-1">
+                        {grip}
+                        <button
+                          type="button"
+                          onClick={() => reorder(arrayMove(ids, i, i - 1))}
+                          disabled={i === 0}
+                          aria-label={`Move ${s.name} up`}
+                          className="rounded-md px-2 py-1 text-sm hover:bg-neutral-100 disabled:opacity-30 dark:hover:bg-neutral-800"
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => reorder(arrayMove(ids, i, i + 1))}
+                          disabled={i === list.length - 1}
+                          aria-label={`Move ${s.name} down`}
+                          className="rounded-md px-2 py-1 text-sm hover:bg-neutral-100 disabled:opacity-30 dark:hover:bg-neutral-800"
+                        >
+                          ↓
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => remove(s)}
+                          className="rounded-md px-2 py-1 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                    {rowError[s.id] && <p className="text-xs text-red-600 dark:text-red-400">{rowError[s.id]}</p>}
+                  </>
+                )}
+              </SortableItem>
+            ))}
+          </ul>
+        </SortableList>
       )}
 
       {draft ? (

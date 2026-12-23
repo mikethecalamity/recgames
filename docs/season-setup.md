@@ -36,9 +36,9 @@ saved on its own:
   5-team double elimination of seeds 4–8 (the bottom five); Finals = seeds 1–3 plus "Toilet Bowl winner" as the 4th.
 - **Match format:** one rule for the whole bracket, or per round (e.g. Finals: semifinals best of 3, final best of 5;
   Toilet Bowl: one set every game).
-- **Dates and times:** check one or more dates for each bracket, a start time and the time per set. Matches are
+- **Dates and times:** one or more dates for each bracket, each with its own start time, and the time per set. Matches are
   placed in round order: a game that depends on another starts at least one game length after it. Times are
-  approximate ("done when they're done"); admins can move games.
+  approximate ("done when they're done"); admins can move games by hand and reset them (SPEC.md, "Playoff games").
 - **Fill** and **Clear** for each bracket, on the season's dashboard: once the regular season is complete, Fill puts the teams
   in the bracket's seed slots. Until then it shows placeholders ("Seed 1", "Winner of Semifinal 2").
 
@@ -70,15 +70,17 @@ interface PlayoffBracket {
   perDivision: boolean;
   seeds: SeedPick[]; // length = size, seed 1 first
   format: { all: MatchFormat } | { byRound: Record<string, MatchFormat> }; // round keys "W1", "L2", "F1", "F2" (reset)
-  schedule: { dates: string[]; startTime: string; minutesPerSet: number };
+  schedule: { dates: string[]; startTime: string; startTimes?: string[]; minutesPerSet: number }; // startTimes: each date's own, by position
 }
 ```
 
 - `toBracketDefs(config, divisions)` turns the config into `brackets.ts` `BracketDef`s (one per division when
   `perDivision`), mapping seed picks to entrants.
 - `roundsOf(kind, size, reset)` lists a bracket's round keys and names, for the per-round format editor.
-- `placePlayoffGames(matches, dates, startTime, minutesPerSet, courts)` gives each match a date, time and court: in
+- `placePlayoffGames(matches, { ...schedule, courts })` gives each match a date, time and court: in
   round order, a game starts no earlier than one game length after every game it depends on, using the season's
   courts in parallel. Pure, tested.
+- A game moved by hand (`move_playoff_games`) has `matches.moved` set; saving the playoffs again keeps it there while its bracket has the
+  same games.
 - Saving a season's playoffs builds the bracket rows and placeholder matches (`save_brackets`); **Fill playoff seeds**
   later sets the teams from the final standings and other brackets' results.

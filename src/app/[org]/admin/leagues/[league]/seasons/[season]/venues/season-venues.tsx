@@ -34,6 +34,7 @@ export function SeasonVenues({
   picked,
   pickedCourts,
   fromLeague,
+  leagueVenues,
   slots,
   days,
   venuesHref,
@@ -43,6 +44,7 @@ export function SeasonVenues({
   picked: string[];
   pickedCourts: string[];
   fromLeague: boolean;
+  leagueVenues: string[];
   slots: SlotValue[];
   days: DayPlan[];
   venuesHref: string;
@@ -65,6 +67,7 @@ export function SeasonVenues({
             picked={picked}
             pickedCourts={pickedCourts}
             fromLeague={fromLeague}
+            leagueVenues={leagueVenues}
           />
         )}
       </Card>
@@ -198,6 +201,7 @@ function PlacePicker({
   picked,
   pickedCourts,
   fromLeague,
+  leagueVenues = [],
 }: {
   seasonId: string;
   weekday: number | null;
@@ -205,6 +209,8 @@ function PlacePicker({
   picked: string[];
   pickedCourts: string[];
   fromLeague: boolean;
+  /** The league's, for the way back to them (a season's are its own copy) */
+  leagueVenues?: string[];
 }) {
   const [on, setOn] = useState(picked);
   const [courts, setCourts] = useState(pickedCourts);
@@ -234,6 +240,11 @@ function PlacePicker({
       setVStatus({ state: "error", error: "Couldn't save. Check your connection." });
     }
   }
+
+  const league = venues.filter((v) => leagueVenues.includes(v.id));
+  const leagueIds = league.map((v) => v.id);
+  const leagueCourts = league.flatMap((v) => v.courts.map((c) => c.id));
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
 
   function toggleVenue(v: OrgVenue) {
     const ids = v.courts.map((c) => c.id);
@@ -290,6 +301,15 @@ function PlacePicker({
             ))}
         </div>
       ))}
+      {league.length > 0 && !(same(on, leagueIds) && same(courts, leagueCourts)) && (
+        <button
+          type="button"
+          onClick={() => void saveVenues(leagueIds, leagueCourts)}
+          className="block text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+        >
+          Same as the league
+        </button>
+      )}
       <StatusText status={vStatus} />
     </div>
   );

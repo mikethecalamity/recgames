@@ -5,7 +5,7 @@
  * parsePlayoffs() checks the untrusted JSON, toBracketDefs() turns it into brackets.ts definitions,
  * fillSeeds() puts real teams in once the season is over, placePlayoffGames() gives each game a time.
  */
-import { buildBrackets, roundKeyOf, roundName, type BracketDef, type BracketMatch, type Entrant } from "./brackets";
+import { buildBrackets, roundKeyOf, roundName, type BracketDef, type BracketMatch, type Entrant, type Source } from "./brackets";
 import { validFormat, type MatchFormat } from "./sets";
 
 export type SeedPick =
@@ -23,7 +23,8 @@ export interface PlayoffBracket {
   reset: boolean;
   seeds: SeedPick[];
   format: { all: MatchFormat } | { byRound: Record<string, MatchFormat> };
-  schedule: { dates: string[]; startTime: string; minutesPerSet: number };
+  /** `startTimes`: each date's own, in the dates' order; without them every date starts at `startTime` */
+  schedule: { dates: string[]; startTime: string; startTimes?: string[]; minutesPerSet: number };
 }
 
 export type PlayoffConfig = PlayoffBracket[];
@@ -40,7 +41,7 @@ export function freshPlayoffs(config: PlayoffConfig): PlayoffConfig {
   return config.map((b) => ({
     ...b,
     seeds: b.seeds.map((s) => (s.kind === "team" ? { kind: "seed", seed: nextSeed() } : s)),
-    schedule: { ...b.schedule, dates: [] },
+    schedule: { dates: [], startTime: b.schedule.startTime, minutesPerSet: b.schedule.minutesPerSet },
   }));
 }
 
@@ -50,7 +51,7 @@ const fail = (msg: string): never => {
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const isDate = (s: unknown) =>
   typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toISOString().startsWith(s);
-const isTime = (s: unknown) => typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+export const isTime = (s: unknown) => typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 
 function parseFormat(v: unknown, where: string): MatchFormat {
   if (!isObj(v) || (v.kind !== "fixed" && v.kind !== "best_of") || typeof v.sets !== "number")
@@ -95,6 +96,8 @@ export function parsePlayoffs(json: unknown): PlayoffConfig {
     if (!isObj(s) || !Array.isArray(s.dates) || !s.dates.every(isDate) || new Set(s.dates).size !== s.dates.length || s.dates.length > 31)
       return fail(`${at}: dates must be different YYYY-MM-DD days.`);
     if (!isTime(s.startTime)) fail(`${at}: the start time must look like 18:30.`);
+    if (s.startTimes !== undefined && !(Array.isArray(s.startTimes) && s.startTimes.every(isTime)))
+      fail(`${at}: each date's start time must look like 18:30.`);
     if (!Number.isInteger(s.minutesPerSet) || (s.minutesPerSet as number) < 1 || (s.minutesPerSet as number) > 120)
       fail(`${at}: minutes per set is 1 to 120.`);
 
@@ -120,7 +123,15 @@ export function parsePlayoffs(json: unknown): PlayoffConfig {
       reset: kind === "double" && raw.reset === true,
       seeds,
       format,
-      schedule: { dates: s.dates as string[], startTime: s.startTime as string, minutesPerSet: s.minutesPerSet as number },
+      schedule: {
+        dates: s.dates as string[],
+        startTime: s.startTime as string,
+        // By order: playoff nights never pass each other (night-change.ts), so change_night needn't know about these
+        ...(s.startTimes !== undefined && {
+          startTimes: (s.dates as string[]).map((_, n) => (s.startTimes as string[])[n] ?? (s.startTime as string)),
+        }),
+        minutesPerSet: s.minutesPerSet as number,
+      },
     };
   });
 
@@ -298,15 +309,13 @@ const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:
  * An if-necessary game (the reset) goes on the date of the game before it, after it. Feeders outside `matches`
  * (another bracket) are ignored: place that bracket on a later date. Throws if a game would run past midnight.
  */
-export function placePlayoffGames(
-  matches: BracketMatch[],
-  opts: { dates: string[]; startTime: string; minutesPerSet: number; courts: number },
-): Map<string, PlacedGame> {
+export function placePlayoffGames(matches: BracketMatch[], opts: PlayoffBracket["schedule"] & { courts: number }): Map<string, PlacedGame> {
   const { dates, minutesPerSet } = opts;
   if (!dates.length) fail("Pick at least one date for the playoffs.");
-  if (!isTime(opts.startTime)) fail("The start time must look like 18:30.");
+  const times = dates.map((_, i) => opts.startTimes?.[i] ?? opts.startTime);
+  if (!times.every(isTime)) fail("The start time must look like 18:30.");
   const courts = Math.max(1, Math.floor(opts.courts) || 1);
-  const start = Number(opts.startTime.slice(0, 2)) * 60 + Number(opts.startTime.slice(3));
+  const starts = times.map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
   const inSet = new Map(matches.map((m) => [m.key, m]));
   const feeders = new Map<string, string[]>(
     matches.map((m) => [
@@ -334,12 +343,12 @@ export function placePlayoffGames(
 
   const out = new Map<string, PlacedGame>();
   const end = new Map<string, number>();
-  const free = dates.map(() => Array<number>(courts).fill(start));
+  const free = starts.map((start) => Array<number>(courts).fill(start));
   for (const m of sorted) {
     const d = dateOf.get(m.key)!;
     const court = free[d].indexOf(Math.min(...free[d]));
     const ready = Math.max(
-      start,
+      starts[d],
       ...feeders
         .get(m.key)!
         .filter((k) => inSet.has(k) && dateOf.get(k) === d)
@@ -353,4 +362,62 @@ export function placePlayoffGames(
     out.set(m.key, { date: dates[d], startsAt: hhmm(at), court });
   }
   return out;
+}
+
+/** A placed playoff game, for the checks below. */
+export interface PlacedMatch {
+  key: string;
+  bracket: string;
+  part: BracketMatch["part"];
+  round: number;
+  /** "Gold · Semifinal 1" */
+  name: string;
+  /** An instant (ISO) */
+  startsAt: string | null;
+  minutes: number;
+  court: string | null;
+  home: Source;
+  away: Source;
+}
+
+const from = (g: PlacedMatch) => Date.parse(g.startsAt!);
+const to = (g: PlacedMatch) => from(g) + g.minutes * 60_000;
+
+/**
+ * Games that start before one they wait for is over, their own bracket's or another's (the Toilet Bowl before the Finals
+ * its winner goes on to), and rounds out of order: one of a bracket's games starting after a later round's has.
+ * `only`: just the problems one of these games is part of.
+ */
+export function outOfOrder(games: PlacedMatch[], only?: Set<string>): { key: string; text: string }[] {
+  const byKey = new Map(games.map((g) => [g.key, g]));
+  return games.flatMap((g) => {
+    if (!g.startsAt) return [];
+    const feeders = new Set([g.home, g.away].flatMap((s) => (s.kind === "winner" || s.kind === "loser" ? [s.match] : [])));
+    const waits = [...feeders].flatMap((key) => {
+      const before = byKey.get(key);
+      if (!before?.startsAt || to(before) <= from(g) || (only && !only.has(key) && !only.has(g.key))) return [];
+      return [{ key: g.key, text: `${g.name} can't start until ${before.name} is over: its teams come from there.` }];
+    });
+    const early = games.filter(
+      (o) =>
+        o.bracket === g.bracket &&
+        o.part === g.part &&
+        o.round < g.round &&
+        o.startsAt &&
+        from(o) > from(g) &&
+        !feeders.has(o.key) &&
+        (!only || only.has(o.key) || only.has(g.key)),
+    );
+    return [...waits, ...early.map((o) => ({ key: g.key, text: `${g.name} can't start before ${o.name}: earlier rounds go first.` }))];
+  });
+}
+
+/** Games at one venue at the same time, by game. */
+export function doubleBooked(games: PlacedMatch[]): { key: string; text: string }[] {
+  const placed = games.filter((g) => g.startsAt && g.court);
+  return placed.flatMap((g) =>
+    placed
+      .filter((o) => o !== g && o.court === g.court && from(o) < to(g) && from(g) < to(o))
+      .map((o) => ({ key: g.key, text: `Same venue at the same time as ${o.name}.` })),
+  );
 }
