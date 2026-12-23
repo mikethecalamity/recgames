@@ -8,7 +8,7 @@ import { requireLeagueAdmin } from "@/lib/auth";
 import type { BracketRow, Source } from "@/lib/games/brackets";
 import { isDate } from "@/lib/games/dates";
 import { zonedInstant } from "@/lib/games/links";
-import { fitPlayoffs, isTime, outOfOrder, parsePlayoffs, playoffsOutdated, type PlayoffConfig } from "@/lib/games/playoffs";
+import { doubleBooked, fitPlayoffs, isTime, outOfOrder, parsePlayoffs, playoffsOutdated, type PlayoffConfig } from "@/lib/games/playoffs";
 import { asSaved, buildSeasonPlayoffs, countedMatches, placedMatches, seedStandings, type MatchRow } from "@/lib/games/season-playoffs";
 import { sportOf } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
@@ -93,7 +93,7 @@ async function currentSetup(db: Db, eventId: string, leagueId: string) {
   return own?.playoffs ?? shared?.playoffs ?? [];
 }
 
-/** Puts one playoff game on a date, time and venue. Refused when a game would start before one its teams come from is over. */
+/** Puts one playoff game on a date, time and venue. Refused when it's out of order (outOfOrder) or the venue is taken then. */
 export async function movePlayoffGame(
   seasonId: string,
   gameId: string,
@@ -153,7 +153,9 @@ async function place(seasonId: string, pick: (games: GameRow[], usual: MatchRow[
     };
   });
   const names = new Map(cfg.map((b) => [b.key, b.name]));
-  const [wrong] = outOfOrder(placedMatches(after, cfg, names), new Set(moves.map((m) => m.game.bracket_key)));
+  const placed = placedMatches(after, cfg, names);
+  const only = new Set(moves.map((m) => m.game.bracket_key));
+  const [wrong] = [...outOfOrder(placed, only), ...doubleBooked(placed, only)];
   if (wrong) return { error: wrong.text };
 
   const { error } = await supabase.rpc("move_playoff_games", {
@@ -214,7 +216,9 @@ export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Pro
   });
   const moved = games.filter((g) => g.moved && kept.some((b) => b.key === g.bracket_key.split(":")[0]));
   const names = new Map(built.brackets.map((b) => [b.key, b.name]));
-  const [wrong] = outOfOrder(placedMatches(asSaved(built.matches, league.timezone, moved), cfg, names));
+  const placed = placedMatches(asSaved(built.matches, league.timezone, moved), cfg, names);
+  // Two brackets on one night work around each other, so only a game moved by hand can be in the way
+  const [wrong] = [...outOfOrder(placed), ...doubleBooked(placed, new Set(moved.map((g) => g.bracket_key)))];
   if (wrong) return { error: `${wrong.text}${moved.length ? " If a game was moved by hand, move or reset it first." : ""}` };
   const { error } = await supabase.rpc("save_season_playoffs", {
     p_event: event.id,

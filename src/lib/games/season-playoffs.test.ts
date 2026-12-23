@@ -156,6 +156,25 @@ describe("outOfOrder and doubleBooked", () => {
     expect(outOfOrder([g(1, "2027-04-20T22:00:00Z"), g(2, "2027-04-20T22:00:00Z")])).toEqual([]);
   });
 
+  it("shares the courts between brackets on one night", () => {
+    const bracket = (key: string, from: number, sets: number) => ({
+      ...config[1],
+      key,
+      name: key,
+      size: 5,
+      seeds: seeds(from, from + 4),
+      format: { all: { kind: "best_of" as const, sets } },
+      schedule: { dates: ["2027-04-20"], startTime: "08:00", minutesPerSet: 20 },
+    });
+    for (const courts of [["c1"], ["c1", "c2"], ["c1", "c2", "c3"]])
+      for (const sets of [1, 3]) {
+        const cfg = parsePlayoffs([bracket("gold", 1, 3), bracket("silver", 6, sets)]);
+        const placed = placedMatches(asSaved(buildSeasonPlayoffs(cfg, courts).matches, zone), cfg, names);
+        expect(doubleBooked(placed)).toEqual([]);
+        expect(outOfOrder(placed)).toEqual([]);
+      }
+  });
+
   it("says when two games share a venue and time", () => {
     const finals = matches.filter((m) => m.bracket === "finals" && m.round === 1);
     const at = asSaved(finals, zone)[0].starts_at!;

@@ -106,7 +106,8 @@ async function Playoffs({ params }: { params: Params }) {
   const outdated =
     config.length > 0 && (rows ?? []).every((r) => r.result_status === "none") && playoffsOutdated(fitted.config, everything);
 
-  const clashes = doubleBooked(placedMatches(rows ?? [], config, bracketName));
+  const placed = placedMatches(rows ?? [], config, bracketName);
+  const clashes = doubleBooked(placed);
   const games = all
     .sort((x, y) => (x.row.starts_at ?? "").localeCompare(y.row.starts_at ?? "") || x.row.bracket_key.localeCompare(y.row.bracket_key))
     .map(
@@ -121,6 +122,7 @@ async function Playoffs({ params }: { params: Params }) {
           ? new Date(row.starts_at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: league.timezone })
           : "",
         court: row.court_id ?? "",
+        minutes: placed.find((p) => p.key === row.bracket_key)!.minutes,
         moved: !!row.moved,
         done: row.result_status !== "none" ? "Scored" : ["scheduled", "postponed"].includes(row.status) ? null : "Off",
         warnings: clashes.filter((c) => c.key === row.bracket_key).map((c) => c.text),

@@ -86,8 +86,11 @@ begin
   if not (is_league_admin(ev.league_id) or is_service_role()) then
     raise exception 'Only league admins can set up playoffs' using errcode = '42501';
   end if;
+  if exists (select 1 from seasons where id = ev.season_id and archived_at is not null) then
+    raise exception 'Unarchive the season to change its playoffs' using errcode = '55000';
+  end if;
   if p_config is not null and jsonb_typeof(p_config) <> 'array' then raise exception 'Bad playoffs' using errcode = '22023'; end if;
-  if jsonb_typeof(p_brackets) <> 'array' or jsonb_typeof(p_matches) <> 'array' then raise exception 'Bad playoffs' using errcode = '22023'; end if;
+  if jsonb_typeof(p_brackets) is distinct from 'array' or jsonb_typeof(p_matches) is distinct from 'array' then raise exception 'Bad playoffs' using errcode = '22023'; end if;
   if exists (select 1 from matches where event_id = p_event and bracket_id is not null and result_status <> 'none') then
     raise exception 'Playoff games already have scores. Clear them before changing the playoffs.' using errcode = '55000';
   end if;

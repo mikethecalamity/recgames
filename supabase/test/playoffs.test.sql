@@ -128,6 +128,15 @@ select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matc
 select pg_temp.check(pg_temp.at('finals:W1-1') = '05-01 19:15 05-01 true' and pg_temp.at('toilet-bowl:F1') = '04-20 18:00 04-20 false',
   'saving the playoffs again keeps a moved game where it is');
 select pg_temp.check(not exists (select 1 from event_days where plays_on = '2027-04-27'), 'and leaves no empty night');
+select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', null, '[]')$$, '%Bad playoffs%');
+reset role;
+update seasons set archived_at = now() where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', '[]', '[]')$$, '%Unarchive%');
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('finals:W1-1', '2027-04-27', '18:00', false))$$, '%Unarchive%');
+reset role;
+update seasons set archived_at = null where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
 select move_playoff_games(pg_temp.ev(), pg_temp.mv('finals:W1-1', '2027-04-27', '18:00', false));
 select pg_temp.check(pg_temp.at('finals:W1-1') = '04-27 18:00 04-27 false', 'a reset puts it back');
 reset role;

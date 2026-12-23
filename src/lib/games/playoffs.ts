@@ -299,6 +299,8 @@ export interface PlacedGame {
   court: number;
 }
 
+/** "18:30" → 1110 */
+export const minutesInto = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 
 /**
@@ -307,15 +309,20 @@ const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0")}:
  * on earlier dates and each date is filled before the next. Within a date a game starts when its feeding games
  * (on that date) have ended and a court is free; a game lasts minutesPerSet x the most sets its format allows.
  * An if-necessary game (the reset) goes on the date of the game before it, after it. Feeders outside `matches`
- * (another bracket) are ignored: place that bracket on a later date. Throws if a game would run past midnight.
+ * (another bracket) are ignored: place that bracket on a later date. Courts already `taken` (by other brackets, in
+ * minutes of the day) are worked around. Throws if a game would run past midnight.
  */
-export function placePlayoffGames(matches: BracketMatch[], opts: PlayoffBracket["schedule"] & { courts: number }): Map<string, PlacedGame> {
+export function placePlayoffGames(
+  matches: BracketMatch[],
+  opts: PlayoffBracket["schedule"] & { courts: number; taken?: { date: string; court: number; from: number; to: number }[] },
+): Map<string, PlacedGame> {
   const { dates, minutesPerSet } = opts;
   if (!dates.length) fail("Pick at least one date for the playoffs.");
   const times = dates.map((_, i) => opts.startTimes?.[i] ?? opts.startTime);
   if (!times.every(isTime)) fail("The start time must look like 18:30.");
   const courts = Math.max(1, Math.floor(opts.courts) || 1);
-  const starts = times.map((t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3)));
+  const taken = [...(opts.taken ?? [])].sort((a, b) => a.from - b.from);
+  const starts = times.map(minutesInto);
   const inSet = new Map(matches.map((m) => [m.key, m]));
   const feeders = new Map<string, string[]>(
     matches.map((m) => [
@@ -346,16 +353,29 @@ export function placePlayoffGames(matches: BracketMatch[], opts: PlayoffBracket[
   const free = starts.map((start) => Array<number>(courts).fill(start));
   for (const m of sorted) {
     const d = dateOf.get(m.key)!;
-    const court = free[d].indexOf(Math.min(...free[d]));
+    const length = minutesPerSet * m.format.sets;
     const ready = Math.max(
       starts[d],
+      // Not before an earlier round, which working around another bracket could leave waiting
+      ...sorted.flatMap((o) =>
+        o.bracket === m.bracket && o.part === m.part && o.round < m.round && end.has(o.key) && dateOf.get(o.key) === d
+          ? [end.get(o.key)! - minutesPerSet * o.format.sets]
+          : [],
+      ),
       ...feeders
         .get(m.key)!
         .filter((k) => inSet.has(k) && dateOf.get(k) === d)
         .map((k) => end.get(k)!),
     );
-    const at = Math.max(free[d][court], ready);
-    const finish = at + minutesPerSet * m.format.sets;
+    const open = free[d].map((from, court) => {
+      let at = Math.max(from, ready);
+      for (const t of taken) if (t.date === dates[d] && t.court === court && t.from < at + length && at < t.to) at = t.to;
+      return at;
+    });
+    const at = Math.min(...open);
+    // Of the courts open first, the one that's been free longest
+    const court = open.reduce((best, x, i) => (x === at && (best < 0 || free[d][i] < free[d][best]) ? i : best), -1);
+    const finish = at + length;
     if (finish > 24 * 60) fail("The playoff games run past midnight: add a date, start earlier or use more venues.");
     free[d][court] = finish;
     end.set(m.key, finish);
@@ -380,8 +400,8 @@ export interface PlacedMatch {
   away: Source;
 }
 
-const from = (g: PlacedMatch) => Date.parse(g.startsAt!);
-const to = (g: PlacedMatch) => from(g) + g.minutes * 60_000;
+const from = (g: Spot) => Date.parse(g.startsAt!);
+const to = (g: Spot) => from(g) + g.minutes * 60_000;
 
 /**
  * Games that start before one they wait for is over, their own bracket's or another's (the Toilet Bowl before the Finals
@@ -412,12 +432,14 @@ export function outOfOrder(games: PlacedMatch[], only?: Set<string>): { key: str
   });
 }
 
-/** Games at one venue at the same time, by game. */
-export function doubleBooked(games: PlacedMatch[]): { key: string; text: string }[] {
+type Spot = Pick<PlacedMatch, "key" | "name" | "startsAt" | "minutes" | "court">;
+
+/** Games at one venue at the same time, by game. `only`: just these games'. */
+export function doubleBooked(games: Spot[], only?: Set<string>): { key: string; text: string }[] {
   const placed = games.filter((g) => g.startsAt && g.court);
   return placed.flatMap((g) =>
-    placed
+    (only && !only.has(g.key) ? [] : placed)
       .filter((o) => o !== g && o.court === g.court && from(o) < to(g) && from(g) < to(o))
-      .map((o) => ({ key: g.key, text: `Same venue at the same time as ${o.name}.` })),
+      .map((o) => ({ key: g.key, text: `That venue is taken then by ${o.name}.` })),
   );
 }

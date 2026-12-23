@@ -273,8 +273,10 @@ RecDraft's sister app or talk about drafting.
   **Reset** (or **Reset all**) puts it back where the settings place it. Scored games are locked.
 - **Playoff order is kept** (Mike, Dec 23; `outOfOrder`): a game can't start before the games its teams come from are over, in its own
   bracket or another (the Toilet Bowl before the Finals its winner goes on to), and a bracket's earlier rounds don't start after later
-  ones. Neither the settings nor Edit saves otherwise, and Change a night can't move a playoff night past another. Two games at one
-  venue at the same time only get a warning.
+  ones. Neither the settings nor Edit saves otherwise, and Change a night can't move a playoff night past another.
+- **One game at a time on a court** (Mike, Dec 23): a playoff game can't be moved onto a court that's in use then (its length is minutes per
+  set × the most sets), and brackets on one night work around each other. The schedule page marks two games at one venue and time in red on
+  the games, and **Save schedule** waits until every red one is fixed.
 - **A season's end date** is its last night, playoffs included, kept by the database as nights are added, moved or removed (Mike, Dec 23).
 - **Team color:** a swatch, the color wheel or a hex code (Mike, Dec 23).
 - **Import teams** (season → Teams): Team, First name, Last name, Captain. No contact info. No divisions anywhere (Mike, Dec 23): a

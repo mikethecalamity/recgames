@@ -134,6 +134,9 @@ export function ScheduleBuilder({
   const plan = planSeason(setup, settings);
   const issues = issuesOf(setup, games);
   const flagged = new Set(issues.flatMap((i) => i.matchIds.map(Number)));
+  // The save refuses these (checkGames)
+  const errors = issues.filter((i) => i.level === "error");
+  const errorsOf = (i: number) => [...new Set(errors.filter((e) => e.matchIds.includes(String(i))).map((e) => e.text))];
   const names = new Map(setup.teams.map((t) => [t.id, t.name]));
   const name = (id: string) => names.get(id) ?? "To be set";
   const night = new Map(setup.nights.map((n) => [n.dayId, n]));
@@ -784,7 +787,11 @@ export function ScheduleBuilder({
               <Card key={id} title={n ? day(n.date) : "No night"} action={dayButtons(n, list)}>
                 <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {list.map(({ g, i }) => (
-                    <li key={i} id={`game-${i}`} className={`py-2 ${flagged.has(i) ? "border-l-4 border-amber-500 pl-2" : ""}`}>
+                    <li
+                      key={i}
+                      id={`game-${i}`}
+                      className={`py-2 ${flagged.has(i) ? `border-l-4 pl-2 ${errorsOf(i).length ? "border-red-500" : "border-amber-500"}` : ""}`}
+                    >
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <p className="text-xs text-neutral-500">
@@ -845,6 +852,11 @@ export function ScheduleBuilder({
                         )}
                       </div>
                       {open === i && !g.played && editor(g, i)}
+                      {errorsOf(i).map((text) => (
+                        <p key={text} className={`pt-1 text-xs ${red}`}>
+                          {text}
+                        </p>
+                      ))}
                     </li>
                   ))}
                 </ul>
@@ -874,7 +886,10 @@ export function ScheduleBuilder({
 
       {!run && (dirty || status.state !== "idle") && (
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-white py-3 dark:border-neutral-800 dark:bg-neutral-950">
-          <span className={`text-sm font-medium ${dirty ? amber : ""}`}>{dirty ? "Unsaved changes" : ""}</span>
+          <span className={`text-sm font-medium ${dirty ? amber : ""}`}>
+            {dirty ? "Unsaved changes" : ""}
+            {dirty && errors.length > 0 && <span className={`block ${red}`}>Fix the games marked in red to save.</span>}
+          </span>
           <div className="flex flex-wrap items-center gap-3">
             <StatusText status={dirty && status.state === "saved" ? { state: "idle" } : status} />
             {dirty && (
@@ -895,7 +910,7 @@ export function ScheduleBuilder({
                 </button>
                 <button
                   type="button"
-                  disabled={busy}
+                  disabled={busy || errors.length > 0}
                   onClick={() => (games.length || confirm("Save an empty schedule? Every game saved before is removed.")) && onSave()}
                   className={primary}
                 >

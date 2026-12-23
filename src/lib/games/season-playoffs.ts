@@ -4,7 +4,7 @@
  */
 import { bracketMatch, buildBrackets, feedsOf, gameName, type BracketMatch, type BracketRow as GameRow, type Source } from "./brackets";
 import { zonedInstant } from "./links";
-import { placePlayoffGames, toBracketDefs, type PlacedMatch, type PlayoffConfig } from "./playoffs";
+import { minutesInto, placePlayoffGames, toBracketDefs, type PlacedMatch, type PlayoffConfig } from "./playoffs";
 import { standings, type HeadToHead, type StandingsMatch, type Tiebreaker } from "./standings";
 
 export interface BracketRow {
@@ -47,11 +47,18 @@ export function buildSeasonPlayoffs(config: PlayoffConfig, courtIds: string[]): 
   const built = buildBrackets(defs);
   const feeds = feedsOf(built);
   const placed = new Map<string, { date: string; startsAt: string; court: number }>();
+  // Brackets on one night share the courts
+  const taken: { date: string; court: number; from: number; to: number }[] = [];
   for (const b of config) {
     const games = built.filter((m) => m.bracket === b.key);
     // A bracket without dates yet still gets its games; they're placed once its dates are picked
     if (games.length && b.schedule.dates.length) {
-      for (const [k, v] of placePlayoffGames(games, { ...b.schedule, courts: courtIds.length || 1 })) placed.set(k, v);
+      for (const [k, v] of placePlayoffGames(games, { ...b.schedule, courts: courtIds.length || 1, taken })) placed.set(k, v);
+      for (const m of games) {
+        const at = placed.get(m.key)!;
+        const from = minutesInto(at.startsAt);
+        taken.push({ date: at.date, court: at.court, from, to: from + b.schedule.minutesPerSet * m.format.sets });
+      }
     }
   }
   const team = (s: Source) => (s.kind === "team" ? s.team : null);

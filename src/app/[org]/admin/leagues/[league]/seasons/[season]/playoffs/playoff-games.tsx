@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { doubleBooked } from "@/lib/games/playoffs";
 import { focusLeft, StatusText, type RowStatus } from "@/components/autosave";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { movePlayoffGame, resetPlayoffGames } from "./actions";
@@ -16,6 +17,8 @@ export interface PlayoffGame {
   date: string;
   time: string;
   court: string;
+  /** How long it can take */
+  minutes: number;
   /** Put where it is by hand */
   moved: boolean;
   /** Why it can't be moved any more: "Scored", or "Off" when cancelled */
@@ -34,44 +37,27 @@ const clock = (t: string) => {
 const day = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 
-/** Date, time and venue of one game: saved when focus leaves them, like the rest of the page. */
-function Editor({
-  game,
-  courts,
-  save,
-}: {
-  game: PlayoffGame;
-  courts: { id: string; name: string }[];
-  save: (to: { date: string; time: string; court: string | null }) => Promise<void>;
-}) {
-  const [to, setTo] = useState({ date: game.date, time: game.time, court: game.court });
-  return (
-    <div
-      className="grid gap-3 pt-2 sm:grid-cols-3"
-      onBlur={(e) => {
-        if (!focusLeft(e) || (to.date === game.date && to.time === game.time && to.court === game.court)) return;
-        void save({ ...to, court: to.court || null });
-      }}
-    >
-      <Field label="Date">
-        <Input type="date" value={to.date} onChange={(e) => setTo({ ...to, date: e.target.value })} />
-      </Field>
-      <Field label="Time">
-        <Input type="time" value={to.time} onChange={(e) => setTo({ ...to, time: e.target.value })} />
-      </Field>
-      <Field label="Venue">
-        <Select value={to.court} onChange={(e) => setTo({ ...to, court: e.target.value })}>
-          <option value="">No venue</option>
-          {courts.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
-      </Field>
-    </div>
-  );
+interface Spot {
+  date: string;
+  time: string;
+  court: string;
 }
+
+/** The venue's other game then, if any. */
+const takenBy = (games: PlayoffGame[], id: string, to: Spot) =>
+  doubleBooked(
+    games.map((g) => {
+      const at = g.id === id ? to : g;
+      return {
+        key: g.id,
+        name: g.name,
+        startsAt: at.date && at.time ? `${at.date}T${at.time}:00Z` : null,
+        minutes: g.minutes,
+        court: at.court || null,
+      };
+    }),
+    new Set([id]),
+  )[0]?.text;
 
 /** The season's playoff games by night. Each can be moved by hand, and reset to where the brackets' settings put it. */
 export function PlayoffGames({
@@ -85,7 +71,8 @@ export function PlayoffGames({
   courts: { id: string; name: string }[];
   canEdit: boolean;
 }) {
-  const [open, setOpen] = useState<string | null>(null);
+  // The game being edited, and where it would go
+  const [open, setOpen] = useState<({ id: string } & Spot) | null>(null);
   const [status, setStatus] = useState<Record<string, RowStatus>>({});
   const busy = Object.values(status).some((s) => s.state === "saving");
 
@@ -99,6 +86,16 @@ export function PlayoffGames({
     }
     setStatus({ [id]: error ? { state: "error", error } : { state: "saved" } });
   }
+
+  const edited = open && games.find((g) => g.id === open.id);
+  const changed = edited && (open.date !== edited.date || open.time !== edited.time || open.court !== edited.court);
+  const taken = changed ? takenBy(games, open.id, open) : undefined;
+  /** Saved when focus leaves the boxes, like the rest of the page, but never onto a venue that's in use then. */
+  const keep = () => {
+    if (!open || !changed || taken) return;
+    const { id, date, time, court } = open;
+    void run(id, () => movePlayoffGame(seasonId, id, { date, time, court: court || null }));
+  };
 
   const dates = [...new Set(games.map((g) => g.date))].sort((a, b) => (a || "9").localeCompare(b || "9"));
   return (
@@ -170,19 +167,48 @@ export function PlayoffGames({
                           )}
                           <button
                             type="button"
-                            className={open === g.id ? chipOn : chipOff}
-                            aria-expanded={open === g.id}
-                            aria-label={`${open === g.id ? "Done with" : "Edit"} ${g.name}`}
-                            onClick={() => setOpen(open === g.id ? null : g.id)}
+                            className={open?.id === g.id ? chipOn : chipOff}
+                            disabled={open?.id === g.id && !!taken}
+                            aria-expanded={open?.id === g.id}
+                            aria-label={`${open?.id === g.id ? "Done with" : "Edit"} ${g.name}`}
+                            onClick={() => setOpen(open?.id === g.id ? null : { id: g.id, date: g.date, time: g.time, court: g.court })}
                           >
-                            {open === g.id ? "Done" : "Edit"}
+                            {open?.id === g.id ? "Done" : "Edit"}
                           </button>
                         </div>
                       )
                     )}
                   </div>
-                  {open === g.id && !g.done && (
-                    <Editor game={g} courts={courts} save={(to) => run(g.id, () => movePlayoffGame(seasonId, g.id, to))} />
+                  {open?.id === g.id && !g.done && (
+                    <div onBlur={(e) => focusLeft(e) && keep()}>
+                      <div className="grid gap-3 pt-2 sm:grid-cols-3">
+                        <Field label="Date">
+                          <Input type="date" value={open.date} onChange={(e) => setOpen({ ...open, date: e.target.value })} />
+                        </Field>
+                        <Field label="Time">
+                          <Input type="time" value={open.time} onChange={(e) => setOpen({ ...open, time: e.target.value })} />
+                        </Field>
+                        <Field label="Venue">
+                          <Select value={open.court} onChange={(e) => setOpen({ ...open, court: e.target.value })}>
+                            <option value="">No venue</option>
+                            {courts.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </Select>
+                        </Field>
+                      </div>
+                      {taken && (
+                        <p role="alert" className="pt-2 text-xs text-red-600 dark:text-red-400">
+                          {taken} Pick another time or venue to save it, or{" "}
+                          <button type="button" className="font-medium underline" onClick={() => setOpen(null)}>
+                            leave it as it was
+                          </button>
+                          .
+                        </p>
+                      )}
+                    </div>
                   )}
                   <div role="status">
                     <StatusText status={status[g.id] ?? { state: "idle" }} />
