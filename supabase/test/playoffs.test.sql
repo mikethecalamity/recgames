@@ -113,7 +113,16 @@ select pg_temp.check((select away_team_id = '40000000-0000-0000-0000-00000000000
 
 -- Results freeze the structure
 select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', '[]', '[]')$$, '%already have scores%');
-select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":[]}')$$, '%already have scores%');
+
+-- A score locks only its own bracket: the finals can be filled again, the toilet bowl and its winner's seat stay put
+select pg_temp.check(fill_playoff_seeds(pg_temp.ev(), '{"all":["40000000-0000-0000-0000-000000000002","40000000-0000-0000-0000-000000000001","40000000-0000-0000-0000-000000000003"]}') = 1,
+  'only the bracket without scores is filled');
+select pg_temp.check((select home_team_id = '40000000-0000-0000-0000-000000000002' and away_team_id = '40000000-0000-0000-0000-000000000003'
+  from matches where bracket_key = 'toilet-bowl:F1'), 'the scored bracket keeps its teams');
+select pg_temp.check((select home_team_id = '40000000-0000-0000-0000-000000000002' and away_team_id = '40000000-0000-0000-0000-000000000003'
+  from matches where bracket_key = 'finals:W1-1'), 'the finals take the new seed 1 and keep the toilet bowl winner');
+select save_match_result(id, '[{"home":25,"away":20},{"home":25,"away":20}]') from matches where bracket_key = 'finals:W1-1';
+select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":[]}')$$, '%already has scores%');
 reset role;
 
 -- Brackets follow the season's visibility, and the public sees no contact info through them

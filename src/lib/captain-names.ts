@@ -13,7 +13,7 @@ export function captainNames(roster: Name[]): Map<string, string> {
   const label = (p: Name) => {
     const shared = captains.filter((c) => key(c) === key(p)).length > 1;
     const initial = p.last_name.trim().charAt(0).toUpperCase();
-    return shared && initial ? `${first(p)} ${initial}.` : first(p);
+    return shared && initial ? `${first(p)} ${initial}` : first(p);
   };
   return new Map(
     [...Map.groupBy(captains, (p) => p.team_id)].map(([team, list]) => [

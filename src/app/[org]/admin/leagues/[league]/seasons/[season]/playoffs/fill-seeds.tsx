@@ -22,7 +22,8 @@ export function FillSeeds({ seasonId }: { seasonId: string }) {
   return (
     <div className="space-y-2">
       <p className="text-sm text-neutral-500">
-        Once the regular season is finished, puts the teams from the final standings into every seed slot.
+        Once the regular season is finished, puts the teams from the final standings into every seed slot. A bracket that already has scores
+        stays as it is.
       </p>
       <div className="flex flex-wrap items-center gap-3">
         {confirm ? (

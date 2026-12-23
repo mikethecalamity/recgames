@@ -41,8 +41,8 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     { count: courtCount },
     { count: slotCount },
     { data: days },
-    { count: bracketCount },
-    { count: playoffScores },
+    { data: brackets },
+    { data: playoffScores },
     missing,
   ] = await Promise.all([
     supabase.from("teams").select("id", { count: "exact", head: true }).eq("season_id", season.id),
@@ -51,13 +51,14 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     supabase.from("event_courts").select("court_id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
     supabase.from("event_slots").select("id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
     supabase.from("event_days").select("is_blackout").eq("event_id", eid).eq("is_playoffs", false).returns<{ is_blackout: boolean }[]>(),
-    supabase.from("brackets").select("id", { count: "exact", head: true }).eq("event_id", eid),
+    supabase.from("brackets").select("id").eq("event_id", eid).returns<{ id: string }[]>(),
     supabase
       .from("matches")
-      .select("id", { count: "exact", head: true })
+      .select("bracket_id")
       .eq("event_id", eid)
       .not("bracket_id", "is", null)
-      .neq("result_status", "none"),
+      .neq("result_status", "none")
+      .returns<{ bracket_id: string }[]>(),
     missingContacts(supabase, season.id, org.contact_rule),
   ]);
   const { data: pe } = await supabase.from("events").select("playoffs").eq("id", eid).maybeSingle<{ playoffs: unknown }>();
@@ -149,8 +150,8 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         </Tile>
       </div>
 
-      {/* Seeds can't change once a playoff game has a score (fill_playoff_seeds refuses too) */}
-      {!!bracketCount && !playoffScores && !season.archived_at && (
+      {/* A score locks its own bracket (fill_playoff_seeds skips it too) */}
+      {brackets?.some((b) => !playoffScores?.some((m) => m.bracket_id === b.id)) && !season.archived_at && (
         <Card title="Playoff seeds">
           <FillSeeds seasonId={season.id} />
         </Card>
