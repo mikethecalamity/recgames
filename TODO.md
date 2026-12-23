@@ -11,7 +11,8 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
 2. Before January 5, Mike: import the 2027 teams, then weeks 1 and 14 with **Import schedule**; add the team conflict;
    **Generate** and save (the season must skip March 16). Add contacts, refs and who enters scores. Press **Send me a
    test**. Check the Twilio campaign covers RecGames' texts, admin dispute texts and STOP/START/HELP included
-   (docs/scores.md). Paste the email templates into Supabase if that isn't done. A real test night with one season on.
+   (docs/scores.md). **Paste the email templates into Supabase** (not done as of
+   Dec 23: until then, admin invites, password resets and login links only open the login page). A real test night with one season on.
    Suggested next three (Dec 23): a full practice night on the live site, signed in, with **Scorecards** switched on
    (they're off for Spring 2027); day-before reminders and change notices; then registration with payment.
 3. After: coaches (item 8), reminders and change notices, reschedule requests.
