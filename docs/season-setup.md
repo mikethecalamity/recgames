@@ -32,15 +32,15 @@ saved on its own:
 - Double elimination: a switch for the **second final** (if the team from the losers' side wins the final, both have one
   loss and they play again). Single elimination: optional third-place game.
 - **Seeds:** one row per seed (1…N), each with a dropdown: "1st seed", "2nd seed", … (regular-season standings), the
-  league's teams by name, and other brackets' results: "<Bracket name> winner" (and runner-up). BVLA: Toilet Bowl =
+  league's teams by name, and other brackets' results: "Winner of <bracket name>" (and "Runner-up of"). BVLA: Toilet Bowl =
   5-team double elimination of seeds 4–8 (the bottom five); Finals = seeds 1–3 plus "Toilet Bowl winner" as the 4th.
 - **Match format:** one rule for the whole bracket, or per round (e.g. Finals: semifinals best of 3, final best of 5;
   Toilet Bowl: one set every game).
 - **Dates and times:** check one or more dates for each bracket, a start time and the time per set. Matches are
   placed in round order: a game that depends on another starts at least one game length after it. Times are
   approximate ("done when they're done"); admins can move games.
-- **Fill playoff seeds:** a button on the admin schedule, once the regular season is complete, that puts the teams
-  in every seed slot. Until then brackets show placeholders ("1st seed", "Winner of semifinal 2").
+- **Fill** and **Clear** for each bracket, on the season's dashboard: once the regular season is complete, Fill puts the teams
+  in the bracket's seed slots. Until then it shows placeholders ("Seed 1", "Winner of Semifinal 2").
 
 ## Public schedule page
 

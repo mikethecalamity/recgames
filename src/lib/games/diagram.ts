@@ -1,6 +1,6 @@
 /** A bracket's match rows as the drawing's games: the season page and the import preview both use this. Pure. */
 import type { DiagramGame, DiagramSide } from "@/app/[org]/bracket-diagram";
-import type { BracketMatch, Source } from "./brackets";
+import { secondFinal, type BracketMatch, type Source } from "./brackets";
 
 export interface DiagramRow {
   bracket_key: string | null;
@@ -74,6 +74,7 @@ export function diagramGames<R extends DiagramRow>(own: R[], words: DiagramWords
       round: g.bracket_round!,
       number: number.get(g.bracket_key!)!,
       ifNecessary: !!g.if_necessary,
+      waiting: !!g.if_necessary && secondFinal(g, own) !== "yes",
       when: words.when(g),
       court: words.court(g),
       home: sideOf("home"),

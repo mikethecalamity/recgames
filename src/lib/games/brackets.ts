@@ -435,8 +435,11 @@ export function champions(matches: BracketMatch[], results: Map<string, { winner
   return [...new Set(from.map((k) => winnerOf(k)).filter((t) => t !== null))];
 }
 
-/** A side that isn't known yet, for display: "Seed 3", "Winner of Semifinal 1", "Loser of Winners round 1, game 2". */
-export function describeSource(s: Source, matches: BracketMatch[], bracketNames?: Map<string, string>): string {
+/**
+ * A side that isn't known yet, for display: "Seed 3", "Winner of Semifinal 1", "Loser of Winners round 1, game 2". From
+ * a bracket other than `within` (the game's own) it's that bracket's result: "Winner of Toilet Bowl".
+ */
+export function describeSource(s: Source, matches: BracketMatch[], bracketNames?: Map<string, string>, within?: string): string {
   switch (s.kind) {
     case "seed":
       return `Seed ${s.seed}`;
@@ -448,15 +451,26 @@ export function describeSource(s: Source, matches: BracketMatch[], bracketNames?
     case "loser": {
       const m = matches.find((x) => x.key === s.match);
       if (!m) return s.kind === "winner" ? "Winner" : "Loser";
-      const bracketName = bracketNames?.get(m.bracket);
-      // A whole bracket's result: "Toilet Bowl winner", "Toilet Bowl runner-up"
-      if (bracketName && /^(Final|Championship)$/.test(roundName(m, matches))) {
-        return `${bracketName} ${s.kind === "winner" ? "winner" : "runner-up"}`;
-      }
-      const name = (bracketName ? `${bracketName} ` : "") + gameName(m, matches);
-      return `${s.kind === "winner" ? "Winner" : "Loser"} of ${name}`;
+      // Another bracket only ever sends its winner or runner-up
+      const bracketName = m.bracket === within ? undefined : bracketNames?.get(m.bracket);
+      if (bracketName) return `${s.kind === "winner" ? "Winner" : "Runner-up"} of ${bracketName}`;
+      return `${s.kind === "winner" ? "Winner" : "Loser"} of ${gameName(m, matches)}`;
     }
   }
+}
+
+/**
+ * Whether a bracket's second final is played: "yes" once the losers' side won the first, "no" once the unbeaten team
+ * did, "maybe" until then. Null for every other game.
+ */
+export function secondFinal(
+  game: { if_necessary?: boolean | null; home_source: Source | null },
+  rows: { bracket_key: string | null; home_team_id: string | null; winner_team_id: string | null }[],
+): "yes" | "no" | "maybe" | null {
+  if (!game.if_necessary) return null;
+  const from = game.home_source?.kind === "winner" ? game.home_source.match : null;
+  const first = rows.find((r) => r.bracket_key === from);
+  return !first?.winner_team_id ? "maybe" : first.winner_team_id === first.home_team_id ? "no" : "yes";
 }
 
 /** A playoff game as the database keeps it. */

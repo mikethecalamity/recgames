@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { mondayOf } from "@/lib/games/dates";
-import { byesOf, cardsInRow, currentWeek, isDone, scheduleWeeks } from "@/lib/games/schedule-weeks";
+import { byesOf, cardsInRow, currentWeek, scheduleWeeks } from "@/lib/games/schedule-weeks";
+import { LiveTag } from "./live-tag";
 import { ScheduleTools } from "./schedule-tools";
 
 /** The public schedule, drawn from plain props (no database here). */
@@ -23,7 +24,12 @@ export interface ListGame {
   where: string | null;
   /** "Gold · Semifinal" */
   label: string | null;
-  ifNeeded?: boolean;
+  /** A bracket's second final: "yes" once it's on, "no" once it isn't needed. Not a postponed game */
+  second?: "yes" | "no" | "maybe" | null;
+  /** While it should be going on (ms), for a game with no result */
+  live?: { from: number; to: number } | null;
+  /** Over with, for "Hide past games" */
+  past: boolean;
   home: ListSide;
   away: ListSide;
   /** Sets won, or the points in a single-score sport */
@@ -46,8 +52,8 @@ export interface ListNight {
 }
 
 const WORD = { forfeit: "Forfeit", postponed: "Postponed", cancelled: "Cancelled" } as const;
-/** Hidden while "Hide completed games" is on */
-const DONE = "group-data-[hide-done]/sched:hidden";
+/** Hidden while "Hide past games" is on */
+const PAST = "group-data-[hide-past]/sched:hidden";
 const pill = "rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide";
 const amber = "bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300";
 
@@ -56,11 +62,11 @@ const format = (date: string, options: Intl.DateTimeFormatOptions) =>
 const long = (date: string) => format(date, { weekday: "long", month: "long", day: "numeric" });
 const short = (date: string) => format(date, { month: "short", day: "numeric" });
 
-function Team({ side, result, end }: { side: ListSide; result: "won" | "lost" | null; end?: boolean }) {
+function Team({ side, result }: { side: ListSide; result: "won" | "lost" | null }) {
   return (
-    <span className={`flex min-w-0 flex-col items-center ${end ? "justify-self-end" : "justify-self-start"}`}>
+    <span className="flex min-w-0 flex-col items-center text-center">
       <span
-        className={`line-clamp-3 max-w-full break-words leading-tight ${end ? "text-right" : "text-left"} ${
+        className={`line-clamp-3 max-w-full break-words leading-tight ${
           result === "lost" ? "font-medium text-neutral-500 dark:text-neutral-400" : result === "won" ? "font-extrabold" : "font-semibold"
         }`}
       >
@@ -73,9 +79,7 @@ function Team({ side, result, end }: { side: ListSide; result: "won" | "lost" | 
         )}
         {result === "won" && <span className="sr-only"> (won)</span>}
       </span>
-      {side.captain && (
-        <span className="max-w-full break-words text-center text-xs text-neutral-500 dark:text-neutral-400">({side.captain})</span>
-      )}
+      {side.captain && <span className="max-w-full break-words text-xs text-neutral-500 dark:text-neutral-400">({side.captain})</span>}
     </span>
   );
 }
@@ -89,36 +93,42 @@ const Stripe = ({ color, className }: { color?: string | null; className: string
   />
 );
 
-function Game({ game, done, span }: { game: ListGame; done: boolean; span: string }) {
-  const { home, away, score, winner, status } = game;
+function Game({ game, span }: { game: ListGame; span: string }) {
+  const { home, away, score, winner, second } = game;
+  // It waits as "postponed" in the database until it's needed
+  const waiting = second === "maybe" || second === "no";
+  const status = waiting ? "scheduled" : game.status;
   const result = (s: "home" | "away") => (winner ? (winner === s ? "won" : "lost") : null);
   const digit = (s: "home" | "away") => (result(s) === "lost" ? "text-neutral-400 dark:text-neutral-500" : "");
   const off = status === "cancelled" || status === "postponed";
-  // A bracket's second final already says it in its round name
-  const ifNeeded = game.ifNeeded && !game.label?.includes("(if needed)");
   const meta = [game.time, game.where].filter(Boolean).join(" · ");
   return (
     <li
-      className={`relative flex flex-col gap-1.5 rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none ${span} ${done ? DONE : ""}`}
+      className={`relative flex flex-col gap-1.5 rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none ${span} ${waiting ? "opacity-50 grayscale" : ""} ${game.past ? PAST : ""}`}
     >
       <Stripe color={home.color} className="left-0 rounded-r-full" />
       <Stripe color={away.color} className="right-0 rounded-l-full" />
-      {(game.label || ifNeeded || status in WORD) && (
+      {(game.label || status in WORD) && (
         <p className="flex flex-wrap items-center justify-center gap-1.5 text-center">
           {game.label && (
             <span className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">{game.label}</span>
           )}
-          {ifNeeded && <span className={`${pill} bg-neutral-100 dark:bg-neutral-800`}>If needed</span>}
+          {second === "no" && <span className={`${pill} bg-neutral-100 dark:bg-neutral-800`}>Not needed</span>}
           {status in WORD && <span className={`${pill} ${amber}`}>{WORD[status as keyof typeof WORD]}</span>}
         </p>
       )}
-      {meta && <p className="text-center text-xs font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{meta}</p>}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+      {meta && (
+        <p className="flex flex-wrap items-center justify-center gap-1.5 text-center text-xs font-medium tabular-nums text-neutral-500 dark:text-neutral-400">
+          {meta}
+          {game.live && <LiveTag {...game.live} />}
+        </p>
+      )}
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(4rem,auto)_minmax(0,1fr)] items-center gap-1">
         <Team side={home} result={result("home")} />
         <Link
           href={game.href}
           aria-label={`Match details: ${home.name} vs ${away.name}`}
-          className="rounded-lg p-1 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+          className="justify-self-center rounded-lg p-1 hover:bg-neutral-100 dark:hover:bg-neutral-800"
         >
           {score ? (
             <span className="flex items-center gap-1.5 text-3xl font-black tabular-nums leading-none">
@@ -134,7 +144,7 @@ function Game({ game, done, span }: { game: ListGame; done: boolean; span: strin
             </span>
           )}
         </Link>
-        <Team side={away} result={result("away")} end />
+        <Team side={away} result={result("away")} />
       </div>
       {game.sets.length > 0 && (
         <p className="flex flex-wrap justify-center gap-1.5 text-xs tabular-nums text-neutral-600 dark:text-neutral-300">
@@ -155,7 +165,7 @@ function Game({ game, done, span }: { game: ListGame; done: boolean; span: strin
  * Cards in even rows that fill the column, so none sits alone (cardsInRow). Three across needs a wide column. Where only two
  * fit, an odd number goes three across a little sooner, or one under the other. Six columns, so a row of two or three fills it.
  */
-function Games({ games, date, today }: { games: ListGame[]; date: string | null; today: string }) {
+function Games({ games }: { games: ListGame[] }) {
   const odd = games.length % 2 === 1 && games.length > 1;
   const span = (i: number) =>
     cardsInRow(games.length, i) === 3
@@ -168,7 +178,7 @@ function Games({ games, date, today }: { games: ListGame[]; date: string | null;
   return (
     <ul className="grid gap-2 has-[[data-editing]]:items-start @2xl:grid-cols-6">
       {games.map((g, i) => (
-        <Game key={g.id} game={g} done={isDone(g.status, date, today)} span={span(i)} />
+        <Game key={g.id} game={g} span={span(i)} />
       ))}
     </ul>
   );
@@ -177,7 +187,7 @@ function Games({ games, date, today }: { games: ListGame[]; date: string | null;
 /** A week's (or the playoffs') heading; it stays at the top while its games scroll under it */
 function Header({ tile, tone, title, sub, badges }: { tile: ReactNode; tone: string; title: string; sub?: string; badges?: ReactNode }) {
   return (
-    <header className="sticky top-0 z-10 flex items-center gap-3 border-b-2 border-emerald-600/50 bg-background py-2">
+    <header className="sticky top-[var(--menu,0px)] z-10 flex items-center gap-3 border-b-2 border-emerald-600/50 bg-background py-2">
       <span aria-hidden className={`flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-lg leading-none ${tone}`}>
         {tile}
       </span>
@@ -216,12 +226,8 @@ export function ScheduleList({
 }) {
   const weeks = scheduleWeeks(nights);
   const now = currentWeek(weeks, today);
-  const nightDone = (n: ListNight) =>
-    n.blackout || !n.games.length ? n.date < today : n.games.every((g) => isDone(g.status, n.date, today));
-  const games = [
-    ...nights.flatMap((n) => (n.blackout ? [] : n.games.map((g) => isDone(g.status, n.date, today)))),
-    ...undated.map((g) => isDone(g.status, null, today)),
-  ];
+  const nightPast = (n: ListNight) => (n.blackout || !n.games.length ? n.date < today : n.games.every((g) => g.past));
+  const games = [...nights.flatMap((n) => (n.blackout ? [] : n.games.map((g) => g.past))), ...undated.map((g) => g.past)];
   return (
     <ScheduleTools canHide={games.includes(true) && games.includes(false)} jumpTo={now > 0 ? `week-${weeks[now].monday}` : null}>
       {weeks.map((w, i) => {
@@ -235,7 +241,7 @@ export function ScheduleList({
             key={w.monday}
             id={`week-${w.monday}`}
             data-week
-            className={`scroll-mt-2 space-y-2 ${w.nights.every(nightDone) ? DONE : ""}`}
+            className={`scroll-mt-2 space-y-2 ${w.nights.every(nightPast) ? PAST : ""}`}
           >
             <Header
               tone={TONE[thisWeek ? "now" : past || off ? "past" : "ahead"]}
@@ -261,14 +267,14 @@ export function ScheduleList({
               }
             />
             {w.nights.map((n) => (
-              <div key={n.id} className={`space-y-2 ${nightDone(n) ? DONE : ""}`}>
+              <div key={n.id} className={`space-y-2 ${nightPast(n) ? PAST : ""}`}>
                 {first !== last && <h4 className="pt-1 text-sm font-bold uppercase tracking-wide">{long(n.date)}</h4>}
                 {n.blackout ? (
                   <p className="rounded-xl border border-dashed border-neutral-300 p-3 text-center text-sm text-neutral-500 dark:border-neutral-700 dark:text-neutral-400">
                     No games{n.note ? `: ${n.note}` : ""}
                   </p>
                 ) : (
-                  <Games games={n.games} date={n.date} today={today} />
+                  <Games games={n.games} />
                 )}
               </div>
             ))}
@@ -289,9 +295,9 @@ export function ScheduleList({
         );
       })}
       {undated.length > 0 && (
-        <section className={`space-y-2 ${undated.every((g) => isDone(g.status, null, today)) ? DONE : ""}`}>
+        <section className={`space-y-2 ${undated.every((g) => g.past) ? PAST : ""}`}>
           <Header tone={TONE.past} tile={<span className="text-2xl font-black">?</span>} title="Playoffs" sub="Dates to be set" />
-          <Games games={undated} date={null} today={today} />
+          <Games games={undated} />
         </section>
       )}
     </ScheduleTools>

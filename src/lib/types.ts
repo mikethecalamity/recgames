@@ -59,6 +59,7 @@ export interface League extends PrivacyColumns {
   scorecards_auto?: boolean;
   scorecard_lead?: number;
   scorecard_refs?: "night" | "game";
+  scorecard_playoffs?: "assigned" | "all";
   scorecard_days?: number;
   scorecard_channel?: "text" | "email" | "both";
   tiebreakers: string[];

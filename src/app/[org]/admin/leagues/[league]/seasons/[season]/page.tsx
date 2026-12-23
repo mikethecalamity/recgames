@@ -14,8 +14,18 @@ import { dateRange } from "../format";
 import { ScoresTile } from "./scores/tile";
 import { SeasonRefsTile } from "./refs/tile";
 import { loadSeason } from "../load";
+import type { Source } from "@/lib/games/brackets";
 import { FillSeeds } from "./playoffs/fill-seeds";
 import { DeleteSeasonButton } from "./season-controls";
+
+interface PlayoffGame {
+  bracket_id: string;
+  home_source: Source | null;
+  away_source: Source | null;
+  home_team_id: string | null;
+  away_team_id: string | null;
+  result_status: string;
+}
 
 export const metadata: Metadata = { title: "Season" };
 
@@ -65,7 +75,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     { count: slotCount },
     { data: days },
     { data: brackets },
-    { data: playoffScores },
+    { data: playoffGames },
     missing,
   ] = await Promise.all([
     supabase.from("teams").select("id", { count: "exact", head: true }).eq("season_id", season.id),
@@ -73,16 +83,24 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     supabase.from("event_courts").select("court_id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
     supabase.from("event_slots").select("id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
     supabase.from("event_days").select("is_blackout").eq("event_id", eid).eq("is_playoffs", false).returns<{ is_blackout: boolean }[]>(),
-    supabase.from("brackets").select("id").eq("event_id", eid).returns<{ id: string }[]>(),
+    supabase.from("brackets").select("id, name").eq("event_id", eid).order("sort_order").returns<{ id: string; name: string }[]>(),
     supabase
       .from("matches")
-      .select("bracket_id")
+      .select("bracket_id, home_source, away_source, home_team_id, away_team_id, result_status")
       .eq("event_id", eid)
       .not("bracket_id", "is", null)
-      .neq("result_status", "none")
-      .returns<{ bracket_id: string }[]>(),
+      .returns<PlayoffGame[]>(),
     missingContacts(supabase, season.id, org.contact_rule),
   ]);
+  // A score locks its own bracket (the database refuses it too)
+  const seedable = (brackets ?? []).flatMap((b) => {
+    const games = (playoffGames ?? []).filter((m) => m.bracket_id === b.id);
+    const seeds = games.flatMap((m) => [
+      ...(m.home_source?.kind === "seed" ? [m.home_team_id] : []),
+      ...(m.away_source?.kind === "seed" ? [m.away_team_id] : []),
+    ]);
+    return seeds.length && games.every((m) => m.result_status === "none") ? [{ ...b, filled: seeds.some(Boolean) }] : [];
+  });
   const { data: pe } = await supabase.from("events").select("playoffs").eq("id", eid).maybeSingle<{ playoffs: unknown }>();
   const { data: pl } = pe?.playoffs
     ? { data: null }
@@ -173,10 +191,9 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         </Tile>
       </div>
 
-      {/* A score locks its own bracket (fill_playoff_seeds skips it too) */}
-      {brackets?.some((b) => !playoffScores?.some((m) => m.bracket_id === b.id)) && !season.archived_at && (
+      {seedable.length > 0 && !season.archived_at && (
         <Card title="Playoff seeds">
-          <FillSeeds seasonId={season.id} />
+          <FillSeeds seasonId={season.id} brackets={seedable} />
         </Card>
       )}
     </Page>

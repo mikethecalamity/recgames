@@ -55,7 +55,7 @@ create function pg_temp.tpl(p_name text) returns uuid language sql as $$ select 
 -- Season templates
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
 select create_season_template(pg_temp.lg(1), 'Standard', null, null);
-update events set scorecard_lead = 30, weekdays = '{2}', regular_weeks = 9 where season_id = pg_temp.tpl('Standard');
+update events set scorecard_lead = 30, scorecard_playoffs = 'all', weekdays = '{2}', regular_weeks = 9 where season_id = pg_temp.tpl('Standard');
 select pg_temp.check((select is_template and is_private and slug ~ '^template-' from seasons where name = 'Standard'), 'a template is private');
 select create_season_template(pg_temp.lg(1), 'Copy', pg_temp.tpl('Standard'), null);
 select pg_temp.check((select e.scorecard_lead = 30 and e.weekdays = '{2}' and s.is_template from events e join seasons s on s.id = e.season_id where s.name = 'Copy'),
@@ -63,7 +63,7 @@ select pg_temp.check((select e.scorecard_lead = 30 and e.weekdays = '{2}' and s.
 select pg_temp.check(pg_temp.fails($q$update seasons set is_private = false where name = 'Standard'$q$), 'a template can''t be made public');
 select pg_temp.check(pg_temp.fails($q$select set_season_archived(pg_temp.tpl('Standard'), true)$q$), 'or archived');
 select create_season_from(pg_temp.lg(1), 'Spring', 'spring', null, null, pg_temp.tpl('Standard'), null);
-select pg_temp.check((select e.scorecard_lead = 30 and e.tiebreakers is null and e.regular_weeks = 9 and not s.is_template
+select pg_temp.check((select e.scorecard_lead = 30 and e.scorecard_playoffs = 'all' and e.tiebreakers is null and e.regular_weeks = 9 and not s.is_template
   from events e join seasons s on s.id = e.season_id where s.slug = 'spring'), 'a season from it follows its league where it did');
 -- Into another league: what followed the first league comes along
 select create_season_from(pg_temp.lg(2), 'Kids spring', 'kids-spring', null, null, pg_temp.tpl('Standard'), '[]');
@@ -90,13 +90,13 @@ select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c');
 select pg_temp.check(pg_temp.denied($q$select save_league_template(pg_temp.lg(2), 'Mine')$q$), 'not for a league admin');
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
 select save_league_template(pg_temp.lg(1), 'Weeknights');
-update leagues set scorecard_lead = 120 where id = pg_temp.lg(1);
+update leagues set scorecard_lead = 120, scorecard_playoffs = 'all' where id = pg_temp.lg(1);
 select create_league_from('a0000000-0000-0000-0000-000000000001', 'New one', 'new-one', (select id from league_templates));
 select pg_temp.check((select (sport, scorecard_lead, set_format::text, sets_per_match, public_last_names, tiebreakers) = ('volleyball', 60, 'best_of', 5, true, '{point_diff}'::text[])
     and not is_main and exists (select 1 from league_venues v where v.league_id = l.id)
   from leagues l where slug = 'new-one'), 'a league from a template has what the league had then');
 select create_league_from('a0000000-0000-0000-0000-000000000001', 'New two', 'new-two', pg_temp.lg(1));
-select pg_temp.check((select scorecard_lead = 120 from leagues where slug = 'new-two'), 'or straight from a league');
+select pg_temp.check((select scorecard_lead = 120 and scorecard_playoffs = 'all' from leagues where slug = 'new-two'), 'or straight from a league');
 select pg_temp.check(pg_temp.fails($q$select create_league_from('a0000000-0000-0000-0000-000000000001', 'No', 'no', pg_temp.lg(4))$q$)
   and not exists (select 1 from leagues where slug = 'no'), 'not from another organization''s, and nothing is made');
 select pg_temp.check(pg_temp.denied($q$insert into league_templates (org_id, name, settings) values ('a0000000-0000-0000-0000-000000000001', 'x', '{}')$q$), 'settings are only copied, never sent');

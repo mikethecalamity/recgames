@@ -130,12 +130,15 @@ export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
         </div>
       )}
       <div className={`flex flex-col gap-6 lg:grid lg:items-start ${columns}`}>
-        {panel("standings", `lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto ${checker ? "lg:max-xl:row-span-2" : ""}`)}
+        {panel(
+          "standings",
+          `lg:sticky lg:top-[calc(var(--menu,0px)+1rem)] lg:max-h-[calc(100dvh-var(--menu,0px)-2rem)] lg:overflow-y-auto ${checker ? "lg:max-xl:row-span-2" : ""}`,
+        )}
         {panel("schedule", checker ? "lg:max-xl:row-start-2 lg:max-xl:-col-end-1" : "")}
         {panel(
           "checker",
           checker
-            ? `lg:max-xl:row-start-1 lg:max-xl:-col-end-1 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto`
+            ? `lg:max-xl:row-start-1 lg:max-xl:-col-end-1 xl:sticky xl:top-[calc(var(--menu,0px)+1rem)] xl:max-h-[calc(100dvh-var(--menu,0px)-2rem)] xl:overflow-y-auto`
             : "lg:hidden",
         )}
       </div>

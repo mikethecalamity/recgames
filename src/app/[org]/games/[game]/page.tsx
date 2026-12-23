@@ -44,7 +44,7 @@ const WORD = { scheduled: null, final: "Final", forfeit: "Forfeit", postponed: "
 
 async function Match({ params }: { params: PageProps<"/[org]/games/[game]">["params"] }) {
   const { org: orgSlug, game } = await params;
-  const { org, league, season, match, home, away, label, date, place, address, ref } = await load(orgSlug, game);
+  const { org, league, season, match, home, away, label, date, place, address, ref, second } = await load(orgSlug, game);
   const [disputable, scoring] = await Promise.all([disputableSeason(season.id), canScore(await createClient(), league, season.id)]);
   const seasonPath = publicSeasonPath(org.slug, league, season.slug);
   const sport = sportOf(league.sport);
@@ -58,7 +58,9 @@ async function Match({ params }: { params: PageProps<"/[org]/games/[game]">["par
   const periods = single && league.period_scores ? periodScores(match.periods, final) : null;
   const parts = match.status !== "final" ? [] : single ? (periods ?? []) : saved.sets;
   const heads = single ? periodLabels(sport.period!, parts.length) : parts.map((_, i) => String(i + 1));
-  const canEnter = scoring && !!home.id && !!away.id;
+  const canEnter = scoring && !!home.id && !!away.id && second !== "no";
+  // A bracket's second final waits as "postponed" until it's needed
+  const word = second === "no" ? "Not needed" : second === "maybe" ? "If needed" : WORD[match.status];
 
   const when = [
     date
@@ -133,9 +135,7 @@ async function Match({ params }: { params: PageProps<"/[org]/games/[game]">["par
           )}
           <span className={`break-words ${lost(sides[1]) ? "text-neutral-500 dark:text-neutral-400" : ""}`}>{name(sides[1])}</span>
         </h1>
-        {WORD[match.status] && (
-          <p className="text-xs font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{WORD[match.status]}</p>
-        )}
+        {word && <p className="text-xs font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{word}</p>}
         {ref && <p className="text-sm text-neutral-500">Ref: {ref}</p>}
         {(canEnter || (disputable && played)) && (
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">

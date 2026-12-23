@@ -1,7 +1,7 @@
 import "server-only";
 import { venueLabel } from "./venue-label";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { bracketMatch, gameName, type BracketRow } from "./games/brackets";
+import { bracketMatch, gameName, secondFinal, type BracketRow } from "./games/brackets";
 import { countedMatches, standingsMatches } from "./games/season-playoffs";
 import { sportOf } from "./games/sports";
 import { standings, streakText, type StandingRow, type Tiebreaker } from "./games/standings";
@@ -153,9 +153,11 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   const bracketName = new Map(brackets.map((b) => [b.key, b.name]));
   const bracketRows = matches.filter((r) => r.bracket_key && r.part && r.bracket_round && r.position);
   const everything = bracketRows.map(bracketMatch);
+  // A second final that wasn't needed isn't a game anyone has
+  const real = mine.filter((m) => secondFinal(m, bracketRows) !== "no");
   const playoffSettings = event?.playoffs ?? league.playoffs;
 
-  const games: TeamGame[] = mine.map((m) => {
+  const games: TeamGame[] = real.map((m) => {
     const home = m.home_team_id === team.id;
     const opponentId = home ? m.away_team_id : m.home_team_id;
     const court = courts.find((c) => c.id === m.court_id);
@@ -168,7 +170,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     let label = m.exhibition ? "Exhibition" : null;
     if (m.bracket_key && m.part) {
       const b = bracketMatch(m);
-      label = `${bracketName.get(b.bracket) ?? "Playoffs"} · ${gameName(b, everything)}`;
+      label = `${bracketName.get(b.bracket) ?? "Playoffs"} · ${gameName(b, everything).replace(" (if needed)", "")}`;
     }
     return {
       id: m.id,

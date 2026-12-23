@@ -3,7 +3,7 @@ import { venueLabel } from "@/lib/venue-label";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { diagramGames } from "@/lib/games/diagram";
-import { bracketMatch, champions, describeSource, gameName, type BracketRow, type Source } from "@/lib/games/brackets";
+import { bracketMatch, champions, describeSource, gameName, secondFinal, type BracketRow, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
 import { getSignedIn } from "@/lib/auth";
 import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
@@ -11,6 +11,8 @@ import { setRulesFor, type ResultStatus } from "@/lib/games/scorecard";
 import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
 import { countedMatches, standingsMatches } from "@/lib/games/season-playoffs";
 import { columnValue, standings, type StandingsMatch, type Tiebreaker } from "@/lib/games/standings";
+import { isPast } from "@/lib/games/schedule-weeks";
+import { matchMinutes } from "@/lib/games/team-schedule";
 import { captainNames } from "@/lib/captain-names";
 import { Trophy } from "@/components/trophy";
 import { ScrollRow } from "@/components/scroll-row";
@@ -79,6 +81,8 @@ export async function canScore(supabase: Awaited<ReturnType<typeof createClient>
   const { data: season } = await supabase.from("seasons").select("*").eq("id", seasonId).maybeSingle<{ archived_at?: string | null }>();
   return !!season && !season.archived_at;
 }
+
+const msNow = () => Date.now();
 
 /** Ranked as playoff seeds are. */
 function Standings({
@@ -192,7 +196,13 @@ export async function SeasonSchedule({
     .from("events")
     .select("*") // tolerates columns that haven't landed yet
     .eq("season_id", seasonId)
-    .maybeSingle<{ id: string; tiebreakers: Tiebreaker[] | null; standings_columns?: string[] | null; show_captains?: boolean }>();
+    .maybeSingle<{
+      id: string;
+      tiebreakers: Tiebreaker[] | null;
+      standings_columns?: string[] | null;
+      show_captains?: boolean;
+      playoffs?: unknown;
+    }>();
   const captains = event?.show_captains ? captainNames(roster) : null;
   const table = (matches: StandingsMatch[], won?: string[]) => (
     <Standings
@@ -207,37 +217,43 @@ export async function SeasonSchedule({
   );
   const noGames = <p className="text-neutral-500">The schedule isn&apos;t out yet.</p>;
   if (!event) return <SeasonTabs schedule={noGames} standings={teams.length > 0 && table([])} teams={children} />;
-  const [refs, { data: courts }, { data: days }, { data: matches }, { data: brackets }, { data: venues }] = await Promise.all([
-    publicRefs(supabase, seasonId),
-    supabase
-      .from("event_courts")
-      .select("court:courts(id, name, venue:venues(name, nickname))")
-      .eq("event_id", event.id)
-      .returns<{ court: { id: string; name: string; venue: Venue | null } | null }[]>(),
-    supabase
-      .from("event_days")
-      .select("id, plays_on, label, is_playoffs, is_blackout, note")
-      .eq("event_id", event.id)
-      .order("plays_on")
-      .returns<DayRow[]>(),
-    supabase
-      .from("matches")
-      .select("*, match_sets(set_number, home_points, away_points)") // tolerates columns that haven't landed yet
-      .eq("event_id", event.id)
-      .limit(3000)
-      .returns<MatchRow[]>(),
-    supabase
-      .from("brackets")
-      .select("id, key, name")
-      .eq("event_id", event.id)
-      .order("sort_order")
-      .returns<{ id: string; key: string; name: string }[]>(),
-    supabase
-      .from("event_venues")
-      .select("venue:venues(id, name, nickname)")
-      .eq("event_id", event.id)
-      .returns<{ venue: (Venue & { id: string }) | null }[]>(),
-  ]);
+  const [refs, { data: courts }, { data: days }, { data: matches }, { data: brackets }, { data: venues }, { data: slots }] =
+    await Promise.all([
+      publicRefs(supabase, seasonId),
+      supabase
+        .from("event_courts")
+        .select("court:courts(id, name, venue:venues(name, nickname))")
+        .eq("event_id", event.id)
+        .returns<{ court: { id: string; name: string; venue: Venue | null } | null }[]>(),
+      supabase
+        .from("event_days")
+        .select("id, plays_on, label, is_playoffs, is_blackout, note")
+        .eq("event_id", event.id)
+        .order("plays_on")
+        .returns<DayRow[]>(),
+      supabase
+        .from("matches")
+        .select("*, match_sets(set_number, home_points, away_points)") // tolerates columns that haven't landed yet
+        .eq("event_id", event.id)
+        .limit(3000)
+        .returns<MatchRow[]>(),
+      supabase
+        .from("brackets")
+        .select("id, key, name")
+        .eq("event_id", event.id)
+        .order("sort_order")
+        .returns<{ id: string; key: string; name: string }[]>(),
+      supabase
+        .from("event_venues")
+        .select("venue:venues(id, name, nickname)")
+        .eq("event_id", event.id)
+        .returns<{ venue: (Venue & { id: string }) | null }[]>(),
+      supabase
+        .from("event_slots")
+        .select("starts_at, weekday")
+        .eq("event_id", event.id)
+        .returns<{ starts_at: string; weekday: number | null }[]>(),
+    ]);
 
   const tz = league.timezone;
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
@@ -262,17 +278,23 @@ export async function SeasonSchedule({
   );
   const label = (r: MatchRow) => {
     const m = asMatchOf.get(r.id);
-    return m ? `${bracketName.get(m.bracket) ?? "Playoffs"} · ${gameName(m, everything)}` : r.exhibition ? "Exhibition" : null;
+    const name = m && gameName(m, everything);
+    // Once it's on, it isn't "if needed" any more
+    return m
+      ? `${bracketName.get(m.bracket) ?? "Playoffs"} · ${secondFinal(r, bracketRows) === "yes" ? name!.replace(" (if needed)", "") : name}`
+      : r.exhibition
+        ? "Exhibition"
+        : null;
   };
-  const side = (id: string | null, s: Source | null) =>
-    id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName) : "To be set";
+  const side = (id: string | null, s: Source | null, g: MatchRow) =>
+    id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName, g.bracket_key?.split(":")[0]) : "To be set";
   const time = (iso: string | null) =>
     iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }) : "Time to be set";
-  const diagram = (own: MatchRow[]) =>
+  const diagram = (own: MatchRow[], bracket: string) =>
     diagramGames(own, {
       team: (id) => teamName.get(id) ?? "Team",
       href: (id) => `${teamBase}/${id}`,
-      source: (src) => describeSource(src, everything, bracketName),
+      source: (src) => describeSource(src, everything, bracketName, bracket),
       when: (g) =>
         g.starts_at
           ? `${new Date(g.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}, ${time(g.starts_at)}`
@@ -282,6 +304,9 @@ export async function SeasonSchedule({
 
   const nights = days ?? [];
   const today = todayIn(tz);
+  const now = msNow();
+  const playoffSettings = event.playoffs ?? (league as { playoffs?: unknown }).playoffs;
+  const dateOf = new Map(nights.map((d) => [d.id, d.plays_on]));
   const byDay = Map.groupBy(
     rows.filter((r) => r.day_id),
     (r) => r.day_id!,
@@ -301,8 +326,8 @@ export async function SeasonSchedule({
 
   const sport = sportOf(league.sport);
   const color = new Map(teams.map((t) => [t.id, t.color]));
-  const sideOf = (id: string | null, source: Source | null): ListSide => ({
-    name: side(id, source),
+  const sideOf = (id: string | null, source: Source | null, g: MatchRow): ListSide => ({
+    name: side(id, source, g),
     href: id ? `${teamBase}/${id}` : undefined,
     color: id ? color.get(id) : null,
     captain: id ? captains?.get(id) : undefined,
@@ -312,9 +337,13 @@ export async function SeasonSchedule({
     const played = g.status === "final" || g.status === "forfeit";
     // A single-score sport shows its points, not "1–0" in sets
     const points = sport.scoring !== "sets" && g.status === "final" ? sets[0] : undefined;
-    const home = side(g.home_team_id, g.home_source);
-    const away = side(g.away_team_id, g.away_source);
-    const canEnter = scoring && !!g.home_team_id && !!g.away_team_id;
+    const home = side(g.home_team_id, g.home_source, g);
+    const away = side(g.away_team_id, g.away_source, g);
+    const second = secondFinal(g, bracketRows);
+    const canEnter = scoring && !!g.home_team_id && !!g.away_team_id && second !== "no";
+    // When it should be on, by the clock: scores only come in at the end
+    const from = g.starts_at ? Date.parse(g.starts_at) : null;
+    const to = from && from + matchMinutes(slots ?? [], playoffSettings, g.bracket_key?.split(":")[0] ?? null, g.sets) * 60_000;
     const format = formatOf(league.sport, g);
     return {
       id: g.id,
@@ -323,9 +352,11 @@ export async function SeasonSchedule({
       time: dated || g.starts_at ? time(g.starts_at) : null,
       where: where(g),
       label: label(g),
-      ifNeeded: g.if_necessary,
-      home: sideOf(g.home_team_id, g.home_source),
-      away: sideOf(g.away_team_id, g.away_source),
+      second,
+      live: g.status === "scheduled" && g.home_team_id && g.away_team_id && from && to ? { from, to } : null,
+      past: second === "no" || isPast({ status: g.status, ends: to }, dateOf.get(g.day_id ?? "") ?? null, today, now),
+      home: sideOf(g.home_team_id, g.home_source, g),
+      away: sideOf(g.away_team_id, g.away_source, g),
       score: played ? (points ?? [g.home_sets, g.away_sets]) : null,
       winner: !played || !g.winner_team_id ? null : g.winner_team_id === g.home_team_id ? "home" : "away",
       sets: played && !points ? sets : [],
@@ -418,7 +449,7 @@ export async function SeasonSchedule({
               <p className="text-sm text-neutral-500">Not set yet.</p>
             ) : (
               <ScrollRow className="overflow-x-auto pb-2">
-                <BracketDiagram games={diagram(own)} />
+                <BracketDiagram games={diagram(own, b.key)} />
               </ScrollRow>
             )}
           </div>

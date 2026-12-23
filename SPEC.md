@@ -184,7 +184,8 @@ RecDraft's sister app or talk about drafting.
 - **Custom pages** (`/<org>/pages/<page>`, Mike, Dec 23): a title and one block of text, Markdown or HTML. Organization admins write
   them under Pages, with an **About** block for the homepage (above the seasons), in a pop-out with Write and Preview. Once
   there's a page, public pages get a menu on top: Home, then the pages in the admin's order; the pages under one show in a
-  second row when it's open. No Seasons in the menu: Home lists them. A page's address never changes. `rich-text.ts` cleans
+  second row when it's open. No Seasons in the menu: Home lists them. The menu stays on top while the page scrolls; the open page
+  is underlined in green, and the page it's under is only bold (Mike, Dec 23). A page's address never changes. `rich-text.ts` cleans
   the HTML each time it's shown: no scripts or forms, embeds only from YouTube and Google, and pictures
   only from other sites (one on ours could act as the visitor; email sign-in links also refuse to load as a picture). HTML with its own `<style>` keeps its design, sealed in a box: it can't
   restyle or cover the site, and the site's styles don't reach it; without one it gets the site's look, plus any
@@ -252,8 +253,9 @@ RecDraft's sister app or talk about drafting.
   (9 and 10), an 8-team season skips Plastic. A bracket left with one team is skipped too, and a partly filled one gets
   smaller. The season's Playoffs page says what is skipped, and offers **Update the brackets** when teams joined or left
   after they were made (Fill playoff seeds waits for that).
-- **Fill playoff seeds:** a score locks its own bracket; the button fills the brackets with no scores and goes away once
-  every bracket has one. A bracket's winner moves into the next bracket by itself (Mike, Dec 23).
+- **Playoff seeds** (Mike, Dec 23): a **Fill** button for each bracket, and a red **Clear** beside it once it's filled, which goes back to the
+  placeholders. Both ask first. A score locks its own bracket: its row disappears, and the whole box once every bracket has one. A bracket's winner moves into the next bracket by itself (Mike, Dec 23).
+- **A season's end date** is its last night, playoffs included, kept by the database as nights are added, moved or removed (Mike, Dec 23).
 - **Team color:** a swatch, the color wheel or a hex code (Mike, Dec 23).
 - **Import teams** (season → Teams): Team, First name, Last name, Captain. No contact info. No divisions anywhere (Mike, Dec 23): a
   group that plays only itself is its own league.
@@ -269,12 +271,21 @@ RecDraft's sister app or talk about drafting.
   streak of two or more until the season's last game is in. Playoff games never count in the standings; once
   the season has a champion (the winner of the top seed's bracket, so never the Toilet Bowl's), a small gold trophy sits
   by their name there (`champions`, Mike, Dec 23). The schedule (Mike, Dec 22):
-  - A block per week (Monday to Sunday) under a heading that stays on screen: week number, a big date, and badges for
+  - A block per week (Monday to Sunday) under a heading that stays on screen, below the menu: week number, a big date, and badges for
     this week (or up next), playoffs and no games.
   - A card per game: time and court on top, "vs" in the middle, one team on the left and the other on the right. A
     result shows the sets won in the middle, the winner bold and the loser dimmed, set scores underneath. Cards go in even rows that fill the width, up to three across: 4
     games are 2 and 2, never 3 and 1 (Mike, Dec 23). Where only two fit, an odd number goes three across if it can, or in one column.
-  - **Hide completed games** (remembered on the device) and **Jump to this week**.
+  - Team names are centered in two equal columns, so they line up down the page (Mike, Dec 23).
+  - **Hide past games** / **Show past games**, in gray italics under the heading (Mike, Dec 23; remembered on the device): a game is
+    past with a result, once its night is over, or when its time is up. And **Jump to this week**.
+  - A red **LIVE** tag on a game from its start time until its result or until its time is up (`matchMinutes`). It goes by the clock (Mike, Dec 23).
+  - Refs show by first name, with a last initial only when two share one (`firstNames`, Mike, Dec 23). Admins, and leagues that
+    show last names, see full names.
+  - Placeholders (Mike, Dec 23) leave out the game's own bracket ("Winner of Losers round 2"); from another bracket it's only
+    "Winner of Toilet Bowl" or "Runner-up of Toilet Bowl".
+  - A double elimination's second final is greyed out until the losers' side wins the first one, and reads "Not needed" if the unbeaten
+    team does (Mike, Dec 23; `secondFinal`). It isn't "Postponed", and isn't on a team's page unless it's played.
   - Admins of the league (and its organization) get **Add score** / **Edit score** on every game with two teams, until
     the season is archived.
   - Playoff games without a date are listed last, under "Playoffs, dates to be set".
@@ -288,6 +299,8 @@ RecDraft's sister app or talk about drafting.
 - **Exhibition matches** (Mike, Dec 23): an Exhibition checkbox in the add/edit score box (Scores page, public schedule and match page; it saves with or without a score), under Edit on the Schedule page, or Type `Exhibition` in a schedule or the
   season import. Played, scored and shown like any other with an "Exhibition" label, but left out of the standings, the playoff
   seeds and the streak. Playoff seeds don't wait for one without a score.
+- **Playoff scorecards** (Mike, Dec 23): when refs get scorecards, those for playoff nights go to **All refs** of the season, in case they switch
+  (one each, with only that night's playoff games), or to **Specified refs**, the ones on the games (to start).
 - **Scorecards on or off** (Mike, Dec 23): a switch by the block's title, on the league and the season. On opens the settings; off
   folds them away (kept) and sends nothing. New seasons start with the league's switch, or with that of the season they start from.
 - **League settings with one league** (Mike, Dec 23) leave out the league's name, web address and homepage: they're the

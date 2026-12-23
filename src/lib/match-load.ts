@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { bracketMatch, describeSource, gameName, type BracketRow } from "./games/brackets";
+import { bracketMatch, describeSource, gameName, secondFinal, type BracketRow } from "./games/brackets";
 import type { ResultStatus } from "./games/scorecard";
 import { publicName } from "./games/team-schedule";
 import { publicRefs } from "./public-refs";
@@ -88,23 +88,26 @@ export async function loadMatch(db: SupabaseClient, id: string) {
     match.bracket_key
       ? db
           .from("matches")
-          .select("bracket_key, part, bracket_round, position, home_source, away_source, if_necessary, format, sets")
+          .select(
+            "bracket_key, part, bracket_round, position, home_source, away_source, if_necessary, format, sets, home_team_id, winner_team_id",
+          )
           .eq("event_id", match.event_id)
           .not("bracket_key", "is", null)
           .limit(3000)
-          .then(ok<BracketRow[]>)
+          .then(ok<(BracketRow & { home_team_id: string | null; winner_team_id: string | null })[]>)
       : [],
   ]);
   const all = bracketRows.map(bracketMatch);
   const bracketName = new Map(brackets.map((b) => [b.key, b.name]));
   const own = match.bracket_key ? bracketMatch(match) : null;
+  const second = secondFinal(match, bracketRows);
   const side = (which: "home" | "away") => {
     const teamId = match[`${which}_team_id`];
     const team = teams.find((t) => t.id === teamId);
     const source = match[`${which}_source`];
     return {
       id: teamId,
-      name: team?.name ?? (source ? describeSource(source, all, bracketName) : "To be set"),
+      name: team?.name ?? (source ? describeSource(source, all, bracketName, own?.bracket) : "To be set"),
       color: team?.color ?? null,
       roster: names
         .filter((p) => p.team_id === teamId)
@@ -120,10 +123,15 @@ export async function loadMatch(db: SupabaseClient, id: string) {
     match,
     home: side("home"),
     away: side("away"),
-    label: own ? `${bracketName.get(own.bracket) ?? "Playoffs"} · ${gameName(own, all)}` : match.exhibition ? "Exhibition" : null,
+    label: own
+      ? `${bracketName.get(own.bracket) ?? "Playoffs"} · ${second === "yes" ? gameName(own, all).replace(" (if needed)", "") : gameName(own, all)}`
+      : match.exhibition
+        ? "Exhibition"
+        : null,
     date: match.day?.plays_on ?? null,
     place: venueLabel(venue, match.court?.name) || null,
     address: venue?.address ?? null,
     ref: refs.get(match.id),
+    second,
   };
 }

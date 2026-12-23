@@ -11,11 +11,22 @@ export async function publicRefs(db: SupabaseClient, seasonId: string): Promise<
     const rows = await everyRow<{ match_id: string; name: string }>((from, to) =>
       db.rpc("public_refs", { p_season: seasonId }).range(from, to),
     );
-    return new Map(rows.map((r) => [r.match_id, r.name]));
+    return firstNames(new Map(rows.map((r) => [r.match_id, r.name])));
   } catch (e) {
     console.error("Couldn't load the refs", e);
     return new Map();
   }
+}
+
+/**
+ * "Pat", or "Pat G" when two refs here share a first name, like captains (captainNames). Full last names, which admins
+ * and leagues that show them get, stay.
+ */
+export function firstNames(refs: Map<string, string>): Map<string, string> {
+  const first = (name: string) => name.replace(/ \p{L}\.$/u, "");
+  const people = [...new Set(refs.values())].map((n) => first(n).toLowerCase());
+  const shared = (name: string) => people.filter((p) => p === first(name).toLowerCase()).length > 1;
+  return new Map([...refs].map(([id, name]) => [id, first(name) !== name && shared(name) ? name.slice(0, -1) : first(name)]));
 }
 
 /**

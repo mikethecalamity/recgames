@@ -21,6 +21,8 @@ export interface DiagramGame {
   /** "(3)" next to the game, so "Loser of 3" reads on the losers' side */
   number: number;
   ifNecessary: boolean;
+  /** The if-needed final, greyed until it's on */
+  waiting: boolean;
   when: string | null;
   /** "RP Court 1" */
   court: string | null;
@@ -42,8 +44,8 @@ const cut = (s: string) => (s.length > MAX_CHARS ? `${s.slice(0, MAX_CHARS - 1)}
 /**
  * A bracket of game cards like LeagueLobster's: each card has a court-and-time bar and the two teams with their
  * scores; lines join a game to the one its winner plays next. Winners' side on top, losers' side below, the final to
- * the right; the if-needed final is dashed. The winner's score box is green, the loser greyed and struck through, and
- * the bracket's winner gold all the way through.
+ * the right; the if-needed final is dashed and grey until it's needed. The winner's score box is green, the loser
+ * greyed and struck through, and the bracket's winner gold all the way through.
  */
 export function BracketDiagram({ games }: { games: DiagramGame[] }) {
   const byKey = new Map(games.map((g) => [g.key, g]));
@@ -125,11 +127,11 @@ export function BracketDiagram({ games }: { games: DiagramGame[] }) {
         const x = x0(g);
         const top = rowY(g, 0);
         // The if-needed game drops the court to fit "If needed"; anything longer than the bar is cut
-        const parts = g.ifNecessary ? ["If needed", g.when] : [g.court, g.when];
+        const parts = g.waiting ? ["If needed", g.when] : [g.court, g.when];
         const full = parts.filter(Boolean).join(" · ") || "Time to be set";
         const head = full.length > 34 ? `${full.slice(0, 33)}…` : full;
         return (
-          <g key={g.key}>
+          <g key={g.key} opacity={g.waiting ? 0.45 : undefined}>
             <text x={x - 6} y={mid.get(g.key)! + 4} fontSize={11} fill="currentColor" opacity={0.5} textAnchor="end">
               {g.number}
             </text>
@@ -143,7 +145,7 @@ export function BracketDiagram({ games }: { games: DiagramGame[] }) {
               fill="none"
               stroke="currentColor"
               strokeOpacity={0.25}
-              strokeDasharray={g.ifNecessary ? "5 4" : undefined}
+              strokeDasharray={g.waiting ? "5 4" : undefined}
             />
             <path
               d={`M${x} ${top} V${top - HEAD + 8} a8 8 0 0 1 8 -8 H${x + CARD - 8} a8 8 0 0 1 8 8 V${top} Z`}

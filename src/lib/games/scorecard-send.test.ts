@@ -43,6 +43,7 @@ const settings = (over: Partial<ScorecardSettings> = {}): ScorecardSettings => (
   entry: ["captains"],
   lead: 15,
   refs: "night",
+  playoffs: "assigned",
   days: 7,
   channel: "text",
   ...over,
@@ -51,6 +52,30 @@ const night = [game("g2", "2027-01-05", "19:30"), game("g1", "2027-01-05", "18:3
 const who = (cards: { playerId: string }[]) => cards.map((c) => c.playerId).sort();
 
 describe("scorecards", () => {
+  it("sends every ref that night's playoff games, and only that night's, when the league says so", () => {
+    const two = { ...people, officials: [...people.officials, { officialId: "o2", playerId: "sub" }] };
+    const games = [
+      game("p1", "2027-04-20", "18:30", { playoffs: true }),
+      game("p2", "2027-04-20", "19:30", { playoffs: true }),
+      game("p3", "2027-04-27", "18:30", { playoffs: true }),
+      game("p4", "2027-04-27", "19:30", { playoffs: true, home: null }),
+      game("r1", "2027-04-13", "18:30"),
+    ];
+    const cards = (over: Partial<ScorecardSettings>) =>
+      scorecards(settings({ entry: ["refs"], ...over }), games, two).map((c) => `${c.playerId} ${c.night.slice(5)} ${c.gameIds}`);
+    const all = ["ref 04-13 r1", "ref 04-20 p1,p2", "sub 04-20 p1,p2", "ref 04-27 p3", "sub 04-27 p3"];
+    expect(cards({ playoffs: "all" }).sort()).toEqual(all.sort());
+    // A night with both kinds is one card, worded for both
+    const mixed = [game("r1", "2027-04-20", "18:30"), game("p1", "2027-04-20", "19:30", { playoffs: true })];
+    const both = scorecards(settings({ entry: ["refs"], playoffs: "all" }), mixed, two);
+    expect(both.map((c) => [c.playerId, c.gameIds.join(), c.playoffs])).toEqual([
+      ["ref", "r1,p1", true],
+      ["sub", "p1", true],
+    ]);
+    expect(cards({ playoffs: "all", refs: "game" }).sort()).toEqual(all.sort());
+    expect(cards({}).sort()).toEqual(["ref 04-13 r1", "ref 04-20 p1,p2", "ref 04-27 p3"]);
+    expect(scorecards(settings({ playoffs: "all" }), games, two).some((c) => c.kind === "ref")).toBe(false);
+  });
   it("goes to whoever enters scores, one a night with all their games, before the first", () => {
     const cards = scorecards(settings(), night, people);
     expect(who(cards)).toEqual(["ana", "cy"]);
@@ -138,15 +163,30 @@ describe("what isn't sent again", () => {
 
 describe("settings, channels and words", () => {
   it("takes the season's, then the league's, then the defaults", () => {
-    const league = { score_entry: ["refs"], scorecard_lead: 30, scorecard_refs: "game", scorecard_days: 10, scorecard_channel: "both" };
+    const league = {
+      score_entry: ["refs"],
+      scorecard_lead: 30,
+      scorecard_refs: "game",
+      scorecard_playoffs: "all",
+      scorecard_days: 10,
+      scorecard_channel: "both",
+    };
     expect(effectiveScorecards(league, { scorecard_lead: 0, scorecard_days: null })).toEqual({
       entry: ["refs"],
       lead: 0,
       refs: "game",
+      playoffs: "all",
       days: 10,
       channel: "both",
     });
-    expect(effectiveScorecards({}, null)).toEqual({ entry: ["captains"], lead: 15, refs: "night", days: 7, channel: "text" });
+    expect(effectiveScorecards({}, null)).toEqual({
+      entry: ["captains"],
+      lead: 15,
+      refs: "night",
+      playoffs: "assigned",
+      days: 7,
+      channel: "text",
+    });
   });
 
   it("sends by the setting, what they have, and what the organization allows", () => {

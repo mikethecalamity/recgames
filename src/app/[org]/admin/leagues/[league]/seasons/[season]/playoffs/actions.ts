@@ -97,13 +97,29 @@ export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Pro
   return {};
 }
 
+/** The bracket's id comes from the browser; the database functions check it's this season's and has no scores. */
+const seedsFail = (e: { code?: string; message: string }, fallback: string): Result =>
+  e.code === "PGRST202" ? { error: "Almost ready: try again in a minute." } : fail(e, fallback);
+
+/** Puts one bracket's seed slots back to "Seed 1" and so on. */
+export async function clearPlayoffSeeds(seasonId: string, bracketId: string): Promise<Result> {
+  const { league, supabase, user, season, event } = await adminOfSeason(seasonId);
+  if (!isUuid(bracketId)) notFound();
+  const { data, error } = await supabase.rpc("clear_playoff_seeds", { p_event: event.id, p_bracket: bracketId });
+  if (error) return seedsFail(error, "Couldn't clear the seeds.");
+  refresh();
+  await logAdminAction(league, user, "playoff_seeds_cleared", { detail: { season: season.id, bracket: bracketId, slots: data } });
+  return {};
+}
+
 /**
- * "Fill playoff seeds": once every regular-season game is played (or forfeited, cancelled or postponed for good), puts
- * the teams from the final standings into the seed slots, in one database call. Winners of other brackets follow
+ * Fills one bracket's seeds: once every regular-season game is played (or forfeited, cancelled or postponed for good), puts
+ * the teams from the final standings into its seed slots, in one database call. Winners of other brackets follow
  * as those brackets finish.
  */
-export async function fillPlayoffSeeds(seasonId: string): Promise<Result> {
+export async function fillPlayoffSeeds(seasonId: string, bracketId: string): Promise<Result> {
   const { league, supabase, user, season, event } = await adminOfSeason(seasonId);
+  if (!isUuid(bracketId)) notFound();
   const { data: rows } = await supabase
     .from("matches")
     .select("*, match_sets(home_points, away_points)")
@@ -143,9 +159,9 @@ export async function fillPlayoffSeeds(seasonId: string): Promise<Result> {
     sport.scoring === "sets" ? "sets" : "wins",
     sport.ties,
   );
-  const { data, error } = await supabase.rpc("fill_playoff_seeds", { p_event: event.id, p_standings: { all } });
-  if (error) return fail(error, "Couldn't fill the playoff seeds.");
+  const { data, error } = await supabase.rpc("fill_playoff_seeds", { p_event: event.id, p_standings: { all }, p_bracket: bracketId });
+  if (error) return seedsFail(error, "Couldn't fill the playoff seeds.");
   refresh();
-  await logAdminAction(league, user, "playoff_seeds_filled", { detail: { season: season.id, slots: data } });
-  return { message: "Playoff seeds filled." };
+  await logAdminAction(league, user, "playoff_seeds_filled", { detail: { season: season.id, bracket: bracketId, slots: data } });
+  return {};
 }

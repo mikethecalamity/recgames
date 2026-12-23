@@ -8,20 +8,30 @@ import { effectiveEntry, refFor, type RefAssignment, type ScoreRole } from "./sc
 
 export const LEADS = [0, 15, 30, 60, 120] as const;
 export type RefCards = "night" | "game";
+/** Who gets one on a playoff night: the refs on its games, or every ref of the season */
+export type PlayoffRefs = "assigned" | "all";
 export type SendBy = "text" | "email" | "both";
 
 export interface ScorecardSettings {
   entry: ScoreRole[];
   lead: number;
   refs: RefCards;
+  playoffs: PlayoffRefs;
   days: number;
   channel: SendBy;
 }
 
-export const DEFAULT_SCORECARDS = { lead: 15, refs: "night" as RefCards, days: 7, channel: "text" as SendBy };
+export const DEFAULT_SCORECARDS = {
+  lead: 15,
+  refs: "night" as RefCards,
+  playoffs: "assigned" as PlayoffRefs,
+  days: 7,
+  channel: "text" as SendBy,
+};
 
 export const isLead = (v: unknown): v is number => (LEADS as readonly unknown[]).includes(v);
 export const isRefCards = (v: unknown): v is RefCards => v === "night" || v === "game";
+export const isPlayoffRefs = (v: unknown): v is PlayoffRefs => v === "assigned" || v === "all";
 export const isSendBy = (v: unknown): v is SendBy => v === "text" || v === "email" || v === "both";
 export const isLinkDays = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 30;
 
@@ -34,6 +44,7 @@ export function effectiveScorecards(league: object, event?: object | null): Scor
     entry: effectiveEntry(l.score_entry, e.score_entry),
     lead: pick("scorecard_lead", isLead, DEFAULT_SCORECARDS.lead),
     refs: pick("scorecard_refs", isRefCards, DEFAULT_SCORECARDS.refs),
+    playoffs: pick("scorecard_playoffs", isPlayoffRefs, DEFAULT_SCORECARDS.playoffs),
     days: pick("scorecard_days", isLinkDays, DEFAULT_SCORECARDS.days),
     channel: pick("scorecard_channel", isSendBy, DEFAULT_SCORECARDS.channel),
   };
@@ -55,6 +66,7 @@ export interface SendGame {
   off: boolean;
   /** Finished or forfeited */
   done?: boolean;
+  playoffs?: boolean;
 }
 
 export interface SendPeople {
@@ -71,6 +83,8 @@ export interface Scorecard {
   kind: "team" | "ref";
   role: "ref" | "captain" | "player";
   night: string;
+  /** Has playoff games sent to every ref, whoever is on each. One link a night, so a ref's regular games that night are in it too */
+  playoffs?: boolean;
   /** Set on a per-game ref scorecard */
   matchId: string | null;
   /** What a per-game one is for, so a game deleted and made again isn't sent twice: the two teams and which of their
@@ -92,8 +106,10 @@ export function scorecards(settings: ScorecardSettings, games: SendGame[], peopl
     const key = [card.kind, card.playerId, card.night, card.matchId].join("|");
     const have = cards.get(key);
     // Games are in time order, so the first one sets when it goes out
-    if (have) have.gameIds.push(g.id);
-    else cards.set(key, { ...card, gameIds: [g.id], sendAt: Date.parse(g.startsAt) - settings.lead * 60_000 });
+    if (have) {
+      have.gameIds.push(g.id);
+      have.playoffs ||= card.playoffs;
+    } else cards.set(key, { ...card, gameIds: [g.id], sendAt: Date.parse(g.startsAt) - settings.lead * 60_000 });
   };
   const gets = (isCaptain: boolean) => settings.entry.includes("players") || (isCaptain && settings.entry.includes("captains"));
   // How many times each pair has met that night, finished games included, so a number doesn't move as they're played
@@ -109,6 +125,11 @@ export function scorecards(settings: ScorecardSettings, games: SendGame[], peopl
       add({ playerId: p.playerId, officialId: null, kind: "team", role, night: g.night, matchId: null, game: "" }, g);
     }
     if (!settings.entry.includes("refs")) continue;
+    if (g.playoffs && settings.playoffs === "all") {
+      // One for the night, even when refs get one per game
+      for (const o of people.officials) add({ ...o, kind: "ref", role: "ref", night: g.night, matchId: null, game: "", playoffs: true }, g);
+      continue;
+    }
     const officialId = refFor(g, people.assignments);
     const ref = people.officials.find((o) => o.officialId === officialId);
     if (ref) {
@@ -193,6 +214,8 @@ export function scorecardText(p: {
   first: string;
   games: number;
   ref: boolean;
+  /** Every ref gets the night's playoff games, so it doesn't say "you're reffing" */
+  playoffs?: boolean;
   /** A per-game ref scorecard names the game */
   match?: { home: string; away: string };
   url: string;
@@ -202,7 +225,7 @@ export function scorecardText(p: {
   const team = (s: string) => clip(s, 20) || "a team";
   const what = p.match
     ? `you're reffing ${team(p.match.home)} vs ${team(p.match.away)}, ${shortNight(p.night)} ${p.first}.`
-    : `${p.ref ? "you're reffing" : "your games"} ${shortNight(p.night)}, ${p.games === 1 ? "at" : `${p.games} games from`} ${p.first}.`;
+    : `${p.playoffs ? "the games" : p.ref ? "you're reffing" : "your games"} ${shortNight(p.night)}, ${p.games === 1 ? "at" : `${p.games} games from`} ${p.first}.`;
   const name = clip(p.name, 15);
   return `${name ? `${name}, ` : ""}${clip(p.league, 40)}: ${what} Scores: ${p.url} ${p.schedule ? `View schedule: ${p.schedule} ` : ""}Reply STOP to opt out.`;
 }

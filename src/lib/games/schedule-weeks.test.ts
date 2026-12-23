@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byesOf, cardsInRow, currentWeek, isDone, scheduleWeeks } from "./schedule-weeks";
+import { byesOf, cardsInRow, currentWeek, isPast, scheduleWeeks } from "./schedule-weeks";
 
 const night = (date: string, games = 1) => ({
   date,
@@ -25,12 +25,15 @@ describe("schedule weeks", () => {
     expect(currentWeek(weeks, "2027-01-25")).toBe(-1);
   });
 
-  it("keeps unscored games, and called-off ones until their night passes", () => {
-    expect(isDone("final", "2027-01-05", "2027-01-05")).toBe(true);
-    expect(isDone("scheduled", "2027-01-05", "2027-02-01")).toBe(false);
-    expect(isDone("cancelled", "2027-01-05", "2027-01-05")).toBe(false);
-    expect(isDone("postponed", "2027-01-05", "2027-01-06")).toBe(true);
-    expect(isDone("cancelled", null, "2027-01-06")).toBe(false);
+  it("hides what has a result, an earlier night, or should have ended by now", () => {
+    const now = 1000;
+    const past = (status: string, date: string | null, ends?: number) => isPast({ status, ends }, date, "2027-01-05", now);
+    expect(past("final", "2027-01-05", 2000)).toBe(true);
+    expect(past("scheduled", "2027-01-04")).toBe(true);
+    expect(past("scheduled", "2027-01-05", 1000)).toBe(true);
+    expect(past("scheduled", "2027-01-05", 1001)).toBe(false); // on now
+    expect(past("scheduled", "2027-01-05")).toBe(false); // no time yet
+    expect(past("postponed", null)).toBe(false);
   });
 });
 

@@ -164,6 +164,7 @@ async function sendOne(
             first,
             games: games.length,
             ref: card.kind === "ref",
+            playoffs: card.playoffs,
             match,
             url,
             schedule,
@@ -171,7 +172,11 @@ async function sendOne(
           subject: `Your scorecard for ${shortNight(card.night)}: ${oneLine(ctx.league.name)}`,
           lines: [
             `Hi ${name || "there"},`,
-            card.kind === "ref" ? `You're reffing on ${shortNight(card.night)}:` : `Your games on ${shortNight(card.night)}:`,
+            card.playoffs
+              ? `Games on ${shortNight(card.night)} (every ref gets the playoff games):`
+              : card.kind === "ref"
+                ? `You're reffing on ${shortNight(card.night)}:`
+                : `Your games on ${shortNight(card.night)}:`,
             ...games.map((g) =>
               [clockTime(g.startsAt!, zone), g.courtId && names.courts.get(g.courtId), `${team(g.home)} vs ${team(g.away)}`]
                 .filter(Boolean)

@@ -1,16 +1,15 @@
 "use client";
 
 import type { MouseEvent, ReactNode } from "react";
-import { Switch } from "@/components/ui";
 import { useStoredSwitch } from "./season-tabs";
 
-/** The schedule's heading row: jump to this week, and hide what's done (remembered on this device). */
+/** The schedule's heading row: jump to this week, and hide past games (remembered on this device). */
 export function ScheduleTools({ canHide, jumpTo, children }: { canHide: boolean; jumpTo: string | null; children: ReactNode }) {
   const [on, set] = useStoredSwitch("season-hide-done");
 
   const jump = (e: MouseEvent) => {
     let week = jumpTo ? document.getElementById(jumpTo) : null;
-    // This week may be hidden as completed: go on to the next one showing
+    // This week may be hidden as past: go on to the next one showing
     while (week && !week.getClientRects().length) week = week.nextElementSibling as HTMLElement | null;
     if (!week) return;
     e.preventDefault();
@@ -20,9 +19,20 @@ export function ScheduleTools({ canHide, jumpTo, children }: { canHide: boolean;
   };
 
   return (
-    <div className="group/sched @container space-y-6" data-hide-done={canHide && on ? "" : undefined}>
+    <div className="group/sched @container space-y-6" data-hide-past={canHide && on ? "" : undefined}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <h2 className="mr-auto text-lg font-semibold">Schedule</h2>
+        <div className="mr-auto">
+          <h2 className="text-lg font-semibold">Schedule</h2>
+          {canHide && (
+            <button
+              type="button"
+              onClick={() => set(!on)}
+              className="py-1 text-sm italic text-neutral-500 hover:underline dark:text-neutral-400"
+            >
+              {on ? "Show past games" : "Hide past games"}
+            </button>
+          )}
+        </div>
         {jumpTo && (
           // A plain link, so it works before the page's script does
           <a
@@ -32,11 +42,6 @@ export function ScheduleTools({ canHide, jumpTo, children }: { canHide: boolean;
           >
             Jump to this week
           </a>
-        )}
-        {canHide && (
-          <div className="w-full sm:w-60">
-            <Switch label="Hide completed games" checked={on} onChange={(e) => set(e.target.checked)} />
-          </div>
         )}
       </div>
       {children}

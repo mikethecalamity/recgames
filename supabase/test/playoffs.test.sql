@@ -64,11 +64,13 @@ create function pg_temp.matches() returns jsonb language sql as $$ select '[
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b');
 select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matches())$$, '%Only league admins%');
 select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":[]}')$$, '%Only league admins%');
+select pg_temp.expect_error($$select clear_playoff_seeds(pg_temp.ev(), (select id from brackets limit 1))$$, '%Only league admins%');
 update leagues set playoffs = '[{"x":1}]' where id = '10000000-0000-0000-0000-000000000001';
 reset role;
 select pg_temp.check((select playoffs = '[]' from leagues), 'a stranger can''t change the league''s playoffs');
 select pg_temp.act('anon');
 select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matches())$$, '%permission denied%');
+select pg_temp.expect_error($$select clear_playoff_seeds(pg_temp.ev(), pg_temp.ev())$$, '%permission denied%');
 reset role;
 
 -- A league admin saves the league's template and the season's structure
@@ -89,6 +91,21 @@ select save_season_playoffs(pg_temp.ev(), '[]', '[]', '[]');
 select pg_temp.check((select count(*) = 0 from matches) and (select count(*) = 0 from event_days), 'saving an empty setup clears it');
 select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matches());
 
+-- The season ends on its last night, playoffs included, and goes back when they do
+create function pg_temp.ends() returns date language sql as $$ select ends_on from seasons where id = '20000000-0000-0000-0000-000000000001' $$;
+select pg_temp.check(pg_temp.ends() is null, 'a season without dates gets none');
+select save_event_nights(pg_temp.ev(), '2027-04-06', '2027-04-13', 7, '[{"plays_on":"2027-04-06"},{"plays_on":"2027-04-13"}]');
+select pg_temp.check(pg_temp.ends() = '2027-04-27', 'saving the regular dates keeps the playoffs in');
+update seasons set name = 'Spring 2027', ends_on = '2027-04-13' where id = '20000000-0000-0000-0000-000000000001';
+select pg_temp.check(pg_temp.ends() = '2027-04-27', 'so does an old settings page');
+select save_season_playoffs(pg_temp.ev(), '[]', '[]', '[]');
+select pg_temp.check(pg_temp.ends() = '2027-04-13', 'without playoffs it ends on the last regular night');
+select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matches());
+select pg_temp.check(pg_temp.ends() = '2027-04-27', 'dating the playoffs moves the end');
+select change_night(pg_temp.ev(), schedule_version, jsonb_build_array(jsonb_build_object('id', d.id, 'from', '2027-04-27', 'to', '2027-05-04')), false, 0, null)
+  from events e join event_days d on d.event_id = e.id and d.plays_on = '2027-04-27' where e.id = pg_temp.ev();
+select pg_temp.check(pg_temp.ends() = '2027-05-04', 'moving a playoff night moves it too');
+
 -- Fill seeds: only this season's teams
 select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":["40000000-0000-0000-0000-000000000009"]}')$$, '%isn''t in this season%');
 select pg_temp.check(fill_playoff_seeds(pg_temp.ev(), '{"all":["40000000-0000-0000-0000-000000000001","40000000-0000-0000-0000-000000000002","40000000-0000-0000-0000-000000000003"]}') = 2,
@@ -98,6 +115,20 @@ select pg_temp.check((select home_team_id = '40000000-0000-0000-0000-00000000000
 select pg_temp.check((select home_team_id = '40000000-0000-0000-0000-000000000001' and away_team_id is null from matches where bracket_key = 'finals:W1-1'),
   'seed 1 is in the finals; the toilet bowl winner is still open');
 select pg_temp.check((select status = 'playoffs' from events), 'filling seeds starts the playoffs');
+
+-- One bracket at a time: clearing goes back to the placeholders, and only this season's brackets can be touched
+create function pg_temp.br(p_key text) returns uuid language sql as $$ select id from brackets where key = p_key $$;
+select pg_temp.check(clear_playoff_seeds(pg_temp.ev(), pg_temp.br('toilet-bowl')) = 1, 'one game is cleared');
+select pg_temp.check((select home_team_id is null and away_team_id is null from matches where bracket_key = 'toilet-bowl:F1')
+  and (select home_team_id is not null from matches where bracket_key = 'finals:W1-1'), 'only that bracket goes back to its placeholders');
+select pg_temp.check(clear_playoff_seeds(pg_temp.ev(), pg_temp.br('finals')) = 1 and fill_playoff_seeds(pg_temp.ev(),
+  '{"all":["40000000-0000-0000-0000-000000000001","40000000-0000-0000-0000-000000000002","40000000-0000-0000-0000-000000000003"]}', pg_temp.br('toilet-bowl')) = 1,
+  'one bracket is filled');
+select pg_temp.check((select home_team_id is null from matches where bracket_key = 'finals:W1-1'), 'the other bracket is left alone');
+select fill_playoff_seeds(pg_temp.ev(),
+  '{"all":["40000000-0000-0000-0000-000000000001","40000000-0000-0000-0000-000000000002","40000000-0000-0000-0000-000000000003"]}', pg_temp.br('finals'));
+select pg_temp.expect_error($$select clear_playoff_seeds(pg_temp.ev(), '30000000-0000-0000-0000-000000000009')$$, '%isn''t in this season%');
+select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":[]}', '30000000-0000-0000-0000-000000000009')$$, '%isn''t in this season%');
 
 -- The first final is won by the winners-side team: the reset isn't needed, so the finals take that champion
 select save_match_result(id, '[{"home":25,"away":20}]') from matches where bracket_key = 'toilet-bowl:F1';
@@ -110,6 +141,13 @@ select pg_temp.check((select away_team_id is null from matches where bracket_key
 select save_match_result(id, '[{"home":25,"away":20}]') from matches where bracket_key = 'toilet-bowl:F2';
 select pg_temp.check((select away_team_id = '40000000-0000-0000-0000-000000000003' from matches where bracket_key = 'finals:W1-1'),
   'the reset game''s winner takes the seat');
+
+-- A scored bracket's seeds are locked both ways, and a team another bracket sent stays when the finals are cleared
+select pg_temp.expect_error($$select clear_playoff_seeds(pg_temp.ev(), pg_temp.br('toilet-bowl'))$$, '%already has scores%');
+select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":[]}', pg_temp.br('toilet-bowl'))$$, '%already has scores%');
+select clear_playoff_seeds(pg_temp.ev(), pg_temp.br('finals'));
+select pg_temp.check((select home_team_id is null and away_team_id = '40000000-0000-0000-0000-000000000003' from matches where bracket_key = 'finals:W1-1'),
+  'clearing the finals keeps the toilet bowl winner');
 
 -- Results freeze the structure
 select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', '[]', '[]')$$, '%already have scores%');

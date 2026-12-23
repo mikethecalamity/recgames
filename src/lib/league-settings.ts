@@ -1,7 +1,16 @@
 import { columnsFor, SPORTS, sportOf, tiebreakersFor } from "./games/sports";
 import { cleanUrl } from "./url";
 import { isScoreEntry, type ScoreRole } from "./games/scorecard";
-import { isLead, isLinkDays, isRefCards, isSendBy, type RefCards, type SendBy } from "./games/scorecard-send";
+import {
+  isLead,
+  isLinkDays,
+  isPlayoffRefs,
+  isRefCards,
+  isSendBy,
+  type RefCards,
+  type SendBy,
+  type PlayoffRefs,
+} from "./games/scorecard-send";
 
 export interface LeagueSettingsInput {
   name?: string;
@@ -12,6 +21,7 @@ export interface LeagueSettingsInput {
   scorecards_auto: boolean;
   scorecard_lead?: number;
   scorecard_refs?: RefCards;
+  scorecard_playoffs?: PlayoffRefs;
   scorecard_days?: number;
   scorecard_channel?: SendBy;
   tiebreakers: string[];
@@ -59,7 +69,10 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
   const entry = form.getAll("score_entry").map(String);
   if (!isScoreEntry(entry)) return { error: "Pick who can enter scores." };
 
-  const scorecard: Pick<LeagueSettingsInput, "scorecard_lead" | "scorecard_refs" | "scorecard_days" | "scorecard_channel"> = {};
+  const scorecard: Pick<
+    LeagueSettingsInput,
+    "scorecard_lead" | "scorecard_refs" | "scorecard_playoffs" | "scorecard_days" | "scorecard_channel"
+  > = {};
   const lead = form.get("scorecard_lead");
   if (lead !== null) {
     if (!isLead(Number(lead)) || lead === "") return { error: "Pick when scorecards go out." };
@@ -69,6 +82,11 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
   if (refs !== null) {
     if (!isRefCards(refs)) return { error: "Pick what refs get." };
     scorecard.scorecard_refs = refs;
+  }
+  const playoffs = form.get("scorecard_playoffs");
+  if (playoffs !== null) {
+    if (!isPlayoffRefs(playoffs)) return { error: "Pick which refs get the playoffs." };
+    scorecard.scorecard_playoffs = playoffs;
   }
   const days = form.get("scorecard_days");
   if (days !== null) {

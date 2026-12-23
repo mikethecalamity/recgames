@@ -109,7 +109,7 @@ select pg_temp.check(pg_temp.nights() = '0302:1 0309:off 0316:2 0323:1 0330:2', 
 select pg_temp.check((select starts_at = '2027-03-16 19:00 America/New_York'::timestamptz from matches where id = '70000000-0000-0000-0000-000000000002'), 'same time of day');
 select pg_temp.check((select string_agg(status::text, ',' order by id) = 'scheduled,postponed' from matches where bracket_id is not null), 'an if-needed game still waits');
 select pg_temp.check((select playoffs #> '{0,schedule,dates}' = '["2027-03-30","2027-04-06"]' from events), 'playoff dates follow');
-select pg_temp.check((select ends_on = '2027-03-23' from seasons), 'the season ends later');
+select pg_temp.check((select ends_on = '2027-03-30' from seasons), 'the season ends later, on its last playoff night');
 select pg_temp.check((select d.plays_on = '2027-03-16' from ref_assignments a join event_days d on d.id = a.day_id), 'the ref goes along');
 -- Saving the season's dates with that skipped week changes nothing
 select save_event_nights('30000000-0000-0000-0000-000000000001', '2027-03-02', '2027-03-23', 7,

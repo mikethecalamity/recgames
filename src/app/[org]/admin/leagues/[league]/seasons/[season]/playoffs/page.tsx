@@ -102,8 +102,8 @@ async function Playoffs({ params }: { params: Params }) {
           timeZone: league.timezone,
         })
       : "No time yet";
-  const side = (id: string | null, s: Source | null) =>
-    id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName) : "To be set";
+  const side = (id: string | null, s: Source | null, bracket: string) =>
+    id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName, bracket) : "To be set";
 
   const own = event?.playoffs != null;
   const leagueConfig = read(lg?.playoffs);
@@ -156,8 +156,8 @@ async function Playoffs({ params }: { params: Params }) {
                         {row.court_id && courtName.get(row.court_id) ? ` · ${courtName.get(row.court_id)}` : ""}
                       </p>
                       <p>
-                        {side(row.home_team_id, row.home_source)} <span className="text-neutral-500">vs</span>{" "}
-                        {side(row.away_team_id, row.away_source)}
+                        {side(row.home_team_id, row.home_source, match.bracket)} <span className="text-neutral-500">vs</span>{" "}
+                        {side(row.away_team_id, row.away_source, match.bracket)}
                       </p>
                       {refs.has(row.id) && <p className="text-xs text-neutral-500">Ref: {refs.get(row.id)}</p>}
                     </li>

@@ -43,17 +43,35 @@ export function ScorecardFields({ defaultValue, textsOff }: { defaultValue: Scor
         <Segmented name="scorecard_channel" label="How it's sent" options={HOW} defaultValue={defaultValue.channel} />
       )}
       {entry.includes("refs") ? (
-        <Segmented
-          name="scorecard_refs"
-          label="Refs get"
-          options={[
-            { value: "night", label: "One for the night", hint: "Sent before their first game. Captains and players always get this." },
-            { value: "game", label: "One per game", hint: "Each sent that long before its game." },
-          ]}
-          defaultValue={defaultValue.refs}
-        />
+        <>
+          <Segmented
+            name="scorecard_refs"
+            label="Refs get"
+            options={[
+              { value: "night", label: "One for the night", hint: "Sent before their first game. Captains and players always get this." },
+              { value: "game", label: "One per game", hint: "Each sent that long before its game." },
+            ]}
+            defaultValue={defaultValue.refs}
+          />
+          <Segmented
+            name="scorecard_playoffs"
+            label="Playoff scorecards go to"
+            options={[
+              {
+                value: "all",
+                label: "All refs",
+                hint: "Every ref of the season gets that night's playoff games, in case they switch. One for the night.",
+              },
+              { value: "assigned", label: "Specified refs", hint: "Only the refs on that night's playoff games, each with their own." },
+            ]}
+            defaultValue={defaultValue.playoffs}
+          />
+        </>
       ) : (
-        <input type="hidden" name="scorecard_refs" value={defaultValue.refs} />
+        <>
+          <input type="hidden" name="scorecard_refs" value={defaultValue.refs} />
+          <input type="hidden" name="scorecard_playoffs" value={defaultValue.playoffs} />
+        </>
       )}
       <div className="space-y-1.5">
         <p className="text-sm font-medium">The link works for</p>

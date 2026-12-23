@@ -8,7 +8,7 @@ import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { loadSponsorList, logoPathFor } from "@/lib/sponsors";
 import type { ScoreRole } from "@/lib/games/scorecard";
-import type { RefCards, SendBy } from "@/lib/games/scorecard-send";
+import type { PlayoffRefs, RefCards, SendBy } from "@/lib/games/scorecard-send";
 import { nextScorecards, textsBlocked } from "@/lib/scorecards";
 import { LogoCard } from "../../../../../brand/cards";
 import { SponsorModes } from "../../../../../brand/sponsor-modes";
@@ -43,6 +43,7 @@ async function SeasonSettings({ params }: { params: Params }) {
       score_entry?: ScoreRole[] | null;
       scorecard_lead?: number | null;
       scorecard_refs?: RefCards | null;
+      scorecard_playoffs?: PlayoffRefs | null;
       scorecard_days?: number | null;
       scorecard_channel?: SendBy | null;
       scorecards_auto?: boolean;
@@ -122,6 +123,7 @@ async function SeasonSettings({ params }: { params: Params }) {
             score_entry: event.score_entry ?? null,
             scorecard_lead: event.scorecard_lead ?? null,
             scorecard_refs: event.scorecard_refs ?? null,
+            scorecard_playoffs: event.scorecard_playoffs ?? null,
             scorecard_days: event.scorecard_days ?? null,
             scorecard_channel: event.scorecard_channel ?? null,
             scorecards_auto: !!event.scorecards_auto,

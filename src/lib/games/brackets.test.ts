@@ -7,6 +7,7 @@ import {
   resolveBrackets,
   gameName,
   roundName,
+  secondFinal,
   seedOrder,
   type BracketDef,
   type BracketMatch,
@@ -271,7 +272,7 @@ describe("seeding from another bracket", () => {
       ["toilet-bowl", "Toilet Bowl"],
       ["finals", "Finals"],
     ]);
-    expect(describeSource(opener.away, ms, names)).toBe("Toilet Bowl winner");
+    expect(describeSource(opener.away, ms, names)).toBe("Winner of Toilet Bowl");
     expect(feedsOf(ms).get("toilet-bowl:W2-1")).toEqual({ winnerTo: { match: "finals:W1-1", side: "away" } });
     // The best of seeds 5-8 wins the Toilet Bowl, then meets seed 1
     const results = playOut(ms, teams.slice(0, 8));
@@ -286,7 +287,28 @@ describe("seeding from another bracket", () => {
     ]);
     const names = new Map([["silver", "Silver"]]);
     const sources = ms.filter((m) => m.bracket === "finals" && m.round === 1).flatMap((m) => [m.home, m.away]);
-    expect(sources.map((s) => describeSource(s, ms, names))).toEqual(["Seed 1", "Silver runner-up", "Seed 2", "Silver winner"]);
+    expect(sources.map((s) => describeSource(s, ms, names))).toEqual(["Seed 1", "Runner-up of Silver", "Seed 2", "Winner of Silver"]);
+  });
+
+  it("leaves the bracket's name out of its own games, and says only the name in another's", () => {
+    const ms = buildBrackets([
+      { key: "silver", name: "Silver", kind: "double", entrants: seeds(3, 6), bestOf: 1, grandFinalReset: true },
+      def({ entrants: [...seeds(1, 2), { kind: "championOf", bracket: "silver", viaReset: true }] }),
+    ]);
+    const names = new Map([["silver", "Silver"]]);
+    const [final, second] = ms.filter((m) => m.bracket === "silver" && m.part === "final");
+    expect(describeSource(final.away, ms, names, "silver")).toBe("Winner of Losers final");
+    const fed = ms.flatMap((m) => [m.home, m.away]).filter((s) => s.kind === "winner" && s.match === second.key);
+    expect(fed.map((s) => describeSource(s, ms, names, "finals"))).toEqual(["Winner of Silver"]);
+  });
+
+  it("says whether the second final is on", () => {
+    const second = { if_necessary: true, home_source: { kind: "winner" as const, match: "f1" } };
+    const first = (winner_team_id: string | null) => [{ bracket_key: "f1", home_team_id: "otters", winner_team_id }];
+    expect(secondFinal(second, first(null))).toBe("maybe");
+    expect(secondFinal(second, first("otters"))).toBe("no");
+    expect(secondFinal(second, first("herons"))).toBe("yes");
+    expect(secondFinal({ ...second, if_necessary: false }, first("herons"))).toBeNull();
   });
 
   it("explains what can't be linked", () => {

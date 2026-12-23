@@ -26,6 +26,7 @@ const SETTINGS: Record<string, string> = {
   scorecard_days: "How long links work",
   scorecard_channel: "Text or email",
   scorecard_refs: "Refs' scorecards",
+  scorecard_playoffs: "Playoff scorecards",
   show_captains: "Captains' names",
   tiebreakers: "Tiebreakers",
   standings_columns: "Standings columns",

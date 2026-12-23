@@ -98,6 +98,15 @@ body {
   }
 }
 
+/* The organization's menu stays on top: what sticks or scrolls into view goes under it */
+html:has([data-org-menu]) {
+  --menu: 3rem;
+  scroll-padding-top: var(--menu);
+}
+html:has([data-org-menu="2"]) {
+  --menu: 5.5rem;
+}
+
 /* Text an admin wrote (RichText): the page's look for plain HTML tags, which Tailwind strips */
 .rich-text {
   /* Not "anywhere": that lets a table's columns break words */

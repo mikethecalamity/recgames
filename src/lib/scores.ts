@@ -387,7 +387,13 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
   if (person.teamId) q = q.or(`home_team_id.eq.${person.teamId},away_team_id.eq.${person.teamId}`);
   const all = must<MatchRow[]>(await q).filter((m) => m.home_team_id && m.away_team_id && (season || onNight(person, m)));
   const x = await loadExtras(db, person, all);
-  const mine = all.filter((m) => season || person.role !== "ref" || entryMatch(person, m, x).ref === person.officialId);
+  const mine = all.filter(
+    (m) =>
+      season ||
+      person.role !== "ref" ||
+      entryMatch(person, m, x).ref === person.officialId ||
+      (!!m.bracket_id && person.settings.playoffs === "all"),
+  );
   const [teams, courts, asked] = await Promise.all([
     db.from("teams").select("id, name").eq("season_id", person.seasonId),
     db
@@ -662,15 +668,15 @@ export async function nightLink(eventId: string, who: LinkFor, night: string, ma
 /** A season's games, rosters and refs, as the scorecard rules take them. `from`: only games starting after it. */
 export async function sendData(db: Db, ctx: SeasonContext, from?: Date): Promise<{ games: SendGame[] } & SendPeople> {
   const [games, roster, officials, inactive, assignments] = await Promise.all([
-    everyRow<Pick<MatchRow, "id" | "starts_at" | "day_id" | "court_id" | "home_team_id" | "away_team_id" | "status" | "event_days">>(
-      (a, b) => {
-        const q = db
-          .from("matches")
-          .select("id, starts_at, day_id, court_id, home_team_id, away_team_id, status, event_days(plays_on)")
-          .eq("event_id", ctx.eventId);
-        return (from ? q.gte("starts_at", from.toISOString()) : q).order("starts_at").order("id").range(a, b);
-      },
-    ),
+    everyRow<
+      Pick<MatchRow, "id" | "starts_at" | "day_id" | "court_id" | "home_team_id" | "away_team_id" | "status" | "bracket_id" | "event_days">
+    >((a, b) => {
+      const q = db
+        .from("matches")
+        .select("id, starts_at, day_id, court_id, home_team_id, away_team_id, status, bracket_id, event_days(plays_on)")
+        .eq("event_id", ctx.eventId);
+      return (from ? q.gte("starts_at", from.toISOString()) : q).order("starts_at").order("id").range(a, b);
+    }),
     everyRow<{ player_id: string; team_id: string; is_captain: boolean }>((a, b) =>
       db
         .from("team_players")
@@ -709,6 +715,7 @@ export async function sendData(db: Db, ctx: SeasonContext, from?: Date): Promise
       away: m.away_team_id,
       off: m.status === "cancelled" || m.status === "postponed",
       done: m.status === "final" || m.status === "forfeit",
+      playoffs: !!m.bracket_id,
     })),
     roster: roster.map((r) => ({ playerId: r.player_id, teamId: r.team_id, isCaptain: r.is_captain })),
     officials: officials

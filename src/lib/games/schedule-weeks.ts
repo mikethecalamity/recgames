@@ -37,9 +37,9 @@ export function currentWeek(weeks: Week<unknown>[], today: string): number {
   return weeks.findIndex((w) => w.monday >= monday && w.number !== null);
 }
 
-/** Over with: it has a result, or it was called off and its night has passed. An unscored game stays. */
-export const isDone = (status: string, date: string | null, today: string) =>
-  status === "final" || status === "forfeit" || ((status === "cancelled" || status === "postponed") && !!date && date < today);
+/** Over with: it has a result, its night has passed, or it's past when it should have ended (`ends`, ms). */
+export const isPast = (g: { status: string; ends?: number | null }, date: string | null, today: string, now: number) =>
+  g.status === "final" || g.status === "forfeit" || (!!date && date < today) || (!!g.ends && g.ends <= now);
 
 /** How many cards share game i's row with n games, at most three across: 4 is 2 + 2, 5 is 3 + 2, 7 is 3 + 2 + 2. One game keeps its size. */
 export function cardsInRow(n: number, i: number): 2 | 3 {

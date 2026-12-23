@@ -128,7 +128,7 @@ function brackets(plan: Plan): ImportView["brackets"] {
       rows.filter((r) => r.bracket === b.key),
       {
         team: (id) => id,
-        source: (s) => describeSource(s, all, names),
+        source: (s) => describeSource(s, all, names, b.key),
         when: (r) => (r.starts_at ? `${day(r.starts_at.slice(0, 10))}, ${clock(r.starts_at.slice(11))}` : null),
         court: (r) => r.court,
       },

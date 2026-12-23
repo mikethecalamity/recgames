@@ -63,7 +63,7 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
       </header>
       {org.about?.trim() && (
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold">About {org.name}</h2>
+          <h2 className="text-lg font-semibold">About us</h2>
           <RichText source={org.about} />
         </section>
       )}

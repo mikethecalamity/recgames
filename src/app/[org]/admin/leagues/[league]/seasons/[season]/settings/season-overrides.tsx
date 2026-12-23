@@ -5,7 +5,7 @@ import { AutoSaveForm } from "@/components/form";
 import { ToggleCard } from "@/components/toggle-card";
 import { Card, Switch } from "@/components/ui";
 import { entryLabel, type ScoreRole } from "@/lib/games/scorecard";
-import { effectiveScorecards, type RefCards, type SendBy } from "@/lib/games/scorecard-send";
+import { effectiveScorecards, type PlayoffRefs, type RefCards, type SendBy } from "@/lib/games/scorecard-send";
 import { columnLabel, sportOf, standingsColumns, tiebreakerLabel, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import type { FormState, League } from "@/lib/types";
@@ -19,6 +19,7 @@ type Season = {
   score_entry: ScoreRole[] | null;
   scorecard_lead: number | null;
   scorecard_refs: RefCards | null;
+  scorecard_playoffs: PlayoffRefs | null;
   scorecard_days: number | null;
   scorecard_channel: SendBy | null;
   scorecards_auto: boolean;
@@ -136,9 +137,14 @@ export function SeasonOverrides({
   const clean = (t: string[] | null) => (t ?? []).filter((x): x is Tiebreaker => allowed.includes(x));
   const leagueTies = clean(league.tiebreakers).length ? clean(league.tiebreakers) : sport.tiebreakers;
   const [on, setOn] = useState({
-    scores: [season.score_entry, season.scorecard_lead, season.scorecard_refs, season.scorecard_days, season.scorecard_channel].some(
-      (v) => v != null,
-    ),
+    scores: [
+      season.score_entry,
+      season.scorecard_lead,
+      season.scorecard_refs,
+      season.scorecard_playoffs,
+      season.scorecard_days,
+      season.scorecard_channel,
+    ].some((v) => v != null),
     ties: season.tiebreakers !== null,
     columns: season.standings_columns !== null,
     format: season.set_format !== null || season.sets_per_match !== null,
@@ -154,6 +160,7 @@ export function SeasonOverrides({
       score_entry: fd.get("o_scores") ? fd.getAll("score_entry") : null,
       scorecard_lead: fd.get("o_scores") ? Number(fd.get("scorecard_lead")) : null,
       scorecard_refs: fd.get("o_scores") ? fd.get("scorecard_refs") : null,
+      scorecard_playoffs: fd.get("o_scores") ? fd.get("scorecard_playoffs") : null,
       scorecard_days: fd.get("o_scores") ? Number(fd.get("scorecard_days")) : null,
       scorecard_channel: fd.get("o_scores") ? fd.get("scorecard_channel") : null,
       scorecards_auto: fd.get("scorecards_auto") === "on",
