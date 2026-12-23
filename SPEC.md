@@ -121,7 +121,8 @@ RecDraft's sister app or talk about drafting.
 - **Mid-season** (Mike, Dec 22): the schedule can be generated again once games are played, to finish a half-made season or to
   replace every unplayed game. A game with a result (or postponed or cancelled) is locked for good: it can't be edited, moved or
   removed here, and `save_schedule` refuses to touch it, or to save if a result came in meanwhile. Nights up to today take no
-  new games; a game there without a score stays unless moved by hand. The page and the server must agree on which games are
+  new games; a game there without a score stays unless moved by hand,
+  and a game can still be moved there by hand (a makeup nobody entered). The page and the server must agree on which games are
   played, or nothing is saved. Played games count toward matchups, byes, times, venues
   and home/away. The full search is used when the played games look like the start of one of its schedules; otherwise
   (rematches, gaps, divisions, teams sitting out) matchups are made night by night (`mid-season.ts`), then times and venues.

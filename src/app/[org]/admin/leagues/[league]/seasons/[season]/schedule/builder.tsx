@@ -313,7 +313,7 @@ export function ScheduleBuilder({
     changeSettings({ ...settings, rules });
   };
 
-  const next = nextGame(setup, games, lastNight ?? setup.nights.find((n) => !nightOver(setup, n))?.dayId);
+  const next = nextGame(setup, games, lastNight);
   const add = () => {
     if (!next) return;
     setLastNight(next.night);

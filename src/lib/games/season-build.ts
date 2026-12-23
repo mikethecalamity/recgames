@@ -921,13 +921,14 @@ export function meetingsLine(plan: Plan): string | null {
   return [...new Set(lines)].join(" ");
 }
 
-/** The next game to add by hand: the first open time and court, from the given night on, with teams not yet playing. */
+/** The next game to add by hand: the first open time and court, from the given night on (never one that's over), with teams not yet playing. */
 export function nextGame(setup: Setup, games: Game[], nightId?: string): Game | null {
   const from = Math.max(
     0,
     setup.nights.findIndex((n) => n.dayId === nightId),
   );
   for (const night of [...setup.nights.slice(from), ...setup.nights.slice(0, from)]) {
+    if (nightOver(setup, night)) continue;
     const here = games.filter((g) => g.night === night.dayId);
     const spot = night.slots
       .flatMap((s) => night.places.map((p) => ({ slot: s.id, place: p.key })))
