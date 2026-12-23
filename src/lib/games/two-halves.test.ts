@@ -67,6 +67,23 @@ it.each([14, 12, 10])("meets every rule over %i weeks with nothing locked", (wee
   expect(r.proven).toBe(false);
 });
 
+it("shares the repeats evenly between teams, and leaves a schedule that already does", () => {
+  const repeats = (games: SolvedGame[], at: "slot" | "court") =>
+    teams
+      .map((t) => games.filter((g) => g.home === t || g.away === t).sort((a, b) => a.week - b.week))
+      .map((row) => row.filter((g, w) => w && g[at] === row[w - 1][at]).length)
+      .sort();
+  const keepApart: [string, string][] = [[T(1), T(4)]];
+  for (const seed of [1, 2, 3]) {
+    const { games } = solve({ locked, keepApart, seed });
+    expect([repeats(games, "slot"), repeats(games, "court")]).toEqual([
+      [2, 2, 2, 4, 4, 4, 4, 4],
+      [4, 4, 4, 4, 4, 4, 4, 6],
+    ]);
+    expect(solve({ locked, keepApart, current: games, seed: seed + 5 }).games).toEqual(games);
+  }
+});
+
 it("stops at once when nothing can be better", () => {
   const setup: Setup = {
     teams: teams.map((name) => ({ id: name, name, division: null })),

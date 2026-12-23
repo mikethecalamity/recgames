@@ -38,7 +38,7 @@ import { byeCounts } from "./byes";
 import { solveCalendar, type Calendar } from "./multi-day";
 import { recourt, solveFullNights } from "./full-nights";
 import { solvePartialNights } from "./partial-nights";
-import { solveTwoHalves, twoHalvesFit } from "./two-halves";
+import { solveTwoHalves, twoHalvesFit, unevenRepeats } from "./two-halves";
 
 /** The rules the admin puts in order, in the default order. */
 export const RANKED = [
@@ -1286,6 +1286,10 @@ export function solveSeason(input: SolverInput): SolverResult {
       proven &&= !unmet.includes("home_away");
       exact = true;
       keep(found.L, -1);
+      // Just as good by every rule, with the repeats shared more evenly between the teams
+      const timeFirst = p.rules.indexOf("time_b2b") < p.rules.indexOf("court_b2b");
+      const uneven = (L: Laid) => unevenRepeats(L, p.n, p.weeks, timeFirst);
+      if (!lexLess(best!.v, v) && uneven(found.L) < uneven(best!.L)) best = { L: found.L, v, layout: -1 };
     }
     proven &&= exact;
   }

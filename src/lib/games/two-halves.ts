@@ -91,6 +91,21 @@ export const twoHalvesFit = (p: Problem) =>
   !p.dated.length &&
   !p.season.length;
 
+/** How unevenly a season's repeats fall on the teams: 2, 4 and 6 is worse than 4, 4 and 4. The rule ranked first counts first. */
+export function unevenRepeats(L: Laid, n: number, weeks: number, timeFirst: boolean): number {
+  let [time, court] = [0, 0];
+  for (let t = 0; t < n; t++) {
+    let [a, b] = [0, 0];
+    for (let i = n + t; i < weeks * n; i += n) {
+      if (L.slot[i] === L.slot[i - n]) a++;
+      if (L.court[i] === L.court[i - n]) b++;
+    }
+    time += a * a;
+    court += b * b;
+  }
+  return timeFirst ? time * 1e6 + court : court * 1e6 + time;
+}
+
 /**
  * The best season there is with every rule met but the repeats; L is null when there's none. Only for a season
  * twoHalvesFit takes. Unless it's proven, another draw (the same `r` again) may do better.
@@ -204,8 +219,22 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
       }
     return true;
   };
-  let best: [Half, Half] | null = null;
+  /** The two halves as one season, home teams aside */
+  const join = (a: Half, b: Half): Laid => {
+    const L: Laid = { slot: new Int16Array(W * n), court: new Int16Array(W * n), home: new Int8Array(W * n), opp: new Int16Array(W * n) };
+    for (let w = 0; w < W; w++) {
+      const [half, i] = w < ROUND ? [a, w] : [b, W - 1 - w];
+      for (let t = 0; t < n; t++) {
+        L.slot[w * n + t] = (half.weeks[i].early >> t) & 1 ? 0 : 1;
+        L.court[w * n + t] = (half.courts[i] >> t) & 1 ? 0 : 1;
+        L.opp[w * n + t] = pairBit[t].findIndex((bit) => bit & half.weeks[i].pairs);
+      }
+    }
+    return L;
+  };
+  let best: Laid | null = null;
   let lowest = Infinity;
+  let evenest = Infinity;
   let ties = 0;
   list(
     Array.from({ length: ROUND }, (_, w) => w),
@@ -222,27 +251,21 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
         const c = a.courtRepeats + b.courtRepeats + bitsIn[court];
         const cost = timeFirst ? t * 1000 + c : c * 1000 + t;
         if (cost > lowest || !farApart(a, b)) continue;
-        if (cost < lowest) ties = 0;
+        const L = join(a, b);
+        const uneven = unevenRepeats(L, n, W, timeFirst);
+        if (cost === lowest && uneven > evenest) continue;
+        if (cost < lowest || uneven < evenest) ties = 0;
         lowest = cost;
+        evenest = uneven;
         // Any of the equally good ones, so another seed gives another schedule
-        if (r.int(++ties) === 0) best = [a, b];
+        if (r.int(++ties) === 0) best = L;
       }
     },
   );
   if (!best) return { L: null, proven };
 
-  const [a, b] = best as [Half, Half];
-  const L: Laid = { slot: new Int16Array(W * n), court: new Int16Array(W * n), home: new Int8Array(W * n), opp: new Int16Array(W * n) };
-  for (let w = 0; w < W; w++) {
-    const [half, i] = w < ROUND ? [a, w] : [b, W - 1 - w];
-    for (let t = 0; t < n; t++) {
-      L.slot[w * n + t] = (half.weeks[i].early >> t) & 1 ? 0 : 1;
-      L.court[w * n + t] = (half.courts[i] >> t) & 1 ? 0 : 1;
-      L.opp[w * n + t] = pairBit[t].findIndex((bit) => bit & half.weeks[i].pairs);
-    }
-  }
-  setHomes(p, L);
-  return { L, proven };
+  setHomes(p, best);
+  return { L: best, proven };
 }
 
 /** Home teams, as even as the locked games allow: a team with too many hands one over, along a chain of games, to one with too few. */

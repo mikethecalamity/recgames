@@ -36,7 +36,7 @@ import type { Job, Reply } from "./solve.worker";
 const length = (seconds: number) => (seconds < 60 ? `${seconds} sec` : `${seconds / 60} min`);
 /** Why a run ended */
 const ENDED: Record<Ended, string> = {
-  best: "Done. This is the best schedule possible for these teams, locked games and rules.",
+  best: "Done. No schedule can score better on your rules with these teams and locked games, so more time wouldn't help.",
   quiet: "Done early: nothing better had turned up for a while.",
   time: "Done.",
   timesOnly: "Done. Only times and venues were moved.",
@@ -199,7 +199,13 @@ export function ScheduleBuilder({
         if (issuesOf(setup, latest).some((i) => i.level === "error")) {
           setNote({ error: true, text: "It still has clashes that need fixing: see the list below." });
         } else {
-          setNote({ text: `${ENDED[data.done]} Check it over, then save.` });
+          const spots = (list: Game[]) =>
+            list
+              .map((g) => [g.night, g.slot, g.place, g.home, g.away].join())
+              .sort()
+              .join("|");
+          const same = kind === "improve" && spots(latest) === spots(games);
+          setNote({ text: `${ENDED[data.done]} ${same ? "Nothing was changed." : "Check it over, then save."}` });
         }
         stop();
       } else {

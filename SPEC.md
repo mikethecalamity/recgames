@@ -116,7 +116,8 @@ RecDraft's sister app or talk about drafting.
   such season meets every rule, the usual searches run. A separate solver (CP-SAT) agrees on the best.
 - **It runs in the admin's browser**, in a worker: no server cost or time limit. Effort is a time (30 seconds to 10
   minutes), the best so far is always complete and valid, and the admin can stop at any point. It stops itself when the
-  schedule is proven the best possible, or after a third of the time with nothing better, and says which.
+  schedule is proven the best possible, or after a third of the time with nothing better, and says which. The third restarts at every
+  gain. Among equally good schedules the exact search takes the one that shares back-to-backs most evenly between teams.
 - **Quality is measured, not assumed.** Any change to rules or weights is compared before and after over several seeds, for 7,
   8 and 10 teams and for two days a week. Tests keep firm limits for what must hold and print targets for the rest.
 - **Standings are never stored**; they're worked out from results, so a corrected score fixes everything.
@@ -161,7 +162,7 @@ RecDraft's sister app or talk about drafting.
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
 - **Public season page:** standings (columns and order are a league setting a season can change), schedule by week,
   playoffs and brackets. Tabs on a phone, Standings first but the schedule opens by default; standings beside the
-  schedule on desktop. Team pages have a calendar feed. The schedule (Mike, Dec 22):
+  schedule on desktop. Team pages have a calendar feed, offered above the schedule (Mike, Dec 22): Apple or Outlook, Google, or copy the link. The schedule (Mike, Dec 22):
   - A block per week (Monday to Sunday) under a heading that stays on screen: week number, a big date, and badges for
     this week (or up next), playoffs and no games.
   - A card per game: time and court on top, "vs" in the middle, one team on the left and the other on the right. A

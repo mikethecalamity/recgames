@@ -19,6 +19,8 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
   const seasonPath = publicSeasonPath(org.slug, league, season.slug);
   const origin = await linkOrigin();
   const feed = `${origin}/api/calendar/${team.id}.ics`;
+  const webcal = feed.replace(/^https?:/, "webcal:");
+  const calendarButton = "rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700";
 
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
   const next = games.find((g) => g.date && g.date >= today && g.status === "scheduled");
@@ -106,6 +108,36 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
         </p>
       </header>
 
+      {data.isPrivate ? (
+        <p className="text-sm text-amber-700 dark:text-amber-400">
+          Only admins see this page. &ldquo;Add to calendar&rdquo; shows here once it&apos;s public.
+        </p>
+      ) : (
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">Add to calendar</h2>
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <a href={webcal} className={calendarButton}>
+              Apple or Outlook
+            </a>
+            <a
+              href={`https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}`}
+              target="_blank"
+              rel="noreferrer"
+              className={calendarButton}
+            >
+              Google
+            </a>
+            <span className="flex items-center gap-1">
+              Copy link <CopyIcon text={feed} label="Copy calendar link" />
+            </span>
+          </div>
+          <p className="text-xs text-neutral-500">
+            Every game, kept up to date if the schedule changes. If Google doesn&apos;t ask to add it, open Google Calendar on a computer:
+            Other calendars, From URL, paste the link.
+          </p>
+        </section>
+      )}
+
       {next && (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Next game</h2>
@@ -127,28 +159,6 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
           </ul>
         )}
       </section>
-
-      {data.isPrivate ? (
-        <p className="text-sm text-amber-700 dark:text-amber-400">
-          Only admins see this page. Calendar apps can&apos;t subscribe until it&apos;s public.
-        </p>
-      ) : (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">Add to calendar</h2>
-          <div className="flex flex-wrap items-center gap-3">
-            <a
-              href={feed.replace(/^https?:/, "webcal:")}
-              className="rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700"
-            >
-              Subscribe
-            </a>
-            <span className="flex items-center gap-1 text-sm">
-              Copy link <CopyIcon text={feed} label="Copy calendar link" />
-            </span>
-          </div>
-          <p className="text-xs text-neutral-500">Google Calendar: Other calendars, From URL, paste the link.</p>
-        </section>
-      )}
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Roster</h2>
