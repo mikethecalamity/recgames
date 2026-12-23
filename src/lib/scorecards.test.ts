@@ -4,13 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const sends: Record<string, unknown>[] = [];
 let email: string | null = null;
 let channel: "text" | "email" | "both" = "text";
+let entry = ["captains"];
 const tables = (): Record<string, unknown[]> => ({
   events: [{ id: "e1" }],
   organizations: [{ contact_rule: "phone" }],
   player_contacts: [{ player_id: "p1", phone: "5550100000", email }],
   teams: [{ id: "a", name: "Net Ninjas" }],
   courts: [],
-  players: [{ id: "p1", first_name: "Sam" }],
+  players: [
+    { id: "p1", first_name: "Sam", last_name: "Reed" },
+    { id: "p2", first_name: "Pat", last_name: "Gray" },
+  ],
   scorecard_sends: sends,
 });
 
@@ -21,6 +25,11 @@ function query(table: string) {
   q.eq = (column: string, value: unknown) => {
     if (patch && column === "id") Object.assign(sends.find((s) => s.id === value)!, patch);
     return q;
+  };
+  q.upsert = (rows: Record<string, unknown>[]) => {
+    const made = rows.map((r) => ({ id: `s${sends.length + 1}`, claimed_at: new Date().toISOString(), ...r }));
+    sends.push(...made);
+    return { select: async () => ({ data: made, error: null }) };
   };
   q.update = (p: Record<string, unknown>) => {
     patch = p;
@@ -59,19 +68,25 @@ vi.mock("./scores", () => ({
   seasonContext: async () => ({
     eventId: "e1",
     seasonId: "se1",
-    settings: { entry: ["captains"], lead: 15, refs: "night", days: 7, channel },
+    settings: { entry, lead: 15, refs: "night", days: 7, channel },
     league: { org_id: "o1", name: "Riverside Rec", slug: "rp", timezone: "America/New_York" },
   }),
   sendData: async () => ({
     games: [{ id: "g1", night: "2027-01-05", startsAt: start, dayId: null, courtId: null, home: "a", away: "b", off: false }],
     roster: [{ playerId: "p1", teamId: "a", isCaptain: true }],
-    officials: [],
-    assignments: [],
+    officials: entry.includes("refs")
+      ? [
+          { officialId: "o1", playerId: "p1" },
+          { officialId: "o2", playerId: "p2" },
+        ]
+      : [],
+    assignments: [{ officialId: "o1" }],
   }),
 }));
 
-const { runScorecards } = await import("./scorecards");
+const { refsToSend, runScorecards, sendRefsNow } = await import("./scorecards");
 
+const bodies: string[] = [];
 let texts = 0;
 let mails = 0;
 let mail: () => Promise<Response>;
@@ -80,13 +95,16 @@ beforeEach(() => {
   sends.length = 0;
   email = null;
   channel = "text";
+  entry = ["captains"];
+  bodies.length = 0;
   texts = 0;
   mails = 0;
   vi.stubEnv("RESEND_API_KEY", "re_x");
   vi.stubEnv("TWILIO_ACCOUNT_SID", "AC1");
   vi.stubEnv("TWILIO_AUTH_TOKEN", "x");
   vi.stubEnv("TWILIO_MESSAGING_SERVICE_SID", "MG1");
-  vi.stubGlobal("fetch", async (url: string) => {
+  vi.stubGlobal("fetch", async (url: string, init?: { body?: unknown }) => {
+    bodies.push(String(init?.body ?? ""));
     if (url.includes("Compliance")) return Response.json({ compliance: [{ campaign_status: "VERIFIED" }] });
     if (url.includes("resend")) {
       mails++;
@@ -155,5 +173,74 @@ describe("both", () => {
     mail = sent;
     await threeRuns();
     expect([texts, mails]).toEqual([1, 1]);
+  });
+});
+
+describe("send scorecards now", () => {
+  const night = "2027-01-05";
+  const pick = (officialId: string, text: boolean, mail: boolean) => ({ officialId, text, email: mail });
+  beforeEach(() => {
+    entry = ["refs"];
+    email = "sam@example.com";
+    answer = async () => Response.json({ sid: "SM1" });
+    mail = async () => Response.json({ data: [] });
+  });
+
+  it("lists every ref and how they can be reached, never their contacts", async () => {
+    const r = await refsToSend("e1");
+    expect(r).toEqual({
+      night,
+      textsOff: false,
+      refs: [
+        { officialId: "o1", name: "Sam Reed", games: 1, phone: true, email: true },
+        { officialId: "o2", name: "Pat Gray", games: 0, phone: false, email: false },
+      ],
+    });
+  });
+
+  it("sends just the boxes picked, and records them so the automatic one doesn't follow", async () => {
+    expect(await sendRefsNow("e1", "https://x.app", night, [pick("o1", true, false), pick("o2", false, false)])).toEqual({
+      sent: 1,
+      failed: [],
+    });
+    expect([texts, mails]).toEqual([1, 0]);
+    expect(decodeURIComponent(bodies.at(-1)!.replaceAll("+", " "))).toContain("Riverside Rec via RecGames: Sam, you're reffing Tue Jan 5");
+    expect(sends).toMatchObject([{ player_id: "p1", kind: "ref", game: "", channel: "text", status: "sent" }]);
+    expect(await sendRefsNow("e1", "https://x.app", night, [pick("o1", true, true)])).toEqual({ sent: 2, failed: [] });
+    expect([texts, mails]).toEqual([2, 1]);
+    // A second one that fails doesn't undo that the first went
+    answer = async () => Response.json({ message: "The 'To' number +15550100000 is no good" }, { status: 400 });
+    const again = await sendRefsNow("e1", "https://x.app", night, [pick("o1", true, false)]);
+    expect(again).toMatchObject({ sent: 0, failed: [expect.not.stringContaining("5550100000")] });
+    expect(sends.map((x) => x.status)).toEqual(["sent", "sent"]);
+  });
+
+  it("leaves one that's being sent right now alone", async () => {
+    sends.push({ id: "s1", player_id: "p1", kind: "ref", channel: "text", status: "sending", claimed_at: new Date().toISOString() });
+    expect(await sendRefsNow("e1", "https://x.app", night, [pick("o1", true, false)])).toMatchObject({
+      sent: 0,
+      failed: [expect.stringContaining("already")],
+    });
+    expect(texts).toBe(0);
+  });
+
+  it("says who couldn't be reached, and records only what may have gone", async () => {
+    const r = await sendRefsNow("e1", "https://x.app", night, [pick("o2", true, true)]);
+    expect(r).toEqual({ sent: 0, failed: ["Pat: no phone on file", "Pat: no email on file"] });
+    answer = async () => Response.json({ message: "nope" }, { status: 400 });
+    expect(await sendRefsNow("e1", "https://x.app", night, [pick("o1", true, false)])).toMatchObject({
+      sent: 0,
+      failed: [expect.stringContaining("Sam (text)")],
+    });
+    // The scheduler may still try it
+    expect(sends).toMatchObject([{ status: "failed", channel: "text" }]);
+  });
+
+  it("sends nothing for another night, a stranger or no boxes", async () => {
+    expect(await sendRefsNow("e1", "https://x.app", "2027-01-06", [pick("o1", true, true)])).toHaveProperty("error");
+    expect(await sendRefsNow("e1", "https://x.app", night, [pick("someone", true, true)])).toHaveProperty("error");
+    entry = ["captains"];
+    expect(await sendRefsNow("e1", "https://x.app", night, [pick("o1", true, true)])).toHaveProperty("error");
+    expect([texts, mails]).toEqual([0, 0]);
   });
 });

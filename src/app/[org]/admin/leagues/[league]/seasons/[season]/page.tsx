@@ -12,6 +12,7 @@ import { Tile } from "../../../../seasons-card";
 import { SeasonPrivacyButton } from "../../../../privacy-buttons";
 import { dateRange } from "../format";
 import { ScoresTile } from "./scores/tile";
+import { SendScorecardsNow } from "./send-now";
 import { SeasonRefsTile } from "./refs/tile";
 import { loadSeason } from "../load";
 import type { Source } from "@/lib/games/brackets";
@@ -141,6 +142,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         <Link href={`${templates}?from=${season.id}`} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
           Save as template
         </Link>
+        {league.has_refs !== false && !season.archived_at && <SendScorecardsNow leagueId={league.id} seasonId={season.id} />}
         <span className="ml-auto">
           <DeleteSeasonButton
             leagueId={league.id}

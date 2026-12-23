@@ -80,6 +80,9 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - Every text starts with who it's from: "BVLA via RecGames:" (`textFrom`; Mike, Dec 23), as RecDraft's do.
 - **View schedule** on a ref's link lists the whole season, a line for each game (playoffs too, with placeholders until teams are known).
   Tapping a game opens its score boxes.
+- **Send scorecards now** (Mike, Dec 23), on a season's dashboard, is the backup: a pop-up lists the season's refs with a Text and an Email
+  checkbox each, for tonight or the next night with games. It works with the Scorecards switch off, a ref with no games that night gets
+  the whole night's (they're filling in), and whoever was sent one doesn't get the automatic one after it.
 - Text: a text, or an email for someone with no phone. Email: never a text. Both: a text and an email, each to whoever
   has that contact, with the same link. No text goes unless texting is ready (`textingStatus()`: Twilio campaign
   approved), and an organization that collects only email is never texted.

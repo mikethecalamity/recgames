@@ -430,13 +430,15 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
   const playoffs = found.some((m) => m.bracket_id) ? await playoffNames(db, person.eventId) : null;
   const all = found.filter((m) => playoffs?.get(m.id)?.second !== "no");
   const x = await loadExtras(db, person, all);
-  const mine = all.filter(
+  const own = all.filter(
     (m) =>
       season ||
       person.role !== "ref" ||
       entryMatch(person, m, x).ref === person.officialId ||
       (!!m.bracket_id && person.settings.playoffs === "all"),
   );
+  // A ref sent a link for a night they have no games on (Send scorecards now) is filling in: they get the night's
+  const mine = own.length || person.role !== "ref" || person.matchId ? own : all;
   const [teams, courts, asked] = await Promise.all([
     db.from("teams").select("id, name").eq("season_id", person.seasonId),
     db

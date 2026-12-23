@@ -48,6 +48,7 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   custom_field_saved: "Saved a player info field",
   custom_field_deleted: "Deleted a player info field",
   league_template_changed: "Changed a league template",
+  scorecards_sent_now: "Sent scorecards by hand",
   venue_hidden: "Hid or showed a venue",
   players_active: "Marked players active or inactive",
   org_created: "Created the organization",

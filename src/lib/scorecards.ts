@@ -1,7 +1,8 @@
 import "server-only";
 import type { User } from "@supabase/supabase-js";
 import { accountName } from "./account-name";
-import { leagueSender, noticeEmail, sendEmail } from "./email";
+import { leagueSender, noticeEmail, sendEmail, sendEmails } from "./email";
+import { refFor } from "./games/scorecard";
 import {
   channelsFor,
   clockTime,
@@ -14,6 +15,7 @@ import {
   type Channel,
   type Scorecard,
   type SendBy,
+  type SendGame,
 } from "./games/scorecard-send";
 import { oneLine } from "./one-line";
 import { venueLabel } from "./venue-label";
@@ -100,14 +102,63 @@ async function send(
     from: leagueSender(ctx.league),
     to: to.email!,
     idempotencyKey: message.key,
-    ...noticeEmail({
-      subject: message.subject,
-      lines: message.lines,
-      link: message.url,
-      linkText: "Open your games",
-      ...(message.schedule && { more: { link: message.schedule, linkText: "View schedule" } }),
-    }),
+    ...cardEmail(message),
   });
+}
+
+const cardEmail = (m: { subject: string; lines: string[]; url: string; schedule?: string }) =>
+  noticeEmail({
+    subject: m.subject,
+    lines: m.lines,
+    link: m.url,
+    linkText: "Open your games",
+    ...(m.schedule && { more: { link: m.schedule, linkText: "View schedule" } }),
+  });
+
+/** What a scorecard says, as a text and as an email. `all`: the season's games. */
+function cardMessage(
+  ctx: SeasonContext,
+  all: SendGame[],
+  names: Names,
+  card: Pick<Scorecard, "playerId" | "kind" | "night" | "matchId" | "gameIds" | "playoffs">,
+  url: string,
+) {
+  const schedule = card.kind === "ref" ? `${url}/schedule` : undefined;
+  const zone = ctx.league.timezone;
+  const games = card.gameIds.map((id) => all.find((g) => g.id === id)!);
+  const team = (id: string | null) => (id && oneLine(names.teams.get(id))) || "Team";
+  const name = names.players.get(card.playerId) ?? "";
+  return {
+    text: scorecardText({
+      name,
+      league: ctx.league.name,
+      night: card.night,
+      first: clockTime(games[0].startsAt!, zone),
+      games: games.length,
+      ref: card.kind === "ref",
+      playoffs: card.playoffs,
+      match: card.matchId ? { home: team(games[0].home), away: team(games[0].away) } : undefined,
+      url,
+      schedule,
+    }),
+    subject: `Your scorecard for ${shortNight(card.night)}: ${oneLine(ctx.league.name)}`,
+    lines: [
+      `Hi ${name || "there"},`,
+      card.playoffs
+        ? `Games on ${shortNight(card.night)}:`
+        : card.kind === "ref"
+          ? `You're reffing on ${shortNight(card.night)}:`
+          : `Your games on ${shortNight(card.night)}:`,
+      ...games.map((g) =>
+        [clockTime(g.startsAt!, zone), g.courtId && names.courts.get(g.courtId), `${team(g.home)} vs ${team(g.away)}`]
+          .filter(Boolean)
+          .join(" · "),
+      ),
+      "Keep this link to yourself: anyone with it can act as you.",
+    ],
+    url,
+    schedule,
+  };
 }
 
 /** One run's limits: when to stop starting new sends, and whether the email service said to slow down. */
@@ -148,44 +199,8 @@ async function sendOne(
       const token = await nightLink(ctx.eventId, who, card.night, card.matchId);
       if (!token) result.error = "Their link for this night was turned off.";
       else {
-        const url = `${origin}${linkPath(token)}`;
-        const schedule = card.kind === "ref" ? `${url}/schedule` : undefined;
-        const zone = ctx.league.timezone;
-        const games = card.gameIds.map((id) => season.data.games.find((g) => g.id === id)!);
-        const team = (id: string | null) => oneLine(names.teams.get(id!)) || "Team";
-        const first = clockTime(games[0].startsAt!, zone);
-        const name = names.players.get(card.playerId) ?? "";
-        const match = card.matchId ? { home: team(games[0].home), away: team(games[0].away) } : undefined;
         result = await send(ctx, channel, contact!, {
-          text: scorecardText({
-            name,
-            league: ctx.league.name,
-            night: card.night,
-            first,
-            games: games.length,
-            ref: card.kind === "ref",
-            playoffs: card.playoffs,
-            match,
-            url,
-            schedule,
-          }),
-          subject: `Your scorecard for ${shortNight(card.night)}: ${oneLine(ctx.league.name)}`,
-          lines: [
-            `Hi ${name || "there"},`,
-            card.playoffs
-              ? `Games on ${shortNight(card.night)} (every ref gets the playoff games):`
-              : card.kind === "ref"
-                ? `You're reffing on ${shortNight(card.night)}:`
-                : `Your games on ${shortNight(card.night)}:`,
-            ...games.map((g) =>
-              [clockTime(g.startsAt!, zone), g.courtId && names.courts.get(g.courtId), `${team(g.home)} vs ${team(g.away)}`]
-                .filter(Boolean)
-                .join(" · "),
-            ),
-            "Keep this link to yourself: anyone with it can act as you.",
-          ],
-          url,
-          schedule,
+          ...cardMessage(ctx, season.data.games, names, card, `${origin}${linkPath(token)}`),
           // The same on every try, so the email service sends it once
           key: `scorecard-${claim}`,
         });
@@ -222,13 +237,13 @@ interface Names {
   players: Map<string, string>;
 }
 
-async function loadNames(db: Db, ctx: SeasonContext, cards: Scorecard[], courtIds: string[]): Promise<Names> {
+async function loadNames(db: Db, ctx: SeasonContext, playerIds: string[], courtIds: string[]): Promise<Names> {
   const teams = must<{ id: string; name: string }[]>(await db.from("teams").select("id, name").eq("season_id", ctx.seasonId));
   const courts: { id: string; name: string; venues: { name: string; nickname: string | null } | null }[] = [];
   for (const ids of chunks([...new Set(courtIds)]))
     courts.push(...must<typeof courts>(await db.from("courts").select("id, name, venues(name, nickname)").in("id", ids)));
   const players: { id: string; first_name: string }[] = [];
-  for (const ids of chunks([...new Set(cards.map((c) => c.playerId))]))
+  for (const ids of chunks([...new Set(playerIds)]))
     players.push(...must<typeof players>(await db.from("players").select("id, first_name").in("id", ids)));
   return {
     teams: new Map(teams.map((t) => [t.id, t.name])),
@@ -302,7 +317,7 @@ export async function runScorecards(origin: string, stopAt: number) {
       const names = await loadNames(
         db,
         ctx,
-        jobs.map((j) => j.card),
+        jobs.map((j) => j.card.playerId),
         season.data.games.flatMap((g) => g.courtId ?? []),
       );
       // One at a time, claimed just before it goes, so a run that's out of time leaves the rest for the next one
@@ -356,4 +371,200 @@ export async function testScorecard(eventId: string, user: User, origin: string)
   const sent = await Promise.all(ways.map((way) => send(ctx, way, contact, message)));
   const failed = sent.find((r) => r.error);
   return failed ? { error: failed.error! } : { sent: ways.length > 1 ? "both" : ways[0] };
+}
+
+// ---------------------------------------------------------------------------
+// Send scorecards now: an admin's backup, whatever the season's switch says
+// ---------------------------------------------------------------------------
+/** The night to send for (tonight, else the next with games), its games, and the season's refs. */
+async function refNight(db: Db, ctx: SeasonContext) {
+  const { data, rule, textsReady } = await upcoming(db, ctx);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: ctx.league.timezone }).format(new Date());
+  const playable = data.games
+    .filter((g) => g.night && g.night >= today && g.startsAt && g.home && g.away && !g.off)
+    .sort((a, b) => Date.parse(a.startsAt!) - Date.parse(b.startsAt!) || a.id.localeCompare(b.id));
+  // Once a night's games are all finished, it's the next one
+  const night = playable
+    .filter((g) => !g.done)
+    .map((g) => g.night!)
+    .sort()[0];
+  const games = playable.filter((g) => g.night === night);
+  // One link for the night each, finished games included; a ref with none of their own gets the night's
+  const refs = data.officials.map((o) => {
+    const everyone = (g: SendGame) => !!g.playoffs && ctx.settings.playoffs === "all";
+    const own = games.filter((g) => everyone(g) || refFor(g, data.assignments) === o.officialId);
+    // "The games" rather than "you're reffing"
+    const shared = !own.length || own.some(everyone);
+    return { ...o, own: own.length, shared, gameIds: (own.length ? own : games).map((g) => g.id) };
+  });
+  return { night, games, refs, all: data.games, textsReady: textsReady && rule !== "email" };
+}
+
+export interface RefChoice {
+  officialId: string;
+  name: string;
+  /** Their own games that night */
+  games: number;
+  phone: boolean;
+  email: boolean;
+}
+
+/** Who could be sent a scorecard now, for the admin to pick from: names and which ways each can be reached, never contacts. */
+export async function refsToSend(eventId: string): Promise<{ error: string } | { night: string; textsOff: boolean; refs: RefChoice[] }> {
+  const db = await createClient();
+  const ctx = await seasonContext(db, eventId);
+  if (!ctx || ctx.archived) return { error: "This season is archived." };
+  if (!ctx.settings.entry.includes("refs"))
+    return { error: "Refs don't enter scores this season. Pick Refs under Scorecards in the season's settings first." };
+  const { night, refs, textsReady } = await refNight(db, ctx);
+  if (!refs.length) return { error: "This season has no refs yet. Add them on its Referees page." };
+  if (!night) return { error: "There are no games coming up." };
+  const ids = refs.map((r) => r.playerId);
+  const [contacts, people] = await Promise.all([
+    contactsOf(db, ids),
+    everyRow<{ id: string; first_name: string; last_name: string }>((a, b) =>
+      db.from("players").select("id, first_name, last_name").in("id", ids).order("id").range(a, b),
+    ),
+  ]);
+  const names = new Map(people.map((p) => [p.id, `${p.first_name} ${p.last_name}`.trim()]));
+  return {
+    night,
+    textsOff: !textsReady,
+    refs: refs
+      .map((r) => ({
+        officialId: r.officialId,
+        name: names.get(r.playerId) || "A ref",
+        games: r.own,
+        phone: !!contacts.get(r.playerId)?.phone,
+        email: !!contacts.get(r.playerId)?.email,
+      }))
+      .sort((a, b) => Number(!a.games) - Number(!b.games) || a.name.localeCompare(b.name)),
+  };
+}
+
+/** Sends the picked refs their link for `night` now. The caller has checked the league admin. */
+export async function sendRefsNow(
+  eventId: string,
+  origin: string,
+  night: string,
+  picks: { officialId: string; text: boolean; email: boolean }[],
+): Promise<{ error: string } | { sent: number; failed: string[] }> {
+  const db = await createClient();
+  const ctx = await seasonContext(db, eventId);
+  if (!ctx || ctx.archived) return { error: "This season is archived." };
+  if (!ctx.settings.entry.includes("refs")) return { error: "Refs don't enter scores this season." };
+  const now = await refNight(db, ctx);
+  if (now.night !== night) return { error: "The schedule changed. Close this and open it again." };
+  const chosen = now.refs.flatMap((ref) => {
+    const pick = picks.find((p) => p.officialId === ref.officialId);
+    return pick && (pick.text || pick.email) ? [{ ref, pick }] : [];
+  });
+  if (!chosen.length) return { error: "Pick at least one ref, and text or email." };
+  const cards = chosen.map(({ ref }) => ({
+    playerId: ref.playerId,
+    kind: "ref" as const,
+    night,
+    matchId: null,
+    gameIds: ref.gameIds,
+    playoffs: ref.shared,
+  }));
+  const [contacts, names] = await Promise.all([
+    contactsOf(
+      db,
+      cards.map((c) => c.playerId),
+    ),
+    loadNames(
+      db,
+      ctx,
+      cards.map((c) => c.playerId),
+      now.games.flatMap((g) => g.courtId ?? []),
+    ),
+  ]);
+  const texts: { playerId: string; to: string; body: string }[] = [];
+  const emails: { playerId: string; mail: Parameters<typeof sendEmails>[0][number] }[] = [];
+  const failed: string[] = [];
+  const who = (playerId: string) => names.players.get(playerId) || "A ref";
+  for (const [i, { ref, pick }] of chosen.entries()) {
+    const contact = contacts.get(ref.playerId);
+    const token = (await nightLink(ctx.eventId, { officialId: ref.officialId }, night, null, true))!;
+    const m = cardMessage(ctx, now.all, names, cards[i], `${origin}${linkPath(token)}`);
+    if (pick.text) {
+      if (now.textsReady && contact?.phone) texts.push({ playerId: ref.playerId, to: contact.phone, body: m.text });
+      else failed.push(`${who(ref.playerId)}: ${now.textsReady ? "no phone on file" : "texting is off"}`);
+    }
+    if (pick.email) {
+      if (contact?.email)
+        emails.push({ playerId: ref.playerId, mail: { from: leagueSender(ctx.league), to: contact.email, ...cardEmail(m) } });
+      else failed.push(`${who(ref.playerId)}: no email on file`);
+    }
+  }
+  // Claimed before anything goes, so the scheduler or another admin can't send the same one meanwhile
+  const claims = await claimByHand(ctx.eventId, night, [
+    ...texts.map((t) => ({ playerId: t.playerId, channel: "text" as const })),
+    ...emails.map((e) => ({ playerId: e.playerId, channel: "email" as const })),
+  ]);
+  const mine = (channel: Channel) => (x: { playerId: string }) => {
+    const ok = claims.has(`${channel}:${x.playerId}`);
+    if (!ok) failed.push(`${who(x.playerId)} (${channel}): it's being sent already`);
+    return ok;
+  };
+  const textsOut = texts.filter(mine("text"));
+  const emailsOut = emails.filter(mine("email"));
+  const [texted, emailed] = await Promise.all([
+    Promise.all(textsOut.map((t) => sendText(t.to, t.body))),
+    emailsOut.length ? sendEmails(emailsOut.map((e) => e.mail)) : [],
+  ]);
+  const done = [
+    ...textsOut.map((t, i) => ({ playerId: t.playerId, channel: "text" as const, result: texted[i] })),
+    ...emailsOut.map((e, i) => ({ playerId: e.playerId, channel: "email" as const, result: emailed[i] })),
+  ];
+  for (const d of done) {
+    const { error, unknown } = d.result;
+    // The provider's words can quote the number or address
+    if (error) failed.push(`${who(d.playerId)} (${d.channel}): ${error.replace(/\S+@\S+|\+?\d[\d ().-]{6,}\d/g, "…")}`);
+    const claim = claims.get(`${d.channel}:${d.playerId}`)!;
+    // One that already went stays "sent", whatever happened to this one
+    if (error && claim.wasSent) continue;
+    const { error: saved } = await createAdminClient()
+      .from("scorecard_sends")
+      .update({
+        status: unknown ? "unknown" : error ? "failed" : "sent",
+        error: error?.slice(0, 300) ?? null,
+        sent_at: error ? null : new Date().toISOString(),
+      })
+      .eq("id", claim.id);
+    if (saved) console.error("Couldn't record a scorecard sent by hand", saved.message);
+  }
+  return { sent: done.filter((d) => !d.result.error).length, failed };
+}
+
+/** The scorecard_sends row of each ref's card for the night, made if needed. One being sent this minute is left out. */
+async function claimByHand(eventId: string, night: string, wanted: { playerId: string; channel: Channel }[]) {
+  const db = createAdminClient();
+  type Row = { id: string; player_id: string; channel: Channel; status: string; claimed_at: string };
+  const columns = "id, player_id, channel, status, claimed_at";
+  const card = { event_id: eventId, kind: "ref", plays_on: night, game: "" };
+  const before = must<Row[]>(
+    await db.from("scorecard_sends").select(columns).eq("event_id", eventId).eq("kind", "ref").eq("plays_on", night).eq("game", ""),
+  );
+  const at = (list: Row[], w: (typeof wanted)[number]) => list.find((x) => x.player_id === w.playerId && x.channel === w.channel);
+  const missing = wanted.filter((w) => !at(before, w));
+  const made = missing.length
+    ? must<Row[]>(
+        await db
+          .from("scorecard_sends")
+          .upsert(
+            missing.map((w) => ({ ...card, player_id: w.playerId, channel: w.channel, status: "sending" })),
+            { onConflict: "event_id,player_id,kind,plays_on,game,channel", ignoreDuplicates: true },
+          )
+          .select(columns),
+      )
+    : [];
+  const out = new Map<string, { id: string; wasSent: boolean }>();
+  for (const w of wanted) {
+    const row = at(made, w) ?? at(before, w);
+    const busy = !at(made, w) && row?.status === "sending" && Date.now() - Date.parse(row.claimed_at) < 2 * 60_000;
+    if (row && !busy) out.set(`${w.channel}:${w.playerId}`, { id: row.id, wasSent: row.status === "sent" });
+  }
+  return out;
 }
