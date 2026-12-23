@@ -200,6 +200,9 @@ RecDraft's sister app or talk about drafting.
   the first visitor after that still sees it while a new one is fetched, and it stays if Google fails. With no copy, or
   once the sheet is unpublished, visitors read "Couldn't load this data." The editor's Preview reads the sheet fresh and
   says what's wrong. A value can be part of an iframe's address: the site is checked after it's filled in.
+  `<img data-zoom>` (Mike, Dec 23) opens the whole photo large over the page, header included; X, a click anywhere or Esc closes it.
+  `data-zoom="https://…"` opens a larger version instead. `richText` makes the picture a button named by its `alt`, and the pop-out
+  is ours (`ZoomPhotos`), outside the sealed box, so a page's own CSS still can't cover the site.
   `<div data-doc="published Google Doc link">` gets the Doc's text (Mike, Dec 23) the same way (`doc-html.ts`): headings one
   level down, paragraphs, bold, italic, links, simple tables and lists, nested and numbered as in the Doc, with none of
   Google's look and no pictures. `data-collapse="h3"` makes each h3 (Google's Heading 2) open and close what's under it, up to
