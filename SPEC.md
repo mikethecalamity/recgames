@@ -184,6 +184,7 @@ RecDraft's sister app or talk about drafting.
   every bracket has one. A bracket's winner moves into the next bracket by itself (Mike, Dec 23).
 - **Team color:** a swatch, the color wheel or a hex code (Mike, Dec 23).
 - **Import teams** (season → Teams): Team, First name, Last name, Captain, Division. No contact info.
+- **Captains:** a team can have any number (the star on its roster), and each gets the same links and scorecards (Mike, Dec 23).
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
 - **Public season page:** standings (columns and order are a league setting a season can change), schedule by week,
   playoffs and brackets. Tabs on a phone, Standings first but the schedule opens by default; standings beside the

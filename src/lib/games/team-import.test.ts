@@ -53,7 +53,6 @@ describe("parseTeamCsv", () => {
     expect(r.warnings.map((w) => w.message)).toEqual([
       "Email and phone aren't read here. Add them on the Players page.",
       "Gus is also on line 4. Same person?",
-      "Kill Shots has 2 captains.",
     ]);
   });
 

@@ -109,10 +109,5 @@ export function parseTeamCsv(text: string): TeamImport {
       line,
     });
   });
-
-  for (const t of out.teams) {
-    const captains = t.players.filter((p) => p.captain);
-    if (captains.length > 1) out.warnings.push({ line: captains[1].line, message: `${t.name} has ${captains.length} captains.` });
-  }
   return out;
 }
