@@ -40,3 +40,9 @@ export function currentWeek(weeks: Week<unknown>[], today: string): number {
 /** Over with: it has a result, or it was called off and its night has passed. An unscored game stays. */
 export const isDone = (status: string, date: string | null, today: string) =>
   status === "final" || status === "forfeit" || ((status === "cancelled" || status === "postponed") && !!date && date < today);
+
+/** How many cards share game i's row with n games, at most three across: 4 is 2 + 2, 5 is 3 + 2, 7 is 3 + 2 + 2. One game keeps its size. */
+export function cardsInRow(n: number, i: number): 2 | 3 {
+  const rowsOfThree = n - 2 * Math.ceil(n / 3);
+  return n === 1 || i < rowsOfThree * 3 ? 3 : 2;
+}

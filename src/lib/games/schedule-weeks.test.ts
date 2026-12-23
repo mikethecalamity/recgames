@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { byesOf, currentWeek, isDone, scheduleWeeks } from "./schedule-weeks";
+import { byesOf, cardsInRow, currentWeek, isDone, scheduleWeeks } from "./schedule-weeks";
 
 const night = (date: string, games = 1) => ({
   date,
@@ -45,4 +45,18 @@ describe("byesOf", () => {
     expect(byesOf([night(["a", "b"], { playoffs: true })], teams)).toEqual([]);
     expect(byesOf([night([], { blackout: true })], teams)).toEqual([]);
   });
+});
+
+describe("cardsInRow", () => {
+  it.each([
+    [1, "3"],
+    [2, "22"],
+    [3, "333"],
+    [4, "2222"],
+    [5, "33322"],
+    [6, "333333"],
+    [7, "3332222"],
+    [8, "33333322"],
+    [10, "3333332222"],
+  ])("%i games", (n, rows) => expect(Array.from({ length: n }, (_, i) => cardsInRow(n, i)).join("")).toBe(rows));
 });

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { mondayOf } from "@/lib/games/dates";
-import { byesOf, currentWeek, isDone, scheduleWeeks } from "@/lib/games/schedule-weeks";
+import { byesOf, cardsInRow, currentWeek, isDone, scheduleWeeks } from "@/lib/games/schedule-weeks";
 import { ScheduleTools } from "./schedule-tools";
 
 /** The public schedule, drawn from plain props (no database here). */
@@ -89,7 +89,7 @@ const Stripe = ({ color, className }: { color?: string | null; className: string
   />
 );
 
-function Game({ game, done }: { game: ListGame; done: boolean }) {
+function Game({ game, done, span }: { game: ListGame; done: boolean; span: string }) {
   const { home, away, score, winner, status } = game;
   const result = (s: "home" | "away") => (winner ? (winner === s ? "won" : "lost") : null);
   const digit = (s: "home" | "away") => (result(s) === "lost" ? "text-neutral-400 dark:text-neutral-500" : "");
@@ -99,7 +99,7 @@ function Game({ game, done }: { game: ListGame; done: boolean }) {
   const meta = [game.time, game.where].filter(Boolean).join(" · ");
   return (
     <li
-      className={`relative flex flex-col gap-1.5 rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none ${done ? DONE : ""}`}
+      className={`relative flex flex-col gap-1.5 rounded-xl border border-neutral-200 bg-white px-4 py-3 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 dark:shadow-none ${span} ${done ? DONE : ""}`}
     >
       <Stripe color={home.color} className="left-0 rounded-r-full" />
       <Stripe color={away.color} className="right-0 rounded-l-full" />
@@ -151,12 +151,24 @@ function Game({ game, done }: { game: ListGame; done: boolean }) {
   );
 }
 
-/** Cards side by side once the column is wide enough; one column while a score is being entered in the row */
+/**
+ * Cards in even rows that fill the column, so none sits alone (cardsInRow). Three across needs a wide column. Where only two
+ * fit, an odd number goes three across a little sooner, or one under the other. Six columns, so a row of two or three fills it.
+ */
 function Games({ games, date, today }: { games: ListGame[]; date: string | null; today: string }) {
+  const odd = games.length % 2 === 1 && games.length > 1;
+  const span = (i: number) =>
+    cardsInRow(games.length, i) === 3
+      ? odd
+        ? "@2xl:col-span-6 @min-[52rem]:col-span-2"
+        : "@2xl:col-span-3 @5xl:col-span-2"
+      : odd
+        ? "@2xl:col-span-6 @min-[52rem]:col-span-3"
+        : "@2xl:col-span-3";
   return (
-    <ul className="grid gap-2 has-[[data-editing]]:items-start @2xl:grid-cols-2 @5xl:grid-cols-3">
-      {games.map((g) => (
-        <Game key={g.id} game={g} done={isDone(g.status, date, today)} />
+    <ul className="grid gap-2 has-[[data-editing]]:items-start @2xl:grid-cols-6">
+      {games.map((g, i) => (
+        <Game key={g.id} game={g} done={isDone(g.status, date, today)} span={span(i)} />
       ))}
     </ul>
   );

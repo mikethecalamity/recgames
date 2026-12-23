@@ -255,8 +255,8 @@ RecDraft's sister app or talk about drafting.
 - **Captains:** a team can have any number (the star on its roster), and each gets the same links and scorecards (Mike, Dec 23).
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
 - **Public season page:** standings (columns and order are a league setting a season can change), schedule by week,
-  playoffs and brackets. Tabs on a phone, Standings first but the schedule opens by default; standings beside the
-  schedule on desktop. Team pages are as public as their season: an Add to calendar
+  playoffs and brackets. Tabs on a phone, Standings first but the schedule opens by default; standings left of
+  the schedule on desktop, and the schedule checker, when switched on, right of it (Mike, Dec 23). Team pages are as public as their season: an Add to calendar
   button (it asks first, then Apple or Outlook, Google, or copy the link), the roster, then the schedule (Mike, Dec 23). A
   season setting, off to start, shows captains under team names on the schedule: "(Ashley)", with a last initial only when
   two captains in the season share a first name (`captain-names.ts`). Under the team name: record, place, and a win or loss
@@ -266,7 +266,8 @@ RecDraft's sister app or talk about drafting.
   - A block per week (Monday to Sunday) under a heading that stays on screen: week number, a big date, and badges for
     this week (or up next), playoffs and no games.
   - A card per game: time and court on top, "vs" in the middle, one team on the left and the other on the right. A
-    result shows the sets won in the middle, the winner bold and the loser dimmed, set scores underneath.
+    result shows the sets won in the middle, the winner bold and the loser dimmed, set scores underneath. Cards go in even rows that fill the width, up to three across: 4
+    games are 2 and 2, never 3 and 1 (Mike, Dec 23).
   - **Hide completed games** (remembered on the device) and **Jump to this week**.
   - Admins of the league (and its organization) get **Add score** / **Edit score** on every game with two teams, until
     the season is archived.

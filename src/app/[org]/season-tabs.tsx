@@ -36,7 +36,7 @@ export function useStoredSwitch(key: string): [boolean, (on: boolean) => void] {
 
 /**
  * The season page's parts, all rendered by the server. Phones show the tab picked in the address (?tab=, the schedule
- * without one); desktops show them all, schedule beside standings, with the checker behind a switch.
+ * without one); desktops show them all, standings left of the schedule and the checker right of it, with the checker behind a switch.
  */
 export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
   const params = useSearchParams();
@@ -83,7 +83,14 @@ export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
         {panels[t]}
       </div>
     );
-  const side = !!panels.standings || checker;
+  // Smaller desktops have no room for three: the checker goes above the schedule, still on the right
+  const columns = !checker
+    ? panels.standings
+      ? "lg:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]"
+      : ""
+    : panels.standings
+      ? "lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)] xl:grid-cols-[minmax(0,28rem)_minmax(0,1fr)_minmax(0,22rem)] 2xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)_minmax(0,28rem)]"
+      : "xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]";
 
   return (
     // data-wide: the page widens on desktop
@@ -122,12 +129,15 @@ export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
           <Switch label="Schedule checker" checked={checker} onChange={(e) => toggle(e.target.checked)} />
         </div>
       )}
-      <div className={`flex flex-col gap-6 lg:grid lg:items-start ${side ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,32rem)]" : ""}`}>
-        {panel("schedule")}
-        <div className="contents lg:sticky lg:top-4 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:flex-col lg:gap-6 lg:overflow-y-auto">
-          {panel("standings")}
-          {panel("checker", checker ? "" : "lg:hidden")}
-        </div>
+      <div className={`flex flex-col gap-6 lg:grid lg:items-start ${columns}`}>
+        {panel("standings", `lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:overflow-y-auto ${checker ? "lg:max-xl:row-span-2" : ""}`)}
+        {panel("schedule", checker ? "lg:max-xl:row-start-2 lg:max-xl:-col-end-1" : "")}
+        {panel(
+          "checker",
+          checker
+            ? `lg:max-xl:row-start-1 lg:max-xl:-col-end-1 xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)] xl:overflow-y-auto`
+            : "lg:hidden",
+        )}
       </div>
       {panel("teams")}
       {panel("playoffs")}
