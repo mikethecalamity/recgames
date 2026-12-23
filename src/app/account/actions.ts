@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
-import { leagueAdminPath } from "@/lib/organizations";
+import { welcomePath } from "@/lib/organizations";
 import { passwordIsRight, recentEmailLinkLogin } from "@/lib/recent-login";
 import { NO_SITE_URL, outboundOrigin } from "@/lib/site-url";
 import { createClient } from "@/lib/supabase/server";
@@ -12,38 +12,51 @@ import { typedNameMatches } from "@/lib/accounts";
 import { deleteAccountStatus } from "@/lib/account-deletion";
 import { createAdminClient } from "@/lib/supabase/server";
 
-/** Sets or changes the signed-in user's password. */
-export async function setPassword(_: FormState, formData: FormData): Promise<FormState> {
+/**
+ * The new password from a form, and the name with it if there is one. An error fit to show, or null once saved. Just in
+ * from an email link (invite, reset): no old password needed. Otherwise the current one is.
+ */
+async function savePassword(formData: FormData, name?: { first: string; last: string }): Promise<string | null> {
   const user = await requireUser();
   const password = String(formData.get("password") ?? "");
-  const confirm = String(formData.get("confirm") ?? "");
-  // Just in from an email link (invite, reset): no old password needed. Otherwise the current one is
   if (!(await recentEmailLinkLogin()) && !(await passwordIsRight(user.email ?? "", String(formData.get("current") ?? "")))) {
-    return { error: "Your current password isn't right." };
+    return name
+      ? "It's been over an hour since you opened the link. Ask for a new one with Forgot password."
+      : "Your current password isn't right.";
   }
-  if (password.length < 8) return { error: "Use at least 8 characters." };
-  if (password !== confirm) return { error: "The two new passwords don't match." };
+  if (password.length < 8) return "Use at least 8 characters.";
+  if (password !== String(formData.get("confirm") ?? "")) return "The two new passwords don't match.";
   const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password });
-  if (error) {
-    if (/different from the old/i.test(error.message)) return { error: "That's already your password." };
-    if (/reauthenticat/i.test(error.message)) return { error: "For security, log out and back in, then set your password right away." };
-    if (/weak|pwned|leaked/i.test(error.message)) return { error: "That password is too easy to guess. Try a longer one." };
-    return { error: error.message };
-  }
+  const data = name && { first_name: name.first, last_name: name.last };
+  let { error } = await supabase.auth.updateUser({ password, ...(data && { data }) });
+  // They typed the password they already have, so only the name is missing
+  if (data && error && /different from the old/i.test(error.message)) ({ error } = await supabase.auth.updateUser({ data }));
+  if (!error) return null;
+  if (/different from the old/i.test(error.message)) return "That's already your password.";
+  if (/reauthenticat/i.test(error.message)) return "For security, log out and back in, then set your password right away.";
+  if (/weak|pwned|leaked/i.test(error.message)) return "That password is too easy to guess. Try a longer one.";
+  return error.message;
+}
+
+/** Create your account, from an invite: name and password together, then on to what they were invited to. */
+export async function createAccount(_: FormState, formData: FormData): Promise<FormState> {
+  const name = parseAccountName(formData.get("first_name"), formData.get("last_name"));
+  if ("error" in name) return { error: name.error };
+  const error = await savePassword(formData, name);
+  if (error) return { error };
+  redirect(welcomePath(formData.get("welcome")) ?? "/admin");
+}
+
+/** Sets or changes the signed-in user's password. */
+export async function setPassword(_: FormState, formData: FormData): Promise<FormState> {
+  const error = await savePassword(formData);
+  if (error) return { error };
   // From a "Forgot password" email: log out and back to the login page to use the new password
   if (formData.get("reset") === "1") {
+    const supabase = await createClient();
     const email = (await supabase.auth.getUser()).data.user?.email ?? "";
     await supabase.auth.signOut();
     redirect(`/admin/login?reset=done&email=${encodeURIComponent(email)}`);
-  }
-  // Just accepted an admin invite: on to the organization's or league's admin home
-  const league = String(formData.get("league") ?? "");
-  if (league === "admin") redirect("/admin"); // approved to start a league
-  // "org" or "org/league" (from an admin invite email)
-  const [orgSlug, leagueSlug, ...rest] = league.split("/");
-  if (!rest.length && /^[a-z0-9-]+$/.test(orgSlug) && (leagueSlug === undefined || /^[a-z0-9-]+$/.test(leagueSlug))) {
-    redirect(leagueSlug ? leagueAdminPath(orgSlug, leagueSlug) : `/${orgSlug}/admin`);
   }
   return { message: "Password saved. You can now log in with your email and password." };
 }

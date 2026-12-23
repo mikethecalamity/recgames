@@ -670,12 +670,12 @@ function lockProblem(setup: Setup, plan: Plan, locked: Game[]): string | null {
 }
 
 /**
- * How long a run gets: about a second for each game that isn't locked. Measured on seasons of 4 to 24 teams (Dec 23):
- * the last real gain came at about half that, which leaves room for a slower computer or phone.
+ * How long a run gets: about 2 seconds for each game that isn't locked. Measured on seasons of 4 to 24 teams (Dec 23):
+ * the last real gain came at about a quarter of that, which leaves room for a slower computer or phone (Mike, Dec 23).
  */
 export function runSeconds(plan: Plan, locked: number): number {
   const open = Math.max(0, gamesIn(plan) - locked);
-  return Math.min(180, Math.max(20, 5 * Math.round(open / 5)));
+  return Math.min(360, Math.max(20, 5 * Math.round((2 * open) / 5)));
 }
 
 /** The part of the time that may pass with nothing better before a run stops. */

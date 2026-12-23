@@ -56,6 +56,16 @@ export function leadsTo(
 /** Admin address of a league (what /<league>/admin was). */
 export const leagueAdminPath = (orgSlug: string, leagueSlug: string) => `/${orgSlug}/admin/leagues/${leagueSlug}`;
 
+/**
+ * Where an invite's `welcome` leads once the account is set up: "org" or "org/league", "admin" (approved to start an
+ * organization) or "system" (site admins); neither of those can be an organization's address. Null: not one of these.
+ */
+export function welcomePath(welcome: unknown): string | null {
+  if (welcome === "admin" || welcome === "system") return `/${welcome}`;
+  const [, org, league] = (typeof welcome === "string" && /^([a-z0-9-]+)(?:\/([a-z0-9-]+))?$/.exec(welcome)) || [];
+  return org ? (league ? leagueAdminPath(org, league) : `/${org}/admin`) : null;
+}
+
 /** Where a league's admin pages go back to: with one league, the organization's dashboard is its home. */
 export const leagueHome = (org: { slug: string; name: string; multiple_leagues: boolean }, league: { slug: string; name: string }) =>
   org.multiple_leagues

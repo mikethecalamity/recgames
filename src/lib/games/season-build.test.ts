@@ -575,12 +575,12 @@ describe("runSeconds", () => {
     expect(runSeconds(plan(14, 4), 0)).toBeGreaterThan(runSeconds(plan(14, 4), 20));
     expect(runSeconds(plan(2, 1), 0)).toBe(20);
     expect(runSeconds(plan(2, 1), 5)).toBe(20);
-    expect(runSeconds(plan(52, 20), 0)).toBe(180);
+    expect(runSeconds(plan(52, 20), 0)).toBe(360);
   });
   it("counts every night of the week", () => {
     const twice = SEASONS.find((s) => s.name === "8 teams, 2 nights a week, 7 weeks")!;
     const p = planSeason(twice.setup, twice.settings);
-    expect(runSeconds(p, 0)).toBe(5 * Math.round(p.needed / 5));
+    expect(runSeconds(p, 0)).toBe(5 * Math.round((2 * p.needed) / 5));
     expect(p.needed).toBeGreaterThan(7 * 4);
   });
 });

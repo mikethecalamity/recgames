@@ -6,7 +6,7 @@
  */
 import { effectiveEntry, refFor, type RefAssignment, type ScoreRole } from "./scorecard";
 
-export const LEADS = [0, 15, 30, 60, 120] as const;
+export const LEADS = [0, 5, 10, 15, 30, 60, 120] as const;
 export type RefCards = "night" | "game";
 /** Who gets one on a playoff night: the refs on its games, or every ref of the season */
 export type PlayoffRefs = "assigned" | "all";

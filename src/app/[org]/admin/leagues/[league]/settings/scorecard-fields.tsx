@@ -1,18 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Segmented } from "@/components/segmented";
 import { Stepper } from "@/components/stepper";
-import type { ScorecardSettings } from "@/lib/games/scorecard-send";
+import { LEADS, type ScorecardSettings } from "@/lib/games/scorecard-send";
 import { ScoreEntry } from "./score-entry";
-
-const WHEN = [
-  { value: "0", label: "At the first game" },
-  { value: "15", label: "15 min" },
-  { value: "30", label: "30 min" },
-  { value: "60", label: "1 hour" },
-  { value: "120", label: "2 hours" },
-].map((o) => (o.value === "0" ? o : { ...o, hint: "Before their first game." }));
 
 const HOW = [
   { value: "text", label: "Text", hint: "A text. Anyone with no phone gets an email." },
@@ -26,7 +18,7 @@ export function ScorecardFields({ defaultValue, textsOff }: { defaultValue: Scor
   return (
     <>
       <ScoreEntry defaultValue={defaultValue.entry} onPick={setEntry} />
-      <Segmented chips name="scorecard_lead" label="When it goes out" options={WHEN} defaultValue={String(defaultValue.lead)} />
+      <LeadSlider defaultValue={defaultValue.lead} />
       {textsOff ? (
         <div className="space-y-1.5">
           {/* What's saved is kept for when texting is possible; meanwhile everything goes by email */}
@@ -81,5 +73,56 @@ export function ScorecardFields({ defaultValue, textsOff }: { defaultValue: Scor
         </div>
       </div>
     </>
+  );
+}
+
+const leadLabel = (min: number) => (min >= 60 ? `${min / 60} hr` : `${min} min`);
+
+/** How long before the first game: a stop for each of LEADS. Saves once it's been still for a moment. */
+function LeadSlider({ defaultValue }: { defaultValue: number }) {
+  const [at, setAt] = useState(Math.max(0, (LEADS as readonly number[]).indexOf(defaultValue)));
+  const slider = useRef<HTMLInputElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const pick = (i: number) => {
+    setAt(i);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => slider.current?.form?.requestSubmit(), 500);
+  };
+  const lead = LEADS[at];
+  const text = lead ? `${leadLabel(lead)} before their first game` : "At their first game";
+  return (
+    <div className="max-w-md space-y-1">
+      <p className="text-sm font-medium">
+        When it goes out: <span className="text-emerald-700 dark:text-emerald-400">{text}</span>
+      </p>
+      <input type="hidden" name="scorecard_lead" value={lead} />
+      <input
+        ref={slider}
+        type="range"
+        min={0}
+        max={LEADS.length - 1}
+        value={at}
+        onChange={(e) => pick(Number(e.target.value))}
+        aria-label="When it goes out"
+        aria-valuetext={text}
+        className="block h-10 w-full cursor-pointer accent-emerald-600"
+      />
+      {/* Each centered under its stop: the thumb is 1rem wide, so the end stops sit half of that in */}
+      <div className="flex justify-between px-2" aria-hidden>
+        {LEADS.map((l, i) => (
+          <span key={l} className="flex w-0 justify-center">
+            <span
+              // Keeps the slider focused, so leaving it doesn't save the old stop first
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(i)}
+              className={`-mt-2 cursor-pointer whitespace-nowrap px-1 py-2 text-xs ${i === at ? "font-semibold text-emerald-700 dark:text-emerald-400" : "text-neutral-500"}`}
+            >
+              {l ? leadLabel(l) : "0"}
+            </span>
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

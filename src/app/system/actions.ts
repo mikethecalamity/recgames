@@ -1,6 +1,6 @@
 "use server";
 
-import { accountByEmail, emailProblem, sendInviteEmail } from "@/lib/admin-invites";
+import { accountByEmail, emailProblem, emailWayIn, sendInviteEmail } from "@/lib/admin-invites";
 
 import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
@@ -27,19 +27,7 @@ export async function addSiteAdmin(_: FormState, formData: FormData): Promise<Fo
   if (error?.code === "23505") return { error: `${email} is already a site admin.` };
   if (error) return { error: "Couldn't add them." };
 
-  const redirectTo = `${origin}/system`;
-  let problem: string | null = null;
-  const invite = await db.auth.admin.inviteUserByEmail(email, { redirectTo });
-  if (invite.error) {
-    if (invite.error.code === "email_exists" || /already.*registered/i.test(invite.error.message)) {
-      const { error: linkError } = await createStatelessClient(supabaseUrl(), supabasePublishableKey(), {
-        auth: { persistSession: false },
-      }).auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: redirectTo } });
-      problem = linkError?.message ?? null;
-    } else {
-      problem = invite.error.message;
-    }
-  }
+  const problem = await emailWayIn(email, "system");
   refresh();
   if (problem) {
     const why = /rate limit/i.test(problem)
@@ -174,22 +162,8 @@ export async function approveAccessRequest(messageId: string): Promise<{ error?:
     .upsert({ email, approved_by: me.email?.toLowerCase() ?? null, approved_at: new Date().toISOString() });
   if (approveError) return { error: "Couldn't approve them." };
 
-  // New people: set a password first, then create their league. Existing accounts: straight to their leagues.
-  let problem: string | null = null;
-  const invite = await db.auth.admin.inviteUserByEmail(email, { redirectTo: `${origin}/account?welcome=admin` });
-  if (invite.error) {
-    if (invite.error.code === "email_exists" || /already.*registered/i.test(invite.error.message)) {
-      const { error } = await createStatelessClient(supabaseUrl(), supabasePublishableKey(), {
-        auth: { persistSession: false },
-      }).auth.signInWithOtp({
-        email,
-        options: { shouldCreateUser: false, emailRedirectTo: `${origin}/admin` },
-      });
-      problem = error?.message ?? null;
-    } else {
-      problem = invite.error.message;
-    }
-  }
+  // On to starting their organization
+  const problem = await emailWayIn(email, "admin");
   await db
     .from("contact_messages")
     .update({ status: "resolved", resolved_at: new Date().toISOString(), resolved_by: me.email ?? null })

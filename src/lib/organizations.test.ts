@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contactNeed, contactRuleError, isContactRule, leagueAdminPath } from "./organizations";
+import { contactNeed, contactRuleError, isContactRule, leagueAdminPath, welcomePath } from "./organizations";
 
 const both = { email: "a@example.com", phone: "5550100100" };
 const none = { email: null, phone: null };
@@ -41,4 +41,14 @@ describe("contactNeed", () => {
     expect(contactNeed("phone", none)).toBe("Needs a phone number");
     expect(contactNeed("both", both)).toBeNull();
   });
+});
+
+it("only leads to admin pages here", () => {
+  expect(["sandbar", "sandbar/main", "admin", "system"].map(welcomePath)).toEqual([
+    "/sandbar/admin",
+    "/sandbar/admin/leagues/main",
+    "/admin",
+    "/system",
+  ]);
+  for (const bad of ["//evil.com", "a/b/c", "https://evil.com", "../x", "", null, ["a"]]) expect(welcomePath(bad)).toBeNull();
 });

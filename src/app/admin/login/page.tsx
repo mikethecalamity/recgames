@@ -60,7 +60,14 @@ export default function LoginPage({ searchParams }: PageProps<"/admin/login">) {
 }
 
 async function LinkError({ searchParams }: { searchParams: PageProps<"/admin/login">["searchParams"] }) {
-  const { error, reset, next } = await searchParams;
+  const { error, reset, next, confirmed } = await searchParams;
+  if (confirmed === "1") {
+    return (
+      <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
+        Email confirmed. If a confirmation also went to your other address, click that link too to finish the change.
+      </p>
+    );
+  }
   if (reset === "done") {
     return (
       <p

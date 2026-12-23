@@ -262,6 +262,12 @@ select pg_temp.err($q$update scorecard_sends set status = 'failed'$q$, '%permiss
 select pg_temp.err('select pg_temp.claim()', '%permission denied%');
 select pg_temp.err($q$select pg_temp.link('51000000-0000-0000-0000-0000000000c1', null, '2027-03-09', null, 'x-token-000000000000000000')$q$,
   '%permission denied%');
+update events set scorecard_lead = 5 where id = (select event from ids);
+select pg_temp.check((select scorecard_lead = 5 from events where id = (select event from ids)), '5 minutes before');
+select pg_temp.err('update events set scorecard_lead = 45', '%events_scorecard_lead_check%');
+update leagues set scorecard_lead = 10 where id = (select league from ids);
+select pg_temp.err('update leagues set scorecard_lead = 45', '%leagues_scorecard_lead_check%');
+update leagues set scorecard_lead = 15 where id = (select league from ids);
 update events set scorecards_auto = false, scorecard_lead = 30 where id = (select event from ids);
 update leagues set scorecard_refs = 'game' where id = (select league from ids);
 reset role;

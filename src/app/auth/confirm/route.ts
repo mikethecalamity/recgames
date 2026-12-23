@@ -28,7 +28,10 @@ export async function GET(request: NextRequest) {
     const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
     if (!error) {
       await claimInvites(data.user);
-      return NextResponse.redirect(new URL(next, origin));
+      // The first of an email change's two confirmations signs nobody in
+      const { data: here } = data.session ? { data: null } : await supabase.auth.getUser();
+      const to = data.session || here?.user ? next : "/admin/login?confirmed=1";
+      return NextResponse.redirect(new URL(to, origin));
     }
   }
   return NextResponse.redirect(new URL("/admin/login?error=link", origin));

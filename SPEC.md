@@ -130,7 +130,7 @@ RecDraft's sister app or talk about drafting.
   best possible, in seconds; otherwise those weeks are drawn at random, again and again. With team requests, or when no
   such season meets every rule, the usual searches run. A separate solver (CP-SAT) agrees on the best.
 - **It runs in the admin's browser**, in a worker: no server cost or time limit. There's no effort to pick (Mike,
-  Dec 23): a run's time comes from the season (`runSeconds`: about a second a game that isn't locked, 20 seconds to 3 minutes)
+  Dec 23): a run's time comes from the season (`runSeconds`: about 2 seconds a game that isn't locked, 20 seconds to 6 minutes)
   and counts down on the page, the same for Generate and Improve. The best so far is always complete and valid, and the admin can stop at any point. It stops itself when the
   schedule is proven the best possible, or after a third of the time with nothing better, and says which. The third restarts at every
   gain. Among equally good schedules the exact search takes the one where the team with the
@@ -158,6 +158,9 @@ RecDraft's sister app or talk about drafting.
 - **Sign in:** password or emailed login link, forgot password, request access (no open sign-up), `/account` (name,
   email, password, delete). Email changes, password changes and deleting the account need the current password or a
   recent login link. Invites and site admin access count only for a confirmed email.
+  An invite (organization, league, site admin, or approval to start one) opens **Create your account**: name and password together,
+  then on to what they were invited to. So does a second invite or login link to someone who never finished (no name saved); a finished
+  account goes straight there. A reset link opens the Account page to choose a new password.
 - **Site admins:** everyone in `SITE_ADMIN_EMAILS`, plus people invited from the console, who give a phone number and
   enter an emailed code after each login (good for 24 hours). Site admins act as owners of every league, and opening
   a league that isn't theirs is logged.
