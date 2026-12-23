@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { diagramGames } from "@/lib/games/diagram";
 import { describeSource, roundName, type BracketMatch, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
-import { getUser } from "@/lib/auth";
+import { getSignedIn } from "@/lib/auth";
 import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
 import { setRulesFor, type ResultStatus } from "@/lib/games/scorecard";
 import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
@@ -70,7 +70,7 @@ interface Venue {
 
 /** Whether this visitor is the league's or its organization's admin. Only decides what's drawn: every save checks again. */
 export const runsLeague = cache(async (leagueId: string, orgId: string) => {
-  const user = await getUser();
+  const user = await getSignedIn();
   if (!user) return false;
   const supabase = await createClient();
   const [{ data: admin }, { data: orgAdmin }] = await Promise.all([

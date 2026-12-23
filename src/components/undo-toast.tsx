@@ -48,12 +48,3 @@ export function useUndoToast() {
 
   return { show, element };
 }
-
-/** A tiny buzz when something is picked up (Android; iPhones don't allow it on websites). */
-export function buzz() {
-  try {
-    navigator.vibrate?.(15);
-  } catch {
-    // not supported
-  }
-}

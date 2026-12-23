@@ -91,7 +91,8 @@ RecDraft's sister app or talk about drafting.
 - **Brackets** look like LeagueLobster's: game cards with court and time, score boxes with the winner in green, the
   loser struck through, and placeholders ("1st seed", "Winner of game 3") until teams are known.
 - Every button, and links and file pickers that look like one, flashes a green ring when pressed (`globals.css`, one rule for
-  the whole site; Mike, Dec 22).
+  the whole site; Mike, Dec 22), and buzzes the phone (`press-buzz.tsx`; Mike, Dec 23). Android only: iPhones don't let
+  websites buzz.
 
 ## Design decisions: algorithms
 

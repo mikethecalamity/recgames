@@ -25,7 +25,8 @@ standings on TVs, refs saving scores from phones. Read RecDraft's `PERFORMANCE.m
    cookies or headers.
 3. Answer first: actions save and reply without rebuilding the page.
 4. Multiply any per-screen lookup by open screens (20+ on a game night) before adding it.
-5. Check sign-ins locally with `getClaims`, not `getUser`.
+5. Check sign-ins locally with `getClaims`, not `getUser`; in the browser, `getSession`. Nothing that loads on every page
+   (theme switcher, footer, public season page) may call Supabase's sign-in service.
 6. 10 s timeouts; never cache a failure; stay up offline and catch up on reconnect.
 7. Standings are worked out from results in `src/lib` when the shared view is built, not per screen.
 8. Don't run real events on the Free plan: Pro with Micro (1 GB) at rest, Small (2 GB) for busy nights.

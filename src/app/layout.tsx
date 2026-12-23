@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { PressBuzz } from "@/components/press-buzz";
 import { UpdateWatcher } from "@/components/update-watcher";
 import { SiteFooter } from "@/components/site-footer";
 import { SITE, SITE_DESCRIPTION, SITE_TAGLINE } from "@/lib/seo";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <SiteFooter />
         <UpdateWatcher />
+        <PressBuzz />
       </body>
     </html>
   );
