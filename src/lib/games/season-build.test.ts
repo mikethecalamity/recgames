@@ -13,6 +13,7 @@ import {
   nextGame,
   planSeason,
   readSettings,
+  rulesInUse,
   runSeconds,
   reportOf,
   savedGames,
@@ -95,6 +96,56 @@ describe("buildNights", () => {
   });
 });
 
+describe("rulesInUse", () => {
+  const weeks = (n: number, ...a: [string[]?, number?]) => Array.from({ length: n }, (_, i) => night(i, ...a));
+  const shown = (s: Setup, settings = DEFAULT_SETTINGS) => rulesInUse(s, settings, planSeason(s, settings));
+  const BYES = ["bye_balance", "bye_b2b", "bye_halves", "bye_spacing"];
+
+  it("leaves out byes when everyone plays every week", () => {
+    expect(shown(setup(8, weeks(14)))).toEqual(["no_rematch_b2b", "time_split", "court_split"]);
+    expect(shown(setup(8, weeks(7)))).toEqual(["time_split", "court_split"]);
+    // An odd team out, and more teams than spots
+    for (const n of [7, 10]) expect(shown(setup(n, weeks(14)))).toEqual(["no_rematch_b2b", ...BYES, "time_split", "court_split"]);
+    // One short week
+    expect(shown(setup(8, [...weeks(13), night(13, ["18:30"])]))).toEqual(expect.arrayContaining(BYES));
+  });
+
+  it("leaves out times or venues when there's one", () => {
+    expect(shown(setup(8, weeks(7, ["18:30"], 4)))).toEqual(["court_split"]);
+    expect(shown(setup(8, weeks(7, ["18:00", "19:00", "20:00", "21:00"], 1)))).toEqual(["time_split"]);
+  });
+
+  it("counts byes by the week with several nights in one", () => {
+    const twice = weeks(12).map((x, i) => ({
+      ...x,
+      date: new Date(Date.UTC(2027, 0, 5 + 7 * (i >> 1) + 2 * (i % 2))).toISOString().slice(0, 10),
+    }));
+    // 8 spots a night, two nights a week: 16 teams play once a week, 18 can't all play
+    expect(shown(setup(16, twice))).toEqual(["day_split", "time_split", "court_split"]);
+    expect(shown(setup(18, twice))).toEqual([...BYES, "day_split", "time_split", "court_split"]);
+  });
+
+  it("lists conflicts and requests once there are some, in the admin's order", () => {
+    const s: Setup = {
+      ...setup(8, weeks(7)),
+      apart: [["t0", "t1"]],
+      requests: [
+        { team: "t2", kind: "late", date: null, priority: 1 },
+        { team: "t3", kind: "early", date: "2027-01-12", priority: 1 },
+        { team: "t4", kind: "bye", date: "2027-01-12", priority: 1 },
+      ],
+    };
+    expect(shown(s, { ...DEFAULT_SETTINGS, rules: [...DEFAULT_SETTINGS.rules].reverse() })).toEqual([
+      ...["season_requests", "dated_requests", "keep_apart", "court_split", "time_split"],
+    ]);
+    expect(shown({ ...s, ...setup(9, s.nights), requests: s.requests })).toContain("bye_requests");
+  });
+
+  it("shows everything that could matter until the season is set up", () => {
+    expect(shown(setup(8, []))).toEqual(DEFAULT_SETTINGS.rules.filter((r) => r !== "day_split"));
+  });
+});
+
 describe("generate", { timeout: 30_000 }, () => {
   const nights = Array.from({ length: 14 }, (_, i) => night(i));
 
@@ -105,6 +156,19 @@ describe("generate", { timeout: 30_000 }, () => {
     expect(issuesOf(s, games).filter((i) => i.kind === "kept_apart")).toEqual([]);
     valid(s, games);
     expect(reportOf(s, games).every((r) => r.played === 14 && r.byes === 0)).toBe(true);
+  });
+
+  it("knows it can't do better with one time", () => {
+    const s = setup(
+      8,
+      nights.slice(0, 7).map((_, i) => night(i, ["18:30"], 4)),
+    );
+    let clock = 0;
+    let games: Game[] = [];
+    // Repeating the only time isn't held against it, so it can finish before its time is up
+    const ended = generate(s, DEFAULT_SETTINGS, [], "low", (g) => (games = g ?? games), { ms: 600_000, now: () => (clock += 1) });
+    expect(ended).toBe("best");
+    valid(s, games);
   });
 
   it("uses each day's own times", () => {

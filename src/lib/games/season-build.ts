@@ -418,6 +418,40 @@ export function planSeason(setup: Setup, settings: Settings): Plan {
   return { problems, teams, perNight, weeks, needed, room, shape, games, calendar };
 }
 
+/**
+ * The rules that can matter in this season, in the admin's order: nothing to even out with one time or one venue, no byes
+ * when every team plays every week, and so on. The page lists only these and the solver works on only these.
+ */
+export function rulesInUse(setup: Setup, settings: Settings, plan: Plan): RankedRule[] {
+  const { nights, requests } = setup;
+  const days = multiDay(nights);
+  // Not set up yet: anything could still matter
+  if (plan.teams.length < 2 || !nights.length || nights.some((n) => !n.slots.length || !n.places.length))
+    return settings.rules.filter((r) => days || r !== "day_split");
+  const n = plan.teams.length;
+  const times = new Set(nights.flatMap((x) => x.slots.map((s) => s.time))).size > 1;
+  const byes = plan.calendar
+    ? plan.calendar.games.some((g) => 2 * g < n)
+    : n % 2 === 1 || nights.slice(0, plan.weeks).some((x) => 2 * x.slots.length * x.places.length < n);
+  const asked = (kinds: string[], dated: boolean) => requests.some((r) => kinds.includes(r.kind) && !!r.date === dated);
+  const matters: Record<RankedRule, boolean> = {
+    no_rematch_b2b: settings.swiss !== null || plan.needed > (n * (n - 1)) / 2,
+    bye_balance: byes,
+    bye_requests: byes && asked(["bye"], true),
+    bye_b2b: byes,
+    bye_halves: byes,
+    bye_spacing: byes,
+    day_split: days,
+    time_split: times,
+    court_split: new Set(nights.flatMap((x) => x.places.map((p) => p.key))).size > 1,
+    keep_apart: setup.apart.length > 0,
+    // Sitting out that night misses the request too
+    dated_requests: (times || byes) && asked(["early", "late"], true),
+    season_requests: times && asked(["early", "late"], false),
+  };
+  return settings.rules.filter((r) => matters[r]);
+}
+
 /** One line when teams don't all play the same number of games, or null. */
 export function unevenLine(setup: Setup, games: Game[]): string | null {
   if (!games.length) return null;
@@ -465,7 +499,7 @@ function solverInput(setup: Setup, settings: Settings, plan: Plan): SolverInput 
     courts: plan.shape!.courts,
     ...(plan.calendar && { calendar: plan.calendar }),
     keepApart: setup.apart.filter(([a, b]) => a !== b && teams.includes(a) && teams.includes(b)),
-    rules: withSoft(settings.rules),
+    rules: withSoft(rulesInUse(setup, settings, plan)),
     requests: setup.requests.flatMap((r) => {
       const week = r.date ? setup.nights.findIndex((n) => n.date === r.date) : undefined;
       if (!teams.includes(r.team) || (week !== undefined && (week < 0 || week >= plan.weeks))) return [];

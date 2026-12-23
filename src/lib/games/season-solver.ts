@@ -980,7 +980,8 @@ function solveTogether(p: Problem, r: Rng, moves: number, from: Laid): Laid {
   const k = RULES.length;
   const rank = p.rules.map((rule) => RULE[rule]);
   const weight = new Float64Array(k);
-  const pivot = p.rules.length - 4;
+  // The last streak rule: home and away, and one back-to-back rule for each split, come after it
+  const pivot = p.rules.length - 2 - p.rules.filter((r) => r.endsWith("_split")).length;
   const heaviest = (rs: { weight: number }[]) => Math.max(1, ...rs.map((x) => x.weight));
   p.rules.forEach((rule, i) => {
     // Requests already weigh their priorities: scaled back so the most important one counts like one of any other rule

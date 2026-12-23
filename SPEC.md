@@ -191,7 +191,7 @@ RecDraft's sister app or talk about drafting.
   **IN SEASON** badge from its start date to its end date, and a gray **UPCOMING** one before. The logo is big and washed
   out behind every public page (Mike, Dec 23).
 - **Custom pages** (`/<org>/pages/<page>`, Mike, Dec 23): a title and one block of text, Markdown or HTML. Organization admins write
-  them under Pages, with an **About** block for the homepage (above the seasons), in a pop-out with Write and Preview. Public pages
+  them under Pages, with an **About** block for the homepage (above the seasons; on desktop, on the left half with the seasons on the right), in a pop-out with Write and Preview. Public pages
   have a menu on top: Home, the season while there's an active one (public, not archived; Mike, Dec 23), then the pages in the admin's order; the
   pages under one show in a second row when it's open. The season is **Standings** and **Schedule** on a phone, where those are tabs, and
   one **Season** from 1024px, where its page shows both side by side (Mike, Dec 23). With several active seasons it opens the newest and
@@ -395,6 +395,9 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
   locked: unlock one and the day's opens while the others stay locked.
 - **Rule order** is a list the admin rearranges by dragging or with the arrows; "Default order" puts it back. An order saved before repeats left the list
   becomes today's default order if it was never changed, and otherwise keeps the admin's choices.
+  Only rules that can matter in this season are listed, and only those are worked on (Mike, Dec 23): no even times with one time slot, no even
+  venues with one, no bye rules when every team plays every week, no rematches when no pair meets twice, and no conflicts or requests when
+  there are none. A hidden rule keeps its place in the order for when it matters again.
 - A final week that repeats week 1 has no setting of its own (Mike, Dec 22): enter or import those games and lock them.
 - **Team conflicts:** two teams that never play at the same time, unless they play each other: added here with **+ Conflict** (two boxes appear, and the pair saves once both
   are picked and focus leaves them, no Add button), or found

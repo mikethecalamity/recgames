@@ -71,7 +71,7 @@ const fullTuning = { hot: 3, cold: 0.1, courtBase: 4, courtHot: 3 };
 
 /**
  * `start`: a schedule to start the time search from (its times must fit the locked games). Rematches keep their full
- * distance when the league ranks that first; where no schedule can (locked games, say), they may come closer.
+ * distance when the league ranks that first (of the rules that matter in the season); where no schedule can (locked games, say), they may come closer.
  */
 export function solveFullNights(p: Problem, r: Rng, effort: number, judge: (L: Laid) => number[], start?: Laid): Laid | null {
   let gap = p.rules[0] === "no_rematch_b2b" ? p.gap : 2;

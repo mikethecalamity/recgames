@@ -440,7 +440,8 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
     copyMirror();
   };
 
-  const pivot = rules.length - 4;
+  // The first of the back-to-back rules: one for each split, then home and away
+  const pivot = rules.length - 1 - rules.filter((r) => r.endsWith("_split")).length;
   const weight = new Float64Array(K);
   rules.forEach((rule, i) => {
     const scale = rule === "season_requests" ? (season[0]?.top ?? 1) : /^(dated|bye)_requests$/.test(rule) ? (dated[0]?.top ?? 1) : 1;

@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: PageProps<"/[org]">): Promise
 
 export default function OrgPage({ params }: PageProps<"/[org]">) {
   return (
-    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10">
+    <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10 lg:has-[[data-split]]:max-w-6xl">
       <Suspense fallback={<p className="text-neutral-500">Loading…</p>}>
         <OrgHome params={params} />
       </Suspense>
@@ -43,6 +43,7 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
     ? await supabase.from("leagues").select("*").eq("org_id", org.id).eq("is_private", false).order("name").returns<League[]>()
     : { data: [] as League[] };
   const sponsors = await loadSponsors(supabase, org);
+  const about = org.about?.trim();
 
   return (
     <>
@@ -61,30 +62,38 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
           <h1 className="text-3xl font-extrabold tracking-tight">{org.name}</h1>
         </div>
       </header>
-      {org.about?.trim() && (
-        <section className="space-y-2">
-          <h2 className="text-lg font-semibold">About us</h2>
-          <RichText source={org.about} />
-        </section>
-      )}
-      {org.multiple_leagues ? <ActiveSeasons org={org} /> : league && <SeasonList org={org} league={league} />}
-      {!!leagues?.length && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold">Leagues</h2>
-          <ul className="space-y-2">
-            {leagues.map((l) => (
-              <li key={l.id}>
-                <Link
-                  href={`/${org.slug}/${l.slug}`}
-                  className="block rounded-xl border border-neutral-200 p-4 font-semibold transition hover:border-emerald-500 dark:border-neutral-800"
-                >
-                  {l.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* Side by side on desktop, when there's an About */}
+      <div
+        data-split={about ? "" : undefined}
+        className="space-y-6 data-split:lg:grid data-split:lg:grid-cols-2 data-split:lg:items-start data-split:lg:gap-8 data-split:lg:space-y-0"
+      >
+        {about && (
+          <section className="min-w-0 space-y-2">
+            <h2 className="text-lg font-semibold">About us</h2>
+            <RichText source={org.about!} />
+          </section>
+        )}
+        <div className="min-w-0 space-y-6">
+          {org.multiple_leagues ? <ActiveSeasons org={org} /> : league && <SeasonList org={org} league={league} />}
+          {!!leagues?.length && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-semibold">Leagues</h2>
+              <ul className="space-y-2">
+                {leagues.map((l) => (
+                  <li key={l.id}>
+                    <Link
+                      href={`/${org.slug}/${l.slug}`}
+                      className="block rounded-xl border border-neutral-200 p-4 font-semibold transition hover:border-emerald-500 dark:border-neutral-800"
+                    >
+                      {l.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </div>
       <SponsorStrip sponsors={sponsors} />
     </>
   );

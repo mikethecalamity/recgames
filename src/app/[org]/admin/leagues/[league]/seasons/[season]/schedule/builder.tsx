@@ -12,6 +12,7 @@ import {
   keepIds,
   meetingsLine,
   multiDay,
+  rulesInUse,
   nextGame,
   nightOver,
   PER_WEEK,
@@ -305,10 +306,13 @@ export function ScheduleBuilder({
     setSwap(null);
     setStatus({ state: "idle" });
   };
-  // Games per week and the split of days only mean something with several game nights a week
+  // Games per week only means something with several game nights a week
   const severalDays = multiDay(setup.nights);
-  const ranked = settings.rules.filter((r) => severalDays || r !== "day_split");
-  /** The rules shown here in a new order; one that isn't (day_split) keeps its place. */
+  const ranked = rulesInUse(setup, settings, plan);
+  const repeats = (["time", "court", "day"] as const)
+    .filter((k) => ranked.includes(`${k}_split`))
+    .map((k) => (k === "court" ? "venue" : k));
+  /** The rules shown here in a new order; one that isn't keeps its place. */
   const rank = (order: typeof ranked) => {
     const next = [...order];
     changeSettings({ ...settings, rules: settings.rules.map((r) => (ranked.includes(r) ? next.shift()! : r)) });
@@ -573,62 +577,65 @@ export function ScheduleBuilder({
                   </div>
                 </div>
               )}
-              <details>
-                <summary className="cursor-pointer text-sm font-medium">Rule order</summary>
-                <p className="mt-2 text-xs text-neutral-500">
-                  A rule never gives way to one below it. After all of these, teams get as few repeats of the same time
-                  {severalDays ? ", venue or day" : " or venue"} in a row as possible.
-                </p>
-                <SortableList ids={ranked} onReorder={rank}>
-                  <ol className="mt-2 space-y-1">
-                    {ranked.map((r, i) => (
-                      <SortableItem
-                        key={r}
-                        id={r}
-                        label={RULE_LABELS[r]}
-                        disabled={busy}
-                        className="flex items-center justify-between gap-2 text-sm"
-                      >
-                        {(grip) => (
-                          <>
-                            <span>
-                              {grip} {i + 1}. {RULE_LABELS[r]}
-                            </span>
-                            <span className="flex shrink-0 gap-1">
-                              <button
-                                type="button"
-                                className={chipOff}
-                                disabled={busy || i === 0}
-                                onClick={() => rank(arrayMove(ranked, i, i - 1))}
-                                aria-label={`Move up: ${RULE_LABELS[r]}`}
-                              >
-                                ↑
-                              </button>
-                              <button
-                                type="button"
-                                className={chipOff}
-                                disabled={busy || i === ranked.length - 1}
-                                onClick={() => rank(arrayMove(ranked, i, i + 1))}
-                                aria-label={`Move down: ${RULE_LABELS[r]}`}
-                              >
-                                ↓
-                              </button>
-                            </span>
-                          </>
-                        )}
-                      </SortableItem>
-                    ))}
-                  </ol>
-                </SortableList>
-                <button
-                  type="button"
-                  className={`${chipOff} mt-2`}
-                  disabled={busy}
-                  onClick={() => changeSettings({ ...settings, rules: DEFAULT_SETTINGS.rules })}
-                >
-                  Default order
-                </button>
-              </details>
+              {ranked.length > 1 && (
+                <details>
+                  <summary className="cursor-pointer text-sm font-medium">Rule order</summary>
+                  <p className="mt-2 text-xs text-neutral-500">
+                    A rule never gives way to one below it. Rules that can&apos;t matter in this season aren&apos;t listed.
+                    {repeats.length > 0 &&
+                      ` After all of these, teams get as few repeats of the same ${new Intl.ListFormat("en", { type: "disjunction" }).format(repeats).replace(", or", " or")} in a row as possible.`}
+                  </p>
+                  <SortableList ids={ranked} onReorder={rank}>
+                    <ol className="mt-2 space-y-1">
+                      {ranked.map((r, i) => (
+                        <SortableItem
+                          key={r}
+                          id={r}
+                          label={RULE_LABELS[r]}
+                          disabled={busy}
+                          className="flex items-center justify-between gap-2 text-sm"
+                        >
+                          {(grip) => (
+                            <>
+                              <span>
+                                {grip} {i + 1}. {RULE_LABELS[r]}
+                              </span>
+                              <span className="flex shrink-0 gap-1">
+                                <button
+                                  type="button"
+                                  className={chipOff}
+                                  disabled={busy || i === 0}
+                                  onClick={() => rank(arrayMove(ranked, i, i - 1))}
+                                  aria-label={`Move up: ${RULE_LABELS[r]}`}
+                                >
+                                  ↑
+                                </button>
+                                <button
+                                  type="button"
+                                  className={chipOff}
+                                  disabled={busy || i === ranked.length - 1}
+                                  onClick={() => rank(arrayMove(ranked, i, i + 1))}
+                                  aria-label={`Move down: ${RULE_LABELS[r]}`}
+                                >
+                                  ↓
+                                </button>
+                              </span>
+                            </>
+                          )}
+                        </SortableItem>
+                      ))}
+                    </ol>
+                  </SortableList>
+                  <button
+                    type="button"
+                    className={`${chipOff} mt-2`}
+                    disabled={busy}
+                    onClick={() => changeSettings({ ...settings, rules: DEFAULT_SETTINGS.rules })}
+                  >
+                    Default order
+                  </button>
+                </details>
+              )}
               {saveConflict && (
                 <TeamConflicts
                   teams={setup.teams}
