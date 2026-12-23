@@ -188,7 +188,11 @@ function Sheet({
               </button>
             </li>
           ))}
-          {shown.length === 0 && <li className="px-3 py-6 text-center text-sm text-neutral-500">No one matches “{query}”.</li>}
+          {shown.length === 0 && (
+            <li className="px-3 py-6 text-center text-sm text-neutral-500">
+              {query.trim() ? `No one matches “${query.trim()}”.` : "No players to pick from yet."}
+            </li>
+          )}
         </ul>
       </div>
     </div>,
