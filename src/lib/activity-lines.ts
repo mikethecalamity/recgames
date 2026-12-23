@@ -22,6 +22,7 @@ const SETTINGS: Record<string, string> = {
   score_entry: "Who enters scores",
   scorecards_auto: "Automatic scorecards",
   scorecard_mode: "Scorecards",
+  has_refs: "Has refs",
   scorecard_lead: "When scorecards go out",
   scorecard_days: "How long links work",
   scorecard_channel: "Text or email",

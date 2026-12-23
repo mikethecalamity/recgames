@@ -114,6 +114,10 @@ select pg_temp.check((select settings = '{"sport":"basketball","has_refs":false,
 select create_league_from('a0000000-0000-0000-0000-000000000001', 'No refs', 'no-refs', (select id from league_templates where name = 'Fresh'));
 select pg_temp.check((select not has_refs and sport = 'basketball' and scorecard_lead = 5 and score_entry = '{captains}' and not is_main from leagues where slug = 'no-refs'),
   'a league made from it has its settings, and the defaults for the rest');
+select pg_temp.check((select count(*) = 1 from league_venues v join leagues l on l.id = v.league_id where l.slug = 'no-refs'), 'and its venues');
+update venues set hidden = true where id = '50000000-0000-0000-0000-000000000001';
+select create_league_from('a0000000-0000-0000-0000-000000000001', 'Later', 'later', (select id from league_templates where name = 'Fresh'));
+select pg_temp.check((select count(*) = 0 from league_venues v join leagues l on l.id = v.league_id where l.slug = 'later'), 'but not one hidden since');
 select pg_temp.check(pg_temp.denied($q$select put_league_template('a0000000-0000-0000-0000-000000000002', null, 'Theirs')$q$), 'not in another organization');
 delete from league_templates;
 select pg_temp.check((select count(*) = 0 from league_templates), 'an organization admin deletes one');

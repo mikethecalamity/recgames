@@ -74,7 +74,7 @@ begin
   where id = lid;
   delete from league_venues where league_id = lid;
   insert into league_venues (league_id, venue_id, sort_order)
-    select lid, v.id, p.n from unnest(places) with ordinality p(id, n) join venues v on v.id = p.id and v.org_id = p_org;
+    select lid, v.id, p.n from unnest(places) with ordinality p(id, n) join venues v on v.id = p.id and v.org_id = p_org and not v.hidden;
   return lid;
 end;
 $$;

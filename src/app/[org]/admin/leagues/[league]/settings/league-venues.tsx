@@ -48,9 +48,9 @@ export function LeagueVenues({
       <p className="-mt-2 text-sm text-neutral-500">Where this league usually plays. Each season starts with these and can change them.</p>
       {venues.length === 0 ? (
         <p className="text-sm text-neutral-500">
-          No venues yet.{" "}
+          {all.length ? "Every venue is hidden." : "No venues yet."}{" "}
           <Link href={venuesHref} className="text-emerald-700 hover:underline dark:text-emerald-400">
-            Add venues
+            {all.length ? "See venues" : "Add venues"}
           </Link>
         </p>
       ) : (

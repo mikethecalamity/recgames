@@ -95,10 +95,13 @@ const FEWEST = 5;
 export function PagedList({ items, className = "space-y-2", beside }: { items: ReactNode[]; className?: string; beside?: string }) {
   const list = useRef<HTMLUListElement>(null);
   const [first, setFirst] = useState(FEWEST);
+  // Once someone pages or picks a size, it stays as it is
+  const used = useRef(false);
   useEffect(() => {
     const other = beside && document.getElementById(beside);
     if (!other) return;
     const measure = () => {
+      if (used.current) return;
       const row = list.current?.firstElementChild?.getBoundingClientRect();
       const next = list.current?.children[1]?.getBoundingClientRect();
       if (!row || !next) return;
@@ -117,7 +120,7 @@ export function PagedList({ items, className = "space-y-2", beside }: { items: R
       <ul ref={list} className={className}>
         {shown}
       </ul>
-      {controls}
+      {controls && <div onClickCapture={() => (used.current = true)}>{controls}</div>}
     </>
   );
 }

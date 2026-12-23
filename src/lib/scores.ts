@@ -267,6 +267,7 @@ export async function resolveLink(token: unknown): Promise<LinkPerson | null> {
     : null;
   const base = { ...season, linkId: link.id, night: link.plays_on, matchId: game?.id ?? null, expiresAt: link.expires_at };
   if (link.kind === "ref") {
+    if (season.league.has_refs === false) return null;
     const official = must<{ active: boolean; org_id: string; players: { first_name: string; last_name: string } | null } | null>(
       await db.from("officials").select("active, org_id, players(first_name, last_name)").eq("id", link.official_id!).maybeSingle(),
     );

@@ -1,3 +1,4 @@
+import { effectiveScorecards } from "@/lib/games/scorecard-send";
 import { possibleDuplicates } from "@/lib/duplicates";
 import type { requireOrgStaff } from "@/lib/auth";
 import { entryLabel } from "@/lib/games/scorecard";
@@ -20,7 +21,7 @@ export function settingsSummary(league: League): string {
   return [
     sport.label,
     TIME_ZONES.find(([v]) => v === league.timezone)?.[1],
-    `Scores: ${entryLabel(league.score_entry).toLowerCase()}`,
+    `Scores: ${entryLabel(effectiveScorecards(league).entry).toLowerCase()}`,
     sport.scoring === "sets" &&
       (league.set_format === "best_of"
         ? `Best of ${league.sets_per_match}`
