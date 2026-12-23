@@ -1,11 +1,10 @@
 import { photoUrl } from "@/lib/photos";
 
-/** The round mark beside a name in a list: its logo, or its first two letters. */
+/** The mark beside a name in a list, as in RecDraft: its logo as it is, or its first two letters in a circle. */
 export function LogoMark({ path, name }: { path?: string | null; name: string }) {
   if (path) {
-    // White behind it, so a dark logo shows on the dark theme too
     // eslint-disable-next-line @next/next/no-img-element -- storage URL
-    return <img src={photoUrl(path)!} alt="" className="h-10 w-10 shrink-0 rounded-full bg-white object-contain" />;
+    return <img src={photoUrl(path)!} alt="" className="h-10 w-10 shrink-0 object-contain" />;
   }
   return (
     <span
