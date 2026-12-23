@@ -77,14 +77,18 @@ export const fillGoogle = cache(async (source: string, fresh = false) => {
 });
 
 const REFRESH_EVERY = 30_000;
+// shortcut: counts tries on one server only (a try that failed leaves no newer copy to go by), move to the database if Google complains
+const lastTry = new Map<string, number>();
 
 /** Replaces the kept copies a page uses with Google's latest. Server actions only. A copy stays until Google has answered. */
 export async function refreshGoogle(source: string): Promise<{ error?: string }> {
   const { sources } = await fillGoogle(source);
-  const due = sources.filter((s) => s.at === null || Date.now() - s.at >= REFRESH_EVERY);
-  if (sources.length && !due.length) return { error: "That's less than 30 seconds old. Try again soon." };
+  const now = Date.now();
+  const due = sources.filter((s) => now - Math.max(s.at ?? -Infinity, lastTry.get(s.url) ?? -Infinity) >= REFRESH_EVERY);
+  if (sources.length && !due.length) return { error: "That was checked less than 30 seconds ago. Try again soon." };
   const answered = await Promise.all(
     due.map(async ({ url, load }) => {
+      lastTry.set(url, now);
       try {
         await load(url);
       } catch {

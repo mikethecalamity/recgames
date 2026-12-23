@@ -18,7 +18,7 @@ export function CopyButton({ text, children }: { text: string; children: string 
     <button
       type="button"
       onClick={copy}
-      className="min-h-11 rounded-lg border border-neutral-300 px-4 text-sm font-medium hover:border-emerald-500 dark:border-neutral-700"
+      className="min-h-11 rounded-lg border border-neutral-300 px-2.5 text-sm sm:px-4 font-medium hover:border-emerald-500 dark:border-neutral-700"
     >
       <span aria-live="polite">{state || children}</span>
     </button>

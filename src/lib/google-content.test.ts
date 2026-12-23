@@ -1,11 +1,10 @@
 import { updateTag } from "next/cache";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchDoc, fetchSheet, fillGoogle, refreshGoogle } from "./google-content";
 
 vi.mock("next/cache", () => ({ unstable_cache: (f: unknown) => f, updateTag: vi.fn() }));
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.useRealTimers();
   vi.mocked(updateTag).mockClear();
 });
 
@@ -75,31 +74,40 @@ describe("fetchDoc", () => {
 });
 
 describe("refreshGoogle", () => {
-  const page = `<template data-sheet="${URL_}"><p>{{A}}</p></template>`;
-  // Time passes between reading the kept copy and refreshing it
-  const later = (ms: number, ...answers: Response[]) => {
-    let at = 0;
-    const fetch = google(...answers);
-    vi.spyOn(Date, "now").mockImplementation(() => (fetch.mock.calls.length ? (at ||= 1) && at++ * ms : 0));
-    return fetch;
-  };
+  let n = 0;
+  let url = "";
+  let page = "";
+  beforeEach(() => {
+    url = `https://docs.google.com/spreadsheets/d/e/REFRESH-${n++}/pub?output=csv`;
+    page = `<template data-sheet="${url}"><p>{{A}}</p></template>`;
+  });
   afterEach(() => vi.restoreAllMocks());
+  /** The kept copy is made at 0; each refresh happens at the next of these times */
+  const clock = (...times: number[]) => {
+    const now = vi.spyOn(Date, "now");
+    for (const t of times) now.mockReturnValueOnce(0).mockReturnValueOnce(t);
+  };
 
   it("asks Google again, then lets go of the kept copy", async () => {
-    const fetch = later(30_000, csv("A\n1\n"), csv("A\n2\n"));
+    clock(30_000);
+    const fetch = google(csv("A\n1\n"), csv("A\n2\n"));
     expect(await refreshGoogle(page)).toEqual({});
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(updateTag).toHaveBeenCalledExactlyOnceWith(`google:${URL_}`);
+    expect(updateTag).toHaveBeenCalledExactlyOnceWith(`google:${url}`);
   });
   it("waits 30 seconds between tries", async () => {
-    const fetch = later(1000, csv("A\n1\n"));
+    clock(29_999);
+    const fetch = google(csv("A\n1\n"));
     expect((await refreshGoogle(page)).error).toContain("30 seconds");
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(updateTag).not.toHaveBeenCalled();
   });
-  it("keeps the old copy when Google doesn't answer", async () => {
-    later(30_000, csv("A\n1\n"), new Response("", { status: 503 }));
+  it("keeps the old copy when Google doesn't answer, and waits after that too", async () => {
+    clock(30_000, 40_000);
+    const fetch = google(csv("A\n1\n"), new Response("", { status: 503 }), csv("A\n1\n"));
     expect((await refreshGoogle(page)).error).toContain("last copy");
+    expect((await refreshGoogle(page)).error).toContain("30 seconds");
+    expect(fetch).toHaveBeenCalledTimes(3);
     expect(updateTag).not.toHaveBeenCalled();
   });
 });

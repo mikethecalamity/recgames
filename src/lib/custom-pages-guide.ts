@@ -69,9 +69,17 @@ export const SECTIONS: Section[] = [
       "Add a `<style>` and the page keeps your design. It's sealed off: your styles can't change the rest of the site, and the site's styles don't reach your page.",
       {
         code: `<style>
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .card { padding: 16px; border-radius: 12px; border: 1px solid light-dark(#e5e5e5, #404040);
-          background: light-dark(#ffffff, #171717); }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+  }
+  .card {
+    padding: 16px;
+    border: 1px solid light-dark(#e5e5e5, #404040);
+    border-radius: 12px;
+    background: light-dark(#ffffff, #171717);
+  }
   .card h3 { margin: 0 0 4px; font-size: 18px; }
   .card p { margin: 0; color: light-dark(#525252, #a3a3a3); }
 </style>
@@ -90,8 +98,12 @@ export const SECTIONS: Section[] = [
       "Visitors can switch the site between light and dark. In your own design, write each color twice: `light-dark(light color, dark color)`. It follows the site's switch.",
       {
         code: `<style>
-  .note { padding: 14px 16px; border-radius: 10px;
-          background: light-dark(#ecfdf5, #064e3b); color: light-dark(#065f46, #d1fae5); }
+  .note {
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: light-dark(#ecfdf5, #064e3b);
+    color: light-dark(#065f46, #d1fae5);
+  }
 </style>
 <div class="note">Sign-ups open Monday.</div>`,
         show: true,
@@ -160,7 +172,11 @@ export const SECTIONS: Section[] = [
       {
         code: `<style>
   .champs { display: grid; gap: 12px; }
-  .champ { padding: 16px; border-radius: 12px; border: 1px solid light-dark(#e5e5e5, #404040); }
+  .champ {
+    padding: 16px;
+    border: 1px solid light-dark(#e5e5e5, #404040);
+    border-radius: 12px;
+  }
   .champ h3, .champ p { margin: 0 0 4px; }
   .soon { color: light-dark(#737373, #a3a3a3); }
 </style>
@@ -236,7 +252,7 @@ export const SECTIONS: Section[] = [
           "Changes in a Google Sheet or Doc take about 5 minutes. After that, the first visitor may still see the old copy, and the next one sees the new one. Google can take a few minutes of its own too.",
           "Can't wait? As an admin, open the page and choose **Refresh now** at the top. It gets the latest from Google and shows when the page was last updated. It works about once every 30 seconds.",
           "**Preview** always asks Google for the latest.",
-          "If Google is down, visitors keep seeing the last good copy. If you stop publishing the sheet or Doc, it comes off your page.",
+          'If Google is down, visitors keep seeing the last good copy. If you stop publishing the sheet or Doc, its content comes off your page and visitors see "Couldn\'t load this data" or "this content" in its place.',
         ],
       },
     ],

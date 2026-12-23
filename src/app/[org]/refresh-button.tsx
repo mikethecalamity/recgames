@@ -16,7 +16,8 @@ export function RefreshButton({ orgId, pageId, updatedAt }: { orgId: string; pag
     () => "",
   );
   return (
-    <div className="flex max-w-64 flex-col items-start gap-1 sm:items-end sm:text-right">
+    // Beside the title; the note goes on its own line under both
+    <>
       <button
         type="button"
         disabled={busy}
@@ -29,18 +30,18 @@ export function RefreshButton({ orgId, pageId, updatedAt }: { orgId: string; pag
             }
           })
         }
-        className="min-h-11 rounded-lg border border-neutral-300 px-4 text-sm font-medium hover:border-emerald-500 disabled:opacity-50 dark:border-neutral-700"
+        className="ml-auto min-h-11 shrink-0 rounded-lg border border-neutral-300 px-4 text-sm font-medium hover:border-emerald-500 disabled:opacity-50 dark:border-neutral-700"
       >
         {busy ? "Refreshing…" : "Refresh now"}
       </button>
       {error && (
-        <p role="alert" className="text-xs text-red-600 dark:text-red-400">
+        <p role="alert" className="basis-full text-right text-xs text-red-600 dark:text-red-400">
           {error}
         </p>
       )}
-      <p className="text-xs text-neutral-500">
+      <p className="basis-full text-right text-xs text-neutral-500">
         {time && `Last updated ${time}. `}Google can take about 5 minutes to publish an edit. Only admins see this.
       </p>
-    </div>
+    </>
   );
 }
