@@ -79,7 +79,7 @@ export function ImportForm({ leagueId, seasonId }: { leagueId: string; seasonId:
           <label
             className={`${button} cursor-pointer border border-neutral-300 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800`}
           >
-            Upload a .csv
+            Upload a CSV
             <input
               type="file"
               accept=".csv,text/csv,text/plain"
