@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { ActionForm, SubmitButton } from "@/components/form";
+import { useActionState, useState, useTransition } from "react";
 import { Field, Input } from "@/components/ui";
 import { slugify } from "@/lib/slug";
 import type { FormState } from "@/lib/types";
@@ -34,7 +33,7 @@ export function NameAddress({ base, field, placeholder }: { base: string; field:
   );
 }
 
-/** Changes a season's or league's web address. Its button shows once the address is different. */
+/** Changes a season's or league's web address. Its button shows once the address is different. Not a <form>: it sits inside one. */
 export function AddressForm({
   action,
   base,
@@ -45,19 +44,66 @@ export function AddressForm({
   slug: string;
 }) {
   const [typed, setTyped] = useState(slug);
+  const [state, run] = useActionState(action, undefined);
+  const [pending, start] = useTransition();
   const next = slugify(typed);
+  const changed = !!next && next !== slug;
+  function save(confirmed?: string) {
+    const fd = new FormData();
+    fd.set("slug", typed);
+    if (confirmed) fd.set("confirmed", confirmed);
+    start(() => run(fd));
+  }
   return (
-    <ActionForm action={action} className="space-y-2">
+    // The settings form around it saves by itself; the address waits for its button
+    <div
+      className="space-y-2"
+      onChange={(e) => e.stopPropagation()}
+      onBlur={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key !== "Enter" || !(e.target instanceof HTMLInputElement)) return;
+        e.preventDefault();
+        if (changed && !pending) save();
+      }}
+    >
       <Field label="Web address">
-        <Input name="slug" required {...slugInput} value={typed} onChange={(e) => setTyped(e.target.value)} />
+        <Input {...slugInput} value={typed} onChange={(e) => setTyped(e.target.value)} />
         <Shown base={base} slug={next} />
       </Field>
-      {next && next !== slug && (
+      {changed && (
         <div className="flex flex-wrap items-center gap-3">
-          <SubmitButton>Change address</SubmitButton>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => save()}
+            className={`${btn} bg-emerald-600 text-white hover:bg-emerald-700`}
+          >
+            {pending ? "Saving…" : "Change address"}
+          </button>
           <span className="text-sm text-neutral-500">Links to the old address will keep working.</span>
         </div>
       )}
-    </ActionForm>
+      {state?.error && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          {state.error}
+        </p>
+      )}
+      {state?.confirm && (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+          <p>{state.confirm.text}</p>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => save(state.confirm!.value)}
+            className={`${btn} border border-neutral-300 hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800`}
+          >
+            Use it anyway
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
+
+const btn = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";

@@ -208,12 +208,9 @@ Organization follow-ups:
 - [ ] Reschedule requests between captains, approved by an admin.
 - [x] Custom pages, the menu over public pages, and an About block on the organization's homepage (Mike, Dec 23).
 - [ ] Drop the unused `divisions` table and `division_id` columns (and take them out of the functions that name them).
-- [ ] Scheduling once games have been played offers three choices (Mike, Dec 23):
-      1. **Schedule more matches**: today's scheduler, from here on.
-      2. **Schedule Swiss matches**: first confirm the seeding, the current standings or a new order, then pair by it.
-      3. **Schedule cross-league matches**: pick two leagues, a season of each, the date or dates, and the venues, any mix of
-         both leagues' (games spread over all the ones picked). The games show in both seasons, with a label like the playoff
-         games' but plain gray, not amber: "Cross-league match".
+- [ ] Scheduling once games have been played offers three choices (Mike, Dec 23): 1. **Schedule more matches**: today's scheduler, from here on. 2. **Schedule Swiss matches**: first confirm the seeding, the current standings or a new order, then pair by it. 3. **Schedule cross-league matches**: pick two leagues, a season of each, the date or dates, and the venues, any mix of
+      both leagues' (games spread over all the ones picked). The games show in both seasons, with a label like the playoff
+      games' but plain gray, not amber: "Cross-league match".
       To settle with Mike: whether they count in each league's standings; games per team, and pairing by standings (1st v 1st)
       or at random; whose match format and scoring when the leagues differ (the sport must be the same); byes when one league
       has more teams; no clash with either league's other games that night; only someone who runs both leagues can do it;
@@ -225,3 +222,9 @@ Organization follow-ups:
       short, try Mike's idea: start from our schedule and let Claude (API key) improve it, checked by the same rules.
 - [ ] More than one game day a week, for leagues with divisions: they still use the one-pass way, with no weekly counts,
       even split of days or "Games per week" setting.
+
+- [ ] **Season templates** (Mike, Dec 23, thinking about it): League settings gets a list of season templates. A template holds
+      what a season starts with: scorecards, standings, match format, max number of teams (each season can override it), venues
+      and playoffs. A new season picks a template. The league keeps its name, address, sport, time zone, logo and privacy;
+      sponsors are set in the season after it's made. To settle: whether changing a template changes seasons already made
+      (suggested: no, a season copies it), and when to build it (suggested: after January 5).

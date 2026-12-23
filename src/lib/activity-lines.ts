@@ -31,7 +31,7 @@ const SETTINGS: Record<string, string> = {
   standings_columns: "Standings columns",
   set_format: "Match format",
   sets_per_match: "Sets per match",
-  team_count: "Number of teams",
+  team_count: "Max number of teams",
   period_scores: "Score by quarter or inning",
   captains_see_contact: "What captains see",
   captains_see_all_contacts: "Whose contacts captains see",

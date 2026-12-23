@@ -56,6 +56,8 @@ select pg_temp.check(pg_temp.fails($q$select start_multiple_leagues((select id f
 select start_multiple_leagues((select id from organizations), 'Tuesday Coed', 'coed');
 select pg_temp.check((select (name, slug::text, is_main, had_org_address) = ('Tuesday Coed', 'coed', false, true) from leagues), 'the first league gets its own name and address');
 select pg_temp.check((select multiple_leagues from organizations), 'and more can be added');
+update organizations set name = 'Harbor Rec';
+select pg_temp.check((select name = 'Tuesday Coed' from leagues), 'which the organization''s name leaves alone');
 select create_league((select id from organizations), 'Kids', 'kids');
 select create_league((select id from organizations), 'Beach', 'beach');
 select pg_temp.check(not pg_temp.fails($q$select create_season(pg_temp.lg('coed'), 'Kids', 'kids', null, null)$q$), 'its seasons no longer share addresses with leagues');
@@ -101,6 +103,9 @@ select pg_temp.check((select count(*) from activity_log where action = 'org_sett
 select delete_league(pg_temp.lg('beach'));
 update organizations set multiple_leagues = false;
 select pg_temp.check((select is_main and not had_org_address and slug = 'juniors' from leagues), 'the league left becomes the organization''s');
+select pg_temp.check((select name = 'Harbor Rec' from leagues), 'and takes its name');
+update organizations set name = 'Harbor Sports';
+select pg_temp.check((select name = 'Harbor Sports' from leagues), 'a new name for the organization is the league''s too');
 reset role;
 
 rollback;

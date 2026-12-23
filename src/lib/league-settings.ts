@@ -4,8 +4,8 @@ import { isScoreEntry, type ScoreRole } from "./games/scorecard";
 import { isLead, isLinkDays, isRefCards, isSendBy, type RefCards, type SendBy } from "./games/scorecard-send";
 
 export interface LeagueSettingsInput {
-  name: string;
-  homepage_url: string | null;
+  name?: string;
+  homepage_url?: string | null;
   sport: string;
   timezone: string;
   score_entry: ScoreRole[];
@@ -42,8 +42,10 @@ const validTimezone = (tz: string) => {
  * resets the tiebreakers, columns and match format to that sport's defaults, so switching always works.
  */
 export function parseLeagueSettings(form: FormData, currentSport?: string): { settings: LeagueSettingsInput } | { error: string } {
+  // With one league the form has no name or homepage: they're left as they are
+  const named = form.has("name");
   const name = String(form.get("name") ?? "").trim();
-  if (!name) return { error: "The league needs a name." };
+  if (named && !name) return { error: "The league needs a name." };
   if (name.length > 100) return { error: "That name is too long (100 characters max)." };
   const homepage = cleanUrl(form.get("homepage_url"));
   if ("error" in homepage) return { error: homepage.error };
@@ -122,12 +124,12 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
 
   const teamCountRaw = form.get("team_count");
   const teamCount = teamCountRaw === null || teamCountRaw === "" ? null : int(teamCountRaw, 2, 64);
-  if (teamCountRaw !== null && teamCountRaw !== "" && teamCount === null) return { error: "Number of teams must be between 2 and 64." };
+  if (teamCountRaw !== null && teamCountRaw !== "" && teamCount === null) return { error: "Max number of teams must be between 2 and 64." };
 
   return {
     settings: {
-      name,
-      homepage_url: homepage.url,
+      ...(named && { name }),
+      ...(form.has("homepage_url") && { homepage_url: homepage.url }),
       sport: sportKey,
       timezone,
       score_entry: entry,

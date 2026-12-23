@@ -1,11 +1,12 @@
 import { AutoSaveForm } from "@/components/form";
 import { ToggleCard } from "@/components/toggle-card";
 import { Card, Field, Input, Select, Switch } from "@/components/ui";
+import { AddressForm } from "@/components/web-address";
 import { effectiveScorecards } from "@/lib/games/scorecard-send";
 import { SPORTS, sportOf, standingsColumns, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
-import type { League } from "@/lib/types";
-import { saveLeagueSettings } from "../actions";
+import type { League, Organization } from "@/lib/types";
+import { saveLeagueAddress, saveLeagueSettings } from "../actions";
 import { MatchFormat } from "./match-format";
 import { ScorecardFields } from "./scorecard-fields";
 import { ColumnEditor, TiebreakerEditor } from "./tiebreaker-editor";
@@ -20,7 +21,7 @@ export const TIME_ZONES = [
   ["Pacific/Honolulu", "Hawaii"],
 ] as const;
 
-export function LeagueSettings({ league, textsOff }: { league: League; textsOff: string | null }) {
+export function LeagueSettings({ league, org, textsOff }: { league: League; org: Organization; textsOff: string | null }) {
   const sport = sportOf(league.sport);
   const allowed = tiebreakersFor(sport);
   const picked = (league.tiebreakers ?? []).filter((t): t is Tiebreaker => (allowed as string[]).includes(t));
@@ -46,26 +47,32 @@ export function LeagueSettings({ league, textsOff }: { league: League; textsOff:
             ))}
           </Select>
         </Field>
-        <Field label="League name">
-          <Input name="name" defaultValue={league.name} required />
-        </Field>
-        <Field label="League homepage (optional)" hint="Your league's own website. Shown on the league page.">
-          <Input
-            name="homepage_url"
-            inputMode="url"
-            autoCapitalize="none"
-            defaultValue={league.homepage_url ?? ""}
-            placeholder="https://yourleague.com"
-          />
-        </Field>
-        <Field label="Number of teams" hint="Playoff brackets offer this many seeds. Leave empty if it changes each season.">
+        {/* With one league, all three are the organization's */}
+        {org.multiple_leagues && (
+          <>
+            <Field label="League name">
+              <Input name="name" defaultValue={league.name} required />
+            </Field>
+            <AddressForm key={league.slug} action={saveLeagueAddress.bind(null, league.id)} base={`/${org.slug}`} slug={league.slug} />
+            <Field label="League homepage (optional)" hint="Your league's own website. Shown on the league page.">
+              <Input
+                name="homepage_url"
+                inputMode="url"
+                autoCapitalize="none"
+                defaultValue={league.homepage_url ?? ""}
+                placeholder="https://yourleague.com"
+              />
+            </Field>
+          </>
+        )}
+        <Field label="Max number of teams" hint="Playoff brackets offer up to this many seeds. Leave empty if it changes each season.">
           <Input name="team_count" type="number" inputMode="numeric" min={2} max={64} defaultValue={league.team_count ?? ""} />
         </Field>
       </Card>
 
       <ToggleCard
         title="Scorecards"
-        hint="Sent automatically before each night's games. New seasons start with this; each season has its own switch."
+        hint="Sent automatically before each game. Each season can override this."
         name="scorecards_auto"
         defaultOn={!!league.scorecards_auto}
       >

@@ -55,16 +55,6 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
           <Logo path={org.logo_path ?? null} />
           <h1 className="text-3xl font-extrabold tracking-tight">{org.name}</h1>
         </div>
-        {league?.homepage_url && (
-          <a
-            href={league.homepage_url}
-            target="_blank"
-            rel="noreferrer"
-            className="text-sm text-emerald-700 hover:underline dark:text-emerald-400"
-          >
-            Website ↗
-          </a>
-        )}
       </header>
       {org.about?.trim() && (
         <section className="space-y-2">

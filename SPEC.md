@@ -238,6 +238,9 @@ RecDraft's sister app or talk about drafting.
   seeds and the streak. Playoff seeds don't wait for one without a score.
 - **Scorecards on or off** (Mike, Dec 23): a switch by the block's title, on the league and the season. On opens the settings; off
   folds them away (kept) and sends nothing. New seasons start with the league's switch.
+- **League settings with one league** (Mike, Dec 23) leave out the league's name, web address and homepage: they're the
+  organization's, and the league takes the organization's name (a database trigger). With several leagues the web address sits
+  right under the league's name. The number of teams is a maximum.
 - **League privacy** (several leagues) follows the organization in one line until **Change for this league** opens its own
   settings; "Same as the organization" goes back (Mike, Dec 23).
 - **Standings columns** start without set win %; it's there to add (Mike, Dec 23). Tiebreakers are unchanged.
@@ -256,7 +259,7 @@ RecDraft's sister app or talk about drafting.
 - **An organization picks its address when it's created**, and the page says while typing if it's already in use. After that
   the box in Organization settings is greyed out: **Request a change** (address, optional reason) goes to the site admins by
   email and to **Address requests** in the console, to approve or decline. Whoever asked gets an email. One request at a time.
-- **Leagues and seasons change theirs freely** (box under the season's name; League settings, except the main league, which
+- **Leagues and seasons change theirs freely** (box under the season's name; League settings, under the name, except the main league, which
   lives at the organization's address). It only can't clash with the organization's other leagues and seasons. For a new one
   the address follows the name until it's edited, as in RecDraft.
 - **Old addresses keep working**, however many there have been, on public and admin pages (`old_addresses`, filled by a

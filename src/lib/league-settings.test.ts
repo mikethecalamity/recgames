@@ -24,6 +24,11 @@ describe("parseLeagueSettings", () => {
     expect("settings" in r && r.settings.tiebreakers).toEqual(["set_pct", "head_to_head"]);
     expect("settings" in r && r.settings.homepage_url).toBe("https://sandbar.example.com/");
   });
+  it("leaves the name and homepage alone when the form doesn't have them (one league)", () => {
+    const r = parseLeagueSettings(form({ name: undefined, homepage_url: undefined }), "volleyball");
+    expect("settings" in r).toBe(true);
+    expect("settings" in r && ("name" in r.settings || "homepage_url" in r.settings)).toBe(false);
+  });
   it("reads the number of teams (empty = unset, 2 to 64)", () => {
     const n = (v: string | undefined) => {
       const r = parseLeagueSettings(form({ team_count: v }), "volleyball");

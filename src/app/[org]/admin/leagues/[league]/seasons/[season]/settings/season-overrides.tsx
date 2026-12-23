@@ -189,7 +189,7 @@ export function SeasonOverrides({
         setOn={set("scores")}
         toggle={{
           name: "scorecards_auto",
-          hint: "Sent automatically before each night's games. Emails about a score someone entered go out either way.",
+          hint: "Sent automatically before each game. Emails about a score someone entered go out either way.",
           defaultOn: season.scorecards_auto,
           disabled: archived,
         }}
