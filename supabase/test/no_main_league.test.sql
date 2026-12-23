@@ -71,7 +71,6 @@ select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000e');
 select pg_temp.check(pg_temp.fails($q$select set_league_address(pg_temp.lg('kids'), 'spring-27')$q$), 'another league''s admin can''t take a season link');
 select pg_temp.check(pg_temp.fails($q$select set_league_address(pg_temp.lg('kids'), 'spring')$q$), 'nor an older one');
 select set_league_address(pg_temp.lg('kids'), 'juniors');
-select set_league_address(pg_temp.lg('juniors'), 'kids');
 reset role;
 
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c');
@@ -95,10 +94,13 @@ update seasons set archived_at = null;
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
 select delete_league(pg_temp.lg('coed'));
 select pg_temp.check((select count(*) from leagues) = 2 and not exists (select 1 from seasons), 'an unused league goes, with its seasons');
+select pg_temp.check(not exists (select 1 from old_addresses where slug = 'spring'), 'and its old links');
+select pg_temp.check(not pg_temp.fails($q$select set_league_address(pg_temp.lg('beach'), 'spring')$q$), 'so another league can use them');
+select set_league_address(pg_temp.lg('spring'), 'beach');
 select pg_temp.check((select count(*) from activity_log where action = 'org_settings_saved') = 1, 'the organization''s history stays');
 select delete_league(pg_temp.lg('beach'));
 update organizations set multiple_leagues = false;
-select pg_temp.check((select is_main and not had_org_address and slug = 'kids' from leagues), 'the league left becomes the organization''s');
+select pg_temp.check((select is_main and not had_org_address and slug = 'juniors' from leagues), 'the league left becomes the organization''s');
 reset role;
 
 rollback;
