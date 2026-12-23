@@ -10,8 +10,9 @@ import { publicRefs } from "./public-refs";
 import type { League, Organization } from "./types";
 
 export interface TeamGame {
-  /** null = a playoff night this team may play on (`night`), its game not known yet */
+  /** null = a playoff night this team may play on, its game not known yet */
   id: string | null;
+  /** That night's game day (or its date), only when id is null */
   night?: string;
   date: string | null;
   startsAt: string | null;
@@ -204,7 +205,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   const placeholder = (night: string, over: Partial<TeamGame>): TeamGame => ({
     id: null,
     night,
-    date: dayOf.get(night) ?? null,
+    date: dayOf.get(night) ?? night,
     startsAt: null,
     opponentId: null,
     opponent: "TBD",
@@ -222,7 +223,10 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   });
   const today = localDate.format(new Date());
   const open = days.filter((d) => !d.is_blackout && d.plays_on >= today);
-  for (const n of playoffNights(bracketRows, team.id, length).filter((n) => open.some((d) => d.id === n.day))) {
+  const off = new Set(days.filter((d) => d.is_blackout).flatMap((d) => [d.id, d.plays_on]));
+  // Only for the nights: a game with a time but no game day (an imported one) is on its own date
+  const dated = bracketRows.map((m) => ({ ...m, day_id: m.day_id ?? (m.starts_at && localDate.format(new Date(m.starts_at))) }));
+  for (const n of playoffNights(dated, team.id, length).filter((n) => !off.has(n.day) && (dayOf.get(n.day) ?? n.day) >= today)) {
     const at = [...new Set(n.games.map((m) => courts.find((c) => c.id === m.court_id)?.venue_id ?? m.venue_id))];
     const venue = at.length === 1 ? venues.find((v) => v.id === at[0]) : undefined;
     games.push(
@@ -237,7 +241,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
       }),
     );
   }
-  // A playoff night with no games on it yet is everyone's, until a playoff game has a team
+  // A playoff night with no games on it yet is everyone's, until a playoff game has a team: who gets there can't be told then
   if (bracketRows.length && bracketRows.every((r) => !r.home_team_id && !r.away_team_id))
     for (const d of open.filter((d) => d.is_playoffs && !bracketRows.some((r) => r.day_id === d.id))) games.push(placeholder(d.id, {}));
   games.sort((a, b) => (a.date ?? "~").localeCompare(b.date ?? "~") || (a.startsAt ?? "~").localeCompare(b.startsAt ?? "~"));

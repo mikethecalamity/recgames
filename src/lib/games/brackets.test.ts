@@ -156,7 +156,7 @@ describe("names", () => {
       "Losers round 1",
       "Losers round 2",
       "Losers final",
-      "Championship",
+      "Final",
     ]);
   });
 });
@@ -238,7 +238,7 @@ describe("double elimination", () => {
     expect(results.has("finals:F2")).toBe(false);
     const reset = ms.find((m) => m.ifNecessary)!;
     expect(resolveBrackets(ms, teams.slice(0, 4), results).get(reset.key)?.needed).toBe(false);
-    expect(roundName(reset, ms)).toBe("Championship game 2 (if needed)");
+    expect(roundName(reset, ms)).toBe("Final game 2 (if needed)");
   });
 
   it("keeps teams that met apart on the losers side until the losers final", () => {

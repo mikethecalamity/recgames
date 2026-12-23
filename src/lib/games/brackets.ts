@@ -356,12 +356,12 @@ export function resolveBrackets(
 /**
  * A round's name. Single elimination counts back from the end: Final, Semifinal, Quarterfinal, Round of 16. A first
  * round that isn't full is the "Play-in" when under half of it is played (9 teams: 8 v 9), else the "First round".
- * Double elimination says which side it's on, and only its last game is the "Championship".
+ * Double elimination says which side it's on, and only its last game is the "Final".
  */
 export function roundName(m: BracketMatch, matches: BracketMatch[]): string {
   const own = matches.filter((x) => x.bracket === m.bracket);
   if (m.key.endsWith(":3RD")) return "Third place";
-  if (m.part === "final") return m.ifNecessary ? "Championship game 2 (if needed)" : "Championship";
+  if (m.part === "final") return m.ifNecessary ? "Final game 2 (if needed)" : "Final";
   const last = Math.max(...own.filter((x) => x.part === m.part).map((x) => x.round));
   if (own.some((x) => x.part === "final" && !x.key.endsWith(":3RD"))) {
     const side = m.part === "winners" ? "Winners" : "Losers";

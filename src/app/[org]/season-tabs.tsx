@@ -4,9 +4,9 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { ScrollRow } from "@/components/scroll-row";
 import { Switch } from "@/components/ui";
+import { SEASON_TABS } from "./season-tab-names";
 
-const LABELS = { standings: "Standings", schedule: "Schedule", playoffs: "Playoffs", teams: "Teams", checker: "Schedule checker" };
-type Tab = keyof typeof LABELS;
+type Tab = keyof typeof SEASON_TABS;
 const noChanges = () => () => {};
 
 /** A switch remembered on this device. */
@@ -40,7 +40,7 @@ export function useStoredSwitch(key: string): [boolean, (on: boolean) => void] {
  */
 export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
   const params = useSearchParams();
-  const tabs = (Object.keys(LABELS) as Tab[]).filter((t) => panels[t]);
+  const tabs = (Object.keys(SEASON_TABS) as Tab[]).filter((t) => panels[t]);
   const tab = tabs.find((t) => t === params.get("tab")) ?? "schedule";
   const [switchedOn, toggle] = useStoredSwitch("season-checker");
   const checker = !!panels.checker && switchedOn;
@@ -119,7 +119,7 @@ export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
                 tab === t ? "bg-white shadow-sm dark:bg-neutral-800" : "text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
               }`}
             >
-              {LABELS[t]}
+              {SEASON_TABS[t]}
             </button>
           ))}
         </ScrollRow>

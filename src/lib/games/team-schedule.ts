@@ -48,6 +48,7 @@ export interface NightGame {
 /**
  * The playoff nights a team may still play on but has no game for yet: one per night, however many brackets share it.
  * From the night's first game to the end of its last (`minutes` is a game's length); no start when no game has a time.
+ * A team without a seed may still get any open one, so its nights stay until every seed is filled.
  */
 export function playoffNights<T extends NightGame>(games: T[], team: string, minutes: (g: T) => number) {
   const real = games.filter((g) => g.status !== "cancelled" && secondFinal(g, games) !== "no");

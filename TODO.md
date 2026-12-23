@@ -12,6 +12,8 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
    **Generate** and save (the season must skip March 16). Add contacts, refs and who enters scores. Press **Send me a
    test**. Check the Twilio campaign covers RecGames' texts, admin dispute texts and STOP/START/HELP included
    (docs/scores.md). Paste the email templates into Supabase if that isn't done. A real test night with one season on.
+   Suggested next three (Dec 23): a full practice night on the live site, signed in, with **Scorecards** switched on
+   (they're off for Spring 2027); day-before reminders and change notices; then registration with payment.
 3. After: coaches (item 8), reminders and change notices, reschedule requests.
    **Team registration with payment** (Mike, Dec 23; high): needed by about March 2027, for another league's summer
    season that registers in March or April. See "Registration" below.
@@ -22,7 +24,6 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
 ## Set up (needs Mike)
 
 - [x] Connect the `recGames` Supabase project (Supabase MCP / GitHub integration) and apply the first migration.
-      The project isn't visible to the Supabase connector yet.
 - [x] Vercel project (iad1) for this repo, with the env settings in `.env.example`.
 - [x] Buy the domain: www.recgames.app.
 
@@ -116,7 +117,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
         right away; the same role on the other team gets a review text; public disputes (name + corrected scores) go
         to admins by email and text to approve or deny. Scores can be entered or changed any time after the game, not
         only on game night (rescheduled games, mostly outdoors): the same link or login works until the season ends.
-11. [ ] Venues on the organization, inherited by its leagues and seasons: name, address, notes and zero or more courts. A game is at a court, or at a venue with no courts (a
+11. [x] Venues on the organization, inherited by its leagues and seasons: name, address, notes and zero or more courts. A game is at a court, or at a venue with no courts (a
         park). Parks need no special times: a park season just has one time slot. The scheduler plans by "places"
         (a court, or a court-less venue).
 12. [x] Contact visibility: per role (captain, coach, player) pick who they see (nobody, their team, their team plus
@@ -137,7 +138,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
     - [x] Seasons card like RecDraft's: "+ New season" next to "Active seasons", and one "+ Import season"
           above the box (Mike, Dec 23).
 16. [ ] Season setup, next (Dec 22, see docs/season-setup.md): Playoffs editor and Fill playoff seeds are done; the
-        **public schedule page** (nights, times, courts, teams, scores, playoff games, brackets with placeholders at the bottom).
+        public schedule page too. Still open:
     - [x] A game at a park with no courts doesn't record which park (`matches` has `court_id` only): add the venue to
           the game, for the schedule builder, the import and the public page.
     - [ ] Two brackets on the same night are placed separately and can overlap on courts.
@@ -154,26 +155,28 @@ Organization follow-ups:
 - [x] Officials rows (ids only) are readable for any public organization, even for a private league's refs.
 - [ ] Organization versions of the console actions (owners, add or remove) in `/system`.
 - [ ] Sign-in activity log: `signIn` logs one `admin_login` per league-admin row only, not for org admins.
-- [ ] Refs who aren't on a roster aren't named publicly yet; decide how refs show on public pages.
+- [x] Refs show on public pages by first name (a last initial when two share one).
 
 ## Phase 1 pages
 
 - [x] Sign up / log in / account (copy RecDraft's flows), site admin.
 - [x] Create a league; league settings (scorecard mode, tiebreakers, set format and scoring).
-- [ ] Players, contacts, conflict rules, officials.
-- [ ] Seasons: teams by hand or CSV (`parseTeamCsv`), rosters and captains.
+- [x] Players, contacts, conflict rules, officials.
+- [x] Seasons: teams by hand or CSV (`parseTeamCsv`), rosters and captains.
 - [x] Import a past season (higher priority): its teams, schedule and results (from a CSV, and LeagueLobster's
       export), shown with standings and brackets like any season. Lets Mike see how a real season looks in RecGames
       before running the next one. Same shape as RecDraft's past season import: settings worked out from the file,
       "same team?" matching, then review.
-- [ ] Venues, courts, time slots, nights and blackouts.
+- [x] Venues, courts, time slots, nights and blackouts.
 - [x] Schedule builder: generate, drag to adjust, clash flags, save with `save_schedule`.
 - [x] Ref assignments and week overrides; texted ref scorecard (mockup in the handoff) with Twilio.
 - [x] Captain and player links and score entry (`decideEntry`).
-- [ ] Standings, team pages, schedule, brackets, TV view, calendar feed per team.
-- [ ] Playoffs: build brackets from standings (`buildBrackets` → `save_brackets`), seeds into the first round.
+- [x] Standings, team pages, schedule, brackets, calendar feed per team (playoff nights included).
+- [ ] TV view, full screen.
+- [x] Playoffs: build brackets from standings (`buildBrackets` → `save_brackets`), seeds into the first round.
 - [x] Activity log page.
-- [ ] League logo, About page (site_content table is ready), "Also a player" for admins who play.
+- [x] League logo, About block.
+- [ ] "Also a player" for admins who play.
 - [ ] From security review (low): make the site admin code's attempt count atomic; HMAC the code hash with a server
       secret; a site-wide cap on contact messages; sync `SITE_ADMIN_EMAILS` at login instead of on every check; send
       an invite even when the email already has an account (today it adds them at once and says so).
@@ -196,7 +199,6 @@ Organization follow-ups:
 - [ ] Coaches with two teams in a season: make those teams a team conflict automatically.
 - [ ] Drafts under organizations (RecDraft's features), so players are shared across draft, league and tournament.
 
-- [ ] Import teams and rosters from RecDraft.
 - [x] Captains see teammates' contacts per league privacy settings.
 - [ ] Invited site admins (RecDraft's phone + code flow).
 - [x] Email or text the league or a team (Send a message).

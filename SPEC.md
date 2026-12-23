@@ -68,8 +68,8 @@ RecDraft's sister app or talk about drafting.
 
 ## Design decisions: screens
 
-- **Phone first**, checked at 380px, with dark mode (a sun and a moon in the footer, as in RecDraft; it follows the device until one is
-  picked, Mike, Dec 23). Plain Tailwind, neutral grays, one emerald accent; amber means "needs a
+- **Light and dark:** a sun and a moon in the footer, as in RecDraft; follows the device until one is picked (Mike, Dec 23).
+- **Phone first**, checked at 380px, with dark mode. Plain Tailwind, neutral grays, one emerald accent; amber means "needs a
   look", red is for errors and deleting.
 - **Dashboards are tiles.** No tab bars on admin screens; a back link goes up. Each tile sums up what's inside and flags
   what needs fixing.
@@ -184,9 +184,10 @@ RecDraft's sister app or talk about drafting.
   out behind every public page (Mike, Dec 23).
 - **Custom pages** (`/<org>/pages/<page>`, Mike, Dec 23): a title and one block of text, Markdown or HTML. Organization admins write
   them under Pages, with an **About** block for the homepage (above the seasons), in a pop-out with Write and Preview. Public pages
-  have a menu on top: Home, **Standings** and **Schedule** while there's an active season (public, not archived; Mike, Dec 23), then the pages in
-  the admin's order; the pages under one show in a second row when it's open. With several active seasons, Standings and Schedule open the
-  newest one and list them all in the second row. No menu without an active season or a page. The menu stays on top while the page scrolls; the open page
+  have a menu on top: Home, the season while there's an active one (public, not archived; Mike, Dec 23), then the pages in the admin's order; the
+  pages under one show in a second row when it's open. The season is **Standings** and **Schedule** on a phone, where those are tabs, and
+  one **Season** from 1024px, where its page shows both side by side (Mike, Dec 23). With several active seasons it opens the newest and
+  lists them all in the second row. No menu without an active season or a page. The menu stays on top while the page scrolls; the open page
   is underlined in green, and the page it's under is only bold (Mike, Dec 23). A page's address never changes. `rich-text.ts` cleans
   the HTML each time it's shown: no scripts or forms, embeds only from YouTube and Google, and pictures
   only from other sites (one on ours could act as the visitor; email sign-in links also refuse to load as a picture). HTML with its own `<style>` keeps its design, sealed in a box: it can't
@@ -272,8 +273,8 @@ RecDraft's sister app or talk about drafting.
   button (it asks first, then Apple or Outlook, Google, or copy the link), the roster, then the schedule (Mike, Dec 23).
   Each playoff night the team may still play on holds one tentative entry, from the night's first game to the end of its
   last (minutes per set × the most sets): named for its bracket, or "Playoffs" when several share the night. The team's own
-  game replaces it once known, and a night they can't reach any more goes (`playoffNights`, Mike, Dec 23). A
-  season setting, off to start, shows captains under team names on the schedule: "(Ashley)", with a last initial only when
+  game replaces it once known (calendar apps show that as one entry removed and another added), and a night they can't
+  reach any more goes (`playoffNights`, Mike, Dec 23). A season setting, off to start, shows captains under team names on the schedule: "(Ashley)", with a last initial only when
   two captains in the season share a first name (`captain-names.ts`). Under the team name: record, place, and a win or loss
   streak of two or more until the season's last game is in. Playoff games never count in the standings; once
   the season has a champion (the winner of the top seed's bracket, so never the Toilet Bowl's), a small gold trophy sits
@@ -457,7 +458,7 @@ All pure, all tested (`npx vitest run`).
   worked out from results each time, never stored.
 - **Round names** (Mike, Dec 23): single elimination is Final, Semifinal, Quarterfinal, Round of 16. A short first round
   is the Play-in when under half of it is played (9 teams: 8 v 9), else the First round. Double elimination says the side:
-  Winners round 1, Winners final, Losers round 1, Losers final, then one Championship. Games are numbered when a round
+  Winners round 1, Winners final, Losers round 1, Losers final, then the Final (never "Championship", Mike, Dec 23). Games are numbered when a round
   has several (`gameName`).
 - **Brackets** (`brackets.ts`): single elimination (optional third-place game) and double elimination (optional reset
   final), standard seeding with byes for the top seeds, linked brackets (entrants can be another bracket's round losers,

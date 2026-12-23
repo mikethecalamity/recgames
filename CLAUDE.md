@@ -75,7 +75,8 @@ architecture and judgment calls yourself.
   this conversation.
 - Verify reports before acting on them — Haiku agents can be wrong.
 - Work isn't done until test-runner passes and code-reviewer has no
-  "Must fix" items.
+  "Must fix" items. Fix the "Should fix" items and nitpicks too; for one
+  that's wrong or would make things worse, tell Mike why it was left.
 
 ## RecGames specifics (pass these to agents in their prompts)
 

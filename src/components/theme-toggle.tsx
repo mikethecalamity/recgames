@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 type Theme = "system" | "light" | "dark";
@@ -42,6 +42,8 @@ function stored(): Theme {
 export function ThemeToggle() {
   // Filled in after mount (the server can't know the choice)
   const [showing, setShowing] = useState<"light" | "dark" | null>(null);
+  // Picked on this page: the account's older choice, arriving late, doesn't undo it
+  const picked = useRef(false);
 
   useEffect(() => {
     let mine = stored();
@@ -52,8 +54,8 @@ export function ThemeToggle() {
     // once made the sign-in service the bottleneck. A choice made on another device shows at the next token refresh.
     const supabase = createClient();
     supabase.auth.getSession().then(({ data }) => {
-      const saved = data.session?.user.user_metadata?.theme as Theme | undefined;
-      if (saved && saved !== mine && ["system", "light", "dark"].includes(saved)) {
+      const saved: unknown = data.session?.user.user_metadata?.theme;
+      if (!picked.current && saved !== mine && (saved === "system" || saved === "light" || saved === "dark")) {
         mine = saved;
         try {
           localStorage.setItem("theme", saved);
@@ -63,12 +65,15 @@ export function ThemeToggle() {
     });
     // Device setting changes (e.g. sunset) while nothing is picked
     const media = matchMedia("(prefers-color-scheme: dark)");
-    const follow = () => stored() === "system" && setShowing(apply("system"));
+    const follow = () => {
+      if (stored() === "system") setShowing(apply("system"));
+    };
     media.addEventListener("change", follow);
     return () => media.removeEventListener("change", follow);
   }, []);
 
   function choose(next: Theme) {
+    picked.current = true;
     try {
       localStorage.setItem("theme", next);
     } catch {}
@@ -81,17 +86,17 @@ export function ThemeToggle() {
   }
 
   return (
-    <div role="radiogroup" aria-label="Theme" className="inline-flex rounded-full border border-neutral-300 p-0.5 dark:border-neutral-700">
+    <div role="group" aria-label="Theme" className="inline-flex rounded-full border border-neutral-300 p-0.5 dark:border-neutral-700">
       {OPTIONS.map((o) => (
         <button
           key={o.value}
           type="button"
-          role="radio"
-          aria-checked={showing === o.value}
+          aria-pressed={showing === o.value}
           aria-label={o.label}
           title={o.label}
           onClick={() => choose(o.value)}
-          className={`rounded-full px-3 py-1.5 ${
+          // The ::before makes it 44px tall to a finger without looking bigger
+          className={`relative rounded-full px-3.5 py-1.5 before:absolute before:inset-x-0 before:-inset-y-2 ${
             showing === o.value ? "bg-neutral-200 dark:bg-neutral-700" : "opacity-60 hover:opacity-100"
           }`}
         >
