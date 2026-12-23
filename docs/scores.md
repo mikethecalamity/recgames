@@ -78,6 +78,8 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - A game's score opens 5 minutes before it starts (`OPENS_EARLY`; Mike, Dec 23). Before that the link page says when, and a page
   that's already open unlocks by itself.
 - Every text starts with who it's from: "BVLA via RecGames:" (`textFrom`; Mike, Dec 23), as RecDraft's do.
+- **View schedule** on a ref's link lists the whole season, a line for each game (playoffs too, with placeholders until teams are known).
+  Tapping a game opens its score boxes.
 - Text: a text, or an email for someone with no phone. Email: never a text. Both: a text and an email, each to whoever
   has that contact, with the same link. No text goes unless texting is ready (`textingStatus()`: Twilio campaign
   approved), and an organization that collects only email is never texted.

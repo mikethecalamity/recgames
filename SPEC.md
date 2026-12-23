@@ -291,6 +291,11 @@ RecDraft's sister app or talk about drafting.
 - **Playoff order is kept** (Mike, Dec 23; `outOfOrder`): a game can't start before the games its teams come from are over, in its own
   bracket or another (the Toilet Bowl before the Finals its winner goes on to), and a bracket's earlier rounds don't start after later
   ones. Neither the settings nor Edit saves otherwise, and Change a night can't move a playoff night past another.
+- **Playoffs after the regular season** (Mike, Dec 23): playoffs can be on a date with regular games (a one-day league), but every playoff
+  game starts after the last regular-season game is over (its start plus the gap between time slots; exhibitions and called-off games
+  don't count). Checked as the date is picked and when a game is moved; the database refuses one that starts before the last regular game does.
+  Regular games moved past the playoffs later show as warnings on the Playoffs page. Imports keep what the file says. Underneath, that date has a regular and a
+  playoff night. A ref's scorecard link covers both.
 - **One game at a time on a court** (Mike, Dec 23): a playoff game can't be moved onto a court that's in use then (its length is minutes per
   set × the most sets), and brackets on one night work around each other. The schedule page marks two games at one venue and time in red on
   the games, and **Save schedule** waits until every red one is fixed.

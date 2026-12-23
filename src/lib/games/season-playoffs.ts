@@ -3,7 +3,10 @@
  * games with sources, feed pointers, dates, times and courts) and the standings fill_playoff_seeds needs. Pure.
  */
 import { bracketMatch, buildBrackets, feedsOf, gameName, type BracketMatch, type BracketRow as GameRow, type Source } from "./brackets";
+import { clock, weekday } from "./dates";
 import { zonedInstant } from "./links";
+import { gameMinutes } from "./refs";
+import { shortNight } from "./scorecard-send";
 import { minutesInto, placePlayoffGames, toBracketDefs, type PlacedMatch, type PlayoffConfig } from "./playoffs";
 import { standings, type HeadToHead, type StandingsMatch, type Tiebreaker } from "./standings";
 
@@ -204,4 +207,47 @@ export function seedStandings(
   const games = standingsMatches(played, ties);
   const ids = teams.map((t) => t.id);
   return standings(ids, games, tiebreakers, headToHead).map((r) => r.team);
+}
+
+/** When the regular season is over, in the league's own date and time, and as the playoff screens say it. */
+export interface RegularEnd {
+  date: string;
+  time: string;
+  text: string;
+}
+
+/**
+ * The end of the last regular-season game (its start plus gameMinutes), or with no games yet, of the last night's last time.
+ * Exhibitions, and games that are off, don't count. Null when there's nothing to go by.
+ */
+export function regularEnd(
+  games: { starts_at: string | null; status: string; exhibition?: boolean }[],
+  nights: string[],
+  slots: { weekday: number | null; starts_at: string }[],
+  timeZone: string,
+): RegularEnd | null {
+  const starts = games.flatMap((g) =>
+    g.starts_at && !g.exhibition && g.status !== "cancelled" && g.status !== "postponed" ? Date.parse(g.starts_at) : [],
+  );
+  const night = [...nights].sort().at(-1);
+  if (!starts.length && night) {
+    const own = slots.filter((s) => s.weekday === weekday(night));
+    const last = (own.length ? own : slots.filter((s) => s.weekday === null)).map((s) => s.starts_at.slice(0, 5)).sort();
+    if (last.length) starts.push(zonedInstant(night, last.at(-1)!, timeZone).getTime());
+  }
+  if (!starts.length) return null;
+  const end = new Date(Math.max(...starts) + gameMinutes(slots) * 60_000);
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone }).format(end);
+  const time = end.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone });
+  return { date, time, text: `Playoffs start after the last regular-season game, which ends about ${clock(time)} on ${shortNight(date)}.` };
+}
+
+export const beforeEnd = (date: string, time: string, end: RegularEnd | null | undefined) =>
+  !!end && `${date} ${time}` < `${end.date} ${end.time}`;
+
+/** Playoff games that start before the regular season is over, by game. */
+export function tooEarly(games: PlacedMatch[], end: RegularEnd | null, timeZone: string): { key: string; text: string }[] {
+  if (!end) return [];
+  const over = zonedInstant(end.date, end.time, timeZone).getTime();
+  return games.flatMap((g) => (g.startsAt && Date.parse(g.startsAt) < over ? [{ key: g.key, text: `${g.name}: ${end.text}` }] : []));
 }

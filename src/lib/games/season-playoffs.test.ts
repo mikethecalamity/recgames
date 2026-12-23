@@ -1,6 +1,16 @@
+import type { PlacedMatch } from "./playoffs";
 import { describe, expect, it } from "vitest";
 import { doubleBooked, outOfOrder, parsePlayoffs } from "./playoffs";
-import { asSaved, buildSeasonPlayoffs, countedMatches, placedMatches, seedStandings } from "./season-playoffs";
+import {
+  beforeEnd,
+  regularEnd,
+  tooEarly,
+  asSaved,
+  buildSeasonPlayoffs,
+  countedMatches,
+  placedMatches,
+  seedStandings,
+} from "./season-playoffs";
 
 const seeds = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "seed", seed: from + i }));
 const one = { all: { kind: "best_of", sets: 1 } };
@@ -182,5 +192,42 @@ describe("outOfOrder and doubleBooked", () => {
     expect(both.map((x) => x.key).sort()).toEqual(finals.map((m) => m.key).sort());
     const cancelled = asSaved(matches, zone).map((r) => ({ ...r, court_id: "c1", starts_at: at, status: "cancelled" }));
     expect(doubleBooked(placedMatches(cancelled, config, names))).toEqual([]);
+  });
+});
+
+describe("after the regular season", () => {
+  const slots = [
+    { weekday: null, starts_at: "17:00:00" },
+    { weekday: null, starts_at: "18:00:00" },
+  ];
+  const at = (iso: string, more = {}) => ({ starts_at: iso, status: "scheduled", ...more });
+
+  it("is when the last game is over; exhibitions and games that are off don't count", () => {
+    const end = regularEnd(
+      [
+        at("2026-12-23T22:00:00Z"),
+        at("2026-12-23T23:00:00Z"),
+        at("2026-12-24T03:00:00Z", { exhibition: true }),
+        at("2026-12-30T23:00:00Z", { status: "cancelled" }),
+      ],
+      ["2026-12-30"],
+      slots,
+      "America/New_York",
+    )!;
+    expect(end).toMatchObject({ date: "2026-12-23", time: "19:00" });
+    expect(end.text).toBe("Playoffs start after the last regular-season game, which ends about 7:00 PM on Wed Dec 23.");
+    expect([beforeEnd("2026-12-23", "18:30", end), beforeEnd("2026-12-23", "19:00", end), beforeEnd("2026-12-22", "20:00", end)]).toEqual([
+      true,
+      false,
+      true,
+    ]);
+    const game = (startsAt: string) => ({ key: "a", name: "Final", startsAt }) as PlacedMatch;
+    expect(tooEarly([game("2026-12-23T23:30:00Z")], end, "America/New_York")).toHaveLength(1);
+    expect(tooEarly([game("2026-12-24T00:00:00Z")], end, "America/New_York")).toEqual([]);
+  });
+
+  it("goes by the last night's last time before there are games", () => {
+    expect(regularEnd([], ["2026-12-16", "2026-12-23"], slots, "America/New_York")).toMatchObject({ date: "2026-12-23", time: "19:00" });
+    expect(regularEnd([], [], slots, "America/New_York")).toBeNull();
   });
 });

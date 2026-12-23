@@ -54,12 +54,13 @@ async function Refs({ params }: { params: Params }) {
     leagueRefs(supabase, league.id, org.contact_rule),
     supabase
       .from("event_days")
-      .select("id, plays_on")
+      .select("id, plays_on, is_playoffs")
       .eq("event_id", eid)
       .eq("is_blackout", false)
       .gte("plays_on", todayIn(zone))
       .order("plays_on")
-      .then((r) => must<{ id: string; plays_on: string }[]>(r)),
+      .order("is_playoffs")
+      .then((r) => must<{ id: string; plays_on: string; is_playoffs: boolean }[]>(r)),
     supabase
       .from("teams")
       .select("id, name")
@@ -297,6 +298,7 @@ async function Refs({ params }: { params: Params }) {
               >
                 <summary className="cursor-pointer font-medium">
                   {dayLabel(d.plays_on)}
+                  {d.is_playoffs && " · playoffs"}
                   {gaps > 0 && <span className="ml-2 text-sm font-normal text-amber-700 dark:text-amber-400">{gaps} without a ref</span>}
                   {warned > 0 && <span className="ml-2 text-sm font-normal text-amber-700 dark:text-amber-400">⚠ {warned}</span>}
                 </summary>

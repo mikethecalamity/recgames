@@ -423,7 +423,7 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
   const db = createAdminClient();
   let q = db.from("matches").select(MATCH_COLUMNS).eq("event_id", person.eventId).order("starts_at").order("id").limit(2000);
   if (person.teamId) q = q.or(`home_team_id.eq.${person.teamId},away_team_id.eq.${person.teamId}`);
-  const waits = person.role === "ref" && !season;
+  const waits = person.role === "ref";
   const found = must<MatchRow[]>(await q).filter(
     (m) => ((m.home_team_id && m.away_team_id) || (waits && m.bracket_id)) && (season || onNight(person, m)),
   );

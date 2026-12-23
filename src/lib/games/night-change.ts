@@ -72,6 +72,13 @@ export function planChange(
     const passed =
       night.playoffs && nights.filter((n) => n.playoffs && !n.off).find((n) => n !== night && n.date < night.date !== n.date < change.to);
     if (passed) return { error: `Playoff nights have to stay in order: this one can't pass ${shortNight(passed.date)}.` };
+    const lastRegular = nights
+      .filter((n) => !n.playoffs && !n.off && (n.games.length || n.stays))
+      .map((n) => n.date)
+      .sort()
+      .at(-1);
+    if (night.playoffs && lastRegular && change.to < lastRegular)
+      return { error: `Playoffs come after the regular season, which runs to ${shortNight(lastRegular)}.` };
     to.set(night, change.to);
   } else if (change.kind === "end") {
     const last = nights
@@ -99,9 +106,12 @@ export function planChange(
       .sort()
       .at(-1)!;
     const first = playoffNights[0].date;
+    // Playoffs on the last regular date stay with it
+    const shared = nights.some((n) => !n.off && !n.playoffs && n.date === first);
+    const clear = (date: string) => (shared ? date >= lastRegular : date > lastRegular);
     let days = 7;
-    while (addDays(first, days) <= lastRegular || playoffNights.some((n) => off.has(addDays(n.date, days)))) days += 7;
-    playoffs = { from: first, to: addDays(first, days), must: lastRegular >= first };
+    while (!clear(addDays(first, days)) || playoffNights.some((n) => off.has(addDays(n.date, days)))) days += 7;
+    playoffs = { from: first, to: addDays(first, days), must: !clear(first) };
     if (movePlayoffs ?? playoffs.must) {
       playoffDays = days;
       for (const n of playoffNights) to.set(n, addDays(n.date, days));

@@ -9,10 +9,19 @@ import type { BracketRow, Source } from "@/lib/games/brackets";
 import { isDate } from "@/lib/games/dates";
 import { zonedInstant } from "@/lib/games/links";
 import { doubleBooked, fitPlayoffs, isTime, outOfOrder, parsePlayoffs, playoffsOutdated, type PlayoffConfig } from "@/lib/games/playoffs";
-import { asSaved, buildSeasonPlayoffs, countedMatches, placedMatches, seedStandings, type MatchRow } from "@/lib/games/season-playoffs";
+import {
+  asSaved,
+  buildSeasonPlayoffs,
+  countedMatches,
+  placedMatches,
+  seedStandings,
+  tooEarly,
+  type MatchRow,
+} from "@/lib/games/season-playoffs";
 import { sportOf } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import { createClient } from "@/lib/supabase/server";
+import { loadRegularEnd } from "./regular-end";
 
 // A season's playoffs. League admins only: the season is looked up by id, then its league is checked with
 // requireLeagueAdmin; the database functions check it again and that every id belongs to this season.
@@ -137,8 +146,12 @@ async function place(seasonId: string, pick: (games: GameRow[], usual: MatchRow[
   } catch (e) {
     return { error: (e as Error).message };
   }
-  const built = await build(supabase, season.id, event.id, cfg);
+  const [built, end] = await Promise.all([
+    build(supabase, season.id, event.id, cfg),
+    loadRegularEnd(supabase, event.id, league.timezone).catch(() => undefined),
+  ]);
   if ("error" in built) return built;
+  if (end === undefined) return { error: "Couldn't read the schedule. Try again." };
   if (!games) return { error: "Couldn't read the playoff games. Try again." };
   const moves = pick(games, built.matches);
   if (!moves.length) return { error: "The playoffs changed since this was opened. Reload the page." };
@@ -155,7 +168,11 @@ async function place(seasonId: string, pick: (games: GameRow[], usual: MatchRow[
   const names = new Map(cfg.map((b) => [b.key, b.name]));
   const placed = placedMatches(after, cfg, names);
   const only = new Set(moves.map((m) => m.game.bracket_key));
-  const [wrong] = [...outOfOrder(placed, only), ...doubleBooked(placed, only)];
+  const [wrong] = [
+    ...tooEarly(placed, end, league.timezone).filter((e) => only.has(e.key)),
+    ...outOfOrder(placed, only),
+    ...doubleBooked(placed, only),
+  ];
   if (wrong) return { error: wrong.text };
 
   const { error } = await supabase.rpc("move_playoff_games", {
@@ -199,8 +216,13 @@ export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Pro
     return {};
   }
 
-  const [built, games] = await Promise.all([build(supabase, season.id, event.id, cfg), playoffGames(supabase, event.id)]);
+  const [built, games, end] = await Promise.all([
+    build(supabase, season.id, event.id, cfg),
+    playoffGames(supabase, event.id),
+    loadRegularEnd(supabase, event.id, league.timezone).catch(() => undefined),
+  ]);
   if ("error" in built) return built;
+  if (end === undefined) return { error: "Couldn't read the schedule. Try again." };
   if (!games) return { error: "Couldn't save the playoffs." };
   // Games moved by hand stay put while their bracket has the same games (save_season_playoffs)
   const keys = (list: { key: string }[]) =>
@@ -218,7 +240,11 @@ export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Pro
   const names = new Map(built.brackets.map((b) => [b.key, b.name]));
   const placed = placedMatches(asSaved(built.matches, league.timezone, moved), cfg, names);
   // Two brackets on one night work around each other, so only a game moved by hand can be in the way
-  const [wrong] = [...outOfOrder(placed), ...doubleBooked(placed, new Set(moved.map((g) => g.bracket_key)))];
+  const [wrong] = [
+    ...tooEarly(placed, end, league.timezone),
+    ...outOfOrder(placed),
+    ...doubleBooked(placed, new Set(moved.map((g) => g.bracket_key))),
+  ];
   if (wrong) return { error: `${wrong.text}${moved.length ? " If a game was moved by hand, move or reset it first." : ""}` };
   const { error } = await supabase.rpc("save_season_playoffs", {
     p_event: event.id,

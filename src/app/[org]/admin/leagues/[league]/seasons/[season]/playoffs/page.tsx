@@ -6,13 +6,14 @@ import { bracketMatch, describeSource, gameName, type BracketRow, type Source } 
 import { publicRefs } from "@/lib/public-refs";
 import { doubleBooked, fitPlayoffs, outOfOrder, parsePlayoffs, playoffsOutdated, type PlayoffConfig } from "@/lib/games/playoffs";
 import { nightOf } from "@/lib/games/scorecard-send";
-import { placedMatches } from "@/lib/games/season-playoffs";
+import { placedMatches, tooEarly } from "@/lib/games/season-playoffs";
 import { sportOf } from "@/lib/games/sports";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { PlayoffsEditor } from "../../../playoffs-editor";
 import { loadSeason } from "../../load";
 import { saveSeasonPlayoffs } from "./actions";
+import { loadRegularEnd } from "./regular-end";
 import { PlayoffGames, type PlayoffGame } from "./playoff-games";
 import { UpdateBrackets } from "./update-brackets";
 
@@ -86,7 +87,11 @@ async function Playoffs({ params }: { params: Params }) {
       .eq("event_id", event?.id ?? "")
       .returns<{ court: { id: string; name: string; venue: { name: string; nickname: string | null } | null } | null }[]>(),
   ]);
-  const refs = await publicRefs(supabase, season.id);
+  const [refs, end] = await Promise.all([
+    publicRefs(supabase, season.id),
+    // The save checks it too
+    event && !season.is_template ? loadRegularEnd(supabase, event.id, league.timezone).catch(() => null) : null,
+  ]);
   const teamName = new Map((teams ?? []).map((t) => [t.id, t.name]));
   const courtName = new Map(
     (courts ?? []).flatMap(({ court }) => (court ? [[court.id, venueLabel(court.venue, court.name)] as const] : [])),
@@ -107,7 +112,7 @@ async function Playoffs({ params }: { params: Params }) {
     config.length > 0 && (rows ?? []).every((r) => r.result_status === "none") && playoffsOutdated(fitted.config, everything);
 
   const placed = placedMatches(rows ?? [], config, bracketName);
-  const clashes = [...outOfOrder(placed), ...doubleBooked(placed)];
+  const clashes = [...tooEarly(placed, end, league.timezone), ...outOfOrder(placed), ...doubleBooked(placed)];
   const inOrder = byTimeThenVenue((r: Row) => courtName.get(r.court_id ?? ""));
   const games = all
     .sort((x, y) => inOrder(x.row, y.row) || x.row.bracket_key.localeCompare(y.row.bracket_key))
@@ -145,6 +150,7 @@ async function Playoffs({ params }: { params: Params }) {
         </Card>
       )}
       <PlayoffsEditor
+        end={end}
         initial={own ? config : []}
         own={own}
         leagueConfig={leagueConfig}
@@ -156,6 +162,7 @@ async function Playoffs({ params }: { params: Params }) {
       />
       {games.length > 0 && (
         <PlayoffGames
+          end={end}
           seasonId={season.id}
           games={games}
           courts={[...courtName].map(([id, name]) => ({ id, name }))}

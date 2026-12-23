@@ -4,6 +4,7 @@ import { useState } from "react";
 import { focusLeft, StatusText, type RowStatus } from "@/components/autosave";
 import { Card, Field, Input, Select } from "@/components/ui";
 import { doubleBooked } from "@/lib/games/playoffs";
+import { beforeEnd, type RegularEnd } from "@/lib/games/season-playoffs";
 import { movePlayoffGame, resetPlayoffGames } from "./actions";
 import { clock } from "@/lib/games/dates";
 
@@ -62,11 +63,14 @@ export function PlayoffGames({
   games,
   courts,
   canEdit,
+  end,
 }: {
   seasonId: string;
   games: PlayoffGame[];
   courts: { id: string; name: string }[];
   canEdit: boolean;
+  /** When the regular season is over: playoff games start after it */
+  end: RegularEnd | null;
 }) {
   // The game being edited, and where it would go
   const [open, setOpen] = useState<({ id: string } & Spot) | null>(null);
@@ -87,8 +91,9 @@ export function PlayoffGames({
 
   const edited = open && games.find((g) => g.id === open.id);
   const changed = edited && (open.date !== edited.date || open.time !== edited.time || open.court !== edited.court);
-  const taken = changed ? takenBy(games, open.id, open) : undefined;
-  /** Saved when focus leaves the boxes, like the rest of the page, but never onto a venue that's in use then. */
+  const early = changed && open.date && open.time && beforeEnd(open.date, open.time, end) ? end!.text : undefined;
+  const taken = early ?? (changed ? takenBy(games, open.id, open) : undefined);
+  /** Saved when focus leaves the boxes, like the rest of the page, but never onto a venue that's in use then, or before the regular season is over. */
   const keep = () => {
     if (!open || !changed || taken) return;
     const { id, date, time, court } = open;

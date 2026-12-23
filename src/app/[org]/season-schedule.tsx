@@ -230,6 +230,7 @@ export async function SeasonSchedule({
         .select("id, plays_on, label, is_playoffs, is_blackout, note")
         .eq("event_id", event.id)
         .order("plays_on")
+        .order("is_playoffs")
         .returns<DayRow[]>(),
       supabase
         .from("matches")
@@ -391,6 +392,8 @@ export async function SeasonSchedule({
   const listNights = nights.flatMap((d) => {
     const games = (byDay.get(d.id) ?? []).sort(byTimeThenVenue(where));
     if (!d.is_blackout && !games.length) return [];
+    // Skipped for the regular season, but the playoffs are on it
+    if (d.is_blackout && nights.some((o) => o.plays_on === d.plays_on && !o.is_blackout)) return [];
     return [
       {
         id: d.id,

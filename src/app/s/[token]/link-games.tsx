@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useState, useTransition, type ReactNode } from "react";
 import { inputClass } from "@/components/autosave";
 import { SetBoxes } from "@/components/set-boxes";
 import {
@@ -97,13 +97,13 @@ export function SeasonGames({ token, data }: { token: string; data: LinkPageData
           {person.league} · Ref: {person.name}
         </p>
         <p className="mt-2 text-xs text-neutral-500">
-          Open a night to enter or change a score, from {OPENS_EARLY} minutes before the game.
+          Tap a game to enter or change its score, from {OPENS_EARLY} minutes before it starts.
         </p>
       </header>
       <OpenOnTime at={cards.map((c) => (c.off || c.pending ? null : c.opensAt))} />
       {nights.length === 0 && <p className="text-neutral-500">No games yet.</p>}
       {nights.map(([date, list]) => {
-        const missing = list.filter((c) => c.started && !c.off && c.result === "none").length;
+        const missing = list.filter((c) => c.started && !c.off && !c.pending && c.result === "none").length;
         return (
           <details key={date ?? "none"} open={date === open} className="rounded-xl border border-neutral-200 p-3 dark:border-neutral-800">
             <summary className="cursor-pointer font-semibold">
@@ -112,15 +112,53 @@ export function SeasonGames({ token, data }: { token: string; data: LinkPageData
                 {missing ? `${missing} without a score` : `${list.length} ${list.length === 1 ? "game" : "games"}`}
               </span>
             </summary>
-            <ul className="mt-3 space-y-3">
+            <ul className="mt-2 divide-y divide-neutral-200 dark:divide-neutral-800">
               {list.map((c) => (
-                <Card key={c.id} token={token} card={c} number={numbers.get(c.id)!} isRef={false} forfeits />
+                <ScheduleRow key={c.id} card={c}>
+                  {!c.pending && <Card token={token} card={c} number={numbers.get(c.id)!} isRef={false} forfeits />}
+                </ScheduleRow>
               ))}
             </ul>
           </details>
         );
       })}
     </>
+  );
+}
+
+/** One line of the schedule: when, where, who and the score. Tapping it opens the game's scorecard (`children`). */
+function ScheduleRow({ card, children }: { card: LinkCard; children: ReactNode }) {
+  const scored = card.score.status === "forfeit" || card.score.sets.length > 0;
+  const line = (
+    <span className="min-w-0 flex-1">
+      <span className="block text-xs break-words text-neutral-500">
+        {[card.time ?? "Time not set", card.court, card.label ?? (card.playoffs && "Playoffs"), card.ref && `Ref: ${card.ref}`]
+          .filter(Boolean)
+          .join(" · ")}
+      </span>
+      <span className="block text-sm font-medium break-words">
+        {card.home} <span className="font-normal text-neutral-500">vs</span> {card.away}
+      </span>
+      {(scored || card.off) && (
+        <span className="block text-xs break-words text-neutral-500 tabular-nums">
+          {card.off ? "Off" : scoreText(card.score, card.home, card.away)}
+        </span>
+      )}
+    </span>
+  );
+  if (!children) return <li className="py-2 opacity-60">{line}</li>;
+  return (
+    <li className="py-2">
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+          {line}
+          <span aria-hidden className="shrink-0 text-neutral-400 transition group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <ul className="pt-2">{children}</ul>
+      </details>
+    </li>
   );
 }
 

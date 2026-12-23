@@ -8,6 +8,7 @@ import { Card, Field, Input, Select, Switch } from "@/components/ui";
 import { FormatPicker } from "./settings/match-format";
 import { parsePlayoffs, roundsOf, type PlayoffBracket, type PlayoffConfig, type SeedPick } from "@/lib/games/playoffs";
 import { clock } from "@/lib/games/dates";
+import { beforeEnd, type RegularEnd } from "@/lib/games/season-playoffs";
 
 type Result = { error?: string };
 type Draft = PlayoffBracket & { uid: string; saved?: PlayoffBracket };
@@ -79,6 +80,7 @@ function BracketCard({
   status,
   onChange,
   onAdd,
+  end,
   onBlurSave,
   onDelete,
 }: {
@@ -92,6 +94,8 @@ function BracketCard({
   /** `now`: a tap (pill, switch, chip) saves at once; typing waits until focus leaves the card */
   onChange: (b: Draft, now: boolean) => void;
   onAdd: () => void;
+  /** When the season's regular games are over */
+  end?: RegularEnd | null;
   onBlurSave: () => void;
   onDelete: () => void;
 }) {
@@ -129,6 +133,7 @@ function BracketCard({
     if (!when.date) setWhenError("Pick a date.");
     else if (!when.time) setWhenError("Pick a start time.");
     else if (rest.some((n) => n.date === when.date)) setWhenError("That date is already picked.");
+    else if (beforeEnd(when.date, when.time, end)) setWhenError(end!.text);
     else {
       if (!nights.some((n) => n.date === when.date && n.time === when.time)) setNights([...rest, { date: when.date, time: when.time }]);
       openWhen(null);
@@ -408,6 +413,7 @@ export function PlayoffsEditor({
   teamCount,
   sport,
   save,
+  end,
 }: {
   initial: PlayoffConfig;
   /** Season only: false = following the league */
@@ -419,6 +425,8 @@ export function PlayoffsEditor({
   teamCount: number | null;
   sport: EditorSport;
   save: (config: PlayoffConfig | null) => Promise<Result>;
+  /** Season only: when its regular games are over; playoffs start after */
+  end?: RegularEnd | null;
 }) {
   const season = leagueConfig !== undefined;
   const [own, setOwn] = useState(initialOwn);
@@ -570,6 +578,7 @@ export function PlayoffsEditor({
             if (status[b.uid]?.state !== "idle") mark(b.uid, { state: "idle" });
             if (now) soon(b.uid);
           }}
+          end={end}
           onAdd={() => soon(d.uid, true)}
           onBlurSave={() => soon(d.uid)}
           onDelete={() => remove(d)}

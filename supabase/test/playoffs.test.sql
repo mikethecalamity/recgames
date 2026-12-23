@@ -116,7 +116,42 @@ create function pg_temp.at(p_key text) returns text language sql as $$
 select save_season_playoffs(pg_temp.ev(), '[]', pg_temp.brackets(), pg_temp.matches());
 select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F2', '2027-05-01', '18:00'))$$, '%before one its teams come from%');
 select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-20', '18:30'))$$, '%before one its teams come from%');
-select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-13', '18:00'))$$, '%regular-season night%');
+-- On a date with regular games, after the last of them
+savepoint same_day;
+reset role;
+insert into matches (event_id, day_id, starts_at, exhibition)
+  select pg_temp.ev(), d.id, ('2027-04-13 ' || t.at || ' America/New_York')::timestamptz, t.at = '22:00' from event_days d, (values ('18:00'), ('19:00'), ('22:00')) t(at)
+  where d.plays_on = '2027-04-13' and not d.is_playoffs;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-13', '19:00'))$$, '%after the last regular-season game%');
+select pg_temp.check(move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-13', '20:00')) = 1, 'an exhibition doesn''t count');
+select pg_temp.check((select count(*) = 2 and count(*) filter (where is_playoffs) = 1 from event_days where plays_on = '2027-04-13')
+  and (select d.is_playoffs from matches m join event_days d on d.id = m.day_id where m.bracket_key = 'toilet-bowl:F1'), 'one date, a regular night and a playoff night');
+select save_event_nights(pg_temp.ev(), '2027-04-06', '2027-04-13', 7, '[{"plays_on":"2027-04-06"},{"plays_on":"2027-04-13"}]');
+select pg_temp.check((select count(*) = 2 from event_days where plays_on = '2027-04-13'), 'saving the dates leaves both');
+-- Both go back a week together
+select change_night(pg_temp.ev(), e.schedule_version, (select jsonb_agg(jsonb_build_object('id', d.id, 'from', d.plays_on, 'to', d.plays_on + 2)) from event_days d where d.plays_on = '2027-04-13'), true, 2, null)
+  from events e where e.id = pg_temp.ev();
+select pg_temp.check((select count(*) = 2 and count(distinct d.id) = 2 from event_days d join matches m on m.day_id = d.id where d.plays_on = '2027-04-15' and not m.exhibition and (m.bracket_key is not null or m.starts_at = '2027-04-15 18:00 America/New_York'))
+  and (select count(*) = 1 and bool_and(is_blackout) from event_days where plays_on = '2027-04-13'), 'moved together; the old date is skipped once');
+select save_season_playoffs(pg_temp.ev(), '[]', '[]', '[]');
+select pg_temp.expect_error($$select save_season_playoffs(pg_temp.ev(), '[]', '[{"key":"x","name":"X","kind":"single","best_of":1}]',
+  '[{"key":"x:W1-1","bracket":"x","part":"winners","round":1,"position":1,"plays_on":"2027-04-15","time":"18:30"}]')$$, '%after the last regular-season game%');
+rollback to same_day;
+-- A regular night moved off a date the playoffs share leaves it skipped, and the playoffs can still be saved there
+savepoint shared;
+reset role;
+insert into matches (event_id, day_id, starts_at) select pg_temp.ev(), d.id, '2027-04-13 18:00 America/New_York' from event_days d where d.plays_on = '2027-04-13' and not d.is_playoffs;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select pg_temp.check(move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-13', '20:00')) = 1, 'shared');
+select change_night(pg_temp.ev(), e.schedule_version, (select jsonb_agg(jsonb_build_object('id', d.id, 'from', d.plays_on, 'to', '2027-04-14')) from event_days d where d.plays_on = '2027-04-13' and not d.is_playoffs), false, 0, null)
+  from events e where e.id = pg_temp.ev();
+select pg_temp.check((select string_agg(is_playoffs || ':' || is_blackout, ' ' order by is_playoffs) from event_days where plays_on = '2027-04-13') = 'false:true true:false', 'skipped beside the playoffs');
+-- That regular night is now after F1: other playoff games can still be moved, F1 only to after it
+select pg_temp.check(move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F2', '2027-04-22', '18:00')) = 1, 'one early game doesn''t hold the others');
+select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-13', '21:00'))$$, '%after the last regular-season game%');
+select pg_temp.check(move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-14', '20:00')) = 1, 'and it moves after');
+rollback to shared;
 select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-19', null))$$, '%Pick a date and a time%');
 select pg_temp.expect_error($$select move_playoff_games(pg_temp.ev(), pg_temp.mv('toilet-bowl:F1', '2027-04-19', '18:00', true, '30000000-0000-0000-0000-000000000001'))$$,
   '%isn''t one of this season%');
