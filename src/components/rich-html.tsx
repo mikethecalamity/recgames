@@ -2,12 +2,17 @@
 
 import { useLayoutEffect, useRef } from "react";
 import type { richText } from "@/lib/rich-text";
+import { ZoomPhotos } from "./photo-zoom";
 
 type Rich = Pick<ReturnType<typeof richText>, "html" | "styled">;
 
 /** Cleaned HTML from richText. One with its own <style> gets a shadow root, so its design and the site's can't touch each other. */
 export function RichHtml({ html, styled }: Rich) {
-  return styled ? <Sealed key="sealed" html={html} /> : <div className="rich-text" dangerouslySetInnerHTML={{ __html: html }} />;
+  return (
+    <ZoomPhotos>
+      {styled ? <Sealed key="sealed" html={html} /> : <div className="rich-text" dangerouslySetInnerHTML={{ __html: html }} />}
+    </ZoomPhotos>
+  );
 }
 
 function Sealed({ html }: { html: string }) {

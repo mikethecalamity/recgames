@@ -49,6 +49,17 @@ describe("richText", () => {
     const out = html(`<style>a{}</sty</style><p>x</p><style>b{content:"</template><img src=x onerror=x()>"}</style>`);
     expect(out.match(/<\//g)).toHaveLength(2); // the style's own end, and the paragraph's
   });
+  it("makes a picture with data-zoom a button, named by its alt, that opens itself or a larger one", () => {
+    const big = (v: string) => /data-zoom(?:="([^"]*)")?/.exec(html(`<img src="https://a.example/s.jpg" alt="Fall champions" ${v}>`))?.[1];
+    expect(html('<img src="https://a.example/s.jpg" alt="Fall champions" data-zoom>')).toMatch(
+      /alt="Fall champions".* role="button" tabindex="0" aria-haspopup="dialog"/,
+    );
+    expect(big('data-zoom="https://a.example/l.jpg"')).toBe("https://a.example/l.jpg");
+    for (const v of ["", "/auth/confirm", "http://a.example/l.jpg", "javascript:alert(1)"])
+      expect(html(`<img src="https://a.example/s.jpg" data-zoom="${v}">`)).toMatch(/ data-zoom /);
+    expect(html('<img src="https://a.example/s.jpg" data-zoom>')).toContain('aria-label="Photo"');
+    expect(html('<img src="https://a.example/s.jpg" alt="" tabindex="5">')).not.toMatch(/tabindex|role|zoom/);
+  });
   it("removes scripts, forms, and names the site's own styles use", () => {
     const out = html(
       `<script>alert(1)</script><style></style><img src=x onerror=alert(1)><a href="javascript:alert(1)">x</a>` +

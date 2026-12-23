@@ -193,6 +193,9 @@ Questions? [Send us a note](mailto:hello@example.com).`,
     blocks: [
       "Use a picture's full `https://` address from another website. RecGames doesn't store pictures for pages. Always describe the picture in `alt`.",
       { code: `<img src="https://example.com/photos/champions.jpg" alt="The Net Gains holding the trophy">` },
+      "Add `data-zoom` and visitors can click or tap the picture to see all of it, large, over the whole page. The X, a click anywhere or the Esc key closes it. It works with or without your own design, and for pictures from a Google Sheet.",
+      { code: `<img src="https://example.com/photos/champions.jpg" alt="The Net Gains holding the trophy" data-zoom>` },
+      'To open a bigger version than the one on the page, give its address: `data-zoom="https://example.com/photos/champions-large.jpg"`. From a sheet, use `data-zoom="{{Large photo}}"`. If that cell is blank, the picture on the page opens.',
       "Pictures stored inside a Google Sheet or Doc don't show. Neither do most Google Photos and Google Drive share links, because they open a web page and not the picture itself.",
     ],
   },
@@ -385,9 +388,9 @@ You are helping a rec sports league organizer build a page for their public RecG
 ## Allowed HTML
 
 - Tags: ${TAGS.map((t) => `\`${t}\``).join(", ")}, and \`style\`. \`h1\` works only next to a \`<style>\`. Any other tag is removed and its text usually stays. \`svg\`, \`picture\`, \`video\`, \`audio\`, \`canvas\`, \`button\`, \`input\`, \`form\` and \`script\` don't work.
-- Attributes on any tag: \`style\`, \`title\`, \`role\`, \`aria-*\`, and with a \`<style>\` also \`class\` and \`id\`. Per tag: \`a\` href; \`img\` src, alt, width, height; \`iframe\` src, title, height; \`details\` open, name; \`ol\` start, type; \`th\`/\`td\` colspan, rowspan; \`th\` scope; \`col\` span. Others, \`data-*\` and \`on…\` included, are removed. \`data-sheet\`, \`data-if\`, \`data-if-empty\`, \`data-doc\` and \`data-collapse\` are read first, then removed: don't use them in CSS selectors.
+- Attributes on any tag: \`style\`, \`title\`, \`role\`, \`aria-*\`, and with a \`<style>\` also \`class\` and \`id\`. Per tag: \`a\` href; \`img\` src, alt, width, height, data-zoom; \`iframe\` src, title, height; \`details\` open, name; \`ol\` start, type; \`th\`/\`td\` colspan, rowspan; \`th\` scope; \`col\` span. Others, any other \`data-*\` and \`on…\` included, are removed. \`data-sheet\`, \`data-if\`, \`data-if-empty\`, \`data-doc\` and \`data-collapse\` are read first, then removed: don't use them in CSS selectors.
 - Links: \`https\`, \`http\`, \`mailto\` and \`tel\`. They always open in a new tab. \`#section\` links don't work, so don't make a table of contents with links: use \`<details>\` for long pages.
-- Images: \`https\` addresses on other sites only. They load lazily.
+- Images: \`https\` addresses on other sites only. They load lazily. Add \`data-zoom\` to a photo that is small or cropped, such as a team photo on a card, to let visitors open it large and whole over the page. \`data-zoom="https://…"\` opens a larger version. The picture becomes a button named by its \`alt\`, so always write one, and don't put it inside a link or a \`<summary>\`.
 - Iframes: only \`https://www.youtube.com/embed/…\`, \`https://www.youtube-nocookie.com/embed/…\`, \`docs.google.com\`, \`calendar.google.com\`, \`drive.google.com\` and \`https://www.google.com/maps/embed…\`. Height is 600 unless \`height\` or CSS sets it. Give each one a \`title\`. For video, use CSS \`aspect-ratio: 16 / 9; height: auto\`. Google Docs and Sheets embeds are made for a white background: add \`background: #fff\`.
 
 ## CSS that works, and CSS that doesn't
@@ -396,7 +399,7 @@ You are helping a rec sports league organizer build a page for their public RecG
 - \`body\`, \`html\` and \`:root\` don't match anything. Put page-wide rules and custom properties on \`:host\` or on your own wrapper.
 - \`@import\` and \`@font-face\` don't work, so no web fonts. Leave \`font-family\` alone to match the site, or use system fonts.
 - \`url()\` works only with \`https://\` and \`data:image/\` addresses. \`image-set()\`, \`image()\` and \`src()\` are blocked.
-- \`position: fixed\` stays inside the page's own box, so floating bars and full-screen effects don't work. Anything outside the box is cut off, and wide content scrolls sideways.
+- \`position: fixed\` stays inside the page's own box, so floating bars and full-screen effects don't work. To open a photo large, use \`data-zoom\`, not \`<details>\`. Anything outside the box is cut off, and wide content scrolls sideways.
 - No JavaScript. For interaction use \`<details>\` (give several the same \`name\` so only one opens at a time), \`:hover\` and \`:focus-within\`. Never hide something behind hover alone: phones don't have it.
 
 ## Light and dark

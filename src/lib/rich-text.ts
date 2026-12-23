@@ -20,6 +20,9 @@ function embedUrl(src: string | undefined): string | null {
   return ok ? url.href : null;
 }
 
+/** Pictures come from other sites only: an address on ours could do something as the visitor */
+const OTHER_SITE = /^https:\/\//i;
+
 /** The tags a page can use (and h1, with its own <style>) */
 export const TAGS = [
   ...["h2", "h3", "h4", "h5", "h6", "p", "div", "span", "br", "hr", "blockquote", "pre", "code", "ul", "ol", "li"],
@@ -30,7 +33,7 @@ export const TAGS = [
 
 /** What a page with its own <style> starts from (the site's styles don't reach it) */
 const BASE =
-  "img,iframe{max-width:100%}img{height:auto}iframe{width:100%;border:0}a{color:#10a070}summary>:is(h2,h3,h4,h5,h6){display:inline}";
+  "img,iframe{max-width:100%}img{height:auto}iframe{width:100%;border:0}img[data-zoom]{cursor:zoom-in}a{color:#10a070}summary>:is(h2,h3,h4,h5,h6){display:inline}";
 
 /** CSS that loads nothing but pictures from other sites, like <img>: an address on ours could do something as the visitor. */
 function safeCss(css: string): string {
@@ -72,7 +75,7 @@ export function richText(source: string): { html: string; blocked: boolean; styl
       "*": ["style", "title", "role", "aria-*", ...(styled ? ["class", "id"] : [])],
       details: ["open", "name"],
       a: ["href", "target", "rel"],
-      img: ["src", "alt", "width", "height", "loading"],
+      img: ["src", "alt", "width", "height", "loading", "data-zoom", "tabindex"],
       iframe: ["src", "title", "height", "loading", "allowfullscreen", "sandbox"],
       col: ["span"],
       ol: ["start", "type"],
@@ -86,7 +89,17 @@ export function richText(source: string): { html: string; blocked: boolean; styl
       ...(!styled && { h1: "h2" }), // the page's title is its h1
       "*": (tagName, a) => ({ tagName, attribs: a.style ? { ...a, style: safeCss(a.style) } : a }),
       a: (tagName, a) => ({ tagName, attribs: { ...a, target: "_blank", rel: "noopener nofollow" } }),
-      img: (tagName, a) => ({ tagName, attribs: { ...a, loading: "lazy" } }),
+      img: (tagName, a) => {
+        const attribs: sanitizeHtml.Attributes = { ...a, loading: "lazy" };
+        delete attribs.tabindex;
+        if ("data-zoom" in a) {
+          // A button that opens it large (ZoomPhotos), named by its alt. It opens itself unless another address is given.
+          Object.assign(attribs, { role: "button", tabindex: "0", "aria-haspopup": "dialog" });
+          if (!OTHER_SITE.test(a["data-zoom"])) attribs["data-zoom"] = "";
+          if (!a.alt?.trim()) attribs["aria-label"] ||= "Photo";
+        }
+        return { tagName, attribs };
+      },
       iframe: (tagName, a) => {
         const src = embedUrl(a.src);
         if (!src) blocked = true;
@@ -104,8 +117,7 @@ export function richText(source: string): { html: string; blocked: boolean; styl
         };
       },
     },
-    // Pictures come from other sites only: an address on ours could do something as the visitor
-    exclusiveFilter: (f) => (f.tag === "iframe" && !f.attribs.src) || (f.tag === "img" && !/^https:\/\//i.test(f.attribs.src ?? "")),
+    exclusiveFilter: (f) => (f.tag === "iframe" && !f.attribs.src) || (f.tag === "img" && !OTHER_SITE.test(f.attribs.src ?? "")),
     textFilter: (text) => (plain ? text.replace(/\r?\n/g, "<br />") : text),
   });
   if (!styled) return { html, blocked, styled };
