@@ -1,6 +1,6 @@
 -- Season templates: seasons no one but admins ever sees, edited like any other and copied into new ones.
 alter table seasons add column is_template boolean not null default false,
-  add constraint seasons_template_hidden check (not is_template or (is_private and archived_at is null));
+  add constraint seasons_template_hidden check (not is_template or (is_private and archived_at is null and ends_on is null));
 
 -- Now also from another of the organization's leagues, for someone who runs both: what followed that league comes along as
 -- that league has it. p_playoffs then has that league's brackets too (seasonSource in src/lib/season-source.ts).

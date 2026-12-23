@@ -54,7 +54,7 @@ async function LeagueDashboard({
         <Link href={publicLeaguePath(org.slug, league)} className="text-emerald-700 hover:underline dark:text-emerald-400">
           Public page
         </Link>
-        {org.multiple_leagues && orgAdmin && (
+        {org.multiple_leagues && !!orgAdmin && (
           <Link
             href={`/${org.slug}/admin/league-templates?from=${league.id}`}
             className="text-emerald-700 hover:underline dark:text-emerald-400"

@@ -6,6 +6,8 @@ import { logOrgAction } from "@/lib/activity";
 import { requireOrgAdmin } from "@/lib/auth";
 import { MAX_PAGE_TEXT, MAX_PAGE_TITLE } from "@/lib/org-pages";
 import { richText } from "@/lib/rich-text";
+import { fillSheets } from "@/lib/sheet-html";
+import { fetchSheet } from "@/lib/sheets";
 import { slugify, uniqueSlug } from "@/lib/slug";
 
 // An organization's own pages and its About block: organization admins only (row-level security checks again).
@@ -16,9 +18,14 @@ const tooLong = (text: unknown) => typeof text !== "string" || text.length > MAX
 const TOO_LONG = `That's too long: ${MAX_PAGE_TEXT.toLocaleString("en-US")} characters at most.`;
 
 /** The text as the public will see it, without saving it. */
-export async function previewText(orgId: string, text: string): Promise<ReturnType<typeof richText> | { error: string }> {
+export async function previewText(
+  orgId: string,
+  text: string,
+): Promise<(ReturnType<typeof richText> & { problems: string[] }) | { error: string }> {
   await requireOrgAdmin(orgId);
-  return tooLong(text) ? { error: TOO_LONG } : richText(text);
+  if (tooLong(text)) return { error: TOO_LONG };
+  const { source, problems } = await fillSheets(text, fetchSheet); // straight from Google: an admin wants to see what they just changed
+  return { ...richText(source), problems };
 }
 
 export async function saveAbout(orgId: string, text: string): Promise<Result> {

@@ -140,6 +140,11 @@ export function TextEditor({
                       An embed was left out. Only YouTube and Google embeds work.
                     </p>
                   )}
+                  {preview.problems.map((p) => (
+                    <p key={p} className="mb-3 text-sm text-amber-700 dark:text-amber-400">
+                      {p}
+                    </p>
+                  ))}
                   {preview.html ? <RichHtml {...preview} /> : <p className="text-sm text-neutral-500">Nothing to show yet.</p>}
                 </>
               )}

@@ -65,7 +65,7 @@ async function LeagueTemplates({ params, searchParams }: Props) {
           </Field>
           <Field
             label="Copy from"
-            hint="Its settings, privacy, venues and playoff brackets as they are now. Later changes to the league don't change the template."
+            hint="Its settings, contact rules, venues and playoff brackets as they are now. Later changes to the league don't change the template."
           >
             <Select name="league" defaultValue={source?.id}>
               {(leagues ?? []).map((l) => (

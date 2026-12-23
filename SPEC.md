@@ -189,6 +189,13 @@ RecDraft's sister app or talk about drafting.
   only from other sites (one on ours could act as the visitor; email sign-in links also refuse to load as a picture). HTML with its own `<style>` keeps its design, sealed in a box: it can't
   restyle or cover the site, and the site's styles don't reach it; without one it gets the site's look, plus any
   inline styles (Mike, Dec 23).
+  `<template data-sheet="published Google Sheet link">` repeats what's inside it once per row (Mike, Dec 23): `{{Column}}`
+  puts in that row's value as text, and an element with `data-if="Column"` is left out when the cell is empty. The first row
+  is the column names; empty rows are skipped; 1,000 rows, 10 sheets and 1 MB a sheet at most. The server gets the data
+  (`sheets.ts`), only from published Google Sheets, and cleans the page after filling it in. A copy is kept for 5 minutes:
+  the first visitor after that still sees it while a new one is fetched, and it stays if Google fails. With no copy, or
+  once the sheet is unpublished, visitors read "Couldn't load this data." The editor's Preview reads the sheet fresh and
+  says what's wrong.
 - **Dashboards** are tiles with back links, no tab bars. A one-league organization has separate **Organization
   settings** and **League settings** blocks, plus Referees, and its league and season pages go back there (Mike, Dec 23).
   An admin on a season's public page goes back to that season's dashboard; everyone else to the league's public page.
@@ -213,7 +220,7 @@ RecDraft's sister app or talk about drafting.
   **Save as template**. Start from lists templates first, then the league's seasons, then templates of the organization's
   other leagues in the same sport that the admin also runs; from another league, what followed that league is copied as that
   league has it. Underneath, a template is a season marked `is_template`: always private, never in a list of seasons.
-- **League templates** (Mike, Dec 23): with several leagues, organization admins keep copies of a league's settings, privacy,
+- **League templates** (Mike, Dec 23): with several leagues, organization admins keep copies of a league's settings, contact rules,
   venues and brackets. A new league starts fresh, from a template or straight from one of the leagues. A league template
   isn't edited: make a new one from the league and delete the old.
 - **Import a season** (one link above the Active seasons box, not in it; a finished season goes to Past seasons by itself; `season-import.ts`; the files are explained in `docs/season-import.md`): a schedule CSV and an optional teams CSV make a new season, scores and

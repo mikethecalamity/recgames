@@ -60,7 +60,7 @@ async function Leagues({ params }: { params: PageProps<"/[org]/admin/leagues">["
           <ActionForm action={createLeague.bind(null, org.id)}>
             <Field
               label="Start from"
-              hint="Picking a template or league copies its settings, privacy, venues and playoff brackets. Not its seasons."
+              hint="Picking a template or league copies its settings, contact rules, venues and playoff brackets. Not its seasons."
             >
               <Select name="from" defaultValue="">
                 <option value="">Start fresh</option>
