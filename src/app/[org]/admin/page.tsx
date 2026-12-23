@@ -2,10 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Page } from "@/components/ui";
+import { HideWhilePending } from "@/components/undo-later";
 import { requireOrgStaff } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import type { League } from "@/lib/types";
+import { DeleteLeagueButton } from "./delete-league";
 import { contactSummary, PlayersTile, settingsSummary } from "./dashboard-tiles";
 import { LeagueRefsTile } from "./leagues/[league]/refs/tile";
 import { OrgPrivacyButton } from "./privacy-buttons";
@@ -87,24 +89,24 @@ async function OrgDashboard({
             {settingsSummary(main)}
           </Tile>
         )}
-        <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
-        {!org.multiple_leagues && main && (
-          <LeagueRefsTile href={`${leagueAdminPath(org.slug, main.slug)}/refs`} supabase={supabase} leagueId={main.id} />
-        )}
-        {!org.multiple_leagues && (
-          <Tile href={`${base}/activity`} title="Activity" icon="📈">
-            What admins changed, and when
-          </Tile>
-        )}
         <Tile href={`${base}/venues`} title="Venues" icon="📍">
           {venues.length
             ? `${plural(venues.length, "venue")} · ${plural(courtCount, "place")} to play`
             : "Parks and gyms, their addresses and places to play"}
         </Tile>
-        {/* One league: this dashboard is its home, so its playoffs are here too (last, like the season dashboard) */}
+        {!org.multiple_leagues && main && (
+          <LeagueRefsTile href={`${leagueAdminPath(org.slug, main.slug)}/refs`} supabase={supabase} leagueId={main.id} />
+        )}
+        <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
+        {/* One league: this dashboard is its home, so its playoffs are here too */}
         {!org.multiple_leagues && main && (
           <Tile href={`${leagueAdminPath(org.slug, main.slug)}/playoffs`} title="Playoffs" icon="🏆">
             Brackets each season starts with
+          </Tile>
+        )}
+        {!org.multiple_leagues && (
+          <Tile href={`${base}/activity`} title="Activity" icon="📈">
+            What admins changed, and when
           </Tile>
         )}
       </div>
@@ -113,15 +115,18 @@ async function OrgDashboard({
           <h2 className="text-lg font-semibold">Leagues</h2>
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
             {leagues.map((l) => (
-              <li key={l.id} className="py-2 first:pt-0 last:pb-0">
-                <Link href={leagueAdminPath(org.slug, l.slug)} className="flex items-center justify-between gap-3 font-medium">
-                  <span className="truncate">{l.name}</span>
-                  <span className="shrink-0 text-xs text-neutral-500">
-                    {l.is_main ? "Main" : ""}
-                    {l.is_private ? " Private" : ""}
-                  </span>
-                </Link>
-              </li>
+              <HideWhilePending key={l.id} id={l.id}>
+                <li className="flex items-center gap-2 py-2 first:pt-0 last:pb-0">
+                  <Link
+                    href={leagueAdminPath(org.slug, l.slug)}
+                    className="flex min-w-0 flex-1 items-center justify-between gap-3 font-medium"
+                  >
+                    <span className="truncate">{l.name}</span>
+                    {l.is_private && <span className="shrink-0 text-xs text-neutral-500">Private</span>}
+                  </Link>
+                  {orgAdmin && leagues.length > 1 && <DeleteLeagueButton orgId={org.id} leagueId={l.id} name={l.name} />}
+                </li>
+              </HideWhilePending>
             ))}
           </ul>
           <Link

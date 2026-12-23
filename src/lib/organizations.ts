@@ -20,20 +20,6 @@ export function contactNeed(rule: ContactRule, c: { email: string | null; phone:
   return rule === "email" || (rule === "both" && !c.email) ? "Needs an email" : "Needs a phone number";
 }
 
-/**
- * /<org>/<x> is the main league's season x or the league x, so under one organization a main league season
- * can't take another league's address (and a new league can't take a main league season's). Returns what's wrong, or null.
- */
-export function addressClash(
-  kind: "season" | "league",
-  slug: string,
-  taken: { otherLeagueSlugs: string[]; mainSeasonSlugs: string[] },
-): string | null {
-  if (kind === "season" && taken.otherLeagueSlugs.includes(slug)) return `Another league in this organization already uses "${slug}".`;
-  if (kind === "league" && taken.mainSeasonSlugs.includes(slug)) return `A season of the main league already uses "${slug}".`;
-  return null;
-}
-
 /** An address something in the organization used to have (a row of old_addresses with the names of what it leads to). */
 export interface OldAddress {
   slug: string;

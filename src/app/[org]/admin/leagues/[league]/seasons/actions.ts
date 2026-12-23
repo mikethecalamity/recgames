@@ -8,7 +8,7 @@ import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { parseTeamCsv } from "@/lib/games/team-import";
 import { linkPlayer, samePersonCheck, type Candidate } from "@/lib/player-match";
-import { addressClash, leagueAdminPath } from "@/lib/organizations";
+import { leagueAdminPath } from "@/lib/organizations";
 import { RESERVED_SEASON_SLUGS } from "@/lib/reserved";
 import { allPlayers, cleanDate, createPlayer, playerInOrg, readContact, seasonInLeague, teamInLeague, text } from "@/lib/roster";
 import type { ImportAnswers, TeamImportPreview } from "@/lib/season-types";
@@ -39,16 +39,6 @@ export async function createSeason(leagueId: string, _: FormState, fd: FormData)
   if (RESERVED_SEASON_SLUGS.has(seasonSlug)) return { error: `"${seasonSlug}" is kept for the site. Pick another address.` };
   const d = dates(fd);
   if ("error" in d) return d;
-  if (league.is_main) {
-    const { data: others } = await supabase
-      .from("leagues")
-      .select("slug")
-      .eq("org_id", org.id)
-      .eq("is_main", false)
-      .returns<{ slug: string }[]>();
-    const clash = addressClash("season", seasonSlug, { otherLeagueSlugs: (others ?? []).map((l) => l.slug), mainSeasonSlugs: [] });
-    if (clash) return { error: clash };
-  }
   const ask = await askBeforeReuse(supabase, org.id, seasonSlug, { kind: "season", league }, fd);
   if (ask) return ask;
 

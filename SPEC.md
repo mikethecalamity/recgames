@@ -159,16 +159,22 @@ RecDraft's sister app or talk about drafting.
   leagues and its players; league admins run only their league. "Multiple leagues" off means one main league whose
   seasons live at `/<org>/<season>`; on, leagues live at `/<org>/<league>/<season>`. Players and contacts belong to
   the organization, with a "phone, email or both" rule.
+- **One league or several** (Mike, Dec 23): turning on Multiple leagues asks what the league the organization already has is
+  called, and gives it its own address, so no league stands for the organization ("Main" is gone). Old season links are sent
+  on. Every league has a trash can with Undo, for organization admins: not the last league, nor one with past seasons or
+  results. With one league left, the switch goes off again and that league takes the organization's address.
 - **Your organizations** (`/admin`): the organizations and leagues you run, creating an organization (approved
   creators, with the texting acknowledgement) at `/admin/new`, or requesting access. The home page searches public
   organizations.
 - **Organization admin** (`/<org>/admin`): settings, admins, leagues (with multiple leagues) and players.
+- **Dashboard order** (Mike, Dec 23): the organization and league dashboards follow the season's: admins, settings, venues,
+  referees, players, playoffs, and activity last.
 - **League admin** (`/<org>/admin/leagues/<league>`): settings (name, homepage, private, sport, time zone, who enters scores,
   tiebreaker order, match format, volleyball scoring), and admins: owners and admins, email invites, at least one owner
   always. Owners manage admins. Changes go to the activity log.
 - **Public pages** (`/<org>`, `/<org>/<x>`, `/<org>/<league>/<season>`): private organizations and leagues show as
   not found to anyone but their admins. With several leagues, the organization's homepage shows each active league and
-  season as one block, then the leagues, then the main league's past seasons (Mike, Dec 23).
+  season as one block, then the leagues; past seasons are on each league's page (Mike, Dec 23).
 - **Custom pages** (`/<org>/pages/<page>`, Mike, Dec 23): a title and one block of text or HTML. Organization admins write
   them under Pages, with an **About** block for the homepage (above the seasons), in a pop-out with Write and Preview. Once
   there's a page, public pages get a menu on top: Home, then the pages in the admin's order; the pages under one show in a
@@ -220,7 +226,11 @@ RecDraft's sister app or talk about drafting.
   with names as the team page shows them, and the score buttons for whoever has them on the schedule. Single-score sports
   show only the final score unless the league turns on **Score by quarter** (half, period or inning; off to start). Then its
   admins add those on the match page. They must add up to the final score, and are hidden if it's changed later.
-- **Logos and sponsors:** organization → league → season, each able to use its own.
+- **Logos and sponsors:** organization → league → season, each able to use its own. A league's sponsors work like a season's
+  (Mike, Dec 23): none, the organization's (to start), those plus its own, or only its own.
+- **League privacy** (several leagues) follows the organization in one line until **Change for this league** opens its own
+  settings; "Same as the organization" goes back (Mike, Dec 23).
+- **Standings columns** start without set win %; it's there to add (Mike, Dec 23). Tiebreakers are unchanged.
 - **Scores** (design in `docs/scores.md`):
   - A season's Scores page for admins: enter, clear, forfeit, cancel or postpone any game, approve or deny disputes,
     and copy, email or turn off captains' and players' links.

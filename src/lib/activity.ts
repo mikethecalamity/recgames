@@ -51,6 +51,7 @@ export const ACTIVITY_KINDS: Record<string, string> = {
   season_address_changed: "Changed a season's web address",
   org_settings_saved: "Changed organization settings",
   league_created: "Created a league",
+  league_deleted: "Deleted a league",
   org_admin_invited: "Invited an organization admin",
   org_admin_added: "Added an organization admin",
   org_admin_invite_resent: "Re-sent an organization admin invite",
@@ -122,7 +123,7 @@ export async function logAdminAction(
   await logActivity({ leagueId: league.id, kind, userId: user.id, actorLabel: user.email ?? null, detail: opts.detail }, opts.now);
 }
 
-/** An admin did something at the organization level. The log is per league, so it goes against the main league. */
+/** An admin did something at the organization level. The log is per league, so it goes against its only or oldest one. */
 export async function logOrgAction(
   orgId: string,
   user: { id: string; email?: string | null },
@@ -132,7 +133,15 @@ export async function logOrgAction(
   const run = async () => {
     try {
       const db = createAdminClient();
-      const { data: main } = await db.from("leagues").select("id").eq("org_id", orgId).eq("is_main", true).maybeSingle<{ id: string }>();
+      const { data: main } = await db
+        .from("leagues")
+        .select("id")
+        .eq("org_id", orgId)
+        .order("is_main", { ascending: false })
+        .order("created_at")
+        .order("id")
+        .limit(1)
+        .maybeSingle<{ id: string }>();
       if (!main) return;
       await db
         .from("activity_log")

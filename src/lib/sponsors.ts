@@ -2,8 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { photoUrl } from "./photos";
 import type { SponsorTile } from "./sponsor-tile";
 
-export const SPONSORS_MODES = ["none", "league", "add", "own"] as const;
-export type SponsorsMode = (typeof SPONSORS_MODES)[number];
+/** How a level's sponsors combine with those of the level above ("org" for a league, "league" for a season) */
+export const SPONSORS_MODES = { league: ["none", "org", "add", "own"], season: ["none", "league", "add", "own"] } as const;
+export type SponsorsMode = (typeof SPONSORS_MODES)["league" | "season"][number];
 
 export interface SponsorRow {
   id: string;
@@ -35,6 +36,7 @@ export const toSponsor = (r: SponsorRow): Sponsor => ({
 });
 
 type Org = { id: string; multiple_leagues: boolean };
+type Level = { id: string; sponsors_mode?: SponsorsMode | null } | null;
 type Logo = { logo_path?: string | null };
 
 /**
@@ -45,23 +47,23 @@ export const logoPathFor = (org: Org & Logo, league?: Logo | null, season?: Logo
   season?.logo_path || (org.multiple_leagues && league?.logo_path) || org.logo_path || null;
 
 /**
- * Which of `rows` (in display order) show. A league shows its own list when the organization runs several leagues
- * and it has one, else the organization's. A season follows its mode.
+ * Which of `rows` (in display order) show: the organization's, changed by the league's mode (when there are several
+ * leagues), then by the season's. private.freeze_season_sponsors does the same.
  */
-export function pickSponsors(
-  rows: SponsorRow[],
-  org: Org,
-  leagueId?: string | null,
-  season?: { id: string; sponsors_mode?: SponsorsMode | null } | null,
-): SponsorRow[] {
-  const mode = season?.sponsors_mode ?? "league";
-  const own = season ? rows.filter((r) => r.season_id === season.id) : [];
-  if (mode === "none") return [];
-  if (mode === "own") return own;
+export function pickSponsors(rows: SponsorRow[], org: Org, league?: Level, season?: Level): SponsorRow[] {
+  const combine = (above: SponsorRow[], mode: SponsorsMode | null | undefined, own: SponsorRow[]) =>
+    mode === "none" ? [] : mode === "own" ? own : mode === "add" ? [...above, ...own] : above;
   const shared = rows.filter((r) => !r.season_id);
-  const ofLeague = org.multiple_leagues && leagueId ? shared.filter((r) => r.league_id === leagueId) : [];
-  const league = ofLeague.length ? ofLeague : shared.filter((r) => !r.league_id);
-  return mode === "add" ? [...league, ...own] : league;
+  const ofOrg = shared.filter((r) => !r.league_id);
+  const own = shared.filter((r) => r.league_id === league?.id);
+  const ofLeague = org.multiple_leagues && league ? combine(ofOrg, league.sponsors_mode, own) : ofOrg;
+  return season
+    ? combine(
+        ofLeague,
+        season.sponsors_mode,
+        rows.filter((r) => r.season_id === season.id),
+      )
+    : ofLeague;
 }
 
 /** The organization's and leagues' lists, plus one season's own. Empty before the sponsors migration lands. */
@@ -75,13 +77,8 @@ async function loadRows(db: SupabaseClient, orgId: string, seasonId?: string) {
 }
 
 /** What a public page shows. */
-export async function loadSponsors(
-  db: SupabaseClient,
-  org: Org,
-  leagueId?: string | null,
-  season?: { id: string; sponsors_mode?: SponsorsMode | null } | null,
-): Promise<Sponsor[]> {
-  return pickSponsors(await loadRows(db, org.id, season?.id), org, leagueId, season).map(toSponsor);
+export async function loadSponsors(db: SupabaseClient, org: Org, league?: Level, season?: Level): Promise<Sponsor[]> {
+  return pickSponsors(await loadRows(db, org.id, season?.id), org, league, season).map(toSponsor);
 }
 
 /** Just one list (what its editor shows): the organization's, a league's or a season's own. */

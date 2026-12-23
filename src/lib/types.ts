@@ -40,10 +40,13 @@ export interface League extends PrivacyColumns {
   id: string;
   org_id: string;
   /** The organization's main league (exactly one each) */
+  /** The only league of an organization with one: it lives at the organization's own address */
   is_main: boolean;
   slug: string;
   name: string;
   homepage_url: string | null;
+  /** How its sponsors combine with the organization's (sponsors.ts) */
+  sponsors_mode?: "none" | "org" | "add" | "own";
   /** Single-score sports: a score by quarter, half, period or inning on each match page */
   period_scores?: boolean;
   is_private: boolean;

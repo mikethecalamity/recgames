@@ -11,7 +11,7 @@ import type { ScoreRole } from "@/lib/games/scorecard";
 import type { RefCards, SendBy } from "@/lib/games/scorecard-send";
 import { nextScorecards, textsBlocked } from "@/lib/scorecards";
 import { LogoCard } from "../../../../../brand/cards";
-import { SeasonSponsors } from "../../../../../brand/season-sponsors";
+import { SponsorModes } from "../../../../../brand/sponsor-modes";
 import { saveSeason, saveSeasonAddress } from "../../actions";
 import { loadSeason } from "../../load";
 import { SeasonDates } from "./season-dates";
@@ -127,8 +127,9 @@ async function SeasonSettings({ params }: { params: Params }) {
         />
       )}
       <Card title="Sponsors">
-        <SeasonSponsors
-          seasonId={season.id}
+        <SponsorModes
+          level="season"
+          id={season.id}
           mode={season.sponsors_mode ?? "league"}
           initial={ownSponsors}
           readOnly={!!season.archived_at}

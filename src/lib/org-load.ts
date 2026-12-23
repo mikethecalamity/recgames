@@ -58,12 +58,16 @@ export const loadOrg = cache(async (orgSlug: string) => {
   return { org, supabase };
 });
 
-/** A league by addresses: no leagueSlug means the organization's main league. Null when it isn't visible (private). */
+/**
+ * A league by addresses. No leagueSlug means the organization's only league; with several, the one whose seasons used to
+ * live at the organization's address (not `is_main` any more). Null when it isn't visible (private).
+ */
 export const findLeague = cache(async (orgSlug: string, leagueSlug?: string) => {
   const { org, supabase } = await loadOrg(orgSlug);
   if (leagueSlug !== undefined && !SLUG.test(leagueSlug)) return null;
   const q = supabase.from("leagues").select("*").eq("org_id", org.id);
-  const { data: live } = await (leagueSlug === undefined ? q.eq("is_main", true) : q.eq("slug", leagueSlug)).maybeSingle<League>();
+  const own = org.multiple_leagues ? "had_org_address" : "is_main";
+  const { data: live } = await (leagueSlug === undefined ? q.eq(own, true) : q.eq("slug", leagueSlug)).maybeSingle<League>();
   const league = live ?? (leagueSlug === undefined ? null : await oldLeague(supabase, org.id, leagueSlug));
   return league ? { org, league, supabase } : null;
 });

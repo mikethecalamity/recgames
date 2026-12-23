@@ -8,18 +8,25 @@ const one = { id: "O", multiple_leagues: false };
 const ids = (r: SponsorRow[]) => r.map((x) => x.id);
 
 describe("pickSponsors", () => {
-  it("shows the league's list, falling back to the organization's", () => {
-    expect(ids(pickSponsors(rows, many, "L"))).toEqual(["lg"]);
-    expect(ids(pickSponsors(rows, many, "N"))).toEqual(["org"]);
-    expect(ids(pickSponsors(rows, one, "L"))).toEqual(["org"]);
+  const league = (sponsors_mode?: "none" | "org" | "add" | "own") => ({ id: "L", sponsors_mode });
+  it("follows the league's mode, which only counts with several leagues", () => {
+    const pick = (mode?: "none" | "org" | "add" | "own") => ids(pickSponsors(rows, many, league(mode)));
+    expect(pick()).toEqual(["org"]);
+    expect(pick("org")).toEqual(["org"]);
+    expect(pick("add")).toEqual(["org", "lg"]);
+    expect(pick("own")).toEqual(["lg"]);
+    expect(pick("none")).toEqual([]);
+    expect(ids(pickSponsors(rows, one, league("own")))).toEqual(["org"]);
     expect(ids(pickSponsors(rows, many))).toEqual(["org"]);
   });
   it("follows the season's mode", () => {
-    const pick = (sponsors_mode: "none" | "league" | "add" | "own") => ids(pickSponsors(rows, many, "L", { id: "S", sponsors_mode }));
+    const pick = (sponsors_mode: "none" | "league" | "add" | "own") =>
+      ids(pickSponsors(rows, many, league("own"), { id: "S", sponsors_mode }));
     expect(pick("none")).toEqual([]);
     expect(pick("league")).toEqual(["lg"]);
     expect(pick("add")).toEqual(["lg", "own"]);
     expect(pick("own")).toEqual(["own"]);
+    expect(ids(pickSponsors(rows, many, league("add"), { id: "S", sponsors_mode: "add" }))).toEqual(["org", "lg", "own"]);
   });
 });
 

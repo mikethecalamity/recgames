@@ -109,13 +109,7 @@ export async function previewImport(leagueId: string, files: Files, answers: Ans
   const r = await read(admin, files, answers);
   if ("error" in r) return { error: r.error! };
   const { league, org, supabase } = admin;
-  // The main league's seasons share their address space with the other leagues
-  const [{ data: seasons }, { data: leagues }] = await Promise.all([
-    supabase.from("seasons").select("slug").eq("league_id", league.id).returns<{ slug: string }[]>(),
-    league.is_main
-      ? supabase.from("leagues").select("slug").eq("org_id", org.id).eq("is_main", false).returns<{ slug: string }[]>()
-      : { data: [] },
-  ]);
+  const { data: seasons } = await supabase.from("seasons").select("slug").eq("league_id", league.id).returns<{ slug: string }[]>();
   const old = await oldAddresses(supabase, org.id);
   const { games, nights, slots, venues, courts, playoffs, ...rest } = r.plan;
   const placeOf = (courtKey: string | null) => {
@@ -131,7 +125,7 @@ export async function previewImport(leagueId: string, files: Files, answers: Ans
     errors: rest.errors.slice(0, 50),
     warnings: rest.warnings.slice(0, 50),
     blocked: r.blocked,
-    takenSlugs: [...(seasons ?? []), ...(leagues ?? [])].map((s) => s.slug.toLowerCase()),
+    takenSlugs: (seasons ?? []).map((s) => s.slug.toLowerCase()),
     oldSlugs: old.flatMap((o) => {
       const slug = o.slug.toLowerCase();
       const name = leadsTo(old, slug, { kind: "season", league });

@@ -9,7 +9,7 @@ import { accountByEmail, emailProblem, sendInviteEmail } from "@/lib/admin-invit
 import { requireOrgAdmin, requireUser } from "@/lib/auth";
 import { EMAIL_DOMAIN, noticeEmail, sendEmail } from "@/lib/email";
 import { canCreateOrganization } from "@/lib/league-creators";
-import { addressClash, isContactRule, leagueAdminPath } from "@/lib/organizations";
+import { isContactRule, leagueAdminPath } from "@/lib/organizations";
 import { RESERVED_LEAGUE_SLUGS } from "@/lib/reserved";
 import { oneLine } from "@/lib/one-line";
 import { text } from "@/lib/roster";
@@ -109,7 +109,7 @@ export async function cancelOrgAddress(orgId: string): Promise<{ error?: string 
   return {};
 }
 
-/** Organization settings. Fields: name, multiple_leagues ("on"), contact_rule, name_sort. */
+/** Organization settings. Fields: name, contact_rule, name_sort. */
 export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { org, supabase, user } = await requireOrgAdmin(orgId);
   const name = text(fd, "name");
@@ -117,19 +117,69 @@ export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData)
   if (name.length > 100) return { error: "That name is too long." };
   const rule = text(fd, "contact_rule");
   if (!isContactRule(rule)) return { error: "Pick what players need to give." };
-  const multiple = fd.get("multiple_leagues") === "on";
-  if (!multiple && org.multiple_leagues) {
-    const { count } = await supabase.from("leagues").select("id", { count: "exact", head: true }).eq("org_id", org.id);
-    if ((count ?? 0) > 1) return { error: "This organization has more than one league. Remove the extra leagues before turning this off." };
-  }
   const { error } = await supabase
     .from("organizations")
-    .update({ name, multiple_leagues: multiple, contact_rule: rule, name_sort: fd.get("name_sort") === "last" ? "last" : "first" })
+    .update({ name, contact_rule: rule, name_sort: fd.get("name_sort") === "last" ? "last" : "first" })
     .eq("id", org.id);
   if (error) return { error: "Couldn't save settings." };
   refresh();
-  await logOrgAction(org.id, user, "org_settings_saved", { detail: { multiple_leagues: multiple, contact_rule: rule } });
+  await logOrgAction(org.id, user, "org_settings_saved", { detail: { contact_rule: rule } });
   return { message: "Saved." };
+}
+
+/** Turns multiple leagues on: the organization's one league gets its own name and address. Fields: name, slug. */
+export async function startMultipleLeagues(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
+  const { org, supabase, user } = await requireOrgAdmin(orgId);
+  const picked = leagueFields(fd);
+  if ("error" in picked) return picked;
+  const { error } = await supabase.rpc("start_multiple_leagues", { p_org: org.id, p_name: picked.name, p_slug: picked.slug });
+  if (error) return { error: error.code === "55000" ? "Multiple leagues is already on." : "Couldn't turn it on." };
+  await logOrgAction(org.id, user, "org_settings_saved", { detail: { multiple_leagues: true } });
+  redirect(`/${org.slug}/admin/leagues`);
+}
+
+/** Back to one league: only when one is left. It takes the organization's own address again. */
+export async function stopMultipleLeagues(orgId: string): Promise<{ error?: string }> {
+  const { org, supabase, user } = await requireOrgAdmin(orgId);
+  const { error } = await supabase.from("organizations").update({ multiple_leagues: false }).eq("id", org.id);
+  if (error)
+    return {
+      error:
+        error.code === "55000"
+          ? "This organization has more than one league. Delete the others under Leagues first."
+          : "Couldn't turn it off.",
+    };
+  refresh();
+  await logOrgAction(org.id, user, "org_settings_saved", { detail: { multiple_leagues: false } });
+  return {};
+}
+
+/** The trash can on a league. The database refuses the last league, and one with results or past seasons. */
+export async function deleteLeague(orgId: string, leagueId: string): Promise<{ error?: string }> {
+  const { org, supabase, user } = await requireOrgAdmin(orgId);
+  const { data: league } = await supabase
+    .from("leagues")
+    .select("id, name")
+    .eq("id", leagueId)
+    .eq("org_id", org.id)
+    .maybeSingle<{ id: string; name: string }>();
+  if (!league) return { error: "That league isn't available." };
+  const { error } = await supabase.rpc("delete_league", { p_league: league.id });
+  if (error) return { error: error.code === "55000" ? error.message : "Couldn't delete the league." };
+  await logOrgAction(org.id, user, "league_deleted", { detail: { name: league.name } });
+  refresh();
+  return {};
+}
+
+/** A new league's name and address (from the name when it's empty). */
+function leagueFields(fd: FormData): { name: string; slug: string } | { error: string } {
+  const name = text(fd, "name");
+  if (!name) return { error: "Give the league a name." };
+  if (name.length > 100) return { error: "That name is too long." };
+  const slug = slugify(text(fd, "slug") || name);
+  if (!SLUG_PATTERN.test(slug) || slug.length > 60) return { error: "The address can only use lowercase letters, numbers and dashes." };
+  if (RESERVED_LEAGUE_SLUGS.has(slug)) return { error: `"${slug}" is kept for the site. Pick another address.` };
+  return { name, slug };
 }
 
 /** The organization's Privacy card. */
@@ -169,21 +219,9 @@ export async function setOrgPrivate(orgId: string, isPrivate: boolean): Promise<
 export async function createLeague(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { org, supabase, user } = await requireOrgAdmin(orgId);
   if (!org.multiple_leagues) return { error: "Turn on multiple leagues in the organization settings first." };
-  const name = text(fd, "name");
-  if (!name) return { error: "Give the league a name." };
-  if (name.length > 100) return { error: "That name is too long." };
-  const slug = slugify(text(fd, "slug") || name);
-  if (!SLUG_PATTERN.test(slug) || slug.length > 60) return { error: "The address can only use lowercase letters, numbers and dashes." };
-  if (RESERVED_LEAGUE_SLUGS.has(slug)) return { error: `"${slug}" is kept for the site. Pick another address.` };
-
-  const { data: seasons } = await supabase
-    .from("seasons")
-    .select("slug, leagues!inner(org_id, is_main)")
-    .eq("leagues.org_id", org.id)
-    .eq("leagues.is_main", true)
-    .returns<{ slug: string }[]>();
-  const clash = addressClash("league", slug, { otherLeagueSlugs: [], mainSeasonSlugs: (seasons ?? []).map((s) => s.slug) });
-  if (clash) return { error: clash };
+  const picked = leagueFields(fd);
+  if ("error" in picked) return picked;
+  const { name, slug } = picked;
   const ask = await askBeforeReuse(supabase, org.id, slug, { kind: "league" }, fd);
   if (ask) return ask;
 

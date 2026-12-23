@@ -57,11 +57,11 @@ export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Pro
     return { error: (e as Error).message };
   }
 
-  const [{ data: courts }, { count: teamCount, error: teamsError }] = await Promise.all([
+  const [{ data: courts, error: courtsError }, { count: teamCount, error: teamsError }] = await Promise.all([
     supabase.from("event_courts").select("court_id").eq("event_id", event.id).is("weekday", null).order("sort_order").limit(200),
     supabase.from("teams").select("id", { count: "exact", head: true }).eq("season_id", season.id),
   ]);
-  if (teamsError) return { error: "Couldn't save the playoffs." };
+  if (courtsError || teamsError) return { error: "Couldn't save the playoffs." };
   let built;
   try {
     // Before any team is in, every bracket is made; the season's own setup keeps the skipped ones

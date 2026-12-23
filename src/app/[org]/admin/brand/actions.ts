@@ -203,12 +203,13 @@ export async function deleteSponsor(level: BrandLevel, id: string, sponsorId: st
   return {};
 }
 
-/** How a season's sponsors combine with the league's. "Add" and "Replace" share the season's own list. */
-export async function setSeasonSponsorsMode(seasonId: string, mode: SponsorsMode): Promise<Result> {
-  if (!SPONSORS_MODES.includes(mode)) return { error: "Pick one of the options." };
-  const s = await scope("season", seasonId);
+/** How a league's or season's sponsors combine with the level above's. "Add" and "Replace" share its own list. */
+export async function setSponsorsMode(level: "league" | "season", id: string, mode: SponsorsMode): Promise<Result> {
+  if (level !== "league" && level !== "season") notFound();
+  if (!(SPONSORS_MODES[level] as readonly string[]).includes(mode)) return { error: "Pick one of the options." };
+  const s = await scope(level, id);
   if ("error" in s) return { error: s.error };
-  const { error } = await s.supabase.from("seasons").update({ sponsors_mode: mode }).eq("id", seasonId);
+  const { error } = await s.supabase.from(TABLE[level]).update({ sponsors_mode: mode }).eq("id", s.id);
   if (error) return { error: "Couldn't save that." };
   await s.log("sponsor_changed");
   refresh();

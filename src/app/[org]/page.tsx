@@ -27,16 +27,16 @@ export default function OrgPage({ params }: PageProps<"/[org]">) {
 async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
   const { org: slug } = await params;
   const { org, supabase } = await loadOrg(slug);
-  // The main league can be private while the organization is public: then only the other leagues show
-  const league = (await findLeague(slug))?.league ?? null;
+  // One league: this page is its home too
+  const league = org.multiple_leagues ? null : ((await findLeague(slug))?.league ?? null);
   // Admin rows are readable only by admins (org admins, the league's admins, site admins)
   const [{ count: orgAdmins }, { count: leagueAdmins }] = await Promise.all([
     supabase.from("org_admins").select("user_id", { count: "exact", head: true }).eq("org_id", org.id),
     supabase.from("league_admins").select("user_id, leagues!inner(org_id)", { count: "exact", head: true }).eq("leagues.org_id", org.id),
   ]);
   const isAdmin = (orgAdmins ?? 0) + (leagueAdmins ?? 0) > 0;
-  const { data: others } = org.multiple_leagues
-    ? await supabase.from("leagues").select("*").eq("org_id", org.id).eq("is_main", false).order("name").returns<League[]>()
+  const { data: leagues } = org.multiple_leagues
+    ? await supabase.from("leagues").select("*").eq("org_id", org.id).order("name").returns<League[]>()
     : { data: [] as League[] };
   const sponsors = await loadSponsors(supabase, org);
 
@@ -73,11 +73,11 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
         </section>
       )}
       {org.multiple_leagues ? <ActiveSeasons org={org} /> : league && <SeasonList org={org} league={league} />}
-      {!!others?.length && (
+      {!!leagues?.length && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Leagues</h2>
           <ul className="space-y-2">
-            {others.map((l) => (
+            {leagues.map((l) => (
               <li key={l.id}>
                 <Link
                   href={`/${org.slug}/${l.slug}`}
@@ -90,7 +90,6 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
           </ul>
         </section>
       )}
-      {org.multiple_leagues && league && <SeasonList org={org} league={league} pastOnly />}
       <SponsorStrip sponsors={sponsors} />
     </>
   );

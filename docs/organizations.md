@@ -19,8 +19,10 @@ organization        slug (unique site-wide, reserved words refused), name, is_pr
   its slug and name and becomes that organization's main league; its owners become org owners. Players, contacts,
   conflicts and officials move from `league_id` to `org_id` (the league's organization). Who may create organizations:
   the existing `league_creators` table, read as "may create organizations".
-- **Main league:** one per organization (`unique (org_id) where is_main`). With `multiple_leagues` off an organization
-  has exactly one league; turning it off is refused while there are more.
+- **Main league** (`is_main`): the only league of an organization with `multiple_leagues` off; it lives at the organization's
+  own address. Turning it on (`start_multiple_leagues`) gives that league its own name and address and leaves no main league
+  (Mike, Dec 23); `had_org_address` marks it, so old `/<org>/<season>` links are sent on. Turning it off is refused with more
+  than one league, and makes the one left the main league again.
 - **Address clash:** under one organization, the main league's season slugs and the other leagues' slugs can't be the
   same (checked when creating a season or a league).
 

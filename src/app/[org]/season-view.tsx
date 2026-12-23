@@ -21,7 +21,7 @@ export interface SeasonRow {
   sponsors_mode?: SponsorsMode;
 }
 
-/** A season by addresses (no leagueSlug: the main league's). Row-level security hides private ones; null when it isn't there. */
+/** A season by addresses (no leagueSlug: at the organization's own address; see findLeague). Row-level security hides private ones; null when it isn't there. */
 export async function getSeason(orgSlug: string, leagueSlug: string | undefined, seasonSlug: string) {
   const found = await findLeague(orgSlug, leagueSlug);
   if (!found) return null;
@@ -70,8 +70,8 @@ export async function ActiveSeasons({ org }: { org: Organization }) {
   );
 }
 
-/** A league's seasons, newest first. `pastOnly`: its active ones are already on the page (ActiveSeasons). */
-export async function SeasonList({ org, league, pastOnly = false }: { org: Organization; league: League; pastOnly?: boolean }) {
+/** A league's seasons, newest first. */
+export async function SeasonList({ org, league }: { org: Organization; league: League }) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("seasons")
@@ -80,7 +80,7 @@ export async function SeasonList({ org, league, pastOnly = false }: { org: Organ
     .order("starts_on", { ascending: false, nullsFirst: true })
     .order("created_at", { ascending: false })
     .returns<(SeasonItem & { archived_at: string | null })[]>();
-  if (!data?.length) return pastOnly ? null : <p className="text-neutral-500">No seasons yet.</p>;
+  if (!data?.length) return <p className="text-neutral-500">No seasons yet.</p>;
   const active = data.filter((s) => !s.archived_at);
   const past = data.filter((s) => s.archived_at);
   const list = (items: typeof data) => (
@@ -94,10 +94,10 @@ export async function SeasonList({ org, league, pastOnly = false }: { org: Organ
   );
   return (
     <div className="space-y-6">
-      {!pastOnly && active.length > 0 && list(active)}
+      {active.length > 0 && list(active)}
       {past.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold">{pastOnly ? `${league.name}: past seasons` : "Past seasons"}</h2>
+          <h2 className="text-lg font-semibold">Past seasons</h2>
           {list(past)}
         </section>
       )}
@@ -139,7 +139,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
   const [{ data: teams }, names, sponsors, admin] = await Promise.all([
     supabase.from("teams").select("id, name, color").eq("season_id", season.id).order("name").returns<TeamRow[]>(),
     publicRoster(supabase, season.id),
-    loadSponsors(supabase, org, league.id, season),
+    loadSponsors(supabase, org, league, season),
     runsLeague(league.id, org.id),
   ]);
   const logo = logoPathFor(org, league, season);

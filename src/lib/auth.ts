@@ -41,11 +41,19 @@ export async function requireNamedUser() {
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
-/** A site admin who isn't an admin of this organization may open it as an owner (it's logged against its main league). */
+/** A site admin who isn't an admin of this organization may open it as an owner (it's logged against one of its leagues). */
 async function siteAdminPass(user: User, org: Organization, supabase: Db): Promise<boolean> {
   const { isSiteAdmin, logSiteAdminVisit } = await import("./site-admin");
   if (!(await isSiteAdmin(user))) return false;
-  const { data: main } = await supabase.from("leagues").select("id").eq("org_id", org.id).eq("is_main", true).maybeSingle<{ id: string }>();
+  const { data: main } = await supabase
+    .from("leagues")
+    .select("id")
+    .eq("org_id", org.id)
+    .order("is_main", { ascending: false })
+    .order("created_at")
+    .order("id")
+    .limit(1)
+    .maybeSingle<{ id: string }>();
   if (main) await logSiteAdminVisit(user.email!, { id: main.id, name: org.name });
   return true;
 }

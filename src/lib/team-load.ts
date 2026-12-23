@@ -142,6 +142,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   const venueIds = ids([...courts.map((c) => c.venue_id), ...mine.map((m) => m.venue_id)]);
   const venues = venueIds.length ? ok<Venue[]>(await db.from("venues").select("*").in("id", venueIds)) : [];
 
+  const sport = sportOf(league.sport);
   const tz = league.timezone;
   const localDate = new Intl.DateTimeFormat("en-CA", { timeZone: tz });
   const dayOf = new Map(days.map((d) => [d.id, d.plays_on]));
@@ -157,7 +158,10 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     const court = courts.find((c) => c.id === m.court_id);
     const venue = venues.find((v) => v.id === (court?.venue_id ?? m.venue_id));
     const played = m.status === "final" || m.status === "forfeit";
-    const [us, them] = home ? [m.home_sets, m.away_sets] : [m.away_sets, m.home_sets];
+    // A single-score sport's score is its one set's points
+    const points = m.status === "final" && sport.scoring !== "sets" ? m.match_sets[0] : undefined;
+    const [h, a] = points ? [points.home_points, points.away_points] : [m.home_sets, m.away_sets];
+    const [us, them] = home ? [h, a] : [a, h];
     let playoff: string | null = null;
     if (m.bracket_key && m.part) {
       const b = bracketMatch(m);
@@ -178,7 +182,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
       playoff,
       result: played ? (m.winner_team_id === team.id ? "W" : m.winner_team_id ? "L" : "T") : null,
       score: played ? `${us}–${them}` : null,
-      sets: [...m.match_sets]
+      sets: (sport.scoring === "sets" ? [...m.match_sets] : [])
         .sort((a, b) => a.set_number - b.set_number)
         .map((s) => (home ? `${s.home_points}–${s.away_points}` : `${s.away_points}–${s.home_points}`))
         .join(", "),
@@ -211,7 +215,6 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   games.sort((a, b) => (a.date ?? "~").localeCompare(b.date ?? "~") || (a.startsAt ?? "~").localeCompare(b.startsAt ?? "~"));
 
   // Ranked as the season page does: on regular-season games
-  const sport = sportOf(league.sport);
   const played = matches.filter(
     (r) => !r.bracket_id && !r.bracket_key && (r.status === "final" || r.status === "forfeit") && r.home_team_id && r.away_team_id,
   ) as unknown as PlayedMatch[];

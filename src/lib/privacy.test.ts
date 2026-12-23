@@ -66,9 +66,16 @@ describe("parsePrivacy and shortName", () => {
       captains_see_all_contacts: false,
       public_last_names: false,
     });
-    expect(parsePrivacy(form({ captains_see_contact: "", captains_see_all_contacts: "all", public_last_names: "" }), "league")).toEqual({
-      captains_see_contact: null,
+    const own = { captains_see_contact: "both", captains_see_all_contacts: "all", public_last_names: "on" };
+    expect(parsePrivacy(form({ ...own, own: "1" }), "league")).toEqual({
+      captains_see_contact: "both",
       captains_see_all_contacts: true,
+      public_last_names: true,
+    });
+    // Following the organization
+    expect(parsePrivacy(form({}), "league")).toEqual({
+      captains_see_contact: null,
+      captains_see_all_contacts: null,
       public_last_names: null,
     });
     expect(parsePrivacy(form({ captains_see_contact: "toString", captains_see_all_contacts: "team" }), "org")).toBeNull();

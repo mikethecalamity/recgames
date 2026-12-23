@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { publicSeasonPath } from "@/app/paths";
 import { Logo } from "@/components/logo";
 import { SponsorStrip } from "@/components/sponsor-strip";
 import { findLeague, loadOrg } from "@/lib/org-load";
@@ -9,15 +10,14 @@ import { loadSponsors, logoPathFor } from "@/lib/sponsors";
 import { createClient } from "@/lib/supabase/server";
 import { getSeason, SeasonList, SeasonView } from "../season-view";
 
-/** The main league's season x; with multiple leagues, otherwise league x's home. */
+/** The only league's season x; with several leagues, league x's home (or on to a season that used to be here). */
 async function resolve(orgSlug: string, x: string) {
   const season = await getSeason(orgSlug, undefined, x);
   const { org } = await loadOrg(orgSlug);
   const league = org.multiple_leagues ? (await findLeague(orgSlug, x))?.league : undefined;
-  // A season's old address gives way to a league that has it now
-  if (season && !(season.season.slug !== x && league?.slug === x && !league.is_main)) return { kind: "season" as const, ...season };
+  if (season && !org.multiple_leagues) return { kind: "season" as const, ...season };
+  if (!league && season) redirect(publicSeasonPath(org.slug, season.league, season.season.slug));
   if (!league) notFound();
-  if (league.is_main) redirect(`/${org.slug}`); // the main league lives at the organization's own address
   return { kind: "league" as const, org, league };
 }
 
@@ -42,7 +42,7 @@ async function Child({ params }: { params: PageProps<"/[org]/[x]">["params"] }) 
   const r = await resolve(orgSlug, x);
   if (r.kind === "season") return <SeasonView org={r.org} league={r.league} season={r.season} />;
   const { org, league } = r;
-  const sponsors = await loadSponsors(await createClient(), org, league.id);
+  const sponsors = await loadSponsors(await createClient(), org, league);
   return (
     <>
       <header>

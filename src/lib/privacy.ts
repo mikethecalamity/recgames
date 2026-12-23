@@ -28,19 +28,18 @@ export function effectivePrivacy(org: PrivacyColumns & { multiple_leagues?: bool
   };
 }
 
-/** The Privacy card's form as columns. On a league "" means follow the organization (null). */
+/** The Privacy card's form as columns. A league's without "own" follows the organization (null). */
 export function parsePrivacy(fd: FormData, level: "org" | "league"): PrivacyColumns | null {
-  const pick = <T>(name: string, values: Record<string, T>): T | null | undefined => {
-    const v = String(fd.get(name) ?? "");
-    if (level === "league" && v === "") return null;
-    return Object.hasOwn(values, v) ? values[v] : undefined;
+  if (level === "league" && !fd.get("own")) return { captains_see_contact: null, captains_see_all_contacts: null, public_last_names: null };
+  const see = String(fd.get("captains_see_contact"));
+  const all = String(fd.get("captains_see_all_contacts"));
+  if (!["phone", "email", "both"].includes(see) || !["all", "team"].includes(all)) return null;
+  return {
+    captains_see_contact: see as ContactShown,
+    captains_see_all_contacts: all === "all",
+    // A switch: absent means off
+    public_last_names: fd.get("public_last_names") === "on",
   };
-  const see = pick<ContactShown>("captains_see_contact", { phone: "phone", email: "email", both: "both" });
-  const all = pick("captains_see_all_contacts", { all: true, team: false });
-  // The organization's is a switch: absent means off
-  const names = level === "org" ? fd.get("public_last_names") === "on" : pick("public_last_names", { on: true, off: false });
-  if (see === undefined || all === undefined || names === undefined) return null;
-  return { captains_see_contact: see, captains_see_all_contacts: all, public_last_names: names };
 }
 
 /** "Bob Rivera" → "Bob R." */

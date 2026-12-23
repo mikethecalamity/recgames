@@ -1,29 +1,33 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import type { Sponsor } from "@/lib/sponsors";
-import type { SponsorsMode } from "@/lib/sponsors";
-import { setSeasonSponsorsMode } from "./actions";
+import type { Sponsor, SponsorsMode } from "@/lib/sponsors";
+import { setSponsorsMode } from "./actions";
 import { SponsorsEditor } from "./sponsors-editor";
 
-export const SPONSOR_OPTIONS: { value: SponsorsMode; label: string; hint: string }[] = [
-  { value: "none", label: "No sponsors", hint: "No sponsors shown on season pages" },
-  { value: "league", label: "Use league sponsors", hint: "Uses the league's sponsors" },
-  { value: "add", label: "Add to league sponsors", hint: "Sponsors set here are shown after the league sponsors" },
-  { value: "own", label: "Replace league sponsors", hint: "Only sponsors set here are shown on season pages" },
-];
+const options = (level: "league" | "season"): { value: SponsorsMode; label: string; hint: string }[] => {
+  const above = level === "season" ? "league" : "organization";
+  return [
+    { value: "none", label: "No sponsors", hint: `No sponsors shown on ${level} pages` },
+    { value: level === "season" ? "league" : "org", label: `Use ${above} sponsors`, hint: `Uses the ${above}'s sponsors` },
+    { value: "add", label: `Add to ${above} sponsors`, hint: `Sponsors set here are shown after the ${above} sponsors` },
+    { value: "own", label: `Replace ${above} sponsors`, hint: `Only sponsors set here are shown on ${level} pages` },
+  ];
+};
 
-/** A season shows no sponsors, the league's, the league's plus its own, or only its own. */
-export function SeasonSponsors({
-  seasonId,
+/** A league or season shows no sponsors, the level above's, those plus its own, or only its own. */
+export function SponsorModes({
+  level,
+  id,
   mode: saved,
   initial,
-  readOnly,
+  readOnly = false,
 }: {
-  seasonId: string;
+  level: "league" | "season";
+  id: string;
   mode: SponsorsMode;
   initial: Sponsor[];
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   const [mode, setMode] = useState(saved);
   const [error, setError] = useState<string | null>(null);
@@ -32,7 +36,7 @@ export function SeasonSponsors({
     setMode(next);
     start(async () => {
       setError(null);
-      const result = await setSeasonSponsorsMode(seasonId, next);
+      const result = await setSponsorsMode(level, id, next);
       if (result.error) {
         setError(result.error);
         setMode(saved);
@@ -43,22 +47,30 @@ export function SeasonSponsors({
   return (
     <div className="space-y-3">
       <fieldset disabled={readOnly || pending}>
-        <legend className="sr-only">Season sponsors</legend>
-        <SponsorModeCards value={mode} onChange={choose} />
+        <legend className="sr-only">Sponsors</legend>
+        <SponsorModeCards level={level} value={mode} onChange={choose} />
       </fieldset>
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {(mode === "add" || mode === "own") && !readOnly && (
-        <SponsorsEditor key={initial.map((s) => s.id).join()} level="season" id={seasonId} initial={initial} />
+        <SponsorsEditor key={initial.map((s) => s.id).join()} level={level} id={id} initial={initial} />
       )}
     </div>
   );
 }
 
 /** The sponsor choices as option cards (a radio group named sponsors_mode, so forms can read it) */
-export function SponsorModeCards({ value, onChange }: { value: SponsorsMode; onChange: (mode: SponsorsMode) => void }) {
+function SponsorModeCards({
+  level,
+  value,
+  onChange,
+}: {
+  level: "league" | "season";
+  value: SponsorsMode;
+  onChange: (mode: SponsorsMode) => void;
+}) {
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      {SPONSOR_OPTIONS.map((o) => {
+      {options(level).map((o) => {
         const on = value === o.value;
         return (
           <label

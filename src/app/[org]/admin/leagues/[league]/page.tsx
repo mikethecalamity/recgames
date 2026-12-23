@@ -62,16 +62,16 @@ async function LeagueDashboard({
         <Tile href={`${base}/settings`} title="League settings" icon="⚙️">
           {settingsSummary(league)}
         </Tile>
-        <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
-        <LeagueRefsTile href={`${base}/refs`} supabase={supabase} leagueId={league.id} />
-        <Tile href={`/${org.slug}/admin/activity${org.multiple_leagues ? `?league=${league.slug}` : ""}`} title="Activity" icon="📈">
-          What admins changed, and when
-        </Tile>
         <Tile href={`${base}/venues`} title="Venues" icon="📍">
           Where new seasons play
         </Tile>
+        <LeagueRefsTile href={`${base}/refs`} supabase={supabase} leagueId={league.id} />
+        <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
         <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
           Brackets each season starts with
+        </Tile>
+        <Tile href={`/${org.slug}/admin/activity${org.multiple_leagues ? `?league=${league.slug}` : ""}`} title="Activity" icon="📈">
+          What admins changed, and when
         </Tile>
       </div>
       <SeasonsCard org={org} league={league} past={Number(past) || 1} />

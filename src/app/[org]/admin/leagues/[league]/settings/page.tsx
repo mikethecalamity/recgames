@@ -37,7 +37,7 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[org]/admin/leagues
         </Card>
       )}
       {org.multiple_leagues && <PrivacySettings action={saveLeaguePrivacy.bind(null, league.id)} values={league} org={org} />}
-      {org.multiple_leagues && <SponsorsCard orgId={org.id} leagueId={league.id} />}
+      {org.multiple_leagues && <SponsorsCard orgId={org.id} league={league} />}
     </Page>
   );
 }

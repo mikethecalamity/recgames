@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressClash, contactNeed, contactRuleError, isContactRule, leagueAdminPath } from "./organizations";
+import { contactNeed, contactRuleError, isContactRule, leagueAdminPath } from "./organizations";
 
 const both = { email: "a@example.com", phone: "5550100100" };
 const none = { email: null, phone: null };
@@ -26,16 +26,7 @@ describe("contactRuleError", () => {
   });
 });
 
-describe("addressClash", () => {
-  const taken = { otherLeagueSlugs: ["kids"], mainSeasonSlugs: ["spring-2027"] };
-  it("keeps main league seasons off other leagues' addresses", () => {
-    expect(addressClash("season", "kids", taken)).toMatch(/kids/);
-    expect(addressClash("season", "fall-2027", taken)).toBeNull();
-  });
-  it("keeps new leagues off main league seasons' addresses", () => {
-    expect(addressClash("league", "spring-2027", taken)).toMatch(/spring-2027/);
-    expect(addressClash("league", "juniors", taken)).toBeNull();
-  });
+describe("leagueAdminPath", () => {
   it("builds a league's admin address", () => {
     expect(leagueAdminPath("harbor", "kids")).toBe("/harbor/admin/leagues/kids");
   });

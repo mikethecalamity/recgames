@@ -42,7 +42,7 @@ const setSport = (key: string, label: string, set: string, format: MatchFormat, 
   points: "Points",
   format,
   tiebreakers,
-  columns: ["match_wins", "match_losses", "set_wins", "set_losses", "set_pct", "points_for", "points_against", "point_pct"],
+  columns: ["match_wins", "match_losses", "set_wins", "set_losses", "points_for", "points_against", "point_pct"],
 });
 
 const scoreSport = (key: string, label: string, points: string, ties: boolean, word: string, count: number): Sport => ({

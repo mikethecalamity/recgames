@@ -4,12 +4,13 @@ import { saveOrgPrivacy, saveOrgSettings } from "@/app/org-actions";
 import { AutoSaveForm } from "@/components/form";
 import { PrivacySettings } from "@/components/privacy-settings";
 import { Segmented } from "@/components/segmented";
-import { Card, Field, Input, Page, Switch } from "@/components/ui";
+import { Card, Field, Input, Page } from "@/components/ui";
 import { requireOrgAdmin } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
 import type { ContactRule, CustomField } from "@/lib/types";
 import { LogoCard, SponsorsCard } from "../brand/cards";
 import { FieldsEditor } from "./fields-editor";
+import { MultipleLeagues } from "./multiple-leagues";
 import { OrgAddress } from "./org-address";
 
 export const metadata: Metadata = { title: "Organization settings" };
@@ -54,23 +55,18 @@ async function OrgSettings({ params }: { params: PageProps<"/[org]/admin/setting
           <Field label="Organization name">
             <Input name="name" defaultValue={org.name} required />
           </Field>
-          <Switch
-            name="multiple_leagues"
-            label="Multiple leagues"
-            hint="Run more than one league, each with its own seasons. Turn off to keep a single league."
-            defaultChecked={org.multiple_leagues}
-          />
           <Segmented name="contact_rule" label="Player contact info" defaultValue={org.contact_rule} options={CONTACT_OPTIONS} />
           <Segmented name="name_sort" label="Default sort" defaultValue={org.name_sort ?? "first"} options={SORT_OPTIONS} />
         </Card>
       </AutoSaveForm>
+      <MultipleLeagues orgId={org.id} orgSlug={org.slug} on={org.multiple_leagues} />
       <OrgAddress orgId={org.id} slug={org.slug} requested={request?.slug ?? null} />
       <PrivacySettings action={saveOrgPrivacy.bind(null, org.id)} values={org} />
       <Card title="Player info fields">
         <p className="text-sm text-neutral-500">Extra info for every player, shown on their card and usable as filters.</p>
         <FieldsEditor orgId={org.id} initial={fields ?? []} />
       </Card>
-      <SponsorsCard orgId={org.id} leagueId={null} />
+      <SponsorsCard orgId={org.id} />
     </Page>
   );
 }

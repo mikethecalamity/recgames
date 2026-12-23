@@ -110,7 +110,9 @@ async function Playoffs({ params }: { params: Params }) {
   const config = own ? read(event?.playoffs) : leagueConfig;
   const count = (teams ?? []).length;
   const fitted = count ? fitPlayoffs(config, count) : { config, skipped: [] };
-  const outdated = (rows ?? []).every((r) => r.result_status === "none") && playoffsOutdated(fitted.config, everything);
+  // An empty setup beside saved games is one that couldn't be read: updating from it would delete them
+  const outdated =
+    config.length > 0 && (rows ?? []).every((r) => r.result_status === "none") && playoffsOutdated(fitted.config, everything);
 
   return (
     <Page title="Playoffs" back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`, label: season.name }}>

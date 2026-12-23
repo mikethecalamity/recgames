@@ -97,13 +97,14 @@ select pg_temp.check((select count(*) from sponsors) = 2, 'the public sees organ
 select pg_temp.check(pg_temp.denied($q$select reorder_sponsors('{}', gen_random_uuid(), null, null)$q$), 'the public can''t reorder');
 reset role;
 
--- Archiving freezes what the season showed: the league's list, then its own
+-- Archiving freezes what the season showed: the organization's list, the league's (its mode adds them), then its own
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c');
+update leagues set sponsors_mode = 'add' where slug = 'kids';
 select set_season_archived(season, true) from ids;
 select pg_temp.check((select sponsors_mode from seasons where id = (select season from ids)) = 'own', 'an archived season has its own list');
 select pg_temp.check(
-  (select string_agg(name, ',' order by sort_order) from sponsors where season_id = (select season from ids)) = 'League Co,Season Co',
-  'the frozen list is the league''s then the season''s own');
+  (select string_agg(name, ',' order by sort_order) from sponsors where season_id = (select season from ids)) = 'Org Co,League Co,Season Co',
+  'the frozen list is the organization''s, the league''s, then the season''s own');
 reset role;
 
 -- Archiving freezes the logo too: the season's own, else the league's, else the organization's

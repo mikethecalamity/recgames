@@ -55,7 +55,7 @@ async function Activity({ params, searchParams }: Pick<PageProps<"/[org]/admin/a
   const rows = data ?? [];
   const pages = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
   const names = await loadNames(supabase, rows);
-  const timeZone = (league ?? leagues?.find((l) => l.is_main))?.timezone ?? "America/New_York";
+  const timeZone = (league ?? leagues?.[0])?.timezone ?? "America/New_York";
   const when = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone });
   const link = (n: number, label: string) => (
     <Link
