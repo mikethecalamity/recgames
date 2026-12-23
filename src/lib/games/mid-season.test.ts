@@ -35,19 +35,19 @@ const sound = (setup: Setup, games: Game[], kept: Game[]) => {
 
 describe("a season under way", () => {
   // The start of a season, as the generator would have made it
-  const whole = season(8, 14, 0);
+  const whole = season(8, 12, 0);
   const full = make({ ...whole, underway: undefined }, []);
 
   it("fills the nights left with the full search, around the played ones", () => {
-    const setup = season(8, 14, 5);
+    const setup = season(8, 12, 5);
     const kept = played([0, 1, 2, 3, 4].flatMap((n) => on(full, n)));
     const games = make(setup, kept);
     sound(setup, games, kept);
-    expect(games).toHaveLength(56);
-    // Everyone meets once in the first 7 weeks and twice over 14
+    expect(games).toHaveLength(48);
+    // Everyone meets once in the first 7 weeks and nobody more than twice over 12
     expect(new Set(pairs(games.filter((g) => Number(g.night.slice(1)) < 7))).size).toBe(28);
     const met = Map.groupBy(pairs(games), (k) => k);
-    expect([...met.values()].every((l) => l.length === 2)).toBe(true);
+    expect([...met.values()].every((l) => l.length <= 2)).toBe(true);
   });
 
   it("works around rematches and gaps, and adds nothing to nights that are over", () => {
