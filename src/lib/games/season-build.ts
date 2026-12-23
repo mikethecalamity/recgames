@@ -662,7 +662,7 @@ function lockProblem(setup: Setup, plan: Plan, locked: Game[]): string | null {
  * the last real gain came at about half that, which leaves room for a slower computer or phone.
  */
 export function runSeconds(plan: Plan, locked: number): number {
-  const open = Math.max(0, plan.groups.reduce((sum, g) => sum + g.weeks * g.perNight, 0) - locked);
+  const open = Math.max(0, plan.groups.reduce((sum, g) => sum + gamesIn(plan, g), 0) - locked);
   return Math.min(180, Math.max(20, 5 * Math.round(open / 5)));
 }
 
@@ -892,6 +892,10 @@ function fill(setup: Setup, settings: Settings, plan: Plan, locked: Game[]): Loo
   });
 }
 
+/** Games one group plays. Several nights a week, or nights of different sizes, have a single group. */
+const gamesIn = (plan: Plan, g: { weeks: number; perNight: number }) =>
+  plan.calendar ? plan.needed : plan.games ? plan.games.length : g.weeks * g.perNight;
+
 /** How often teams meet, as a fact (a short season means some pairs meet once less than others). */
 export function meetingsLine(plan: Plan): string | null {
   if (plan.problems.length) return null;
@@ -899,7 +903,7 @@ export function meetingsLine(plan: Plan): string | null {
   const teams = (n: number) => `${n} team${n === 1 ? "" : "s"}`;
   const lines = plan.groups.map(({ teams: list, weeks, perNight }) => {
     const n = list.length;
-    const total = plan.calendar ? plan.needed : plan.games ? plan.games.length : weeks * perNight;
+    const total = gamesIn(plan, { weeks, perNight });
     const each = (2 * total) / n;
     let how: string;
     if (Number.isInteger(each)) {

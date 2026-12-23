@@ -180,6 +180,7 @@ RecDraft's sister app or talk about drafting.
   end. Archiving fixes the logo and sponsors; a season archived with no logo shows whatever is added later.
 - **Import a season** (`season-import.ts`): a schedule CSV and an optional teams CSV make a new season, scores and
   playoffs included. Before saving, a preview shows the schedule, the checker, filled brackets and what looks wrong.
+- **Fill playoff seeds** goes away once a playoff game has a score (Mike, Dec 23).
 - **Team color:** a swatch, the color wheel or a hex code (Mike, Dec 23).
 - **Import teams** (season → Teams): Team, First name, Last name, Captain, Division. No contact info.
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.

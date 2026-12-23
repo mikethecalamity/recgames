@@ -30,7 +30,6 @@ import { ImportCard } from "./import-card";
 import { ScheduleChecker } from "./schedule-checker";
 import type { Job, Reply } from "./solve.worker";
 
-/** "30 sec", "2 min" */
 /** Why a run ended */
 const ENDED: Record<Ended, string> = {
   best: "Done. No schedule can score better on your rules with these teams and locked games, so more time wouldn't help.",

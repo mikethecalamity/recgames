@@ -1,3 +1,4 @@
+import { SEASONS } from "./season-mix.testdata";
 import { describe, expect, it } from "vitest";
 import {
   buildNights,
@@ -513,5 +514,11 @@ describe("runSeconds", () => {
     expect(runSeconds(plan(2, 1), 0)).toBe(20);
     expect(runSeconds(plan(2, 1), 5)).toBe(20);
     expect(runSeconds(plan(52, 20), 0)).toBe(180);
+  });
+  it("counts every night of the week", () => {
+    const twice = SEASONS.find((s) => s.name === "8 teams, 2 nights a week, 7 weeks")!;
+    const p = planSeason(twice.setup, twice.settings);
+    expect(runSeconds(p, 0)).toBe(5 * Math.round(p.needed / 5));
+    expect(p.needed).toBeGreaterThan(7 * 4);
   });
 });
