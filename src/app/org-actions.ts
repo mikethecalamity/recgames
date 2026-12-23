@@ -2,7 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
-import { changedKeys } from "@/lib/league-settings";
+import { changedKeys, FRESH_LEAGUE } from "@/lib/league-settings";
 import { parsePrivacy } from "@/lib/privacy";
 import { isUuid, cleanEmail } from "@/lib/accounts";
 import { logOrgAction } from "@/lib/activity";
@@ -135,7 +135,7 @@ export async function startMultipleLeagues(orgId: string, _: FormState, fd: Form
   if (error?.code === "23505") return { error: "One of your seasons uses that address. Pick another." };
   if (error) return { error: error.code === "55000" ? "Multiple leagues is already on." : "Couldn't turn it on." };
   await logOrgAction(org.id, user, "org_settings_saved", { detail: { multiple_leagues: true } });
-  redirect(`/${org.slug}/admin/leagues`);
+  redirect(`/${org.slug}/admin`);
 }
 
 /** Back to one league: only when one is left. It takes the organization's own address again. */
@@ -240,21 +240,25 @@ export async function createLeague(orgId: string, _: FormState, fd: FormData): P
   redirect(leagueAdminPath(org.slug, slug));
 }
 
-/** Saves a league's settings as a template. Fields: name, league. */
+/** A league template, copied from a league or (league empty) from nothing. Fields: name, league. Opens it to change. */
 export async function saveLeagueTemplate(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
   const { org, supabase, user } = await requireOrgAdmin(orgId);
   const name = text(fd, "name");
   if (!name) return { error: "Give the template a name." };
   if (name.length > 100) return { error: "That name is too long." };
   const leagueId = text(fd, "league");
-  if (!isUuid(leagueId)) return { error: "Pick a league to copy." };
-  const { data: league } = await supabase.from("leagues").select("id").eq("id", leagueId).eq("org_id", org.id).maybeSingle();
-  if (!league) return { error: "That league isn't available." };
-  const { error } = await supabase.rpc("save_league_template", { p_league: leagueId, p_name: name });
+  if (leagueId) {
+    if (!isUuid(leagueId)) return { error: "Pick a league to copy." };
+    const { data: league } = await supabase.from("leagues").select("id").eq("id", leagueId).eq("org_id", org.id).maybeSingle();
+    if (!league) return { error: "That league isn't available." };
+  }
+  const { data: id, error } = leagueId
+    ? await supabase.rpc("save_league_template", { p_league: leagueId, p_name: name })
+    : await supabase.rpc("put_league_template", { p_org: org.id, p_template: null, p_name: name, p_settings: FRESH_LEAGUE });
   if (error?.code === "PGRST202") return { error: "Almost ready: try again in a minute." };
   if (error) return { error: "Couldn't create the template." };
   await logOrgAction(org.id, user, "league_template_saved", { detail: { name } });
-  redirect(`/${org.slug}/admin/league-templates`);
+  redirect(`/${org.slug}/admin/league-templates/${id}`);
 }
 
 export async function deleteLeagueTemplate(orgId: string, templateId: string): Promise<{ error?: string }> {

@@ -6,7 +6,7 @@ import { leagueHome } from "@/lib/organizations";
 import { textsBlocked } from "@/lib/scorecards";
 import { adminLeague } from "../../../admin-league";
 import { LogoCard, SponsorsCard } from "../../../brand/cards";
-import { saveLeaguePrivacy } from "../actions";
+import { saveLeaguePrivacy, saveLeagueSettings } from "../actions";
 import { LeagueSettings } from "./league-settings";
 
 export const metadata: Metadata = { title: "League settings" };
@@ -29,7 +29,12 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[org]/admin/leagues
       </p>
       {/* With one league, the organization's settings hold the logo, sponsors, name and address */}
       {org.multiple_leagues && <LogoCard level="league" id={league.id} logoPath={league.logo_path ?? null} inherited={org.logo_path} />}
-      <LeagueSettings league={league} org={org} textsOff={await textsBlocked(org.contact_rule)} />
+      <LeagueSettings
+        league={league}
+        org={org}
+        textsOff={await textsBlocked(org.contact_rule)}
+        action={saveLeagueSettings.bind(null, league.id)}
+      />
       {org.multiple_leagues && <PrivacySettings action={saveLeaguePrivacy.bind(null, league.id)} values={league} org={org} />}
       {org.multiple_leagues && <SponsorsCard orgId={org.id} league={league} />}
     </Page>

@@ -105,6 +105,16 @@ select pg_temp.check((select count(*) = 0 from league_templates), 'another organ
 select pg_temp.act('anon');
 select pg_temp.check(pg_temp.denied($q$select count(*) from league_templates$q$) and (select count(*) = 0 from seasons where is_template), 'the public sees neither kind');
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+-- One made from nothing, then changed: only what's sent, and only what a league keeps
+select put_league_template('a0000000-0000-0000-0000-000000000001', null, ' Fresh ', '{"sport":"basketball","is_main":true}');
+select put_league_template('a0000000-0000-0000-0000-000000000001', (select id from league_templates where name = 'Fresh'), null, '{"has_refs":false,"scorecard_lead":5}',
+  array['50000000-0000-0000-0000-000000000001']::uuid[]);
+select pg_temp.check((select settings = '{"sport":"basketball","has_refs":false,"scorecard_lead":5}' and cardinality(venues) = 1 from league_templates where name = 'Fresh'),
+  'a fresh template, changed bit by bit');
+select create_league_from('a0000000-0000-0000-0000-000000000001', 'No refs', 'no-refs', (select id from league_templates where name = 'Fresh'));
+select pg_temp.check((select not has_refs and sport = 'basketball' and scorecard_lead = 5 and score_entry = '{captains}' and not is_main from leagues where slug = 'no-refs'),
+  'a league made from it has its settings, and the defaults for the rest');
+select pg_temp.check(pg_temp.denied($q$select put_league_template('a0000000-0000-0000-0000-000000000002', null, 'Theirs')$q$), 'not in another organization');
 delete from league_templates;
 select pg_temp.check((select count(*) = 0 from league_templates), 'an organization admin deletes one');
 rollback;

@@ -28,7 +28,6 @@ import {
   checkScore,
   decideEntry,
   OPENS_EARLY,
-  effectiveEntry,
   entrantRole,
   refFor,
   setRulesFor,
@@ -95,14 +94,15 @@ export async function seasonContext(db: Db, eventId: string): Promise<SeasonCont
     leagues: League;
   } | null>(await db.from("events").select("*, seasons(*), leagues(*)").eq("id", eventId).maybeSingle());
   if (!row?.seasons) return null;
+  const settings = effectiveScorecards(row.leagues, row);
   return {
     eventId: row.id,
     seasonId: row.seasons.id,
     seasonSlug: row.seasons.slug,
     seasonName: row.seasons.name,
     archived: !!row.seasons.archived_at,
-    entry: effectiveEntry(row.leagues.score_entry, row.score_entry),
-    settings: effectiveScorecards(row.leagues, row),
+    entry: settings.entry,
+    settings,
     auto: !!row.scorecards_auto,
     league: row.leagues,
   };
@@ -760,6 +760,7 @@ export async function sendData(db: Db, ctx: SeasonContext, from?: Date): Promise
       db.from("ref_assignments").select("official_id, match_id, day_id, court_id").eq("event_id", ctx.eventId).order("id").range(a, b),
     ),
   ]);
+  const reffed = ctx.league.has_refs !== false;
   return {
     games: games.map((m) => ({
       id: m.id,
@@ -775,9 +776,14 @@ export async function sendData(db: Db, ctx: SeasonContext, from?: Date): Promise
     })),
     roster: roster.map((r) => ({ playerId: r.player_id, teamId: r.team_id, isCaptain: r.is_captain })),
     officials: officials
-      .filter((o) => !inactive.some((x) => x.official_id === o.officials.id))
+      .filter((o) => reffed && !inactive.some((x) => x.official_id === o.officials.id))
       .map((o) => ({ officialId: o.officials.id, playerId: o.officials.player_id })),
-    assignments: assignments.map((a) => ({ officialId: a.official_id, matchId: a.match_id, dayId: a.day_id, courtId: a.court_id })),
+    assignments: (reffed ? assignments : []).map((a) => ({
+      officialId: a.official_id,
+      matchId: a.match_id,
+      dayId: a.day_id,
+      courtId: a.court_id,
+    })),
   };
 }
 

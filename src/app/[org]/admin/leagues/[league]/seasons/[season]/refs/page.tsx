@@ -1,6 +1,7 @@
 import { byTimeThenVenue, venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { dayLabel } from "@/lib/games/link-page";
@@ -41,6 +42,7 @@ interface Game {
 async function Refs({ params }: { params: Params }) {
   const { org: orgSlug, league: leagueSlug, season: seasonSlug } = await params;
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
+  if (league.has_refs === false) notFound();
   const back = { href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`, label: season.name };
   const event = must<{ id: string } | null>(await supabase.from("events").select("id").eq("season_id", season.id).maybeSingle());
   if (!event) throw new Error("Couldn't load refs: the season has no event");

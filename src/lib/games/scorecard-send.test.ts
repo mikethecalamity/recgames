@@ -251,6 +251,13 @@ describe("settings, channels and words", () => {
     expect(scorecardText({ ...plain, name: "", test: true })).toContain("Sandbar via RecGames: TEST. Your games");
   });
 
+  it("has no refs in a league without them", () => {
+    const league = { score_entry: ["refs", "captains"], has_refs: false };
+    expect(effectiveScorecards(league).entry).toEqual(["captains"]);
+    expect(effectiveScorecards(league, { score_entry: ["refs"] }).entry).toEqual(["captains"]);
+    expect(effectiveScorecards({ ...league, has_refs: true }).entry).toEqual(["refs", "captains"]);
+  });
+
   it("offers the next night first", () => {
     expect(linkNights(["2027-01-05", "2027-01-19", null, "2027-01-12", "2027-01-05"], "2027-01-12")).toEqual([
       "2027-01-12",

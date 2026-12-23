@@ -35,11 +35,11 @@ export function firstNames(refs: Map<string, string>): Map<string, string> {
  */
 export async function linkRefNames(
   db: SupabaseClient,
-  league: PrivacyColumns & { org_id: string },
+  league: PrivacyColumns & { org_id: string; has_refs?: boolean },
   picked: [string, string | null][],
 ): Promise<Map<string, string>> {
   const ids = [...new Set(picked.flatMap(([, id]) => id ?? []))];
-  if (!ids.length) return new Map();
+  if (!ids.length || league.has_refs === false) return new Map();
   const [officials, org] = await Promise.all([
     db.from("officials").select("id, players(first_name, last_name)").in("id", ids),
     db.from("organizations").select("*").eq("id", league.org_id).single(),

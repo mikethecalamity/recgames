@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { saveLeagueTemplate } from "@/app/org-actions";
@@ -45,10 +46,10 @@ async function LeagueTemplates({ params, searchParams }: Props) {
             {templates.map((t) => (
               <HideWhilePending key={t.id} id={t.id}>
                 <li className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
-                  <span className="min-w-0">
+                  <Link href={`/${org.slug}/admin/league-templates/${t.id}`} className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{t.name}</span>
                     <span className="block text-sm text-neutral-500">{sportOf(t.settings.sport).label}</span>
-                  </span>
+                  </Link>
                   <DeleteLeagueTemplateButton orgId={org.id} templateId={t.id} name={t.name} />
                 </li>
               </HideWhilePending>
@@ -64,10 +65,11 @@ async function LeagueTemplates({ params, searchParams }: Props) {
             <Input name="name" required maxLength={100} autoComplete="off" placeholder="Weeknight volleyball" defaultValue={source?.name} />
           </Field>
           <Field
-            label="Copy from"
-            hint="Its settings, contact rules, venues and playoff brackets as they are now. Later changes to the league don't change the template."
+            label="Start from"
+            hint="Picking a league copies its settings, contact rules, venues and playoff brackets as they are now. You can change them next."
           >
-            <Select name="league" defaultValue={source?.id}>
+            <Select name="league" defaultValue={source?.id ?? ""}>
+              <option value="">Start fresh</option>
               {(leagues ?? []).map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}

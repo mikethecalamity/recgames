@@ -9,6 +9,7 @@ import { SortableItem, SortableList, useReordered } from "@/components/sortable"
 import { HideWhilePending, useUndoLater } from "@/components/undo-later";
 import { uid } from "@/lib/uid";
 import { deleteVenue, reorderVenues, saveVenue } from "./actions";
+import { VenueEye } from "../privacy-buttons";
 import type { OrgVenue } from "./load";
 
 const small =
@@ -189,8 +190,14 @@ function VenueCard({
             ↓
           </button>
         )}
+        {venue && <VenueEye orgId={orgId} venueId={venue.id} hidden={venue.hidden} />}
         <TrashButton label={`Delete ${name || "venue"}`} onClick={onDelete} />
       </div>
+      {venue?.hidden && (
+        <p className="text-xs text-neutral-500">
+          Hidden: new leagues and seasons can&apos;t pick it. It stays where it&apos;s used, and imports still know it.
+        </p>
+      )}
       <input
         value={nickname}
         onChange={(e) => edit({ nickname: e.target.value })}

@@ -6,7 +6,7 @@ import { AddButton, focusLeft, StatusText, TrashButton, inputClass, type RowStat
 import { HideWhilePending, useUndoLater } from "@/components/undo-later";
 import { Card } from "@/components/ui";
 import { uid } from "@/lib/uid";
-import type { OrgVenue } from "../../../../../venues/load";
+import { offeredVenues, type OrgVenue } from "../../../../../venues/load";
 import { chipClass } from "../../../settings/league-venues";
 import { saveSeasonSlots, setSeasonVenues } from "../settings/actions";
 import { clock } from "@/lib/games/dates";
@@ -272,10 +272,11 @@ function PlacePicker({
           </button>
         </p>
       )}
-      {venues.map((v) => (
+      {offeredVenues(venues, [...picked, ...on]).map((v) => (
         <div key={v.id} className="space-y-2">
           <button type="button" aria-pressed={on.includes(v.id)} onClick={() => toggleVenue(v)} className={chipClass(on.includes(v.id))}>
             {v.name}
+            {v.hidden && " (hidden)"}
           </button>
           {v.address && <p className="text-xs text-neutral-500">{v.address}</p>}
           {on.includes(v.id) &&

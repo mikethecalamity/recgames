@@ -13,23 +13,16 @@ import { LeagueRefsTile } from "./refs/tile";
 
 export const metadata: Metadata = { title: "League" };
 
-export default function LeagueDashboardPage({ params, searchParams }: PageProps<"/[org]/admin/leagues/[league]">) {
+export default function LeagueDashboardPage({ params }: PageProps<"/[org]/admin/leagues/[league]">) {
   return (
     <Suspense fallback={<Page title="League">Loading…</Page>}>
-      <LeagueDashboard params={params} searchParams={searchParams} />
+      <LeagueDashboard params={params} />
     </Suspense>
   );
 }
 
-async function LeagueDashboard({
-  params,
-  searchParams,
-}: {
-  params: PageProps<"/[org]/admin/leagues/[league]">["params"];
-  searchParams: PageProps<"/[org]/admin/leagues/[league]">["searchParams"];
-}) {
+async function LeagueDashboard({ params }: { params: PageProps<"/[org]/admin/leagues/[league]">["params"] }) {
   const { org: orgSlug, league: leagueSlug } = await params;
-  const { past } = await searchParams;
   const { league, org, supabase, role } = await adminLeague(orgSlug, leagueSlug);
   const { count: adminCount } = await supabase
     .from("league_admins")
@@ -75,7 +68,7 @@ async function LeagueDashboard({
         <Tile href={`${base}/venues`} title="Venues" icon="📍">
           Where new seasons play
         </Tile>
-        <LeagueRefsTile href={`${base}/refs`} supabase={supabase} leagueId={league.id} />
+        {league.has_refs !== false && <LeagueRefsTile href={`${base}/refs`} supabase={supabase} leagueId={league.id} />}
         <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
         <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
           Brackets each season starts with
@@ -87,7 +80,7 @@ async function LeagueDashboard({
           What admins changed, and when
         </Tile>
       </div>
-      <SeasonsCard org={org} league={league} past={Number(past) || 1} />
+      <SeasonsCard org={org} league={league} />
     </Page>
   );
 }

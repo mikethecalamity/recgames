@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { setLeaguePrivate } from "@/app/[org]/admin/leagues/[league]/actions";
 import { setSeasonArchived, setSeasonPrivate } from "@/app/[org]/admin/leagues/[league]/seasons/actions";
+import { setVenueHidden } from "@/app/[org]/admin/venues/actions";
 import { setOrgPrivate } from "@/app/org-actions";
 
 function useRun() {
@@ -80,10 +81,9 @@ export function SeasonPrivacyButton({ seasonId, isPrivate }: { seasonId: string;
   );
 }
 
-/** The eye in a season row: shown on public pages or hidden. */
-export function VisibilityToggle({ seasonId, isPrivate }: { seasonId: string; isPrivate: boolean }) {
+/** An open or crossed-out eye that saves on a tap. */
+function EyeButton({ hidden, label, save }: { hidden: boolean; label: string; save: () => Promise<{ error?: string }> }) {
   const { pending, error, run } = useRun();
-  const label = isPrivate ? "Hidden from the public: tap to show it" : "Shown on public pages: tap to hide it";
   return (
     <span className="inline-flex items-center gap-2">
       {error && <span className="text-xs text-red-600 dark:text-red-400">{error}</span>}
@@ -91,11 +91,11 @@ export function VisibilityToggle({ seasonId, isPrivate }: { seasonId: string; is
         type="button"
         disabled={pending}
         aria-label={label}
-        aria-pressed={!isPrivate}
+        aria-pressed={!hidden}
         title={label}
-        onClick={() => run(() => setSeasonPrivate(seasonId, !isPrivate))}
+        onClick={() => run(save)}
         className={`rounded-lg p-2 transition hover:bg-neutral-100 disabled:opacity-50 dark:hover:bg-neutral-800 ${
-          isPrivate ? "text-neutral-400" : "text-emerald-600 dark:text-emerald-400"
+          hidden ? "text-neutral-400" : "text-emerald-600 dark:text-emerald-400"
         }`}
       >
         <svg
@@ -110,10 +110,32 @@ export function VisibilityToggle({ seasonId, isPrivate }: { seasonId: string; is
         >
           <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
           <circle cx="12" cy="12" r="3" />
-          {isPrivate && <path d="M3 3l18 18" />}
+          {hidden && <path d="M3 3l18 18" />}
         </svg>
       </button>
     </span>
+  );
+}
+
+/** The eye in a season row: shown on public pages or hidden. */
+export function VisibilityToggle({ seasonId, isPrivate }: { seasonId: string; isPrivate: boolean }) {
+  return (
+    <EyeButton
+      hidden={isPrivate}
+      label={isPrivate ? "Hidden from the public: tap to show it" : "Shown on public pages: tap to hide it"}
+      save={() => setSeasonPrivate(seasonId, !isPrivate)}
+    />
+  );
+}
+
+/** The eye on a venue: whether new leagues and seasons can pick it. */
+export function VenueEye({ orgId, venueId, hidden }: { orgId: string; venueId: string; hidden: boolean }) {
+  return (
+    <EyeButton
+      hidden={hidden}
+      label={hidden ? "Hidden from new leagues and seasons: tap to offer it" : "Offered to new leagues and seasons: tap to hide it"}
+      save={() => setVenueHidden(orgId, venueId, !hidden)}
+    />
   );
 }
 

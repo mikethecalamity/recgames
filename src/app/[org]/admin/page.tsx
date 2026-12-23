@@ -16,23 +16,16 @@ import { SeasonsCard, Tile } from "./seasons-card";
 
 export const metadata: Metadata = { title: "Admin" };
 
-export default function OrgDashboardPage({ params, searchParams }: PageProps<"/[org]/admin">) {
+export default function OrgDashboardPage({ params }: PageProps<"/[org]/admin">) {
   return (
     <Suspense fallback={<Page title="Organization">Loading…</Page>}>
-      <OrgDashboard params={params} searchParams={searchParams} />
+      <OrgDashboard params={params} />
     </Suspense>
   );
 }
 
-async function OrgDashboard({
-  params,
-  searchParams,
-}: {
-  params: PageProps<"/[org]/admin">["params"];
-  searchParams: PageProps<"/[org]/admin">["searchParams"];
-}) {
+async function OrgDashboard({ params }: { params: PageProps<"/[org]/admin">["params"] }) {
   const { org: slug } = await params;
-  const { past } = await searchParams;
   const { org: found } = await loadOrg(slug);
   const { user, org, supabase, role, orgAdmin } = await requireOrgStaff(found.id);
   const { data } = await supabase
@@ -94,7 +87,7 @@ async function OrgDashboard({
             ? `${plural(venues.length, "venue")} · ${plural(courtCount, "place")} to play`
             : "Parks and gyms, their addresses and places to play"}
         </Tile>
-        {!org.multiple_leagues && main && (
+        {!org.multiple_leagues && main && main.has_refs !== false && (
           <LeagueRefsTile href={`${leagueAdminPath(org.slug, main.slug)}/refs`} supabase={supabase} leagueId={main.id} />
         )}
         <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
@@ -140,14 +133,14 @@ async function OrgDashboard({
             ))}
           </ul>
           <Link
-            href={`${base}/leagues#new`}
+            href={`${base}/leagues`}
             className="inline-block text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
           >
             New league
           </Link>
         </section>
       ) : (
-        main && <SeasonsCard org={org} league={main} past={Number(past) || 1} />
+        main && <SeasonsCard org={org} league={main} />
       )}
     </Page>
   );

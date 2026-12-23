@@ -57,6 +57,8 @@ export interface League extends PrivacyColumns {
   score_entry: ("refs" | "coaches" | "captains" | "players")[];
   /** New seasons start with automatic scorecards on; each season has its own switch */
   scorecards_auto?: boolean;
+  /** False: no ref screens or choices anywhere (true when it hasn't landed) */
+  has_refs?: boolean;
   scorecard_lead?: number;
   scorecard_refs?: "night" | "game";
   scorecard_playoffs?: "assigned" | "all";

@@ -4,6 +4,7 @@ import { Page } from "@/components/ui";
 import { requireOrgAdmin } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
 import { loadVenues } from "./load";
+import { setLeagueVenues } from "../leagues/[league]/actions";
 import { LeagueVenues } from "../leagues/[league]/settings/league-venues";
 import { VenuesEditor } from "./venues-editor";
 
@@ -37,7 +38,7 @@ async function Venues({ params }: { params: PageProps<"/[org]/admin/venues">["pa
       <VenuesEditor orgId={org.id} initial={venues} />
       {main && venues.length > 0 && (
         <LeagueVenues
-          leagueId={main.id}
+          save={setLeagueVenues.bind(null, main.id)}
           venues={venues}
           picked={(picked ?? []).map((p) => p.venue_id)}
           venuesHref={`/${org.slug}/admin/venues`}

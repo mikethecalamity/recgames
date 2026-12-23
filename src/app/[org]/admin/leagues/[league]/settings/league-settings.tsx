@@ -5,8 +5,8 @@ import { AddressForm } from "@/components/web-address";
 import { effectiveScorecards } from "@/lib/games/scorecard-send";
 import { SPORTS, sportOf, standingsColumns, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
-import type { League, Organization } from "@/lib/types";
-import { saveLeagueAddress, saveLeagueSettings } from "../actions";
+import type { FormState, League, Organization } from "@/lib/types";
+import { saveLeagueAddress } from "../actions";
 import { MatchFormat } from "./match-format";
 import { ScorecardFields } from "./scorecard-fields";
 import { ColumnEditor, TiebreakerEditor } from "./tiebreaker-editor";
@@ -21,13 +21,25 @@ export const TIME_ZONES = [
   ["Pacific/Honolulu", "Hawaii"],
 ] as const;
 
-export function LeagueSettings({ league, org, textsOff }: { league: League; org: Organization; textsOff: string | null }) {
+/** `org`: the league's organization; none for a league template, which has no name or address here. */
+export function LeagueSettings({
+  league,
+  org,
+  textsOff,
+  action,
+}: {
+  league: League;
+  org?: Organization;
+  textsOff: string | null;
+  action: (state: FormState, fd: FormData) => Promise<FormState>;
+}) {
+  const refs = league.has_refs !== false;
   const sport = sportOf(league.sport);
   const allowed = tiebreakersFor(sport);
   const picked = (league.tiebreakers ?? []).filter((t): t is Tiebreaker => (allowed as string[]).includes(t));
   const zone = TIME_ZONES.some(([v]) => v === league.timezone) ? league.timezone : "America/New_York";
   return (
-    <AutoSaveForm action={saveLeagueSettings.bind(null, league.id)} className="space-y-6">
+    <AutoSaveForm action={action} className="space-y-6">
       <Card title="League settings">
         <Field label="Sport" hint="Changing it resets the tiebreakers, standings columns and match format to that sport's.">
           <Select name="sport" defaultValue={sport.key}>
@@ -48,7 +60,7 @@ export function LeagueSettings({ league, org, textsOff }: { league: League; org:
           </Select>
         </Field>
         {/* With one league, all three are the organization's */}
-        {org.multiple_leagues && (
+        {org?.multiple_leagues && (
           <>
             <Field label="League name">
               <Input name="name" defaultValue={league.name} required />
@@ -68,6 +80,13 @@ export function LeagueSettings({ league, org, textsOff }: { league: League; org:
         <Field label="Max number of teams" hint="Playoff brackets offer up to this many seeds. Leave empty if it changes each season.">
           <Input name="team_count" type="number" inputMode="numeric" min={2} max={64} defaultValue={league.team_count ?? ""} />
         </Field>
+        <input type="hidden" name="asks_refs" value="1" />
+        <Switch
+          name="has_refs"
+          label="This league has refs"
+          hint="Off hides the Referees screens and every ref choice, in the league and its seasons."
+          defaultChecked={refs}
+        />
       </Card>
 
       <ToggleCard
@@ -76,7 +95,7 @@ export function LeagueSettings({ league, org, textsOff }: { league: League; org:
         name="scorecards_auto"
         defaultOn={!!league.scorecards_auto}
       >
-        <ScorecardFields defaultValue={effectiveScorecards(league)} textsOff={textsOff} />
+        <ScorecardFields key={String(refs)} defaultValue={effectiveScorecards(league)} textsOff={textsOff} refs={refs} />
       </ToggleCard>
 
       <Card title="Standings">

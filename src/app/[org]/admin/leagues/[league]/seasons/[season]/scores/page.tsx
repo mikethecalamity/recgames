@@ -5,12 +5,13 @@ import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { dayLabel, scoreText } from "@/lib/games/link-page";
 import { linkNights } from "@/lib/games/scorecard-send";
-import { effectiveEntry, orderNights, refFor, setRulesFor } from "@/lib/games/scorecard";
+import { orderNights, refFor, setRulesFor } from "@/lib/games/scorecard";
 import { sportOf } from "@/lib/games/sports";
 import { normalizeName } from "@/lib/name-match";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { formatOf, scoreOf, todayIn, type MatchRow } from "@/lib/scores";
+import { effectiveScorecards } from "@/lib/games/scorecard-send";
 import { setRef } from "../../../refs/actions";
 import { Chips } from "../../../refs/controls";
 import { leagueRefs } from "../../../refs/load";
@@ -179,7 +180,7 @@ async function Scores({ params }: { params: Params }) {
     todayIn(zone),
   );
 
-  const entry = effectiveEntry(league.score_entry, event?.score_entry);
+  const entry = effectiveScorecards(league, event).entry;
   // Who may enter or check a score: captains when captains or players do, everyone when players do
   const linked = spots.filter((s) => entry.includes("players") || (s.is_captain && entry.includes("captains")));
 
@@ -294,7 +295,7 @@ async function Scores({ params }: { params: Params }) {
                   leagueId={league.id}
                   matchId={m.id}
                   when={when(m)}
-                  refLine={refLine(m)}
+                  refLine={league.has_refs !== false && refLine(m)}
                   exhibition={m.bracket_id ? undefined : !!m.exhibition}
                   {...sides(m)}
                   format={format}

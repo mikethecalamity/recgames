@@ -35,13 +35,20 @@ export const isPlayoffRefs = (v: unknown): v is PlayoffRefs => v === "assigned" 
 export const isSendBy = (v: unknown): v is SendBy => v === "text" || v === "email" || v === "both";
 export const isLinkDays = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 30;
 
+/** Who enters scores where there are no refs: the others, or captains if refs were all there was. */
+const withoutRefs = (entry: ScoreRole[], refs: boolean): ScoreRole[] => {
+  if (refs) return entry;
+  const others = entry.filter((r) => r !== "refs");
+  return others.length ? others : ["captains"];
+};
+
 /** The season's choices, else the league's, else the defaults (also when the columns haven't landed). */
 export function effectiveScorecards(league: object, event?: object | null): ScorecardSettings {
   const l = league as Record<string, unknown>;
   const e = (event ?? {}) as Record<string, unknown>;
   const pick = <T>(key: string, ok: (v: unknown) => v is T, fallback: T) => (ok(e[key]) ? e[key] : ok(l[key]) ? l[key] : fallback) as T;
   return {
-    entry: effectiveEntry(l.score_entry, e.score_entry),
+    entry: withoutRefs(effectiveEntry(l.score_entry, e.score_entry), l.has_refs !== false),
     lead: pick("scorecard_lead", isLead, DEFAULT_SCORECARDS.lead),
     refs: pick("scorecard_refs", isRefCards, DEFAULT_SCORECARDS.refs),
     playoffs: pick("scorecard_playoffs", isPlayoffRefs, DEFAULT_SCORECARDS.playoffs),

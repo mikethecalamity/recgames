@@ -5,25 +5,25 @@ import { useState } from "react";
 import { StatusText, type RowStatus } from "@/components/autosave";
 import { chipClass } from "@/components/chip-class";
 import { Card } from "@/components/ui";
-import type { OrgVenue } from "../../../venues/load";
-import { setLeagueVenues } from "../actions";
+import { offeredVenues, type OrgVenue } from "../../../venues/load";
 
 export { chipClass };
 
 /** The league's default venues: tap to add or remove, saved at once. New seasons start from these. */
 export function LeagueVenues({
-  leagueId,
-  venues,
+  save,
+  venues: all,
   picked,
   venuesHref,
   title = "Venues",
 }: {
-  leagueId: string;
+  save: (venueIds: string[]) => Promise<{ error?: string }>;
   venues: OrgVenue[];
   picked: string[];
   venuesHref: string;
   title?: string;
 }) {
+  const venues = offeredVenues(all, picked);
   const [on, setOn] = useState(picked);
   const [status, setStatus] = useState<RowStatus>({ state: "idle" });
 
@@ -34,7 +34,7 @@ export function LeagueVenues({
     setOn(next);
     setStatus({ state: "saving" });
     try {
-      const r = await setLeagueVenues(leagueId, next);
+      const r = await save(next);
       if (r.error) setOn(prev);
       setStatus(r.error ? { state: "error", error: r.error } : { state: "saved" });
     } catch {
@@ -64,6 +64,7 @@ export function LeagueVenues({
               className={chipClass(on.includes(v.id))}
             >
               {v.name}
+              {v.hidden && " (hidden)"}
             </button>
           ))}
           <StatusText status={status} />

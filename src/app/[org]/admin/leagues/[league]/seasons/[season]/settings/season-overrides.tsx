@@ -205,7 +205,7 @@ export function SeasonOverrides({
         }}
         footer={template ? undefined : <ScorecardSending seasonId={seasonId} next={next} />}
       >
-        <ScorecardFields defaultValue={effectiveScorecards(league, season)} textsOff={textsOff} />
+        <ScorecardFields refs={league.has_refs !== false} defaultValue={effectiveScorecards(league, season)} textsOff={textsOff} />
       </Override>
       <Override
         name="ties"

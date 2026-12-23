@@ -63,6 +63,24 @@ export async function saveVenue(orgId: string, input: VenueInput): Promise<Resul
   return { id: data as string };
 }
 
+/** The eye: a hidden venue stays where it's used, but new leagues and seasons aren't offered it. */
+export async function setVenueHidden(orgId: string, venueId: string, hidden: boolean): Promise<Result> {
+  const { org, supabase, user } = await requireOrgAdmin(orgId);
+  if (!isUuid(venueId) || typeof hidden !== "boolean") return { error: "Couldn't save that." };
+  const { data, error } = await supabase
+    .from("venues")
+    .update({ hidden })
+    .eq("id", venueId)
+    .eq("org_id", org.id)
+    .select("name")
+    .maybeSingle<{ name: string }>();
+  if (error?.code === "PGRST204") return { error: "Almost ready: try again in a minute." };
+  if (error || !data) return { error: "Couldn't save that." };
+  refresh();
+  await logOrgAction(org.id, user, "venue_hidden", { detail: { venue: data.name, hidden } });
+  return {};
+}
+
 /** Deletes a venue (and its courts). Refused while a season uses it. */
 export async function deleteVenue(orgId: string, venueId: string): Promise<Result> {
   const { org, supabase, user } = await requireOrgAdmin(orgId);

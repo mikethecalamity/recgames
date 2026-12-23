@@ -50,15 +50,8 @@ export async function saveLeagueSettings(leagueId: string, _: FormState, formDat
   const parsed = parseLeagueSettings(formData, sportOf(league.sport).key);
   if ("error" in parsed) return { error: parsed.error };
 
-  let { error } = await supabase.from("leagues").update(parsed.settings).eq("id", league.id);
-  if (error?.code === "PGRST204") {
-    // The newest column hasn't landed yet: save the rest
-    if (parsed.settings.scorecard_playoffs === "all") return { error: "Almost ready: try again in a minute." };
-    ({ error } = await supabase
-      .from("leagues")
-      .update({ ...parsed.settings, scorecard_playoffs: undefined })
-      .eq("id", league.id));
-  }
+  const { error } = await supabase.from("leagues").update(parsed.settings).eq("id", league.id);
+  if (error?.code === "PGRST204") return { error: "Almost ready: try again in a minute." };
   if (error) return { error: "Couldn't save settings." };
 
   refresh();

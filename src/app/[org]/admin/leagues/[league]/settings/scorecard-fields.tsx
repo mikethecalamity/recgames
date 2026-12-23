@@ -13,11 +13,20 @@ const HOW = [
 ];
 
 /** The scorecard settings, the same on the league and on a season that changes them. `textsOff`: why nobody can be texted. */
-export function ScorecardFields({ defaultValue, textsOff }: { defaultValue: ScorecardSettings; textsOff: string | null }) {
+export function ScorecardFields({
+  defaultValue,
+  textsOff,
+  refs,
+}: {
+  defaultValue: ScorecardSettings;
+  textsOff: string | null;
+  /** The league has refs */
+  refs: boolean;
+}) {
   const [entry, setEntry] = useState(defaultValue.entry);
   return (
     <>
-      <ScoreEntry defaultValue={defaultValue.entry} onPick={setEntry} />
+      <ScoreEntry defaultValue={defaultValue.entry} onPick={setEntry} refs={refs} />
       <LeadSlider defaultValue={defaultValue.lead} />
       {textsOff ? (
         <div className="space-y-1.5">

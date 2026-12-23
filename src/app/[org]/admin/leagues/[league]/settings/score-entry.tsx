@@ -4,17 +4,27 @@ import { useState } from "react";
 import { SCORE_ENTRY_CHOICES, type ScoreRole } from "@/lib/games/scorecard";
 
 /** "Who gets a scorecard" (whoever enters scores): chips, any number of them (at least one). Real checkboxes, so the autosave form saves on change. */
-export function ScoreEntry({ defaultValue, onPick }: { defaultValue: ScoreRole[]; onPick?: (v: ScoreRole[]) => void }) {
+export function ScoreEntry({
+  defaultValue,
+  onPick,
+  refs,
+}: {
+  defaultValue: ScoreRole[];
+  onPick?: (v: ScoreRole[]) => void;
+  /** The league has refs */
+  refs: boolean;
+}) {
   const [picked, setPickedOnly] = useState(defaultValue);
   const setPicked = (v: ScoreRole[]) => {
     setPickedOnly(v);
     onPick?.(v);
   };
-  const offered = SCORE_ENTRY_CHOICES.map((c) => c.value);
+  const choices = SCORE_ENTRY_CHOICES.filter((c) => refs || c.value !== "refs");
+  const offered = choices.map((c) => c.value);
   return (
     <fieldset className="space-y-2">
       <legend className="mb-1.5 text-sm font-medium">Who gets a scorecard</legend>
-      {SCORE_ENTRY_CHOICES.map((c) => {
+      {choices.map((c) => {
         const on = picked.includes(c.value);
         return (
           <label key={c.value} className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { dateRange } from "@/app/[org]/admin/leagues/[league]/seasons/format";
 import { publicLeaguePath, publicSeasonPath } from "@/app/paths";
 import { Logo, Watermark } from "@/components/logo";
+import { PagedList } from "@/components/pager";
 import { SponsorStrip } from "@/components/sponsor-strip";
 import { loadSponsors, logoPathFor, type SponsorsMode } from "@/lib/sponsors";
 import { activeSeasons, findLeague, findSeason } from "@/lib/org-load";
@@ -89,8 +90,8 @@ export async function ActiveSeasons({ org }: { org: Organization }) {
   );
 }
 
-/** A league's seasons, newest first. */
-export async function SeasonList({ org, league }: { org: Organization; league: League }) {
+/** A league's seasons, newest first. `beside`: the id of what past seasons sit next to (PagedList). */
+export async function SeasonList({ org, league, beside }: { org: Organization; league: League; beside?: string }) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("seasons")
@@ -103,22 +104,19 @@ export async function SeasonList({ org, league }: { org: Organization; league: L
   if (!data?.length) return <p className="text-neutral-500">No seasons yet.</p>;
   const active = data.filter((s) => !s.archived_at);
   const past = data.filter((s) => s.archived_at);
-  const list = (items: typeof data, today?: string) => (
-    <ul className="space-y-2">
-      {items.map((s) => (
-        <li key={s.slug}>
-          <SeasonCard href={publicSeasonPath(org.slug, league, s.slug)} season={s} today={today} />
-        </li>
-      ))}
-    </ul>
-  );
+  const rows = (items: typeof data, today?: string) =>
+    items.map((s) => (
+      <li key={s.slug}>
+        <SeasonCard href={publicSeasonPath(org.slug, league, s.slug)} season={s} today={today} />
+      </li>
+    ));
   return (
     <div className="space-y-6">
-      {active.length > 0 && list(active, todayIn(league.timezone))}
+      {active.length > 0 && <ul className="space-y-2">{rows(active, todayIn(league.timezone))}</ul>}
       {past.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Past seasons</h2>
-          {list(past)}
+          <PagedList items={rows(past)} beside={beside} />
         </section>
       )}
     </div>

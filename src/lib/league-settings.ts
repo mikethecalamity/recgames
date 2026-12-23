@@ -30,6 +30,7 @@ export interface LeagueSettingsInput {
   sets_per_match: number;
   team_count: number | null;
   period_scores: boolean;
+  has_refs?: boolean;
 }
 
 const int = (v: unknown, min: number, max: number): number | null => {
@@ -153,6 +154,8 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
       score_entry: entry,
       scorecards_auto: form.get("scorecards_auto") === "on",
       ...scorecard,
+      // A switch: absent means off, on a form that has it
+      ...(form.has("asks_refs") && { has_refs: form.get("has_refs") === "on" }),
       tiebreakers,
       standings_columns: columns,
       set_format: format as "fixed" | "best_of",
@@ -169,3 +172,17 @@ export function changedKeys(before: object, after: object): string[] {
   const a = after as Record<string, unknown>;
   return Object.keys(a).filter((k) => JSON.stringify(b[k] ?? null) !== JSON.stringify(a[k] ?? null));
 }
+
+/** What a league made from nothing has (the leagues table's defaults), for a template made from nothing. */
+export const FRESH_LEAGUE: Pick<
+  LeagueSettingsInput,
+  "sport" | "timezone" | "score_entry" | "tiebreakers" | "standings_columns" | "set_format" | "sets_per_match"
+> = {
+  sport: sportOf(null).key,
+  timezone: "America/New_York",
+  score_entry: ["captains"],
+  tiebreakers: sportOf(null).tiebreakers,
+  standings_columns: sportOf(null).columns,
+  set_format: sportOf(null).format.kind,
+  sets_per_match: sportOf(null).format.sets,
+};

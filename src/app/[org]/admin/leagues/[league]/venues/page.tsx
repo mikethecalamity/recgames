@@ -4,6 +4,7 @@ import { Page } from "@/components/ui";
 import { leagueHome } from "@/lib/organizations";
 import { adminLeague } from "../../../admin-league";
 import { loadVenues } from "../../../venues/load";
+import { setLeagueVenues } from "../actions";
 import { LeagueVenues } from "../settings/league-venues";
 
 export const metadata: Metadata = { title: "Venues" };
@@ -26,7 +27,7 @@ async function Venues({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   return (
     <Page title="Venues" back={leagueHome(org, league)}>
       <LeagueVenues
-        leagueId={league.id}
+        save={setLeagueVenues.bind(null, league.id)}
         venues={venues}
         picked={(picked ?? []).map((p) => p.venue_id)}
         venuesHref={`/${org.slug}/admin/venues`}

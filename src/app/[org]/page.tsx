@@ -68,13 +68,17 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
         className="space-y-6 data-split:lg:grid data-split:lg:grid-cols-2 data-split:lg:items-start data-split:lg:gap-8 data-split:lg:space-y-0"
       >
         {about && (
-          <section className="min-w-0 space-y-2">
+          <section id="about" className="min-w-0 space-y-2">
             <h2 className="text-lg font-semibold">About us</h2>
             <RichText source={org.about!} />
           </section>
         )}
         <div className="min-w-0 space-y-6">
-          {org.multiple_leagues ? <ActiveSeasons org={org} /> : league && <SeasonList org={org} league={league} />}
+          {org.multiple_leagues ? (
+            <ActiveSeasons org={org} />
+          ) : (
+            league && <SeasonList org={org} league={league} beside={about && "about"} />
+          )}
           {!!leagues?.length && (
             <section className="space-y-3">
               <h2 className="text-lg font-semibold">Leagues</h2>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { HideWhilePending } from "@/components/undo-later";
@@ -27,6 +28,7 @@ export default function RefsPage({ params }: { params: Params }) {
 async function Refs({ params }: { params: Params }) {
   const { org: orgSlug, league: leagueSlug } = await params;
   const { league, org, supabase } = await adminLeague(orgSlug, leagueSlug);
+  if (league.has_refs === false) notFound();
   const [refs, players] = await Promise.all([leagueRefs(supabase, league.id, org.contact_rule), allPlayers(supabase, org.id)]);
   if (!players) throw new Error("Couldn't load your players");
   const taken = new Set(refs.map((r) => r.playerId));
