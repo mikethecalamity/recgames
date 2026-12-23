@@ -2,7 +2,7 @@
 import { refFor, type RefAssignment } from "./scorecard";
 import { channelsFor, type SendBy } from "./scorecard-send";
 
-/** How many of these courts have a usual ref (their own, or the one for every game). Swaps don't count. */
+/** How many of these courts have a usual ref. Swaps don't count. */
 export function courtsCovered(courtIds: string[], assignments: RefAssignment[]): number {
   const usual = assignments.filter((a) => !a.dayId && !a.matchId);
   return courtIds.filter((courtId) => refFor({ id: "", dayId: null, courtId }, usual)).length;

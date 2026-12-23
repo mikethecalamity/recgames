@@ -114,6 +114,7 @@ export async function setRef(leagueId: string, eventId: string, target: RefTarge
   await leagueEvent(admin, eventId);
   const { dayId, courtId, matchId } = target ?? {};
   if (![dayId, courtId, matchId].every((id) => id === undefined || isUuid(id))) return { error: BAD };
+  if (!dayId && !courtId && !matchId) return { error: BAD }; // a ref for every game: no page shows one
   if (choice !== "none" && choice !== "usual" && !isUuid(choice)) return { error: BAD };
   const { error } = await admin.supabase.rpc("set_ref", {
     p_event: eventId,
