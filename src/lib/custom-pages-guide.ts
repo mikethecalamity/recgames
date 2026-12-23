@@ -40,7 +40,7 @@ export const SECTIONS: Section[] = [
   {
     id: "text",
     title: "Plain text",
-    blocks: ["Just type. Line breaks show as you typed them. You don't need any HTML for a simple page."],
+    blocks: ["Just type. Line breaks show as you typed them. Lines that start with `- ` or `1.` become a list, as in Markdown below."],
   },
   {
     id: "markdown",

@@ -8,7 +8,7 @@ const MARKS = [
   /^ {0,3}>[ \t]*\S/m, // a quote
   /^ {0,3}(```|~~~)/m, // a block of code
   /^ {0,3}(-{3,}|\*{3,}|_{3,})[ \t]*$/m, // a line across
-  /^[ \t|:-]*-{3,}[ \t]*\|[ \t|:-]*$/m, // a table's second row
+  /\|[ \t]*:?-{3}|-{3}:?[ \t]*\|/, // a table's second row (no open-ended repeats: slow on a long line of dashes)
   /(\*\*|__)[^\s*_][^\n]{0,500}?\1/, // bold
   /(^|[\s(])\*[^\s*][^*\n]{0,500}\*(?![\w*])/m, // italic
   /\]\((https?:|mailto:|tel:)/i, // a link or a picture

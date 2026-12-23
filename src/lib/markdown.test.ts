@@ -47,7 +47,11 @@ describe("markdownToHtml", () => {
   });
   it("stays quick on a long, awkward page", () => {
     const start = Date.now();
-    for (const s of ["**a ", "[a](", "*a", "> ", "`", "- ", "| "]) show(`# x\n${s.repeat(100_000 / s.length)}`);
+    for (const s of ["**a ", "[a](", "*a", "> ", "`", "- ", "| ", "-", "|-", " ", "#", "<!--", "<style>"]) {
+      const long = s.repeat(100_000 / s.length);
+      textKind(`${long}x`);
+      show(`# x\n${long}x`);
+    }
     expect(Date.now() - start).toBeLessThan(5000);
   });
 });
