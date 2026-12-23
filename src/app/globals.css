@@ -105,7 +105,9 @@ body {
   line-height: 1.6;
   /* An admin's inline styles can't cover the rest of the page */
   contain: layout paint;
-  > * + * {
+  > * + *,
+  /* Inside a box too, like the one a Google Doc's text goes in */
+  :is(div, section, article, details) > * + :is(p, ul, ol, table, details, h2, h3, h4, h5, h6) {
     margin-top: 0.75rem;
   }
   h2,
