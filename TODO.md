@@ -134,8 +134,8 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
         and a schedule CSV (dates, times, venues/courts, teams, then scores, whose columns depend on the sport). Works
         for current seasons too (to try the app mid-season): an imported season whose end date has passed goes to
         Past seasons automatically (it can be unarchived).
-    - [x] Seasons card like RecDraft's: "+ New season" and "+ Import" next to "Active seasons"; the import button can
-          also sit by "Past seasons".
+    - [x] Seasons card like RecDraft's: "+ New season" next to "Active seasons", and one "+ Import season"
+          above the box (Mike, Dec 23).
 16. [ ] Season setup, next (Dec 22, see docs/season-setup.md): Playoffs editor and Fill playoff seeds are done; the
         **public schedule page** (nights, times, courts, teams, scores, playoff games, brackets with placeholders at the bottom).
     - [x] A game at a park with no courts doesn't record which park (`matches` has `court_id` only): add the venue to

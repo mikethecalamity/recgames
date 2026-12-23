@@ -10,7 +10,7 @@ picks, mock drafts, trades, captain drafts) don't apply.
 
 ## Seasons list and new season
 
-- "+ New season" beside "Active seasons (n)"; "+ Import" beside "Past seasons". Empty states: "No active seasons.
+- "+ New season" beside "Active seasons (n)"; "+ Import season" above the box, at its right (Mike, Dec 23). Empty states: "No active seasons.
   Create one to set it up." and "Archived seasons show up here".
 - Row actions: amber "N to fix" link and Open.
 - New season is its own page (`seasons/new`): name and address (NameSlug), Starts/Ends (MonthYear), "Season link
