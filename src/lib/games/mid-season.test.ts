@@ -6,8 +6,7 @@ import { pairKey } from "./slotting";
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`);
 /** Weekly nights with 2 times and `courts` places; today is the night before number `over` */
 const season = (n: number, nights: number, over: number, courts = 2): Setup => ({
-  teams: ids(n).map((id) => ({ id, name: `Otter ${id}`, division: null })),
-  hasDivisions: false,
+  teams: ids(n).map((id) => ({ id, name: `Otter ${id}` })),
   nights: Array.from({ length: nights }, (_, i) => ({
     dayId: `d${i}`,
     date: addDays("2027-01-05", 7 * i),
@@ -123,25 +122,6 @@ describe("a season under way", () => {
     expect(games).toContainEqual(moved);
     const sent = games.map((g) => (g.id === moved.id ? { ...g, home: "t7", night: "d5" } : g));
     expect(checkGames(setup, sent, [moved]).some((g) => g.id === moved.id)).toBe(false);
-  });
-
-  it("keeps to divisions, by the standings or not", () => {
-    const setup = season(8, 7, 1);
-    setup.hasDivisions = true;
-    setup.teams = setup.teams.map((t, i) => ({ ...t, division: i % 2 ? "b" : "a" }));
-    const kept = played([
-      { night: "d0", slot: "s0", place: "c0", home: "t0", away: "t2" },
-      { night: "d0", slot: "s1", place: "c0", home: "t1", away: "t3" },
-    ]);
-    for (const swiss of [null, 0]) {
-      const games = make(setup, kept, { swiss });
-      sound(setup, games, kept);
-      expect(games).toHaveLength(2 + 6 * 4);
-      // Each division has 6 pairs, so by the end nobody has met anyone much more than anyone else
-      const met = [...Map.groupBy(pairs(games), (k) => k).values()].map((l) => l.length);
-      expect(met).toHaveLength(12);
-      expect(Math.max(...met) - Math.min(...met)).toBeLessThanOrEqual(1);
-    }
   });
 
   it("adds a game by hand only on a night still to come", () => {

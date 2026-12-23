@@ -15,10 +15,9 @@ const game = (more: object) => ({
 });
 const input = {
   teams: [
-    { id: "a", name: "Otters", division_id: null, color: "#fff" },
-    { id: "b", name: "Comets", division_id: null, color: "#000" },
+    { id: "a", name: "Otters", color: "#fff" },
+    { id: "b", name: "Comets", color: "#000" },
   ],
-  hasDivisions: false,
   days: [
     { id: "d1", plays_on: "2027-03-01", is_blackout: false },
     { id: "d2", plays_on: "2027-03-08", is_blackout: true },
@@ -62,7 +61,7 @@ describe("publicSetup", () => {
         ],
       },
     ]);
-    expect(setup.teams[0]).toEqual({ id: "a", name: "Otters", division: null });
+    expect(setup.teams[0]).toEqual({ id: "a", name: "Otters" });
     expect(scheduleGrids(setup, games)[0].rows[0].cells.map((c) => c.n)).toEqual([2, 2]);
   });
 

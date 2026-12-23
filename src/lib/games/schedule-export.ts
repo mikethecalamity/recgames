@@ -15,7 +15,6 @@ export interface ExportGame {
   bracket: string | null;
   home: string;
   away: string;
-  division: string;
   status: GameStatus;
   sets: SetScore[];
   /** For forfeits and for games where only the winner is known */
@@ -30,7 +29,7 @@ export function scheduleCsv(games: ExportGame[], scoring: "sets" | "score", setC
   const n = Math.max(1, setCount, ...games.map((g) => g.sets.length));
   const scoreHeads = scoring === "sets" ? Array.from({ length: n }, (_, i) => `Set ${i + 1}`) : ["Home score", "Away score"];
   return toCsv([
-    ["Date", "Time", "Venue", "Type", "Home", "Away", "Division", "Status", ...scoreHeads],
+    ["Date", "Time", "Venue", "Type", "Home", "Away", "Status", ...scoreHeads],
     ...[...games].sort(byTime).map((g) => {
       // A playoff winner with no points is written 1-0, as the import reads it
       const sets =
@@ -41,13 +40,13 @@ export function scheduleCsv(games: ExportGame[], scoring: "sets" | "score", setC
           : { scheduled: "", final: "Final", cancelled: "Cancelled", postponed: "Postponed" }[g.status];
       const scores =
         scoring === "sets" ? scoreHeads.map((_, i) => (sets[i] ? `${sets[i].home}-${sets[i].away}` : "")) : [sets[0]?.home, sets[0]?.away];
-      return [g.date, g.time, g.venue, g.bracket ?? "Match", g.home, g.away, g.division, status, ...scores];
+      return [g.date, g.time, g.venue, g.bracket ?? "Match", g.home, g.away, status, ...scores];
     }),
   ]);
 }
 
 /** docs/bvla-scheduler/bvla_schedule_playbook.md, "CSV format for LeagueLobster": regular-season games. */
-export function leagueLobsterCsv(games: ExportGame[], defaultDivision: string): string {
+export function leagueLobsterCsv(games: ExportGame[], division: string): string {
   return toCsv([
     ["Date", "Time", "Venue", "Home", "Away", "Week", "Division"],
     ...games
@@ -55,7 +54,7 @@ export function leagueLobsterCsv(games: ExportGame[], defaultDivision: string): 
       .sort((a, b) => (a.week ?? 0) - (b.week ?? 0) || byTime(a, b))
       .map((g) => {
         const [y, m, d] = g.date.split("-");
-        return [`${m}/${d}/${y}`, `${g.time}:00`, g.court || g.venue, g.home, g.away, g.week, g.division || defaultDivision];
+        return [`${m}/${d}/${y}`, `${g.time}:00`, g.court || g.venue, g.home, g.away, g.week, division];
       }),
   ]);
 }

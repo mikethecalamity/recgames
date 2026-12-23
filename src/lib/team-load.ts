@@ -1,7 +1,7 @@
 import "server-only";
 import { venueLabel } from "./venue-label";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { gameName, type BracketMatch, type Source } from "./games/brackets";
+import { bracketMatch, gameName, type BracketRow } from "./games/brackets";
 import { standingsMatches, type PlayedMatch } from "./games/season-playoffs";
 import { sportOf } from "./games/sports";
 import { standings, streakText, type StandingRow, type Tiebreaker } from "./games/standings";
@@ -33,7 +33,7 @@ export interface TeamGame {
   ref?: string;
 }
 
-interface MatchRow {
+interface MatchRow extends BracketRow {
   id: string;
   day_id: string | null;
   court_id: string | null;
@@ -46,15 +46,6 @@ interface MatchRow {
   away_sets: number;
   winner_team_id: string | null;
   bracket_id: string | null;
-  bracket_key: string | null;
-  part: BracketMatch["part"] | null;
-  bracket_round: number | null;
-  position: number | null;
-  home_source: Source | null;
-  away_source: Source | null;
-  if_necessary: boolean;
-  format: "fixed" | "best_of";
-  sets: number;
   match_sets: { set_number: number; home_points: number; away_points: number }[];
 }
 interface Venue {
@@ -82,9 +73,8 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     id: string;
     name: string;
     season_id: string;
-    division_id: string | null;
     color: string | null;
-  } | null>(await db.from("teams").select("id, name, season_id, division_id, color").eq("id", teamId).maybeSingle());
+  } | null>(await db.from("teams").select("id, name, season_id, color").eq("id", teamId).maybeSingle());
   if (!team) return null;
   const season = ok<{ id: string; league_id: string; slug: string; name: string; is_private: boolean } | null>(
     await db.from("seasons").select("*").eq("id", team.season_id).maybeSingle(),
@@ -97,14 +87,9 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   const org = ok<Organization | null>(await db.from("organizations").select("*").eq("id", league.org_id).maybeSingle());
   if (!org) return null;
 
-  const [teams, divisions, event, names] = await Promise.all([
+  const [teams, event, names] = await Promise.all([
     db
       .from("teams")
-      .select("id, name, division_id")
-      .eq("season_id", season.id)
-      .then(ok<{ id: string; name: string; division_id: string | null }[]>),
-    db
-      .from("divisions")
       .select("id, name")
       .eq("season_id", season.id)
       .then(ok<{ id: string; name: string }[]>),
@@ -141,9 +126,9 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
           .then(ok<{ starts_at: string; weekday: number | null }[]>),
         db
           .from("brackets")
-          .select("id, key, name, division_id")
+          .select("key, name")
           .eq("event_id", eid)
-          .then(ok<{ id: string; key: string; name: string; division_id: string | null }[]>),
+          .then(ok<{ key: string; name: string }[]>),
       ])
     : [[], [], [], []];
 
@@ -162,19 +147,8 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   const dayOf = new Map(days.map((d) => [d.id, d.plays_on]));
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
   const bracketName = new Map(brackets.map((b) => [b.key, b.name]));
-  const asMatch = (r: MatchRow): BracketMatch => ({
-    key: r.bracket_key!,
-    bracket: r.bracket_key!.split(":")[0],
-    part: r.part!,
-    round: r.bracket_round!,
-    position: r.position!,
-    home: r.home_source ?? { kind: "bye" },
-    away: r.away_source ?? { kind: "bye" },
-    format: { kind: r.format, sets: r.sets },
-    ...(r.if_necessary && { ifNecessary: true }),
-  });
   const bracketRows = matches.filter((r) => r.bracket_key && r.part && r.bracket_round && r.position);
-  const everything = bracketRows.map(asMatch);
+  const everything = bracketRows.map(bracketMatch);
   const playoffSettings = event?.playoffs ?? league.playoffs;
 
   const games: TeamGame[] = mine.map((m) => {
@@ -186,7 +160,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     const [us, them] = home ? [m.home_sets, m.away_sets] : [m.away_sets, m.home_sets];
     let playoff: string | null = null;
     if (m.bracket_key && m.part) {
-      const b = asMatch(m);
+      const b = bracketMatch(m);
       playoff = `${bracketName.get(b.bracket) ?? "Playoffs"} · ${gameName(b, everything)}`;
     }
     return {
@@ -213,9 +187,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   });
 
   // Until any playoff game has a team, the playoff nights are everyone's, opponent unknown
-  const ownBrackets = new Set(brackets.filter((b) => !b.division_id || b.division_id === team.division_id).map((b) => b.id));
-  const open = bracketRows.filter((r) => ownBrackets.has(r.bracket_id!));
-  if (open.length && open.every((r) => !r.home_team_id && !r.away_team_id)) {
+  if (bracketRows.length && bracketRows.every((r) => !r.home_team_id && !r.away_team_id)) {
     for (const d of days.filter((d) => d.is_playoffs && !d.is_blackout)) {
       games.push({
         id: null,
@@ -238,16 +210,13 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   }
   games.sort((a, b) => (a.date ?? "~").localeCompare(b.date ?? "~") || (a.startsAt ?? "~").localeCompare(b.startsAt ?? "~"));
 
-  // Ranked as the season page does: within the team's division, on regular-season games
+  // Ranked as the season page does: on regular-season games
   const sport = sportOf(league.sport);
-  const known = new Set(divisions.map((d) => d.id));
-  const group = (id: string | null) => (id && known.has(id) ? id : null);
-  const peers = teams.filter((t) => group(t.division_id) === group(team.division_id)).map((t) => t.id);
   const played = matches.filter(
     (r) => !r.bracket_id && !r.bracket_key && (r.status === "final" || r.status === "forfeit") && r.home_team_id && r.away_team_id,
   ) as unknown as PlayedMatch[];
   const table: StandingRow[] = standings(
-    peers,
+    teams.map((t) => t.id),
     standingsMatches(played, sport.ties),
     event?.tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
     sport.scoring === "sets" ? "sets" : "wins",
@@ -263,7 +232,6 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     streak,
     isPrivate: org.is_private || league.is_private || season.is_private,
     team: { id: team.id, name: team.name, color: team.color },
-    division: divisions.find((d) => d.id === team.division_id)?.name ?? null,
     standing: table.find((r) => r.team === team.id) ?? null,
     teamsRanked: table.length,
     roster: names

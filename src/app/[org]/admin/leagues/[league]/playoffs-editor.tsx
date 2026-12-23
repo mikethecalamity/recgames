@@ -56,7 +56,6 @@ const blank = (n: number): Draft => ({
   size: 4,
   thirdPlace: false,
   reset: false,
-  perDivision: false,
   seeds: [1, 2, 3, 4].map((seed) => ({ kind: "seed", seed })),
   format: { all: { kind: "fixed", sets: 1 } },
   schedule: { dates: [], startTime: "18:00", minutesPerSet: 30 },

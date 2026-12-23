@@ -23,6 +23,8 @@ export interface Sport {
   set: string;
   /** What a point is called, plural ("Points", "Goals", "Runs") */
   points: string;
+  /** The parts a single-score game is played in: "Inning", and how many there usually are */
+  period?: { word: string; count: number };
   /** Regular-season match format the league starts with */
   format: MatchFormat;
   /** Tiebreakers the league starts with, in order */
@@ -43,10 +45,11 @@ const setSport = (key: string, label: string, set: string, format: MatchFormat, 
   columns: ["match_wins", "match_losses", "set_wins", "set_losses", "set_pct", "points_for", "points_against", "point_pct"],
 });
 
-const scoreSport = (key: string, label: string, points: string, ties: boolean): Sport => ({
+const scoreSport = (key: string, label: string, points: string, ties: boolean, word: string, count: number): Sport => ({
   key,
   label,
   scoring: "score",
+  period: { word, count },
   ties,
   set: "Game",
   points,
@@ -72,15 +75,15 @@ export const SPORTS: Sport[] = [
   setSport("table-tennis", "Table tennis", "Game", { kind: "best_of", sets: 5 }, ["match_pct", "head_to_head", "set_pct", "point_diff"]),
   setSport("dodgeball", "Dodgeball", "Game", { kind: "fixed", sets: 3 }, ["set_pct", "head_to_head", "match_pct"]),
   setSport("cornhole", "Cornhole", "Game", bestOf3, ["match_pct", "head_to_head", "set_pct", "point_diff"]),
-  scoreSport("basketball", "Basketball", "Points", false),
-  scoreSport("soccer", "Soccer", "Goals", true),
-  scoreSport("softball", "Softball", "Runs", false),
-  scoreSport("baseball", "Baseball", "Runs", false),
-  scoreSport("kickball", "Kickball", "Runs", false),
-  scoreSport("flag-football", "Flag football", "Points", false),
-  scoreSport("hockey", "Hockey", "Goals", true),
-  scoreSport("ultimate", "Ultimate", "Points", false),
-  scoreSport("lacrosse", "Lacrosse", "Goals", true),
+  scoreSport("basketball", "Basketball", "Points", false, "Quarter", 4),
+  scoreSport("soccer", "Soccer", "Goals", true, "Half", 2),
+  scoreSport("softball", "Softball", "Runs", false, "Inning", 7),
+  scoreSport("baseball", "Baseball", "Runs", false, "Inning", 9),
+  scoreSport("kickball", "Kickball", "Runs", false, "Inning", 7),
+  scoreSport("flag-football", "Flag football", "Points", false, "Half", 2),
+  scoreSport("hockey", "Hockey", "Goals", true, "Period", 3),
+  scoreSport("ultimate", "Ultimate", "Points", false, "Half", 2),
+  scoreSport("lacrosse", "Lacrosse", "Goals", true, "Quarter", 4),
 ];
 
 // Alphabetical, as the settings page lists them

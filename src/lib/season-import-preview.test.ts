@@ -11,7 +11,6 @@ const FINALS = {
   size: 4,
   thirdPlace: false,
   reset: false,
-  perDivision: false,
   seeds: [1, 2, 3, 4].map((seed) => ({ kind: "seed", seed })),
   format: { all: { kind: "best_of", sets: 3 } },
   schedule: { dates: [], startTime: "18:30", minutesPerSet: 15 },

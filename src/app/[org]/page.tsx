@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/logo";
+import { RichText } from "@/components/rich-text";
 import { SponsorStrip } from "@/components/sponsor-strip";
 import { findLeague, loadOrg } from "@/lib/org-load";
 import { loadSponsors } from "@/lib/sponsors";
 import type { League } from "@/lib/types";
-import { SeasonList } from "./season-view";
+import { ActiveSeasons, SeasonList } from "./season-view";
 
 export async function generateMetadata({ params }: PageProps<"/[org]">): Promise<Metadata> {
   const { org } = await params;
@@ -65,7 +66,13 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
           </a>
         )}
       </header>
-      {league && <SeasonList org={org} league={league} />}
+      {org.about?.trim() && (
+        <section className="space-y-2">
+          <h2 className="text-lg font-semibold">About {org.name}</h2>
+          <RichText source={org.about} />
+        </section>
+      )}
+      {org.multiple_leagues ? <ActiveSeasons org={org} /> : league && <SeasonList org={org} league={league} />}
       {!!others?.length && (
         <section className="space-y-3">
           <h2 className="text-lg font-semibold">Leagues</h2>
@@ -83,6 +90,7 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
           </ul>
         </section>
       )}
+      {org.multiple_leagues && league && <SeasonList org={org} league={league} pastOnly />}
       <SponsorStrip sponsors={sponsors} />
     </>
   );

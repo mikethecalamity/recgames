@@ -20,7 +20,10 @@ export async function GET(request: NextRequest) {
   const type = searchParams.get("type") as EmailOtpType | null;
   const next = safeNext(searchParams.get("next"), origin);
 
-  if (tokenHash && type && TYPES.includes(type)) {
+  // Only a link someone opened: a picture on an organization's page could otherwise sign its visitors into another account
+  const opened = (request.headers.get("sec-fetch-dest") ?? "document") === "document";
+
+  if (opened && tokenHash && type && TYPES.includes(type)) {
     const supabase = await createClient();
     const { data, error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
     if (!error) {

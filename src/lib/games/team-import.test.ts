@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizePhone, parseTeamCsv } from "./team-import";
 
 describe("parseTeamCsv", () => {
-  it("groups players into teams", () => {
+  it("groups players into teams, ignoring a Division column", () => {
     const r = parseTeamCsv(
       [
         "Team,First name,Last name,Captain,Division",
@@ -13,9 +13,9 @@ describe("parseTeamCsv", () => {
     );
     expect(r.errors).toEqual([]);
     expect(r.warnings).toEqual([]);
-    expect(r.teams.map((t) => [t.name, t.division, t.players.length])).toEqual([
-      ["Spike Lee-ves", "Upper", 2],
-      ["Net Results", "Lower", 1],
+    expect(r.teams.map((t) => [t.name, t.players.length])).toEqual([
+      ["Spike Lee-ves", 2],
+      ["Net Results", 1],
     ]);
     expect(r.teams[0].players[0]).toMatchObject({
       firstName: "Ava",
@@ -48,7 +48,6 @@ describe("parseTeamCsv", () => {
     expect(r.errors).toEqual([
       { line: 2, message: "Missing a team name." },
       { line: 3, message: "Missing the player's first name." },
-      { line: 5, message: "Kill Shots is listed in two divisions (A and B)." },
     ]);
     expect(r.warnings.map((w) => w.message)).toEqual([
       "Email and phone aren't read here. Add them on the Players page.",
@@ -59,9 +58,9 @@ describe("parseTeamCsv", () => {
   it("reads a sheet of just teams, and rows with only a team", () => {
     const teams = parseTeamCsv("Team,Division\nDig Deep,A\nNet Results,B");
     expect(teams.errors).toEqual([]);
-    expect(teams.teams.map((t) => [t.name, t.division, t.players.length])).toEqual([
-      ["Dig Deep", "A", 0],
-      ["Net Results", "B", 0],
+    expect(teams.teams.map((t) => [t.name, t.players.length])).toEqual([
+      ["Dig Deep", 0],
+      ["Net Results", 0],
     ]);
     expect(teams.warnings).toHaveLength(1);
     expect(parseTeamCsv("Team,Name\nDig Deep,\nDig Deep,Dee Moss").teams[0].players).toHaveLength(1);

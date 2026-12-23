@@ -97,3 +97,75 @@ body {
     }
   }
 }
+
+/* Text an admin wrote (RichText): the page's look for plain HTML tags, which Tailwind strips */
+.rich-text {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  > * + * {
+    margin-top: 0.75rem;
+  }
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  h2 {
+    font-size: 1.5rem;
+  }
+  h3 {
+    font-size: 1.25rem;
+  }
+  a {
+    color: #059669;
+    text-decoration: underline;
+    .dark & {
+      color: #34d399;
+    }
+  }
+  ul,
+  ol {
+    padding-left: 1.5rem;
+  }
+  ul {
+    list-style: disc;
+  }
+  ol {
+    list-style: decimal;
+  }
+  blockquote {
+    border-left: 3px solid #a3a3a3;
+    padding-left: 0.75rem;
+  }
+  img {
+    display: inline-block;
+    max-width: 100%;
+    height: auto;
+  }
+  iframe {
+    display: block;
+    width: 100%;
+    border: 0;
+    border-radius: 0.5rem;
+    /* Google's docs and sheets are dark text on nothing */
+    background: #fff;
+  }
+  iframe[src^="https://www.youtube"] {
+    aspect-ratio: 16 / 9;
+    height: auto;
+    background: none;
+  }
+  table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  th,
+  td {
+    border: 1px solid #a3a3a366;
+    padding: 0.25rem 0.5rem;
+  }
+}

@@ -163,71 +163,9 @@ export async function deleteSeason(leagueId: string, seasonId: string): Promise<
   return {};
 }
 
-// ---------------------------------------------------------------------------------------------- divisions
-
-async function divisionInLeague(admin: Admin, divisionId: string) {
-  if (!isUuid(divisionId)) return null;
-  const { data } = await admin.supabase
-    .from("divisions")
-    .select("id, season_id, seasons!inner(league_id)")
-    .eq("id", divisionId)
-    .eq("seasons.league_id", admin.league.id)
-    .maybeSingle();
-  return data ? { id: data.id as string, season_id: data.season_id as string } : null;
-}
-
-const dupe = (e: { code?: string }, what: string) =>
-  e.code === "23505" ? `There's already a ${what} with that name.` : `Couldn't save the ${what}.`;
-
-export async function addDivision(leagueId: string, seasonId: string, _: FormState, fd: FormData): Promise<FormState> {
-  const admin = await requireLeagueAdmin(leagueId);
-  const { league, supabase, user } = admin;
-  if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
-  const name = text(fd, "name");
-  const bad = validName(name);
-  if (bad) return { error: bad };
-  const { count } = await supabase.from("divisions").select("id", { count: "exact", head: true }).eq("season_id", seasonId);
-  const { error } = await supabase.from("divisions").insert({ season_id: seasonId, name, sort_order: (count ?? 0) + 1 });
-  if (error) return { error: dupe(error, "division") };
-  await logAdminAction(league, user, "division_changed", { detail: { season_id: seasonId, added: name } });
-  refresh();
-  return { message: "Added." };
-}
-
-export async function renameDivision(leagueId: string, divisionId: string, name: string): Promise<Result> {
-  const admin = await requireLeagueAdmin(leagueId);
-  const clean = String(name ?? "")
-    .replace(/\s+/g, " ")
-    .trim();
-  const bad = validName(clean);
-  if (bad) return { error: bad };
-  if (!(await divisionInLeague(admin, divisionId))) return { error: "That division isn't in this league." };
-  const { error } = await admin.supabase.from("divisions").update({ name: clean }).eq("id", divisionId);
-  if (error) return { error: dupe(error, "division") };
-  await logAdminAction(admin.league, admin.user, "division_changed", { detail: { division_id: divisionId, renamed: clean } });
-  refresh();
-  return {};
-}
-
-/** Teams keep their place; their division is cleared (the foreign key does it). */
-export async function removeDivision(leagueId: string, divisionId: string): Promise<Result> {
-  const admin = await requireLeagueAdmin(leagueId);
-  if (!(await divisionInLeague(admin, divisionId))) return { error: "That division isn't in this league." };
-  const { error } = await admin.supabase.from("divisions").delete().eq("id", divisionId);
-  if (error) return { error: "Couldn't remove the division." };
-  await logAdminAction(admin.league, admin.user, "division_changed", { detail: { division_id: divisionId, removed: true } });
-  refresh();
-  return {};
-}
-
 // ---------------------------------------------------------------------------------------------- teams
 
-/** A division id from a form, if it belongs to this season ("" means none). */
-async function formDivision(admin: Admin, seasonId: string, raw: string): Promise<{ id: string | null } | { error: string }> {
-  if (!raw) return { id: null };
-  const d = await divisionInLeague(admin, raw);
-  return d && d.season_id === seasonId ? { id: d.id } : { error: "That division isn't in this season." };
-}
+const dupe = (e: { code?: string }) => (e.code === "23505" ? "There's already a team with that name." : "Couldn't save the team.");
 
 export async function addTeam(leagueId: string, seasonId: string, _: FormState, fd: FormData): Promise<FormState> {
   const admin = await requireLeagueAdmin(leagueId);
@@ -236,11 +174,9 @@ export async function addTeam(leagueId: string, seasonId: string, _: FormState, 
   const name = text(fd, "name");
   const bad = validName(name);
   if (bad) return { error: bad };
-  const div = await formDivision(admin, seasonId, text(fd, "division_id"));
-  if ("error" in div) return div;
   const { count } = await supabase.from("teams").select("id", { count: "exact", head: true }).eq("season_id", seasonId);
-  const { error } = await supabase.from("teams").insert({ season_id: seasonId, division_id: div.id, name, sort_order: (count ?? 0) + 1 });
-  if (error) return { error: dupe(error, "team") };
+  const { error } = await supabase.from("teams").insert({ season_id: seasonId, name, sort_order: (count ?? 0) + 1 });
+  if (error) return { error: dupe(error) };
   await logAdminAction(league, user, "team_changed", { detail: { season_id: seasonId, added: name } });
   refresh();
   return { message: "Added." };
@@ -254,14 +190,12 @@ export async function saveTeam(leagueId: string, teamId: string, _: FormState, f
   const name = text(fd, "name");
   const bad = validName(name);
   if (bad) return { error: bad };
-  const div = await formDivision(admin, team.season_id, text(fd, "division_id"));
-  if ("error" in div) return div;
   // Enter saves a hex code as it was typed, without the #, say
   const typed = text(fd, "color");
   const color = hexColor(typed);
   if (typed && !color) return { error: "Pick a color like #1a73e8." };
-  const { error } = await supabase.from("teams").update({ name, division_id: div.id, color }).eq("id", teamId);
-  if (error) return { error: dupe(error, "team") };
+  const { error } = await supabase.from("teams").update({ name, color }).eq("id", teamId);
+  if (error) return { error: dupe(error) };
   await logAdminAction(league, user, "team_changed", { detail: { team_id: teamId } });
   refresh();
   return { message: "Saved." };
@@ -387,7 +321,6 @@ async function readImport(
   const out: TeamImportPreview = {
     teams: parsed.teams.map((t) => ({
       name: t.name,
-      division: t.division,
       players: t.players.map((p) => {
         const { sure, candidates } = linkPlayer(p, known);
         const answer = answers?.[p.line];
@@ -456,7 +389,6 @@ export async function importTeams(leagueId: string, seasonId: string, csv: strin
     p_season: seasonId,
     p_teams: r.teams.map((t) => ({
       name: t.name,
-      division: t.division,
       players: t.players.map((p) => ({
         player_id: p.choice === "new" ? null : p.choice,
         first_name: p.first_name,

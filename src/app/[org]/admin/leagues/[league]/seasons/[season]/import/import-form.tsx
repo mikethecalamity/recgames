@@ -6,10 +6,10 @@ import { MatchRow, playerOptions } from "../../match-row";
 import type { ImportAnswers, TeamImportPreview } from "@/lib/season-types";
 import { importTeams, previewTeamImport } from "../../actions";
 
-const EXAMPLE = `Team,First name,Last name,Captain,Division
-Net Gains,Maya,Okafor,yes,Coed A
-Net Gains,Leo,Brandt,,Coed A
-Spike Lee,Priya,Nair,yes,Coed B
+const EXAMPLE = `Team,First name,Last name,Captain
+Net Gains,Maya,Okafor,yes
+Net Gains,Leo,Brandt,
+Spike Lee,Priya,Nair,yes
 `;
 
 const button = "rounded-lg px-4 py-2 text-sm font-medium transition disabled:opacity-50";
@@ -56,8 +56,8 @@ export function ImportForm({ leagueId, seasonId }: { leagueId: string; seasonId:
     <>
       <Card title="Your sheet">
         <p className="text-sm text-neutral-600 dark:text-neutral-300">
-          One row per player. Columns: <span className="font-medium">Team, First name, Last name, Captain, Division</span>. Only Team is
-          needed. Players are linked to the ones you already have; anyone new is added without contact info for you to fill in.{" "}
+          One row per player. Columns: <span className="font-medium">Team, First name, Last name, Captain</span>. Only Team is needed.
+          Players are linked to the ones you already have; anyone new is added without contact info for you to fill in.{" "}
           <a
             href={`data:text/csv;charset=utf-8,${encodeURIComponent(EXAMPLE)}`}
             download="teams-example.csv"
@@ -154,10 +154,7 @@ function Preview({
       {issues(preview.warnings, "text-amber-700 dark:text-amber-400")}
       {preview.teams.map((t) => (
         <section key={t.name} className="space-y-2 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
-          <h3 className="font-semibold">
-            {t.name}
-            {t.division && <span className="ml-2 text-sm font-normal text-neutral-500">{t.division}</span>}
-          </h3>
+          <h3 className="font-semibold">{t.name}</h3>
           <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
             {t.players.map((p) => (
               <li key={p.line}>

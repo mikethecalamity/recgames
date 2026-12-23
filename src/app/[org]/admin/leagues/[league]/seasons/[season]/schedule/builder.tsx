@@ -300,7 +300,7 @@ export function ScheduleBuilder({
     setStatus({ state: "idle" });
   };
   // Games per week and the split of days only mean something with several game nights a week
-  const severalDays = !setup.hasDivisions && multiDay(setup.nights);
+  const severalDays = multiDay(setup.nights);
   const ranked = settings.rules.filter((r) => severalDays || r !== "day_split");
   /** Moves a rule above the one shown before it */
   const moveUp = (i: number) => {
@@ -359,10 +359,6 @@ export function ScheduleBuilder({
       games.filter((_, j) => j !== i),
       g.night,
     );
-    const teams = (other: string) => {
-      const division = setup.teams.find((t) => t.id === other)?.division;
-      return offered.filter((t) => !setup.hasDivisions || division === undefined || t.division === division);
-    };
     const pick = (label: string, value: string, options: [string, string][], set: (v: string) => void) => (
       <Field label={label}>
         <Select value={value} disabled={busy} onChange={(e) => set(e.target.value)}>
@@ -411,7 +407,7 @@ export function ScheduleBuilder({
         {pick(
           "Away",
           g.away,
-          teams(g.home).map((t) => [t.id, t.name]),
+          offered.map((t) => [t.id, t.name]),
           (v) => change(i, { away: v }),
         )}
         <div className="flex items-end">

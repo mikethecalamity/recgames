@@ -92,12 +92,6 @@ export function scheduleGrids(setup: Setup, games: Game[]): Grid[] {
     return { title, cols: teams.map((t) => ({ label: t.name, title: t.name })), rows, off: offIn(rows) / 2, pairs: true };
   };
 
-  const opponentGrids = setup.hasDivisions
-    ? [...Map.groupBy(setup.teams, (t) => t.division)].map(([id, teams], i) =>
-        opponents(`Opponents · ${id === null ? "No division" : `Division ${i + 1}`}`, teams),
-      )
-    : [opponents("Opponents", setup.teams)];
-
   const places = new Map(setup.nights.flatMap((n) => n.places.map((p) => [p.key, p.label] as const)));
   const venues = [...places].map(([key, label]) => ({ key, label }));
   const times = [...new Set(setup.nights.flatMap((n) => n.slots.map((s) => s.time)))].sort();
@@ -105,7 +99,7 @@ export function scheduleGrids(setup: Setup, games: Game[]): Grid[] {
   const days = [...new Set(setup.nights.map((n) => dayOf(n.date)))].sort();
 
   return [
-    ...opponentGrids,
+    opponents("Opponents", setup.teams),
     ...spread("Venues", venues, (g) => g.place),
     ...spread(
       "Times",

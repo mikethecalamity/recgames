@@ -76,6 +76,9 @@ async function OrgDashboard({
               {org.multiple_leagues ? "Multiple leagues · " : ""}
               {contactSummary(org.contact_rule)}
             </Tile>
+            <Tile href={`${base}/pages`} title="Pages" icon="📄">
+              About your organization, rules, past champions
+            </Tile>
           </>
         )}
         {/* One league: this dashboard is its home too. With more, each league's own dashboard has these. */}

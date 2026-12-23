@@ -69,8 +69,7 @@ const CASES: Case[] = [
 ];
 
 const season = (c: Case): Setup => ({
-  teams: Array.from({ length: c.teams }, (_, i) => ({ id: `t${i + 1}`, name: `Team ${i + 1}`, division: null })),
-  hasDivisions: false,
+  teams: Array.from({ length: c.teams }, (_, i) => ({ id: `t${i + 1}`, name: `Team ${i + 1}` })),
   nights: Array.from({ length: c.weeks }, (_, i) => ({
     dayId: `d${i}`,
     date: new Date(Date.UTC(2027, 0, 5 + 7 * i)).toISOString().slice(0, 10),

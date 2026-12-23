@@ -72,7 +72,6 @@ export interface ImportPlayer {
 
 export interface ImportTeam {
   name: string;
-  division: string | null;
   players: ImportPlayer[];
 }
 
@@ -263,8 +262,8 @@ export function planImport(input: {
       ? { line: 1, message: `That's more than ${MAX_TEAMS} teams.` }
       : people.length > MAX_PLAYERS
         ? { line: 1, message: `That's more than ${MAX_PLAYERS} players.` }
-        : roster.teams.some((t) => t.name.length > MAX_TEAM_NAME || (t.division?.length ?? 0) > MAX_TEAM_NAME)
-          ? { line: 1, message: "A team or division name is too long." }
+        : roster.teams.some((t) => t.name.length > MAX_TEAM_NAME)
+          ? { line: 1, message: "A team name is too long." }
           : people.some((p) => p.firstName.length > MAX_PLAYER_NAME || p.lastName.length > MAX_PLAYER_NAME)
             ? {
                 line: people.find((p) => p.firstName.length > MAX_PLAYER_NAME || p.lastName.length > MAX_PLAYER_NAME)!.line,
@@ -300,7 +299,6 @@ export function planImport(input: {
   // ------------------------------------------------------------------------------------------------ teams
   const teams: ImportTeam[] = roster.teams.map((t) => ({
     name: t.name,
-    division: t.division,
     players: t.players.map((p) => {
       const { sure, candidates } = linkPlayer(p, input.players);
       const answer = answers.players?.[p.line];
@@ -317,17 +315,15 @@ export function planImport(input: {
   }));
   const fileTeams = new Map(teams.map((t) => [t.name.toLowerCase(), t]));
 
-  const inSchedule = new Map<string, { name: string; divisions: Map<string, string>; line: number; games: number }>();
+  const inSchedule = new Map<string, { name: string; line: number; games: number }>();
   const together = new Set<string>(); // two names in one slot (or one game) are two teams
   const slot = new Map<string, string[]>();
   for (const g of allGames) {
     const at = `${g.date} ${g.time}`;
     for (const name of [g.home, g.away]) {
       const key = name.toLowerCase();
-      const seen = inSchedule.get(key) ?? { name, divisions: new Map<string, string>(), line: g.line, games: 0 };
+      const seen = inSchedule.get(key) ?? { name, line: g.line, games: 0 };
       seen.games++;
-      if (g.division && !g.bracket && !seen.divisions.has(g.division.toLowerCase()))
-        seen.divisions.set(g.division.toLowerCase(), g.division);
       inSchedule.set(key, seen);
       for (const other of slot.get(at) ?? []) together.add([key, other].sort().join("\n"));
       slot.set(at, [...(slot.get(at) ?? []), key]);
@@ -374,26 +370,7 @@ export function planImport(input: {
     }
     rename.set(key, t.name);
     settled.push([key, t.name]);
-    teams.push({ name: t.name, division: null, players: [] });
-  }
-  // One division a team, whatever the capitals
-  const byName = new Map(teams.map((t) => [t.name.toLowerCase(), t]));
-  const spelling = new Map<string, string>();
-  for (const t of teams) {
-    if (!t.division) continue;
-    const low = t.division.toLowerCase();
-    if (!spelling.has(low)) spelling.set(low, t.division);
-    t.division = spelling.get(low)!;
-  }
-  for (const [key, t] of inSchedule) {
-    const team = byName.get(rename.get(key)?.toLowerCase() ?? "");
-    if (!team) continue;
-    for (const [low, division] of t.divisions) {
-      if (!spelling.has(low)) spelling.set(low, division);
-      if (!team.division) team.division = spelling.get(low)!;
-      else if (team.division.toLowerCase() !== low)
-        errors.push({ file: "schedule", line: t.line, message: `${team.name} is in two divisions (${team.division} and ${division}).` });
-    }
+    teams.push({ name: t.name, players: [] });
   }
   // Two schedule names answered as one team would have it playing itself, or twice at once
   const atOnce = new Set<string>();
@@ -701,7 +678,6 @@ export function importPayload(plan: Plan, name: string, slug: string) {
     places: plan.places,
     teams: plan.teams.map((t) => ({
       name: t.name,
-      division: t.division,
       players: t.players.map((p) => ({
         player_id: p.choice === "new" ? null : p.choice,
         first_name: p.first_name,

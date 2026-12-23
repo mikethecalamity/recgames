@@ -21,7 +21,6 @@ export interface PlayoffBracket {
   size: number;
   thirdPlace: boolean;
   reset: boolean;
-  perDivision: boolean;
   seeds: SeedPick[];
   format: { all: MatchFormat } | { byRound: Record<string, MatchFormat> };
   schedule: { dates: string[]; startTime: string; minutesPerSet: number };
@@ -75,7 +74,6 @@ export function parsePlayoffs(json: unknown): PlayoffConfig {
     const seeds = (raw.seeds as unknown[]).map((s, n) => parseSeed(s, `${at} seed ${n + 1}`));
     const ids = seeds.map((s) => (s.kind === "seed" ? `s${s.seed}` : s.kind === "team" ? `t${s.team}` : `${s.kind}${s.bracket}`));
     if (new Set(ids).size !== ids.length) fail(`${at}: the same seed or team is used twice.`);
-    const perDivision = false; // stored data may still say true: brackets are all teams now (the engine keeps its support)
 
     const s = raw.schedule;
     if (!isObj(s) || !Array.isArray(s.dates) || !s.dates.every(isDate) || new Set(s.dates).size !== s.dates.length || s.dates.length > 31)
@@ -104,7 +102,6 @@ export function parsePlayoffs(json: unknown): PlayoffConfig {
       size,
       thirdPlace: kind === "single" && raw.thirdPlace === true,
       reset: kind === "double" && raw.reset === true,
-      perDivision,
       seeds,
       format,
       schedule: { dates: s.dates as string[], startTime: s.startTime as string, minutesPerSet: s.minutesPerSet as number },
@@ -169,47 +166,74 @@ export function roundsOf(kind: "single" | "double", size: number, reset: boolean
     .map(([key, r]) => ({ key, name: plural(r.name, r.count) }));
 }
 
-export interface DivisionTeams {
-  id: string;
-  name?: string;
-  teamIds: string[];
+/** Formats per round for a smaller bracket, matched from the end: its final keeps the final's format. */
+function fitFormat(b: PlayoffBracket, size: number): PlayoffBracket["format"] {
+  if ("all" in b.format) return b.format;
+  const rounds = (n: number, part: string) => roundsOf(b.kind, n, b.reset, b.thirdPlace).filter((r) => r.key.startsWith(part)).length;
+  const byRound: Record<string, MatchFormat> = {};
+  for (const [key, f] of Object.entries(b.format.byRound)) {
+    const part = key[0];
+    const gone = part === "W" || part === "L" ? rounds(b.size, part) - rounds(size, part) : 0;
+    if (!gone) byRound[key] = f;
+    else if (Number(key.slice(1)) > gone) byRound[`${part}${Number(key.slice(1)) - gone}`] = f;
+  }
+  return { byRound };
 }
-/** A BracketDef that remembers which division it is for (undefined = all teams together). */
-export type PlayoffDef = BracketDef & { division?: string; config: string };
 
-const slug = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "");
-
-/** Config -> bracket definitions, in an order brackets.ts can build. A perDivision bracket becomes one per division. */
-export function toBracketDefs(config: PlayoffConfig, divisions: DivisionTeams[] = []): PlayoffDef[] {
-  const byKey = new Map(config.map((b) => [b.key, b]));
-  return topoSort(config).flatMap((b): PlayoffDef[] => {
-    if (b.perDivision && !divisions.length) fail(`"${b.name}" is per division, but the season has no divisions.`);
-    const targets = b.perDivision ? divisions : [undefined];
-    return targets.map((d) => {
-      const suffix = (key: string) => (d && byKey.get(key)?.perDivision ? `${key}-${slug(d.id)}` : key);
-      const entrants = b.seeds.map((s): Entrant => {
-        if (s.kind === "seed" || s.kind === "team") return s;
-        const viaReset = byKey.get(s.bracket)?.reset || undefined;
-        return { kind: s.kind, bracket: suffix(s.bracket), ...(viaReset && { viaReset }) };
-      });
-      const def: PlayoffDef = {
-        key: suffix(b.key),
-        name: d ? `${b.name} · ${d.name ?? d.id}` : b.name,
-        kind: b.kind,
-        entrants,
-        bestOf: 1,
-        thirdPlace: b.thirdPlace,
-        grandFinalReset: b.reset,
-        ...("all" in b.format ? { format: b.format.all } : { roundFormats: b.format.byRound }),
-        config: b.key,
-        ...(d && { division: d.id }),
-      };
-      return def;
+/**
+ * The playoffs a season with this many teams can play. A bracket whose seeds are partly past the last team gets smaller;
+ * one left with fewer than two teams is skipped (its only team goes straight on to where its winner would have gone).
+ */
+export function fitPlayoffs(config: PlayoffConfig, teamCount: number): { config: PlayoffConfig; skipped: string[] } {
+  const fitted = new Map<string, PlayoffBracket>();
+  /** Skipped brackets, with the one team each still had */
+  const alone = new Map<string, SeedPick | undefined>();
+  for (const b of topoSort(config)) {
+    const seeds = b.seeds.flatMap((s): SeedPick[] => {
+      if (s.kind === "seed") return s.seed <= teamCount ? [s] : [];
+      if (s.kind === "team" || !alone.has(s.bracket)) return [s];
+      const team = alone.get(s.bracket);
+      return s.kind === "championOf" && team ? [team] : [];
     });
+    if (seeds.length < 2) alone.set(b.key, seeds[0]);
+    else
+      fitted.set(
+        b.key,
+        seeds.length === b.size ? { ...b, seeds } : { ...b, seeds, size: seeds.length, format: fitFormat(b, seeds.length) },
+      );
+  }
+  return {
+    config: config.flatMap((b) => fitted.get(b.key) ?? []),
+    skipped: config.filter((b) => alone.has(b.key)).map((b) => b.name),
+  };
+}
+
+/** Whether saved playoff games no longer match the brackets they came from: teams joined or left since. */
+export function playoffsOutdated(fitted: PlayoffConfig, saved: Pick<BracketMatch, "home" | "away">[]): boolean {
+  const seeds = (list: { kind: string; seed?: number }[]) =>
+    [...new Set(list.flatMap((s) => (s.kind === "seed" ? [s.seed!] : [])))].sort((a, b) => a - b).join();
+  return saved.length > 0 && seeds(fitted.flatMap((b) => b.seeds)) !== seeds(saved.flatMap((m) => [m.home, m.away]));
+}
+
+/** Config -> bracket definitions, in an order brackets.ts can build. */
+export function toBracketDefs(config: PlayoffConfig): BracketDef[] {
+  const byKey = new Map(config.map((b) => [b.key, b]));
+  return topoSort(config).map((b): BracketDef => {
+    const entrants = b.seeds.map((s): Entrant => {
+      if (s.kind === "seed" || s.kind === "team") return s;
+      const viaReset = byKey.get(s.bracket)?.reset || undefined;
+      return { kind: s.kind, bracket: s.bracket, ...(viaReset && { viaReset }) };
+    });
+    return {
+      key: b.key,
+      name: b.name,
+      kind: b.kind,
+      entrants,
+      bestOf: 1,
+      thirdPlace: b.thirdPlace,
+      grandFinalReset: b.reset,
+      ...("all" in b.format ? { format: b.format.all } : { roundFormats: b.format.byRound }),
+    };
   });
 }
 
@@ -219,19 +243,15 @@ export interface BracketResult {
 }
 
 /**
- * "Fill playoff seeds": swaps seed and bracket-result entrants for team ids. standings are team ids best first:
- * `all` for brackets of everyone, `byDivision[id]` for per-division ones. Anything not known yet stays as it is.
+ * "Fill playoff seeds": swaps seed and bracket-result entrants for team ids. standings are team ids best first.
+ * Anything not known yet stays as it is.
  */
-export function fillSeeds(
-  defs: PlayoffDef[],
-  standings: { all: string[]; byDivision?: Record<string, string[]> },
-  results: Map<string, BracketResult> = new Map(),
-): PlayoffDef[] {
+export function fillSeeds(defs: BracketDef[], standings: string[], results: Map<string, BracketResult> = new Map()): BracketDef[] {
   return defs.map((d) => ({
     ...d,
     entrants: d.entrants.map((e): Entrant => {
       if (e.kind === "seed") {
-        const team = (d.division ? standings.byDivision?.[d.division] : standings.all)?.[e.seed - 1];
+        const team = standings[e.seed - 1];
         return team ? { kind: "team", team } : e;
       }
       if (e.kind === "championOf" || e.kind === "runnerUpOf") {

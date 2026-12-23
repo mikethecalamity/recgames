@@ -121,15 +121,16 @@ describe("nothing the file contradicts is saved quietly", () => {
     expect(r.errors[0].message).toMatch(/Pts.*looks like scores/);
   });
 
-  it("keeps different court words apart, merges 1 with Court 1, and asks about close names and divisions", () => {
+  it("keeps different court words apart, merges 1 with Court 1, and asks about close names", () => {
     const p = plan(HEAD + "2027-01-05,7 PM,Gym,Court 1,A,B,,\n2027-01-05,7 PM,Gym,Field 1,C,D,,\n2027-01-05,7 PM,Gym,1,E,F,,\n");
     expect(p.courts.map((c) => c.name)).toEqual(["Court 1", "Field 1"]);
     expect(p.warnings.some((w) => w.line === 4 && /Same venue/.test(w.message))).toBe(true);
     const typo = plan(HEAD + "2027-01-05,7 PM,,,Net Gains,B,,\n2027-01-12,7 PM,,,Net Gains,C,,\n2027-01-19,7 PM,,,Net Gain,B,,\n");
     expect(typo.teamQuestions).toMatchObject([{ key: "net gain", options: [{ value: "Net Gains" }, { value: "new" }] }]);
-    const div = "Date,Time,Home,Away,Division\n2027-01-05,7 PM,A,B,Rec\n2027-01-12,7 PM,A,B,rec\n";
-    expect(plan(div).teams.map((t) => t.division)).toEqual(["Rec", "Rec"]);
-    expect(plan(div + "2027-01-19,7 PM,A,C,Open\n").errors[0].message).toMatch(/two divisions/);
+    // A file from when there were divisions still imports
+    const old = plan("Date,Time,Home,Away,Division\n2027-01-05,7 PM,A,B,Rec\n2027-01-12,7 PM,A,B,Open\n");
+    expect(old.errors).toEqual([]);
+    expect(old.teams.map((t) => t.name)).toEqual(["A", "B"]);
   });
 
   it("marks a game day after the last game as skipped, and checks sizes before comparing names", () => {

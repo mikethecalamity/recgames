@@ -61,8 +61,7 @@ function schedule(plan: Plan) {
     }),
   );
   const setup: Setup = {
-    teams: plan.teams.map((t) => ({ id: t.name, name: t.name, division: t.division })),
-    hasDivisions: plan.teams.some((t) => t.division),
+    teams: plan.teams.map((t) => ({ id: t.name, name: t.name })),
     nights,
     apart: [],
     requests: [],
@@ -168,13 +167,11 @@ function uneven(setup: Setup, games: Game[], rows: Plan["games"]): Flag[] {
   const on = games.filter((_, i) => !off(rows[i].status));
   const flags: Flag[] = [];
   const count = new Map(setup.teams.map((t) => [t.id, on.filter((g) => g.home === t.id || g.away === t.id).length]));
-  for (const teams of Map.groupBy(setup.teams, (t) => t.division).values()) {
-    const usual = median(teams.map((t) => count.get(t.id)!));
-    for (const t of teams) {
-      const n = count.get(t.id)!;
-      if (usual - n >= 2 && n < usual * 0.8)
-        flags.push({ level: "look", type: "few_games", text: `${t.name} has ${plural(n, "game")}; most teams have ${usual}.` });
-    }
+  const usualGames = median(setup.teams.map((t) => count.get(t.id)!));
+  for (const t of setup.teams) {
+    const n = count.get(t.id)!;
+    if (usualGames - n >= 2 && n < usualGames * 0.8)
+      flags.push({ level: "look", type: "few_games", text: `${t.name} has ${plural(n, "game")}; most teams have ${usualGames}.` });
   }
   const weeks = [...Map.groupBy(on, (g) => monday(g.night))];
   const usual = mode(weeks.map(([, list]) => list.length));

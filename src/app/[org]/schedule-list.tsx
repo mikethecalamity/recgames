@@ -15,6 +15,8 @@ export interface ListSide {
 }
 export interface ListGame {
   id: string;
+  /** The match's own page */
+  href: string;
   status: "scheduled" | "final" | "forfeit" | "cancelled" | "postponed";
   /** "6:30 PM"; null when the date isn't set either */
   time: string | null;
@@ -113,19 +115,25 @@ function Game({ game, done }: { game: ListGame; done: boolean }) {
       {meta && <p className="text-center text-xs font-medium tabular-nums text-neutral-500 dark:text-neutral-400">{meta}</p>}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         <Team side={home} result={result("home")} />
-        {score ? (
-          <span className="flex items-center gap-1.5 text-3xl font-black tabular-nums leading-none">
-            <span className={digit("home")}>{score[0]}</span>
-            <span className="text-lg font-bold text-emerald-600 dark:text-emerald-500">–</span>
-            <span className={digit("away")}>{score[1]}</span>
-          </span>
-        ) : (
-          <span
-            className={`rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-bold uppercase text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400 ${off ? "line-through" : ""}`}
-          >
-            vs
-          </span>
-        )}
+        <Link
+          href={game.href}
+          aria-label={`Match details: ${home.name} vs ${away.name}`}
+          className="rounded-lg p-1 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+        >
+          {score ? (
+            <span className="flex items-center gap-1.5 text-3xl font-black tabular-nums leading-none">
+              <span className={digit("home")}>{score[0]}</span>
+              <span className="text-lg font-bold text-emerald-600 dark:text-emerald-500">–</span>
+              <span className={digit("away")}>{score[1]}</span>
+            </span>
+          ) : (
+            <span
+              className={`rounded-full bg-neutral-100 px-2.5 py-1 text-xs font-bold uppercase text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400 ${off ? "line-through" : ""}`}
+            >
+              vs
+            </span>
+          )}
+        </Link>
         <Team side={away} result={result("away")} end />
       </div>
       {game.sets.length > 0 && (

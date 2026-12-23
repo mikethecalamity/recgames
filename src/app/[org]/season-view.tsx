@@ -30,8 +30,48 @@ export async function getSeason(orgSlug: string, leagueSlug: string | undefined,
   return season ? { org, league, season } : null;
 }
 
-/** A league's seasons, newest first. */
-export async function SeasonList({ org, league }: { org: Organization; league: League }) {
+type SeasonItem = Pick<SeasonRow, "slug" | "name" | "starts_on" | "ends_on">;
+
+/** One season to open. `leagueName` when it's listed beside other leagues' seasons. */
+function SeasonCard({ href, season, leagueName }: { href: string; season: SeasonItem; leagueName?: string }) {
+  const dates = dateRange(season.starts_on, season.ends_on);
+  return (
+    <Link
+      href={href}
+      className="block rounded-xl border border-neutral-200 p-4 transition hover:border-emerald-500 dark:border-neutral-800"
+    >
+      {leagueName && <span className="block truncate text-sm font-medium text-emerald-700 dark:text-emerald-400">{leagueName}</span>}
+      <span className="block truncate font-semibold">{season.name}</span>
+      {dates && <span className="block text-sm text-neutral-500">{dates}</span>}
+    </Link>
+  );
+}
+
+/** Every league's active seasons, one block for each league and season, newest first. For organizations with several leagues. */
+export async function ActiveSeasons({ org }: { org: Organization }) {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("seasons")
+    .select("id, slug, name, starts_on, ends_on, leagues!inner(name, slug, is_main, org_id)")
+    .eq("leagues.org_id", org.id)
+    .is("archived_at", null)
+    .order("starts_on", { ascending: false, nullsFirst: true })
+    .order("created_at", { ascending: false })
+    .returns<(SeasonItem & { id: string; leagues: Pick<League, "name" | "slug" | "is_main"> })[]>();
+  if (!data?.length) return <p className="text-neutral-500">No seasons yet.</p>;
+  return (
+    <ul className="space-y-2">
+      {data.map((s) => (
+        <li key={s.id}>
+          <SeasonCard href={publicSeasonPath(org.slug, s.leagues, s.slug)} season={s} leagueName={s.leagues.name} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A league's seasons, newest first. `pastOnly`: its active ones are already on the page (ActiveSeasons). */
+export async function SeasonList({ org, league, pastOnly = false }: { org: Organization; league: League; pastOnly?: boolean }) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("seasons")
@@ -39,33 +79,25 @@ export async function SeasonList({ org, league }: { org: Organization; league: L
     .eq("league_id", league.id)
     .order("starts_on", { ascending: false, nullsFirst: true })
     .order("created_at", { ascending: false })
-    .returns<(Pick<SeasonRow, "slug" | "name" | "starts_on" | "ends_on"> & { archived_at: string | null })[]>();
-  if (!data?.length) return <p className="text-neutral-500">No seasons yet.</p>;
+    .returns<(SeasonItem & { archived_at: string | null })[]>();
+  if (!data?.length) return pastOnly ? null : <p className="text-neutral-500">No seasons yet.</p>;
   const active = data.filter((s) => !s.archived_at);
   const past = data.filter((s) => s.archived_at);
   const list = (items: typeof data) => (
     <ul className="space-y-2">
       {items.map((s) => (
         <li key={s.slug}>
-          <Link
-            href={league.is_main ? `/${org.slug}/${s.slug}` : `/${org.slug}/${league.slug}/${s.slug}`}
-            className="block rounded-xl border border-neutral-200 p-4 transition hover:border-emerald-500 dark:border-neutral-800"
-          >
-            <span className="block truncate font-semibold">{s.name}</span>
-            {dateRange(s.starts_on, s.ends_on) && (
-              <span className="block text-sm text-neutral-500">{dateRange(s.starts_on, s.ends_on)}</span>
-            )}
-          </Link>
+          <SeasonCard href={publicSeasonPath(org.slug, league, s.slug)} season={s} />
         </li>
       ))}
     </ul>
   );
   return (
     <div className="space-y-6">
-      {active.length > 0 && list(active)}
+      {!pastOnly && active.length > 0 && list(active)}
       {past.length > 0 && (
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold">Past seasons</h2>
+          <h2 className="text-lg font-semibold">{pastOnly ? `${league.name}: past seasons` : "Past seasons"}</h2>
           {list(past)}
         </section>
       )}
@@ -77,7 +109,6 @@ interface TeamRow {
   id: string;
   name: string;
   color: string | null;
-  division_id: string | null;
 }
 
 interface RosterName {
@@ -105,26 +136,14 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
   const supabase = await createClient();
 
   // Names only: contact details are in a table the public can't read
-  const [{ data: divisions }, { data: teams }, names, sponsors, admin] = await Promise.all([
-    supabase
-      .from("divisions")
-      .select("id, name")
-      .eq("season_id", season.id)
-      .order("sort_order")
-      .order("name")
-      .returns<{ id: string; name: string }[]>(),
-    supabase.from("teams").select("id, name, color, division_id").eq("season_id", season.id).order("name").returns<TeamRow[]>(),
+  const [{ data: teams }, names, sponsors, admin] = await Promise.all([
+    supabase.from("teams").select("id, name, color").eq("season_id", season.id).order("name").returns<TeamRow[]>(),
     publicRoster(supabase, season.id),
     loadSponsors(supabase, org, league.id, season),
     runsLeague(league.id, org.id),
   ]);
   const logo = logoPathFor(org, league, season);
-  const divs = divisions ?? [];
   const all = teams ?? [];
-  const groups = [
-    ...divs.map((d) => ({ key: d.id, name: d.name, teams: all.filter((t) => t.division_id === d.id) })),
-    { key: "none", name: divs.length ? "No division" : "", teams: all.filter((t) => !divs.some((d) => d.id === t.division_id)) },
-  ].filter((g) => g.teams.length);
   const range = dateRange(season.starts_on, season.ends_on);
   const teamBase = `${publicSeasonPath(org.slug, league, season.slug)}/teams`;
 
@@ -152,46 +171,51 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
         </div>
         {range && <p className="text-sm text-neutral-500">{range}</p>}
       </header>
-      <SeasonSchedule seasonId={season.id} league={league} teams={all} divisions={divs} teamBase={teamBase} roster={names ?? []}>
-        {groups.length === 0 && <p className="text-neutral-500">No teams yet.</p>}
-        {groups.map((g) => (
-          <section key={g.key} className="space-y-3">
-            {g.name && <h2 className="text-lg font-semibold">{g.name}</h2>}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {g.teams.map((t) => {
-                const roster = (names ?? [])
-                  .filter((p) => p.team_id === t.id)
-                  .map((p) => ({ name: `${p.first_name} ${p.last_name}`.trim(), captain: p.is_captain }))
-                  .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
-                return (
-                  <article key={t.id} className="min-w-0 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
-                    <h3 className="flex items-center gap-2 font-semibold">
-                      <span
-                        aria-hidden
-                        className="h-3 w-3 shrink-0 rounded-full bg-neutral-300 dark:bg-neutral-600"
-                        style={t.color ? { backgroundColor: t.color } : undefined}
-                      />
-                      <Link href={`${teamBase}/${t.id}`} className="truncate hover:underline">
-                        {t.name}
-                      </Link>
-                    </h3>
-                    <ul className="mt-2 space-y-0.5 text-sm text-neutral-600 dark:text-neutral-300">
-                      {roster.map((p, i) => (
-                        <li key={i}>
-                          {p.name}
-                          {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
-                        </li>
-                      ))}
-                      {roster.length === 0 && (
-                        <li className="text-neutral-500">{names ? "No players yet" : "Couldn't load players. Reload the page."}</li>
-                      )}
-                    </ul>
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        ))}
+      <SeasonSchedule
+        seasonId={season.id}
+        league={league}
+        teams={all}
+        teamBase={teamBase}
+        gameBase={`/${org.slug}/games`}
+        roster={names ?? []}
+      >
+        {all.length === 0 ? (
+          <p className="text-neutral-500">No teams yet.</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {all.map((t) => {
+              const roster = (names ?? [])
+                .filter((p) => p.team_id === t.id)
+                .map((p) => ({ name: `${p.first_name} ${p.last_name}`.trim(), captain: p.is_captain }))
+                .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
+              return (
+                <article key={t.id} className="min-w-0 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
+                  <h3 className="flex items-center gap-2 font-semibold">
+                    <span
+                      aria-hidden
+                      className="h-3 w-3 shrink-0 rounded-full bg-neutral-300 dark:bg-neutral-600"
+                      style={t.color ? { backgroundColor: t.color } : undefined}
+                    />
+                    <Link href={`${teamBase}/${t.id}`} className="truncate hover:underline">
+                      {t.name}
+                    </Link>
+                  </h3>
+                  <ul className="mt-2 space-y-0.5 text-sm text-neutral-600 dark:text-neutral-300">
+                    {roster.map((p, i) => (
+                      <li key={i}>
+                        {p.name}
+                        {p.captain && <span className="ml-2 text-xs text-amber-600 dark:text-amber-400">Captain</span>}
+                      </li>
+                    ))}
+                    {roster.length === 0 && (
+                      <li className="text-neutral-500">{names ? "No players yet" : "Couldn't load players. Reload the page."}</li>
+                    )}
+                  </ul>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </SeasonSchedule>
       <SponsorStrip sponsors={sponsors} />
     </>

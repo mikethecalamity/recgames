@@ -161,7 +161,7 @@ Organization follow-ups:
 - [x] Sign up / log in / account (copy RecDraft's flows), site admin.
 - [x] Create a league; league settings (scorecard mode, tiebreakers, set format and scoring).
 - [ ] Players, contacts, conflict rules, officials.
-- [ ] Seasons: divisions, teams by hand or CSV (`parseTeamCsv`), rosters and captains.
+- [ ] Seasons: teams by hand or CSV (`parseTeamCsv`), rosters and captains.
 - [x] Import a past season (higher priority): its teams, schedule and results (from a CSV, and LeagueLobster's
       export), shown with standings and brackets like any season. Lets Mike see how a real season looks in RecGames
       before running the next one. Same shape as RecDraft's past season import: settings worked out from the file,
@@ -186,7 +186,6 @@ Organization follow-ups:
 - [ ] When an admin edits a week of a season under way, ask whether to tell people: captains only, coaches only or all
       players, with a box to include the refs (Mike, Dec 23). Change a night already sends to all players and refs.
 - [ ] An "Other" sport (pick sets or one score).
-- [ ] Games across divisions.
 - [ ] How many games a park can hold at once (a court count for court-less venues).
 - [ ] Should a changed score send a fresh review text after it was already confirmed? (Default: yes, unless Mike says no.)
 - [ ] Tournaments in a one-league organization: the admin home stays the league's dashboard and gains a Tournaments
@@ -202,12 +201,23 @@ Organization follow-ups:
 - [ ] Invited site admins (RecDraft's phone + code flow).
 - [x] Email or text the league or a team (Send a message).
 - [ ] Attendance: captains (and players) say who is in or out, from the personal link they already get, no login (Mike,
-      Dec 23; waiting for his answer on how it should work).
+      Dec 23; waiting for his answer on how it should work). The match page then shows who's in and who's out.
+- [ ] Refs and captains add the score by quarter or inning on their scorecards (admins do it on the match page now).
+- [ ] Subs: a player filling in for one game, shown on the match page (Mike, Dec 23).
 - [ ] Alerts on the schedule; reminders and change notices.
 - [ ] Reschedule requests between captains, approved by an admin.
-- [ ] Custom pages, sooner rather than later (Mike, Dec 23; how they work is still to be agreed). BVLA's on LeagueLobster are
-      Rules, Champions, Past champions, Finals matches, Toilet Bowl: a little text, then YouTube videos, Google Docs and
-      Google Sheets embedded by link, and pictures. Pages sit in a menu on the organization's page, some under another.
+- [x] Custom pages, the menu over public pages, and an About block on the organization's homepage (Mike, Dec 23).
+- [ ] Drop the unused `divisions` table and `division_id` columns (and take them out of the functions that name them).
+- [ ] Scheduling once games have been played offers three choices (Mike, Dec 23):
+      1. **Schedule more matches**: today's scheduler, from here on.
+      2. **Schedule Swiss matches**: first confirm the seeding, the current standings or a new order, then pair by it.
+      3. **Schedule cross-league matches**: pick two leagues, a season of each, the date or dates, and the venues, any mix of
+         both leagues' (games spread over all the ones picked). The games show in both seasons, with a label like the playoff
+         games' but plain gray, not amber: "Cross-league match".
+      To settle with Mike: whether they count in each league's standings; games per team, and pairing by standings (1st v 1st)
+      or at random; whose match format and scoring when the leagues differ (the sport must be the same); byes when one league
+      has more teams; no clash with either league's other games that night; only someone who runs both leagues can do it;
+      what each side sees when the other season is private.
 - [ ] Copy season, standalone tournaments.
 - [ ] Analytics, like RecDraft's (`/<league>/analytics`, public, follows season privacy): from every finished or
       imported season, e.g. totals, team and player records, champions, head-to-head and set records.

@@ -1,7 +1,7 @@
 /**
  * A season's schedule (and scores) from a CSV, one row per game. With a header row, the columns are:
  *
- *   Date, Time, Venue, Court, Type, Home, Away, Division, Status, then the sport's scores
+ *   Date, Time, Venue, Court, Type, Home, Away, Status, then the sport's scores
  *
  * Sports scored by sets take one column per set holding "17-25" ("Set 1", "Set 2", …), "Set 1 home, Set 1 away, …", or
  * one Score cell ("25-20, 18-25, 15-11", home first); one-score sports take "Home score, Away score" (or Score "3-2").
@@ -27,7 +27,6 @@ export interface ImportedGame {
   court: string;
   home: string;
   away: string;
-  division: string;
   status: GameStatus;
   sets: SetScore[];
   forfeitWinner: Side | null;
@@ -47,7 +46,6 @@ export const ROLES = {
   type: "Type (match or bracket)",
   home: "Team 1 (home)",
   away: "Team 2 (away)",
-  division: "Division",
   status: "Status",
   set: 'Set score ("17-25")',
   score: "All the scores in one cell",
@@ -107,7 +105,6 @@ const HEADERS: Partial<Record<HeaderRole, readonly string[]>> = {
   court: ["court", "field", "court/field", "field/court", "diamond", "pitch", "rink", "lane", "surface"],
   home: ["home", "home team", "team 1", "team1"],
   away: ["away", "away team", "visitor", "visitors", "visiting team", "team 2", "team2"],
-  division: ["division", "div", "pool"],
   status: ["status", "game status"],
   score: ["score", "scores", "set scores", "result"],
   homeScore: ["home score", "score home", "home points", "home goals", "home runs", "team 1 score", "team1 score", "score 1"],
@@ -581,7 +578,6 @@ export function parseScheduleCsv(text: string, sport: Sport, opts: ScheduleOptio
       court,
       home,
       away,
-      division: value("division").slice(0, 101),
       status,
       sets: scores,
       forfeitWinner,
@@ -638,10 +634,10 @@ export function exampleScheduleCsv(scoring: Sport["scoring"]): string {
   ].join("\n");
 }
 
-export const EXAMPLE_TEAMS_CSV = `Team,First name,Last name,Captain,Division
-Net Gains,Maya,Okafor,yes,
-Net Gains,Leo,Brandt,,
-Spike Lee,Priya,Nair,yes,
-Sand Crabs,Noor,Haddad,yes,
-Block Party,Owen,Vance,yes,
+export const EXAMPLE_TEAMS_CSV = `Team,First name,Last name,Captain
+Net Gains,Maya,Okafor,yes
+Net Gains,Leo,Brandt,
+Spike Lee,Priya,Nair,yes
+Sand Crabs,Noor,Haddad,yes
+Block Party,Owen,Vance,yes
 `;

@@ -14,7 +14,6 @@ interface Shape {
   times: number;
   courts: number;
   weeks: number;
-  divisions?: number;
   /** Days after the week's first night */
   days?: number[];
   apart?: [number, number][];
@@ -40,9 +39,7 @@ const season = (name: string, o: Shape): Season => ({
     teams: Array.from({ length: o.teams }, (_, i) => ({
       id: `t${i}`,
       name: `Otter ${i}`,
-      division: o.divisions ? `v${i % o.divisions}` : null,
     })),
-    hasDivisions: !!o.divisions,
     nights: Array.from({ length: o.weeks }, (_, w) => (o.days ?? [0]).map((d) => addDays(START, 7 * w + d)))
       .flat()
       .map((date, i) => {
@@ -92,8 +89,6 @@ export const SEASONS: Season[] = [
   season("16 teams, 15 weeks", { teams: 16, times: 4, courts: 2, weeks: 15 }),
   season("20 teams, 12 weeks", { teams: 20, times: 5, courts: 2, weeks: 12 }),
   season("24 teams, 10 weeks", { teams: 24, times: 4, courts: 3, weeks: 10 }),
-  season("16 teams, 2 divisions, 10 weeks", { teams: 16, times: 4, courts: 2, weeks: 10, divisions: 2 }),
-  season("30 teams, 3 divisions, 9 weeks", { teams: 30, times: 5, courts: 3, weeks: 9, divisions: 3 }),
   season("8 teams, 2 nights a week, 7 weeks", { ...twoByTwo, weeks: 7, days: [0, 2] }),
   season("12 teams, 2 nights a week, 8 weeks", { teams: 12, times: 3, courts: 2, weeks: 8, days: [0, 2] }),
   season("8 teams, 1 court on some nights", {
@@ -125,7 +120,6 @@ export function quality({ setup, locked }: Season, games: Game[]) {
       return !n || !n.slots.some((s) => s.id === g.slot) || !n.places.some((p) => p.key === g.place);
     }).length,
     twiceANight: 0,
-    acrossDivisions: 0,
     locksMoved: locked.filter(
       (l) => !games.some((g) => at(g) === at(l) && g.slot === l.slot && g.place === l.place && g.home === l.home && g.away === l.away),
     ).length,
@@ -141,8 +135,6 @@ export function quality({ setup, locked }: Season, games: Game[]) {
     threeInARow: 0,
     backToBack: 0,
   };
-  const division = new Map(setup.teams.map((t) => [t.id, t.division]));
-  out.acrossDivisions = setup.hasDivisions ? games.filter((g) => division.get(g.home) !== division.get(g.away)).length : 0;
   for (const [a, b] of setup.apart)
     for (const g of games.filter((x) => has(x, a) && !has(x, b)))
       if (games.some((x) => x.night === g.night && x.slot === g.slot && has(x, b))) out.clashes++;
@@ -169,7 +161,7 @@ export function quality({ setup, locked }: Season, games: Game[]) {
         if (i > 1 && of(g) === of(mine[i - 2])) out.threeInARow++;
       });
     }
-    const rivals = setup.teams.filter((t) => t.id !== id && (!setup.hasDivisions || t.division === division.get(id)));
+    const rivals = setup.teams.filter((t) => t.id !== id);
     const meetings = rivals.map((t) => mine.filter((g) => has(g, t.id)).map(at));
     out.pairsOff = Math.max(out.pairsOff, off(meetings.map((m) => m.length)));
     for (const m of meetings) m.forEach((n, i) => i && (out.closest = Math.min(out.closest, n - m[i - 1])));
@@ -180,12 +172,12 @@ export function quality({ setup, locked }: Season, games: Game[]) {
 
 /** The parts of quality() no schedule may ever get wrong. */
 export const broken = (s: Season, games: Game[]) => {
-  const { doubleBooked, nowhere, twiceANight, acrossDivisions, locksMoved } = quality(s, games);
-  return { doubleBooked, nowhere, twiceANight, acrossDivisions, locksMoved };
+  const { doubleBooked, nowhere, twiceANight, locksMoved } = quality(s, games);
+  return { doubleBooked, nowhere, twiceANight, locksMoved };
 };
-export const SOUND = { doubleBooked: 0, nowhere: 0, twiceANight: 0, acrossDivisions: 0, locksMoved: 0 };
+export const SOUND = { doubleBooked: 0, nowhere: 0, twiceANight: 0, locksMoved: 0 };
 
-/** Seasons nobody thought of: a small seeded draw of teams, room, weeks, divisions, nights a week and locks. */
+/** Seasons nobody thought of: a small seeded draw of teams, room, weeks, nights a week and locks. */
 export function drawnSeason(seed: number): Season {
   let x = seed * 2654435761;
   const int = (n: number) => {
@@ -194,16 +186,15 @@ export function drawnSeason(seed: number): Season {
   };
   for (let i = 0; i < 5; i++) int(2);
   const teams = 4 + int(15);
-  const divisions = teams >= 12 && int(3) === 0 ? 2 : undefined;
   const shape: Shape = {
-    ...{ teams, divisions },
+    teams,
     times: 1 + int(4),
     courts: 1 + int(3),
     weeks: 4 + int(11),
     days: int(5) === 0 ? [0, 3] : undefined,
-    apart: int(2) ? [[0, divisions ?? 1]] : [],
+    apart: int(2) ? [[0, 1]] : [],
     // A game in the first week, on the earliest court
-    locked: int(2) ? [lock(0, 0, 0, 2, 2 + (divisions ?? 1))] : [],
+    locked: int(2) ? [lock(0, 0, 0, 2, 3)] : [],
   };
   if (int(6) === 0 && shape.courts > 1) shape.night = (n, i) => (i % 2 ? { ...n, places: n.places.slice(1) } : n);
   const { night, locked, ...rest } = shape;

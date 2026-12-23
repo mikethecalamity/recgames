@@ -1,5 +1,5 @@
 import { AutoSaveForm } from "@/components/form";
-import { Card, Field, Input, Select } from "@/components/ui";
+import { Card, Field, Input, Select, Switch } from "@/components/ui";
 import { effectiveScorecards } from "@/lib/games/scorecard-send";
 import { SPORTS, sportOf, standingsColumns, tiebreakersFor } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
@@ -85,6 +85,15 @@ export function LeagueSettings({ league, textsOff }: { league: League; textsOff:
         <>
           <input type="hidden" name="set_format" value="fixed" />
           <input type="hidden" name="sets_per_match" value="1" />
+          <Card title="Scores">
+            <Switch
+              key={sport.key}
+              name="period_scores"
+              label={`Score by ${sport.period!.word.toLowerCase()}`}
+              hint={`Each match page can show the score of every ${sport.period!.word.toLowerCase()}. The schedule keeps just the final score.`}
+              defaultChecked={!!league.period_scores}
+            />
+          </Card>
         </>
       )}
     </AutoSaveForm>

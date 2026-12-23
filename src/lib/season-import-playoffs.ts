@@ -5,7 +5,7 @@
  */
 import { buildBrackets, resolveBrackets, gameName, type BracketMatch, type MatchOutcome } from "./games/brackets";
 import type { ImportedGame, Issue } from "./games/schedule-import";
-import { parsePlayoffs, toBracketDefs, type PlayoffConfig } from "./games/playoffs";
+import { fitPlayoffs, parsePlayoffs, toBracketDefs, type PlayoffConfig } from "./games/playoffs";
 import { buildSeasonPlayoffs, standingsMatches, type BracketRow, type MatchRow, type PlayedMatch } from "./games/season-playoffs";
 import { forfeitSummary, summarizeSets, validFormat, type MatchFormat, type SetScore, type Side } from "./games/sets";
 import { standings as standingRows } from "./games/standings";
@@ -58,7 +58,7 @@ export interface PlayoffInput {
   regular: (ImportedGame & { format?: MatchFormat })[];
   /** Short matches are still waiting on an answer, so the standings aren't known */
   short?: boolean;
-  teams: { name: string; division: string | null }[];
+  teams: { name: string }[];
   format: MatchFormat;
   sport: Sport;
   tiebreakers: Tiebreaker[];
@@ -258,7 +258,7 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
   const names = [...new Map(rows.map((r) => [r.bracket!.toLowerCase(), r.bracket!])).values()];
   let config: PlayoffConfig;
   try {
-    config = parsePlayoffs(input.config ?? []);
+    config = fitPlayoffs(parsePlayoffs(input.config ?? []), input.teams.length).config;
   } catch {
     config = [];
   }
@@ -461,7 +461,6 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
   // ------------------------------------------------------------------------------------------------ what to save
   const season = buildSeasonPlayoffs(
     config.map((b) => ({ ...b, schedule: { ...b.schedule, dates: [] } })),
-    [],
     [],
   );
   const matches = season.matches.map((m): PlayoffSave["matches"][number] => {

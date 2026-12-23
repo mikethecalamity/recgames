@@ -17,8 +17,7 @@ import { solveSeason } from "./season-solver";
 
 // Monday and Wednesday nights, 2 courts × 2 times
 const setup = (n: number, weeks: number, holiday?: number): Setup => ({
-  teams: Array.from({ length: n }, (_, i) => ({ id: `Heron ${i + 1}`, name: `Heron ${i + 1}`, division: null })),
-  hasDivisions: false,
+  teams: Array.from({ length: n }, (_, i) => ({ id: `Heron ${i + 1}`, name: `Heron ${i + 1}` })),
   nights: Array.from({ length: weeks * 2 }, (_, i) => ({
     dayId: `d${i}`,
     date: addDays("2026-03-02", 7 * Math.floor(i / 2) + 2 * (i % 2)),

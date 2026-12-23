@@ -104,7 +104,7 @@ export function ImportSeason({
           label="Schedule and scores (CSV)"
           hint={
             <>
-              One row per game: Date, Time, Venue, Type, Home, Away, Division, Status, then{" "}
+              One row per game: Date, Time, Venue, Type, Home, Away, Status, then{" "}
               {scoring === "sets" ? 'one column per set holding "17-25" (home first)' : "Home score, Away score"}. A file without a header
               row works too. Type &quot;Match&quot; is the regular season; a bracket&apos;s name is a playoff game. Games without scores are
               still to play. A forfeit is Status &quot;Home forfeit&quot; or &quot;Away forfeit&quot; (the side that forfeited).
@@ -117,7 +117,7 @@ export function ImportSeason({
         />
         <FileBox
           label="Teams and rosters (CSV, optional)"
-          hint="One row per player: Team, First name, Last name, Captain, Division. Without it, the teams come from the schedule."
+          hint="One row per player: Team, First name, Last name, Captain. Without it, the teams come from the schedule."
           example={teamsExample}
           exampleName="teams-example.csv"
           value={files.teams}
@@ -399,7 +399,7 @@ export function ImportSeason({
           )}
           <p className="text-sm">
             <span className="text-neutral-500">Teams: </span>
-            {preview.teams.map((t) => (t.division ? `${t.name} (${t.division})` : t.name)).join(", ")}
+            {preview.teams.map((t) => t.name).join(", ")}
           </p>
           <div className="flex flex-wrap justify-between gap-3">
             <button type="button" disabled={pending} onClick={() => setReview(false)} className={secondary}>

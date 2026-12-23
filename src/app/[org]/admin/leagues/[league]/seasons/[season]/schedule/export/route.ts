@@ -36,16 +36,14 @@ export async function GET(request: Request, { params }: { params: Promise<{ org:
   }>();
   if (event.error) throw new Error("Couldn't read the season.");
   const count = { count: "exact" } as const;
-  const [matches, teams, divisions, brackets, venues] = await Promise.all([
+  const [matches, teams, brackets, venues] = await Promise.all([
     supabase.from("matches").select("*, match_sets(set_number, home_points, away_points)", count).eq("event_id", event.data.id),
-    supabase.from("teams").select("id, name, division_id", count).eq("season_id", season.id),
-    supabase.from("divisions").select("id, name", count).eq("season_id", season.id),
+    supabase.from("teams").select("id, name", count).eq("season_id", season.id),
     supabase.from("brackets").select("id, name", count).eq("event_id", event.data.id),
     supabase.from("venues").select("id, name, nickname, courts(id, name)", count).eq("org_id", org.id),
   ]);
 
-  const team = new Map(all<{ id: string; name: string; division_id: string | null }>(teams).map((t) => [t.id, t]));
-  const division = new Map(all<{ id: string; name: string }>(divisions).map((d) => [d.id, d.name]));
+  const team = new Map(all<{ id: string; name: string }>(teams).map((t) => [t.id, t]));
   const bracket = new Map(all<{ id: string; name: string }>(brackets).map((b) => [b.id, b.name]));
   const places = all<{ id: string; name: string; nickname: string | null; courts: { id: string; name: string }[] }>(venues);
   const court = new Map(places.flatMap((v) => v.courts.map((c) => [c.id, { venue: venueLabel(v, c.name), court: c.name }] as const)));
@@ -76,7 +74,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ org:
         bracket: m.bracket_id ? (bracket.get(m.bracket_id) ?? "Playoffs") : null,
         home: home?.name ?? "TBD",
         away: away?.name ?? "TBD",
-        division: home && home.division_id === away?.division_id ? (division.get(home.division_id ?? "") ?? "") : "",
         status: m.status,
         sets: [...m.match_sets].sort((a, b) => a.set_number - b.set_number).map((s) => ({ home: s.home_points, away: s.away_points })),
         winner: m.winner_team_id ? (m.winner_team_id === m.home_team_id ? "home" : "away") : null,

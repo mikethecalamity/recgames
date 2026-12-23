@@ -95,8 +95,7 @@ it("finishes a season under way with no team at one time or court 3 weeks runnin
 
 it("stops at once when nothing can be better", () => {
   const setup: Setup = {
-    teams: teams.map((name) => ({ id: name, name, division: null })),
-    hasDivisions: false,
+    teams: teams.map((name) => ({ id: name, name })),
     nights: Array.from({ length: 14 }, (_, i) => ({
       dayId: `d${i}`,
       date: addDays("2026-03-02", 7 * i),

@@ -35,8 +35,7 @@ it("solves one-night-a-week seasons as before", () => {
 // Recorded again Dec 22, when the default rule order changed (home and away last)
 it("builds and improves a one-night-a-week season as before", () => {
   const setup: Setup = {
-    teams: ids(8).map((name) => ({ id: name, name, division: null })),
-    hasDivisions: false,
+    teams: ids(8).map((name) => ({ id: name, name })),
     nights: Array.from({ length: 7 }, (_, i) => ({
       dayId: `d${i}`,
       date: addDays("2026-03-02", 7 * i),

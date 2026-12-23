@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { buildBrackets, type BracketMatch } from "./brackets";
-import { fillSeeds, parsePlayoffs, placePlayoffGames, roundsOf, toBracketDefs, type PlayoffBracket, type PlayoffConfig } from "./playoffs";
+import {
+  fillSeeds,
+  fitPlayoffs,
+  parsePlayoffs,
+  playoffsOutdated,
+  placePlayoffGames,
+  roundsOf,
+  toBracketDefs,
+  type PlayoffBracket,
+  type PlayoffConfig,
+} from "./playoffs";
 
 const one = { all: { kind: "best_of" as const, sets: 1 } };
 const seeds = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => ({ kind: "seed" as const, seed: from + i }));
@@ -13,7 +23,6 @@ const toilet: PlayoffBracket = {
   size: 5,
   thirdPlace: false,
   reset: true,
-  perDivision: false,
   seeds: seeds(4, 8),
   format: one,
   schedule: sched(["2026-04-20"]),
@@ -25,7 +34,6 @@ const finals: PlayoffBracket = {
   size: 4,
   thirdPlace: false,
   reset: false,
-  perDivision: false,
   seeds: [...seeds(1, 3), { kind: "championOf", bracket: "toilet-bowl" }],
   format: { byRound: { W1: { kind: "best_of", sets: 3 }, W2: { kind: "best_of", sets: 5 } } },
   schedule: sched(["2026-04-27"]),
@@ -92,8 +100,8 @@ describe("parsePlayoffs", () => {
     expect(() => parsePlayoffs([a, b])).toThrow(/circle/);
   });
 
-  it("reads an old per-division setting as all teams", () => {
-    expect(parsePlayoffs([{ ...toilet, perDivision: true }, finals])[0].perDivision).toBe(false);
+  it("reads saved playoffs that still have a perDivision setting, ignoring it", () => {
+    expect(parsePlayoffs([{ ...toilet, perDivision: true }, finals])).toEqual(parsePlayoffs([toilet, finals]));
   });
 });
 
@@ -141,35 +149,9 @@ describe("toBracketDefs and fillSeeds", () => {
     expect(fin.flatMap((m) => [m.home, m.away])).toContainEqual({ kind: "winner", match: reset.key });
   });
 
-  it("splits a per-division bracket and keeps references inside a division", () => {
-    // built directly: parsePlayoffs no longer lets a bracket be per division
-    const cfg: PlayoffConfig = [
-      { ...toilet, reset: false, perDivision: true },
-      { ...finals, perDivision: true, seeds: [...seeds(1, 3), { kind: "championOf", bracket: "toilet-bowl" }] },
-    ];
-    const defs = toBracketDefs(cfg, [
-      { id: "a", name: "Red", teamIds: [] },
-      { id: "b", name: "Blue", teamIds: [] },
-    ]);
-    expect(defs.map((d) => d.key)).toEqual(["toilet-bowl-a", "toilet-bowl-b", "finals-a", "finals-b"]);
-    expect(defs[2].name).toBe("Finals · Red");
-    expect(defs[3].entrants[3]).toMatchObject({ kind: "championOf", bracket: "toilet-bowl-b" });
-    expect(() => buildBrackets(defs)).not.toThrow();
-    expect(() => toBracketDefs(cfg)).toThrow(/no divisions/);
-  });
-
-  it("fills seeds from standings and bracket results, per division", () => {
-    const cfg: PlayoffConfig = [{ ...finals, perDivision: true, seeds: seeds(1, 4) }];
-    const defs = toBracketDefs(cfg, [
-      { id: "a", teamIds: [] },
-      { id: "b", teamIds: [] },
-    ]);
-    const filled = fillSeeds(defs, { all: [], byDivision: { a: ["A1", "A2", "A3", "A4"], b: ["B1", "B2"] } });
-    expect(filled[0].entrants).toEqual(["A1", "A2", "A3", "A4"].map((team) => ({ kind: "team", team })));
-    expect(filled[1].entrants.slice(2)).toEqual(seeds(3, 4)); // division b has only two teams so far
-
+  it("fills seeds from standings and bracket results", () => {
     const all = toBracketDefs(bvla);
-    const r = fillSeeds(all, { all: ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"] }, new Map([["toilet-bowl", { champion: "T6" }]]));
+    const r = fillSeeds(all, ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"], new Map([["toilet-bowl", { champion: "T6" }]]));
     expect(r[1].entrants).toEqual([..."T1 T2 T3 T6".split(" ")].map((team) => ({ kind: "team", team })));
     expect(r[0].entrants.map((e) => (e as { team: string }).team)).toEqual(["T4", "T5", "T6", "T7", "T8"]);
     expect(() => buildBrackets(r)).not.toThrow();
@@ -229,5 +211,63 @@ describe("placePlayoffGames", () => {
   it("rejects no dates and games past midnight", () => {
     expect(() => placePlayoffGames(fin, { ...sched([]), courts: 1 })).toThrow(/date/);
     expect(() => placePlayoffGames(fin, { dates: ["2026-04-27"], startTime: "23:30", minutesPerSet: 60, courts: 1 })).toThrow(/midnight/);
+  });
+});
+
+describe("fitPlayoffs", () => {
+  const tier = (key: string, from: number, to: number): PlayoffBracket => ({
+    ...finals,
+    key,
+    name: key,
+    size: to - from + 1,
+    seeds: seeds(from, to),
+    format: one,
+  });
+  const tiers = [tier("gold", 1, 4), tier("silver", 5, 8), tier("plastic", 9, 10)];
+  const sizes = (n: number) => fitPlayoffs(tiers, n).config.map((b) => `${b.key} ${b.size}`);
+
+  it("skips a bracket with fewer than two teams and shrinks a partly filled one", () => {
+    expect(fitPlayoffs(tiers, 10)).toEqual({ config: tiers, skipped: [] });
+    expect(fitPlayoffs(tiers, 9).skipped).toEqual(["plastic"]);
+    expect(sizes(8)).toEqual(["gold 4", "silver 4"]);
+    expect(sizes(7)).toEqual(["gold 4", "silver 3"]);
+    expect(sizes(5)).toEqual(["gold 4"]);
+  });
+
+  it("sends a skipped bracket's only team straight on, and drops a place nobody can fill", () => {
+    const four = fitPlayoffs(bvla, 4);
+    expect(four.skipped).toEqual(["Toilet Bowl"]);
+    expect(four.config[0].seeds).toEqual(seeds(1, 4));
+    expect(fitPlayoffs(bvla, 3).config.map((b) => b.size)).toEqual([3]);
+  });
+
+  it("keeps the final's match length when rounds go away", () => {
+    const big = {
+      ...finals,
+      size: 8,
+      seeds: seeds(1, 8),
+      format: { byRound: { W1: one.all, W2: { kind: "best_of" as const, sets: 3 }, W3: { kind: "best_of" as const, sets: 5 } } },
+    };
+    expect(fitPlayoffs([big], 4).config[0].format).toEqual({
+      byRound: { W1: { kind: "best_of", sets: 3 }, W2: { kind: "best_of", sets: 5 } },
+    });
+  });
+
+  it("always leaves playoffs that can be saved and built, for any number of teams", () => {
+    for (const config of [tiers, bvla, [{ ...finals, thirdPlace: true, size: 8, seeds: seeds(1, 8), format: one }]])
+      for (let n = 1; n <= 10; n++) {
+        const { config: fitted } = fitPlayoffs(config, n);
+        expect(parsePlayoffs(fitted)).toEqual(fitted);
+        const ms = buildBrackets(toBracketDefs(fitted));
+        expect(ms.length > 0).toBe(n > 1);
+        expect(playoffsOutdated(fitted, ms)).toBe(false);
+      }
+  });
+
+  it("notices when teams joined or left after the brackets were made", () => {
+    const made = (n: number) => buildBrackets(toBracketDefs(fitPlayoffs(tiers, n).config));
+    expect(playoffsOutdated(fitPlayoffs(tiers, 8).config, made(10))).toBe(true);
+    expect(playoffsOutdated(fitPlayoffs(tiers, 10).config, made(8))).toBe(true);
+    expect(playoffsOutdated(fitPlayoffs(tiers, 8).config, [])).toBe(false);
   });
 });

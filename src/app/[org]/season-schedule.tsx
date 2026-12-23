@@ -3,7 +3,7 @@ import { venueLabel } from "@/lib/venue-label";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { diagramGames } from "@/lib/games/diagram";
-import { champions, describeSource, gameName, type BracketMatch, type Source } from "@/lib/games/brackets";
+import { bracketMatch, champions, describeSource, gameName, type BracketRow, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
 import { getSignedIn } from "@/lib/auth";
 import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
@@ -24,7 +24,7 @@ import { ScoreButton } from "./score-button";
 import { SeasonTabs } from "./season-tabs";
 import type { League } from "@/lib/types";
 
-interface MatchRow {
+interface MatchRow extends BracketRow {
   id: string;
   day_id: string | null;
   court_id: string | null;
@@ -38,23 +38,13 @@ interface MatchRow {
   away_sets: number;
   winner_team_id: string | null;
   bracket_id: string | null;
-  bracket_key: string | null;
-  part: BracketMatch["part"] | null;
-  bracket_round: number | null;
-  position: number | null;
-  home_source: Source | null;
-  away_source: Source | null;
-  if_necessary: boolean;
   result_status: ResultStatus;
-  format: "fixed" | "best_of";
-  sets: number;
   match_sets: { set_number: number; home_points: number; away_points: number }[];
 }
 interface Team {
   id: string;
   name: string;
   color?: string | null;
-  division_id: string | null;
 }
 interface DayRow {
   id: string;
@@ -83,17 +73,16 @@ export const runsLeague = cache(async (leagueId: string, orgId: string) => {
 });
 
 /** Whether to offer this visitor score buttons: an admin, on a season that isn't archived. */
-async function canScore(supabase: Awaited<ReturnType<typeof createClient>>, league: League, seasonId: string) {
+export async function canScore(supabase: Awaited<ReturnType<typeof createClient>>, league: League, seasonId: string) {
   if (!(await runsLeague(league.id, league.org_id))) return false;
   const { data: season } = await supabase.from("seasons").select("*").eq("id", seasonId).maybeSingle<{ archived_at?: string | null }>();
   return !!season && !season.archived_at;
 }
 
-/** One table per division (teams without one last), each ranked as playoff seeds are: on the games among its own teams. */
+/** Ranked as playoff seeds are. */
 function Standings({
   league,
   teams,
-  divisions,
   matches,
   tiebreakers,
   columns,
@@ -105,7 +94,6 @@ function Standings({
   won?: string[];
   teamBase: string;
   teams: Team[];
-  divisions: { id: string; name: string }[];
   matches: StandingsMatch[];
   tiebreakers: Tiebreaker[] | null;
   columns: string[] | null;
@@ -114,74 +102,61 @@ function Standings({
   const sport = sportOf(league.sport);
   const shown = standingsColumns(sport, columns, league.standings_columns);
   const teamName = new Map(teams.map((t) => [t.id, t.name]));
-  const groups = [
-    ...divisions.map((d) => ({ key: d.id, name: d.name, teams: teams.filter((t) => t.division_id === d.id) })),
-    {
-      key: "none",
-      name: divisions.length ? "No division" : "",
-      teams: teams.filter((t) => !divisions.some((d) => d.id === t.division_id)),
-    },
-  ].filter((g) => g.teams.length);
   // Solid, so the columns scroll underneath the rank and name
   const stuck = "sticky bg-background";
   return (
     <section className="space-y-4">
       <h2 className="text-lg font-semibold">Standings</h2>
-      {groups.map((g) => (
-        <div key={g.key} className="space-y-2">
-          {g.name && <h3 className="font-semibold">{g.name}</h3>}
-          <div className="overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-800">
-            <table className="w-full text-sm whitespace-nowrap">
-              <caption className="sr-only">{g.name ? `${g.name} standings` : "Standings"}</caption>
-              <thead className="text-xs text-neutral-500">
-                <tr>
-                  <th scope="col" className={`${stuck} left-0 w-10 min-w-10 py-2 pl-3 text-left font-medium`}>
-                    <abbr title="Rank" className="no-underline">
-                      #
+      <div className="overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-800">
+        <table className="w-full text-sm whitespace-nowrap">
+          <caption className="sr-only">Standings</caption>
+          <thead className="text-xs text-neutral-500">
+            <tr>
+              <th scope="col" className={`${stuck} left-0 w-10 min-w-10 py-2 pl-3 text-left font-medium`}>
+                <abbr title="Rank" className="no-underline">
+                  #
+                </abbr>
+              </th>
+              <th scope="col" className={`${stuck} left-10 px-2 py-2 text-left font-medium`}>
+                Team
+              </th>
+              {shown.map((c) => {
+                const { label, short } = columnLabel(c, sport);
+                return (
+                  <th key={c} scope="col" className="px-2 py-2 text-right font-medium last:pr-3">
+                    <abbr title={label} className="no-underline">
+                      {short}
                     </abbr>
                   </th>
-                  <th scope="col" className={`${stuck} left-10 px-2 py-2 text-left font-medium`}>
-                    Team
-                  </th>
-                  {shown.map((c) => {
-                    const { label, short } = columnLabel(c, sport);
-                    return (
-                      <th key={c} scope="col" className="px-2 py-2 text-right font-medium last:pr-3">
-                        <abbr title={label} className="no-underline">
-                          {short}
-                        </abbr>
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200 border-t border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-                {standings(
-                  g.teams.map((t) => t.id),
-                  matches,
-                  tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
-                  sport.scoring === "sets" ? "sets" : "wins",
-                ).map((r) => (
-                  <tr key={r.team}>
-                    <td className={`${stuck} left-0 py-2 pl-3 text-neutral-500 tabular-nums`}>{r.rank}</td>
-                    <th scope="row" className={`${stuck} left-10 max-w-40 truncate px-2 py-2 text-left font-medium`}>
-                      <Link href={`${teamBase}/${r.team}`} className="hover:underline">
-                        {teamName.get(r.team)}
-                      </Link>
-                      {won.includes(r.team) && <Trophy className="ml-1" />}
-                    </th>
-                    {shown.map((c) => (
-                      <td key={c} className="px-2 py-2 text-right tabular-nums last:pr-3">
-                        {columnValue(c, r)}
-                      </td>
-                    ))}
-                  </tr>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-200 border-t border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
+            {standings(
+              teams.map((t) => t.id),
+              matches,
+              tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
+              sport.scoring === "sets" ? "sets" : "wins",
+            ).map((r) => (
+              <tr key={r.team}>
+                <td className={`${stuck} left-0 py-2 pl-3 text-neutral-500 tabular-nums`}>{r.rank}</td>
+                <th scope="row" className={`${stuck} left-10 max-w-40 truncate px-2 py-2 text-left font-medium`}>
+                  <Link href={`${teamBase}/${r.team}`} className="hover:underline">
+                    {teamName.get(r.team)}
+                  </Link>
+                  {won.includes(r.team) && <Trophy className="ml-1" />}
+                </th>
+                {shown.map((c) => (
+                  <td key={c} className="px-2 py-2 text-right tabular-nums last:pr-3">
+                    {columnValue(c, r)}
+                  </td>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -195,18 +170,19 @@ export async function SeasonSchedule({
   seasonId,
   league,
   teams,
-  divisions,
   teamBase,
+  gameBase,
   roster,
   children,
 }: {
+  /** "/sandbar/games": where each match's page is */
+  gameBase: string;
   /** For the captains' names */
   roster: Parameters<typeof captainNames>[0];
   teamBase: string;
   seasonId: string;
   league: League;
   teams: Team[];
-  divisions: { id: string; name: string }[];
   children?: ReactNode;
 }) {
   const supabase = await createClient();
@@ -221,7 +197,6 @@ export async function SeasonSchedule({
     <Standings
       league={league}
       teams={teams}
-      divisions={divisions}
       matches={matches}
       tiebreakers={event?.tiebreakers ?? null}
       columns={event?.standings_columns ?? null}
@@ -273,20 +248,9 @@ export async function SeasonSchedule({
   const where = (g: MatchRow) => (g.court_id ? courtName.get(g.court_id) : parkName.get(g.venue_id ?? "")) ?? null;
   const bracketName = new Map((brackets ?? []).map((b) => [b.key, b.name]));
   const rows = matches ?? [];
-  const asMatch = (r: MatchRow): BracketMatch => ({
-    key: r.bracket_key!,
-    bracket: r.bracket_key!.split(":")[0],
-    part: r.part!,
-    round: r.bracket_round!,
-    position: r.position!,
-    home: r.home_source ?? { kind: "bye" },
-    away: r.away_source ?? { kind: "bye" },
-    format: { kind: r.format, sets: r.sets },
-    ...(r.if_necessary && { ifNecessary: true }),
-  });
   const bracketRows = rows.filter((r) => r.bracket_key && r.part && r.bracket_round && r.position);
-  const everything = bracketRows.map(asMatch);
-  const asMatchOf = new Map(bracketRows.map((r) => [r.id, asMatch(r)]));
+  const everything = bracketRows.map(bracketMatch);
+  const asMatchOf = new Map(bracketRows.map((r) => [r.id, bracketMatch(r)]));
   const won = champions(
     everything,
     new Map(
@@ -330,7 +294,6 @@ export async function SeasonSchedule({
     hasGames &&
     publicSetup({
       teams,
-      hasDivisions: divisions.length > 0,
       days: nights,
       matches: rows,
       courts: new Map((courts ?? []).flatMap(({ court }) => (court ? [[court.id, venueLabel(court.venue, court.name)] as const] : []))),
@@ -357,6 +320,7 @@ export async function SeasonSchedule({
     const format = formatOf(league.sport, g);
     return {
       id: g.id,
+      href: `${gameBase}/${g.id}`,
       status: g.status,
       time: dated || g.starts_at ? time(g.starts_at) : null,
       where: where(g),

@@ -3,7 +3,7 @@
  * games with sources, feed pointers, dates, times and courts) and the standings fill_playoff_seeds needs. Pure.
  */
 import { buildBrackets, feedsOf, type BracketMatch, type Source } from "./brackets";
-import { placePlayoffGames, toBracketDefs, type DivisionTeams, type PlayoffConfig } from "./playoffs";
+import { placePlayoffGames, toBracketDefs, type PlayoffConfig } from "./playoffs";
 import { standings, type HeadToHead, type StandingsMatch, type Tiebreaker } from "./standings";
 
 export interface BracketRow {
@@ -14,7 +14,6 @@ export interface BracketRow {
   third_place: boolean;
   grand_final_reset: boolean;
   entrants: unknown;
-  division_id: string | null;
   sort_order: number;
 }
 
@@ -35,7 +34,6 @@ export interface MatchRow {
   winner_to_side: "home" | "away" | null;
   loser_to: string | null;
   loser_to_side: "home" | "away" | null;
-  division_id: string | null;
   /** Null until the bracket's dates are picked */
   plays_on: string | null;
   time: string | null;
@@ -43,19 +41,13 @@ export interface MatchRow {
 }
 
 /** Brackets and placeholder games for a season: teams only where the config names one; the rest wait for "fill seeds". */
-export function buildSeasonPlayoffs(
-  config: PlayoffConfig,
-  divisions: DivisionTeams[],
-  courtIds: string[],
-): { brackets: BracketRow[]; matches: MatchRow[] } {
-  const defs = toBracketDefs(config, divisions);
+export function buildSeasonPlayoffs(config: PlayoffConfig, courtIds: string[]): { brackets: BracketRow[]; matches: MatchRow[] } {
+  const defs = toBracketDefs(config);
   const built = buildBrackets(defs);
   const feeds = feedsOf(built);
-  const byDef = new Map(defs.map((d) => [d.key, d]));
   const placed = new Map<string, { date: string; startsAt: string; court: number }>();
   for (const b of config) {
-    const keys = new Set(defs.filter((d) => d.config === b.key).map((d) => d.key));
-    const games = built.filter((m) => keys.has(m.bracket));
+    const games = built.filter((m) => m.bracket === b.key);
     // A bracket without dates yet still gets its games; they're placed once its dates are picked
     if (games.length && b.schedule.dates.length) {
       const { dates, startTime, minutesPerSet } = b.schedule;
@@ -83,7 +75,6 @@ export function buildSeasonPlayoffs(
       winner_to_side: f.winnerTo?.side ?? null,
       loser_to: f.loserTo?.match ?? null,
       loser_to_side: f.loserTo?.side ?? null,
-      division_id: byDef.get(m.bracket)?.division ?? null,
       plays_on: at?.date ?? null,
       time: at?.startsAt ?? null,
       court_id: at && courtIds.length ? courtIds[at.court % courtIds.length] : null,
@@ -98,7 +89,6 @@ export function buildSeasonPlayoffs(
       third_place: !!d.thirdPlace,
       grand_final_reset: !!d.grandFinalReset,
       entrants: d.entrants,
-      division_id: d.division ?? null,
       sort_order: i,
     }),
   );
@@ -129,19 +119,15 @@ export function standingsMatches(played: PlayedMatch[], ties: boolean): Standing
   );
 }
 
-/** Final regular-season standings, as team ids best first: all teams together and each division on its own. */
+/** Final regular-season standings, as team ids best first. */
 export function seedStandings(
-  teams: { id: string; division_id: string | null }[],
+  teams: { id: string }[],
   played: PlayedMatch[],
   tiebreakers: Tiebreaker[],
   headToHead: HeadToHead,
   ties: boolean,
-): { all: string[]; byDivision: Record<string, string[]> } {
+): string[] {
   const games = standingsMatches(played, ties);
-  const order = (ids: string[]) => standings(ids, games, tiebreakers, headToHead).map((r) => r.team);
-  const byDivision: Record<string, string[]> = {};
-  for (const d of new Set(teams.map((t) => t.division_id).filter((d): d is string => !!d))) {
-    byDivision[d] = order(teams.filter((t) => t.division_id === d).map((t) => t.id));
-  }
-  return { all: order(teams.map((t) => t.id)), byDivision };
+  const ids = teams.map((t) => t.id);
+  return standings(ids, games, tiebreakers, headToHead).map((r) => r.team);
 }

@@ -68,9 +68,9 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
           )}
         </span>
         {g.result && (
-          <span className="shrink-0 font-semibold tabular-nums">
+          <Link href={`/${org.slug}/games/${g.id}`} className="shrink-0 font-semibold tabular-nums hover:underline">
             {g.result} {g.score}
-          </span>
+          </Link>
         )}
       </p>
       {(STATUS[g.status] || g.sets) && <p className="text-xs text-neutral-500">{[STATUS[g.status], g.sets].filter(Boolean).join(" · ")}</p>}
@@ -95,7 +95,6 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
         </h1>
         <p className="text-sm text-neutral-500">
           {[
-            data.division,
             standing?.played
               ? `${[standing.wins, standing.losses, ...(standing.ties ? [standing.ties] : [])].join("–")} · ${ordinal(standing.rank)} of ${data.teamsRanked}`
               : "No games played yet",

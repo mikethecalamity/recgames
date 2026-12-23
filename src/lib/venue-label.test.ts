@@ -42,18 +42,17 @@ it("loads its own export back, courts and all", () => {
     court: `Court ${n}`,
   });
   const setup: Setup = {
-    teams: ["Otters", "Herons", "Foxes", "Wrens"].map((name) => ({ id: name, name, division: null })),
-    hasDivisions: false,
+    teams: ["Otters", "Herons", "Foxes", "Wrens"].map((name) => ({ id: name, name })),
     nights: [{ dayId: "d", date: "2027-01-05", slots: [{ id: "s", time: "18:30" }], places: [place(1), place(2)] }],
     apart: [],
     requests: [],
   };
   const game = (n: number, home: string, away: string): ExportGame => ({
     ...{ date: "2027-01-05", time: "18:30", venue: `RP Court ${n}`, court: `Court ${n}`, bracket: null, home, away },
-    ...{ division: "", status: "scheduled", sets: [], winner: null, week: 1 },
+    ...{ status: "scheduled", sets: [], winner: null, week: 1 },
   });
   const csv = scheduleCsv([game(1, "Otters", "Herons"), game(2, "Foxes", "Wrens")], "sets", 3);
-  expect(csv.split("\r\n")[0]).toBe("Date,Time,Venue,Type,Home,Away,Division,Status,Set 1,Set 2,Set 3");
+  expect(csv.split("\r\n")[0]).toBe("Date,Time,Venue,Type,Home,Away,Status,Set 1,Set 2,Set 3");
   const plan = loadCsv(setup, csv, sportOf("volleyball"));
   expect(plan.places).toEqual([]);
   expect(plan.games?.map((g) => g.place)).toEqual(["c1", "c2"]);

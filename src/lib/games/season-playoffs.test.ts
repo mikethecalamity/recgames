@@ -12,7 +12,6 @@ const config = parsePlayoffs([
     size: 5,
     thirdPlace: false,
     reset: true,
-    perDivision: false,
     seeds: seeds(4, 8),
     format: one,
     schedule: { dates: ["2027-04-20"], startTime: "18:00", minutesPerSet: 30 },
@@ -24,7 +23,6 @@ const config = parsePlayoffs([
     size: 4,
     thirdPlace: false,
     reset: false,
-    perDivision: false,
     seeds: [...seeds(1, 3), { kind: "championOf", bracket: "toilet-bowl" }],
     format: { all: { kind: "best_of", sets: 3 } },
     schedule: { dates: ["2027-04-27"], startTime: "18:00", minutesPerSet: 30 },
@@ -32,7 +30,7 @@ const config = parsePlayoffs([
 ]);
 
 describe("buildSeasonPlayoffs", () => {
-  const { brackets, matches } = buildSeasonPlayoffs(config, [], ["c1", "c2"]);
+  const { brackets, matches } = buildSeasonPlayoffs(config, ["c1", "c2"]);
 
   it("builds both brackets with placeholders, no teams, and dates from each bracket", () => {
     expect(brackets.map((b) => b.key)).toEqual(["toilet-bowl", "finals"]);
@@ -52,24 +50,20 @@ describe("buildSeasonPlayoffs", () => {
   });
 
   it("works with no courts", () => {
-    expect(buildSeasonPlayoffs(config, [], []).matches.every((m) => m.court_id === null)).toBe(true);
+    expect(buildSeasonPlayoffs(config, []).matches.every((m) => m.court_id === null)).toBe(true);
   });
 
   it("builds a bracket without dates yet, its games undated", () => {
     const undated = config.map((b) => ({ ...b, schedule: { ...b.schedule, dates: [] } }));
-    const { matches } = buildSeasonPlayoffs(undated, [], ["c1"]);
+    const { matches } = buildSeasonPlayoffs(undated, ["c1"]);
     expect(matches.length).toBeGreaterThan(0);
     expect(matches.every((m) => m.plays_on === null && m.time === null && m.court_id === null)).toBe(true);
   });
 });
 
 describe("seedStandings", () => {
-  it("orders all teams and each division", () => {
-    const teams = [
-      { id: "a", division_id: "d1" },
-      { id: "b", division_id: "d1" },
-      { id: "c", division_id: "d2" },
-    ];
+  it("orders the teams", () => {
+    const teams = [{ id: "a" }, { id: "b" }, { id: "c" }];
     const win = (home: string, away: string) => ({
       home_team_id: home,
       away_team_id: away,
@@ -80,8 +74,6 @@ describe("seedStandings", () => {
       match_sets: [{ home_points: 25, away_points: 10 }],
     });
     const s = seedStandings(teams, [win("b", "a"), win("c", "a")], ["match_pct", "point_diff"], "wins", false);
-    expect(s.byDivision.d1).toEqual(["b", "a"]);
-    expect(s.all[2]).toBe("a");
-    expect(s.byDivision.d2).toEqual(["c"]);
+    expect(s[2]).toBe("a");
   });
 });

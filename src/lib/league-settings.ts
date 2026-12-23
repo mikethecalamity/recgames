@@ -18,6 +18,7 @@ export interface LeagueSettingsInput {
   set_format: "fixed" | "best_of";
   sets_per_match: number;
   team_count: number | null;
+  period_scores: boolean;
 }
 
 const int = (v: unknown, min: number, max: number): number | null => {
@@ -135,6 +136,7 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
       set_format: format as "fixed" | "best_of",
       sets_per_match: sets,
       team_count: teamCount,
+      period_scores: sport.scoring === "score" && form.get("period_scores") === "on",
     },
   };
 }

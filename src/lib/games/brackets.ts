@@ -406,7 +406,7 @@ function finalOf(matches: BracketMatch[], bracket: string, defs: BracketDef[], v
 
 /**
  * Who won the whole thing, once it's decided: the winner of the bracket the top seed plays in, or of the bracket that
- * one's winner goes on to. The Toilet Bowl doesn't count. One team per division when each has its own bracket.
+ * one's winner goes on to. The Toilet Bowl doesn't count.
  */
 export function champions(matches: BracketMatch[], results: Map<string, { winner: string; homeWon: boolean }>): string[] {
   const keys = [...new Set(matches.map((m) => m.bracket))];
@@ -458,3 +458,29 @@ export function describeSource(s: Source, matches: BracketMatch[], bracketNames?
     }
   }
 }
+
+/** A playoff game as the database keeps it. */
+export interface BracketRow {
+  bracket_key: string | null;
+  part: BracketMatch["part"] | null;
+  bracket_round: number | null;
+  position: number | null;
+  home_source: Source | null;
+  away_source: Source | null;
+  if_necessary: boolean;
+  format: "fixed" | "best_of";
+  sets: number;
+}
+
+/** A playoff game's row (its bracket columns filled) as the bracket functions take it. */
+export const bracketMatch = (r: BracketRow): BracketMatch => ({
+  key: r.bracket_key!,
+  bracket: r.bracket_key!.split(":")[0],
+  part: r.part!,
+  round: r.bracket_round!,
+  position: r.position!,
+  home: r.home_source ?? { kind: "bye" },
+  away: r.away_source ?? { kind: "bye" },
+  format: { kind: r.format, sets: r.sets },
+  ...(r.if_necessary && { ifNecessary: true }),
+});

@@ -27,7 +27,6 @@ const bracket = (key: string, name: string, over: object) => ({
   name,
   thirdPlace: false,
   reset: false,
-  perDivision: false,
   schedule: { dates: [], startTime: "18:30", minutesPerSet: 15 },
   ...over,
 });

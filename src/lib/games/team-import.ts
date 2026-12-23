@@ -1,7 +1,7 @@
 /**
  * Teams and rosters from a CSV (or cells pasted from a spreadsheet): one row per player.
  *
- *   Team, First name, Last name, Captain, Division
+ *   Team, First name, Last name, Captain
  *
  * Only Team is required: a row with no player just adds the team. "Name" works in place of first and last name. Captain
  * is yes/y/x/1/true. Players are linked to the organization's by name; contact info lives on the player, not here.
@@ -19,7 +19,6 @@ export interface ImportedPlayer {
 
 export interface ImportedTeam {
   name: string;
-  division: string | null;
   players: ImportedPlayer[];
 }
 
@@ -37,7 +36,6 @@ const COLUMNS = {
   email: ["email", "email address", "e-mail"],
   phone: ["phone", "phone number", "mobile", "cell"],
   captain: ["captain", "is captain", "capt"],
-  division: ["division", "div", "pool"],
 } as const;
 
 const YES = new Set(["yes", "y", "x", "1", "true", "captain", "c"]);
@@ -87,14 +85,11 @@ export function parseTeamCsv(text: string): TeamImport {
 
     const key = teamName.toLowerCase();
     let team = byName.get(key);
-    const division = get("division") || null;
     if (!team) {
-      team = { name: teamName, division, players: [] };
+      team = { name: teamName, players: [] };
       byName.set(key, team);
       out.teams.push(team);
-    } else if (division && team.division && division.toLowerCase() !== team.division.toLowerCase()) {
-      out.errors.push({ line, message: `${teamName} is listed in two divisions (${team.division} and ${division}).` });
-    } else if (division && !team.division) team.division = division;
+    }
 
     if (!first) return; // just the team
 

@@ -18,9 +18,22 @@ export interface Organization extends PrivacyColumns {
   /** The Players table's default sort */
   name_sort?: "first" | "last";
   logo_path?: string | null;
+  /** The homepage's About block: text or HTML as typed (show it with RichText) */
+  about?: string;
   sms_consent_at: string | null;
   sms_consent_by: string | null;
   created_at: string;
+}
+
+/** One of an organization's own pages. */
+export interface OrgPage {
+  id: string;
+  /** The page it sits under in the menu */
+  parent_id: string | null;
+  slug: string;
+  title: string;
+  /** Text or HTML as typed (show it with RichText) */
+  body: string;
 }
 
 export interface League extends PrivacyColumns {
@@ -31,6 +44,8 @@ export interface League extends PrivacyColumns {
   slug: string;
   name: string;
   homepage_url: string | null;
+  /** Single-score sports: a score by quarter, half, period or inning on each match page */
+  period_scores?: boolean;
   is_private: boolean;
   sms_consent_at: string | null;
   sms_consent_by: string | null;

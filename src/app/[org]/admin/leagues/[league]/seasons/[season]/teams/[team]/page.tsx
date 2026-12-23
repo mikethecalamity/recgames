@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { AutoSaveForm } from "@/components/form";
-import { Card, Field, Input, Page, Select } from "@/components/ui";
+import { Card, Field, Input, Page } from "@/components/ui";
 import { saveTeam } from "../../../actions";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { contactNeed, leagueAdminPath } from "@/lib/organizations";
@@ -27,20 +27,13 @@ async function Team({ params }: { params: PageProps<"/[org]/admin/leagues/[leagu
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
   if (!/^[0-9a-f-]{36}$/i.test(teamId)) notFound();
 
-  const [{ data: team }, { data: divisions }, { data: roster }, { data: everyone }, { data: taken }] = await Promise.all([
+  const [{ data: team }, { data: roster }, { data: everyone }, { data: taken }] = await Promise.all([
     supabase
       .from("teams")
-      .select("id, name, color, division_id")
+      .select("id, name, color")
       .eq("id", teamId)
       .eq("season_id", season.id)
-      .maybeSingle<{ id: string; name: string; color: string | null; division_id: string | null }>(),
-    supabase
-      .from("divisions")
-      .select("id, name")
-      .eq("season_id", season.id)
-      .order("sort_order")
-      .order("name")
-      .returns<{ id: string; name: string }[]>(),
+      .maybeSingle<{ id: string; name: string; color: string | null }>(),
     supabase
       .from("team_players")
       .select("player_id, is_captain, players(first_name, last_name, player_contacts(email, phone))")
@@ -85,18 +78,6 @@ async function Team({ params }: { params: PageProps<"/[org]/admin/leagues/[leagu
           <Field label="Name">
             <Input name="name" defaultValue={team.name} required autoComplete="off" />
           </Field>
-          {(divisions?.length ?? 0) > 0 && (
-            <Field label="Division">
-              <Select name="division_id" defaultValue={team.division_id ?? ""}>
-                <option value="">No division</option>
-                {divisions!.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
           <ColorPicker color={team.color} />
         </AutoSaveForm>
       </Card>

@@ -36,7 +36,6 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   const eid = event?.id ?? "";
   const [
     { count: teamCount },
-    { count: divisionCount },
     { count: venueCount },
     { count: courtCount },
     { count: slotCount },
@@ -46,7 +45,6 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
     missing,
   ] = await Promise.all([
     supabase.from("teams").select("id", { count: "exact", head: true }).eq("season_id", season.id),
-    supabase.from("divisions").select("id", { count: "exact", head: true }).eq("season_id", season.id),
     supabase.from("event_venues").select("venue_id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
     supabase.from("event_courts").select("court_id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
     supabase.from("event_slots").select("id", { count: "exact", head: true }).eq("event_id", eid).is("weekday", null),
@@ -79,9 +77,7 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
   const nights = (days ?? []).filter((d) => !d.is_blackout).length;
   const off = (days ?? []).length - nights;
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-  const teamsSummary = [plural(teamCount ?? 0, "team"), divisionCount ? plural(divisionCount, "division") : null]
-    .filter(Boolean)
-    .join(" · ");
+  const teamsSummary = plural(teamCount ?? 0, "team");
 
   return (
     <Page

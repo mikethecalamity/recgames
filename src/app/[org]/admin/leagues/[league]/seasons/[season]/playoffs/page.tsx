@@ -2,15 +2,16 @@ import { venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
-import { describeSource, gameName, type BracketMatch, type Source } from "@/lib/games/brackets";
+import { bracketMatch, describeSource, gameName, type BracketRow, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
-import { parsePlayoffs, type PlayoffConfig } from "@/lib/games/playoffs";
+import { fitPlayoffs, parsePlayoffs, playoffsOutdated, type PlayoffConfig } from "@/lib/games/playoffs";
 import { sportOf } from "@/lib/games/sports";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { PlayoffsEditor } from "../../../playoffs-editor";
 import { loadSeason } from "../../load";
 import { saveSeasonPlayoffs } from "./actions";
+import { UpdateBrackets } from "./update-brackets";
 
 export const metadata: Metadata = { title: "Playoffs" };
 
@@ -32,22 +33,15 @@ const read = (json: unknown): PlayoffConfig => {
   }
 };
 
-interface Row {
+interface Row extends BracketRow {
   id: string;
   bracket_id: string;
   bracket_key: string;
-  part: BracketMatch["part"];
-  bracket_round: number;
-  position: number;
-  home_source: Source | null;
-  away_source: Source | null;
   home_team_id: string | null;
   away_team_id: string | null;
   starts_at: string | null;
   court_id: string | null;
-  if_necessary: boolean;
-  format: "fixed" | "best_of";
-  sets: number;
+  result_status: string;
 }
 
 async function Playoffs({ params }: { params: Params }) {
@@ -77,7 +71,7 @@ async function Playoffs({ params }: { params: Params }) {
     supabase
       .from("matches")
       .select(
-        "id, bracket_id, bracket_key, part, bracket_round, position, home_source, away_source, home_team_id, away_team_id, starts_at, court_id, if_necessary, format, sets",
+        "id, bracket_id, bracket_key, part, bracket_round, position, home_source, away_source, home_team_id, away_team_id, starts_at, court_id, if_necessary, format, sets, result_status",
       )
       .eq("event_id", event?.id ?? "")
       .not("bracket_id", "is", null)
@@ -95,18 +89,7 @@ async function Playoffs({ params }: { params: Params }) {
     (courts ?? []).flatMap(({ court }) => (court ? [[court.id, venueLabel(court.venue, court.name)] as const] : [])),
   );
   const bracketName = new Map((brackets ?? []).map((b) => [b.key, b.name]));
-  const asMatch = (r: Row): BracketMatch => ({
-    key: r.bracket_key,
-    bracket: r.bracket_key.split(":")[0],
-    part: r.part,
-    round: r.bracket_round,
-    position: r.position,
-    home: r.home_source ?? { kind: "bye" },
-    away: r.away_source ?? { kind: "bye" },
-    format: { kind: r.format, sets: r.sets },
-    ...(r.if_necessary && { ifNecessary: true }),
-  });
-  const all = (rows ?? []).map((r) => ({ row: r, match: asMatch(r) }));
+  const all = (rows ?? []).map((r) => ({ row: r, match: bracketMatch(r) }));
   const everything = all.map((x) => x.match);
   const when = (iso: string | null) =>
     iso
@@ -124,11 +107,26 @@ async function Playoffs({ params }: { params: Params }) {
 
   const own = event?.playoffs != null;
   const leagueConfig = read(lg?.playoffs);
+  const config = own ? read(event?.playoffs) : leagueConfig;
+  const count = (teams ?? []).length;
+  const fitted = count ? fitPlayoffs(config, count) : { config, skipped: [] };
+  const outdated = (rows ?? []).every((r) => r.result_status === "none") && playoffsOutdated(fitted.config, everything);
 
   return (
     <Page title="Playoffs" back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`, label: season.name }}>
+      {(fitted.skipped.length > 0 || outdated) && (
+        <Card title={`This season has ${count} team${count === 1 ? "" : "s"}`}>
+          {fitted.skipped.length > 0 && (
+            <p className="text-sm">
+              Skipped, because fewer than two teams would be in {fitted.skipped.length === 1 ? "it" : "them"}:{" "}
+              <span className="font-medium">{fitted.skipped.join(", ")}</span>.
+            </p>
+          )}
+          {outdated && <UpdateBrackets save={saveSeasonPlayoffs.bind(null, season.id, own ? config : null)} />}
+        </Card>
+      )}
       <PlayoffsEditor
-        initial={own ? read(event?.playoffs) : []}
+        initial={own ? config : []}
         own={own}
         leagueConfig={leagueConfig}
         teams={teams ?? []}

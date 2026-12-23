@@ -103,7 +103,7 @@ function totalsFor(teams: string[], matches: ReturnType<typeof counted>): Map<st
   for (const { m, s } of matches) {
     const h = t.get(m.home);
     const a = t.get(m.away);
-    if (!h || !a) continue; // a team from outside this table (another division)
+    if (!h || !a) continue; // a team from outside this table
     h.played++;
     a.played++;
     h.setsWon += s.homeSets;

@@ -41,9 +41,8 @@ const night = (i: number, times = ["18:30", "20:00"], places = 2): Night => ({
   slots: times.map((time) => ({ id: `s${time}`, time })),
   places: Array.from({ length: places }, (_, c) => ({ key: `c${c + 1}`, courtId: `c${c + 1}`, label: `Court ${c + 1}` })),
 });
-const setup = (n: number, nights: Night[], divisions = 0): Setup => ({
-  teams: Array.from({ length: n }, (_, i) => ({ id: `t${i}`, name: `Team ${i}`, division: divisions ? `div${i % divisions}` : null })),
-  hasDivisions: divisions > 0,
+const setup = (n: number, nights: Night[]): Setup => ({
+  teams: Array.from({ length: n }, (_, i) => ({ id: `t${i}`, name: `Team ${i}` })),
   nights,
   apart: [],
   requests: [],
@@ -130,14 +129,6 @@ describe("generate", { timeout: 30_000 }, () => {
     valid(s, games);
   });
 
-  it("keeps divisions to themselves while they share the courts", () => {
-    const s = setup(8, nights, 2);
-    const games = run(s);
-    expect(games).toHaveLength(56);
-    expect(issuesOf(s, games).filter((i) => i.kind === "kept_apart")).toEqual([]);
-    valid(s, games);
-  });
-
   it("has byes when there isn't room for everyone", () => {
     const s = setup(10, nights);
     const games = run(s);
@@ -161,8 +152,8 @@ describe("generate", { timeout: 30_000 }, () => {
 
 describe("improve", () => {
   const nights = Array.from({ length: 7 }, (_, i) => night(i));
-  it.each([0, 2])("keeps locked games (%i divisions)", (divisions) => {
-    const s = setup(8, nights, divisions);
+  it("keeps locked games", () => {
+    const s = setup(8, nights);
     const games = run(s).map((g, i) => (i === 5 ? { ...g, locked: true } : g));
     let out: Game[] = [];
     improve(s, DEFAULT_SETTINGS, games, "low", (g) => (out = g ?? out));
@@ -271,7 +262,6 @@ describe("fallback improve", () => {
     const s = setup(
       8,
       Array.from({ length: 7 }, (_, i) => night(i)),
-      2,
     );
     const games = run(s);
     // Swapping across nights gives some teams two games on a night
@@ -285,10 +275,10 @@ describe("fallback improve", () => {
 });
 
 describe("clashes shown on the page", () => {
-  it("flags a game with no time, and one across divisions", () => {
-    const s = setup(4, [night(0)], 2);
+  it("flags a game with no time", () => {
+    const s = setup(4, [night(0)]);
     const games: Game[] = [{ night: "d0", slot: "", place: "c1", home: "t0", away: "t1" }];
-    expect(issuesOf(s, games).map((i) => i.kind)).toEqual(["unplaced", "divisions"]);
+    expect(issuesOf(s, games).map((i) => i.kind)).toEqual(["unplaced"]);
   });
 });
 
@@ -317,8 +307,8 @@ describe("which saved game a game is", () => {
     8,
     Array.from({ length: 7 }, (_, i) => night(i)),
   );
-  it.each([0, 2])("improve keeps each game's id with its two teams (%i divisions)", { timeout: 30_000 }, (divisions) => {
-    const d = setup(8, s.nights, divisions);
+  it("improve keeps each game's id with its two teams", { timeout: 30_000 }, () => {
+    const d = setup(8, s.nights);
     const games = run(d).map((g, i) => ({ ...g, id: `m${i}` }));
     let out: Game[] = [];
     improve(d, DEFAULT_SETTINGS, games, "low", (g) => (out = g ?? out));
@@ -391,15 +381,6 @@ describe("games added by hand, then generated around", { timeout: 60_000 }, () =
     // Week 1 forces 6 v 7, which is also locked in week 2: no round robin holds both
     const impossible = [game(0, "18:30", 1, 0, 1), game(0, "18:30", 2, 2, 3), game(0, "20:00", 1, 4, 5), game(1, "18:30", 1, 6, 7)];
     expect(() => run(s, DEFAULT_SETTINGS, impossible)).toThrow("Couldn't keep every locked game");
-  });
-
-  it("fills in around locked games in divisions", () => {
-    const s = setup(8, nights(6), 2);
-    const locked = [game(0, "18:30", 1, 0, 2), game(2, "20:00", 2, 5, 7)];
-    const games = run(s, { ...DEFAULT_SETTINGS, meetings: 2 }, locked);
-    expect(games).toHaveLength(24);
-    for (const g of locked) expect(games).toContainEqual(g);
-    valid(s, games);
   });
 
   it("states how often teams meet", () => {
@@ -506,8 +487,7 @@ describe("searching for a set time", { timeout: 60_000 }, () => {
 });
 
 describe("runSeconds", () => {
-  const plan = (weeks: number, perNight: number) =>
-    ({ groups: [{ teams: [], weeks, perNight }] }) as unknown as Parameters<typeof runSeconds>[0];
+  const plan = (weeks: number, perNight: number) => ({ weeks, perNight }) as unknown as Parameters<typeof runSeconds>[0];
   it("gives more games more time, within limits, and locked games none", () => {
     expect(runSeconds(plan(14, 4), 0)).toBeGreaterThan(runSeconds(plan(10, 4), 0));
     expect(runSeconds(plan(14, 4), 0)).toBeGreaterThan(runSeconds(plan(14, 4), 20));

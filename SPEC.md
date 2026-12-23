@@ -83,7 +83,7 @@ RecDraft's sister app or talk about drafting.
   outlined 🔓.
 - **Two things to compare sit side by side** on desktop and become tabs on a phone: games and checker, schedule and
   standings.
-- **Teams are listed alphabetically** everywhere, within their division if there are any; standings go by rank.
+- **Teams are listed alphabetically** everywhere; standings go by rank.
 - **Ask, don't guess:** imports match names loosely, ask about anything unsure, and show a preview before saving. Every
   question is a row of one layout (`match-row.tsx`: stacked on a phone, two columns past it), and players matched by exact
   name fold into one line (Mike, Dec 23).
@@ -133,7 +133,7 @@ RecDraft's sister app or talk about drafting.
   and a game can still be moved there by hand (a makeup nobody entered). The page and the server must agree on which games are
   played, or nothing is saved. Played games count toward matchups, byes, times, venues
   and home/away. The full search is used when the played games look like the start of one of its schedules; otherwise
-  (rematches, gaps, divisions, teams sitting out) matchups are made night by night (`mid-season.ts`), then times and venues.
+  (rematches, gaps, teams sitting out) matchups are made night by night (`mid-season.ts`), then times and venues.
 - **Swiss** (Mike, Dec 22), offered only mid-season: teams meet others near them in the standings, and nobody twice while someone
   is still unplayed. For the next 1 to 4 nights (later nights stay empty until generated with newer scores) or all that's left.
   Improve then moves only times and venues.
@@ -167,7 +167,14 @@ RecDraft's sister app or talk about drafting.
   tiebreaker order, match format, volleyball scoring), and admins: owners and admins, email invites, at least one owner
   always. Owners manage admins. Changes go to the activity log.
 - **Public pages** (`/<org>`, `/<org>/<x>`, `/<org>/<league>/<season>`): private organizations and leagues show as
-  not found to anyone but their admins.
+  not found to anyone but their admins. With several leagues, the organization's homepage shows each active league and
+  season as one block, then the leagues, then the main league's past seasons (Mike, Dec 23).
+- **Custom pages** (`/<org>/pages/<page>`, Mike, Dec 23): a title and one block of text or HTML. Organization admins write
+  them under Pages, with an **About** block for the homepage (above the seasons), in a pop-out with Write and Preview. Once
+  there's a page, public pages get a menu on top: Home, then the pages in the admin's order; the pages under one show in a
+  second row when it's open. No Seasons in the menu: Home lists them. A page's address never changes. `rich-text.ts` cleans
+  the HTML each time it's shown: no scripts, forms or page-covering styles, embeds only from YouTube and Google, and pictures
+  only from other sites (one on ours could act as the visitor; email sign-in links also refuse to load as a picture).
 - **Dashboards** are tiles with back links, no tab bars. A one-league organization has separate **Organization
   settings** and **League settings** blocks, plus Referees, and its league and season pages go back there (Mike, Dec 23).
   An admin on a season's public page goes back to that season's dashboard; everyone else to the league's public page.
@@ -180,10 +187,15 @@ RecDraft's sister app or talk about drafting.
   end. Archiving fixes the logo and sponsors; a season archived with no logo shows whatever is added later.
 - **Import a season** (`season-import.ts`): a schedule CSV and an optional teams CSV make a new season, scores and
   playoffs included. Before saving, a preview shows the schedule, the checker, filled brackets and what looks wrong.
+- **Brackets fit the season's teams** (Mike, Dec 23; `fitPlayoffs`): with Gold (seeds 1 to 4), Silver (5 to 8) and Plastic
+  (9 and 10), an 8-team season skips Plastic. A bracket left with one team is skipped too, and a partly filled one gets
+  smaller. The season's Playoffs page says what is skipped, and offers **Update the brackets** when teams joined or left
+  after they were made (Fill playoff seeds waits for that).
 - **Fill playoff seeds:** a score locks its own bracket; the button fills the brackets with no scores and goes away once
   every bracket has one. A bracket's winner moves into the next bracket by itself (Mike, Dec 23).
 - **Team color:** a swatch, the color wheel or a hex code (Mike, Dec 23).
-- **Import teams** (season → Teams): Team, First name, Last name, Captain, Division. No contact info.
+- **Import teams** (season → Teams): Team, First name, Last name, Captain. No contact info. No divisions anywhere (Mike, Dec 23): a
+  group that plays only itself is its own league.
 - **Captains:** a team can have any number (the star on its roster), and each gets the same links and scorecards (Mike, Dec 23).
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
 - **Public season page:** standings (columns and order are a league setting a season can change), schedule by week,
@@ -203,6 +215,11 @@ RecDraft's sister app or talk about drafting.
   - Admins of the league (and its organization) get **Add score** / **Edit score** on every game with two teams, until
     the season is archived.
   - Playoff games without a date are listed last, under "Playoffs, dates to be set".
+- **Match page** (`/<org>/games/<id>`, Mike, Dec 23): the score (or "vs") on a schedule card opens it, as does the score on a
+  team page; team names still open the team. It shows the date, place, both teams, the score, every set, the ref, rosters
+  with names as the team page shows them, and the score buttons for whoever has them on the schedule. Single-score sports
+  show only the final score unless the league turns on **Score by quarter** (half, period or inning; off to start). Then its
+  admins add those on the match page. They must add up to the final score, and are hidden if it's changed later.
 - **Logos and sponsors:** organization → league → season, each able to use its own.
 - **Scores** (design in `docs/scores.md`):
   - A season's Scores page for admins: enter, clear, forfeit, cancel or postpone any game, approve or deny disputes,
@@ -237,7 +254,7 @@ Organization      ("multiple leagues", phone/email rule, private)
  │   └─ Official  (a ref; non-playing refs are players who aren't on a team)
 League            (sport, time zone, privacy, who enters scores, tiebreaker order, set format and scoring)
  ├─ Venue ─ Court (zero or more; a park has none)
- └─ Season ─ Division, Team ─ roster (captain flag)
+ └─ Season ─ Team ─ roster (captain flag)
      └─ Event     (what's played; a season has one, tournaments later have none)
          ├─ Time slots, courts used, nights (with blackouts, playoff nights)
          ├─ Scheduling rules (schedule_rules), team requests (preferred byes, early/late), team conflicts
@@ -304,7 +321,7 @@ All pure, all tested (`npx vitest run`).
   - More than one game day in a calendar week (`multi-day.ts`): games per team per week come from the room (16 teams
     on 8 spots play once, 8 teams twice, never twice in a night), or from "Games per week for each team", which caps
     them. Each team's games split evenly over the weekdays. A same-time or same-court streak counts only weeks where
-    all of a team's games shared it. Leagues with divisions don't have this yet.
+    all of a team's games shared it.
   - Locked games: the admin can lock any game (its week, time, court and home team) except in week 1 when it comes
     from lineups, or the mirrored final week (lock its week 1 game instead). Locks outrank every rule; if they can't
     all fit a round robin, the generator says so instead of returning a schedule.
@@ -351,7 +368,7 @@ All pure, all tested (`npx vitest run`).
   check one. `src/lib/scores.ts` applies these to saves, disputes, personal links and emails. Admins have a Scores
   page per season. The link page's states and order are in `link-page.ts`.
 - **Links** (`links.ts`): 24-character tokens. Personal links last until the season is archived or they're turned off.
-- **Team import** (`team-import.ts`): one row per player (Team, First name, Last name, Captain, Division); explains every problem by line.
+- **Team import** (`team-import.ts`): one row per player (Team, First name, Last name, Captain); explains every problem by line.
 
 ## Database (`supabase/migrations`)
 

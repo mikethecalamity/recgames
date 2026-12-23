@@ -5,11 +5,10 @@ import { scheduleGrids } from "./schedule-checker";
 import type { Game, Night, Setup, Team } from "./season-build";
 
 const NAMES = ["Otters", "Comets", "Pines", "Larks", "Foxes", "Herons", "Moles", "Wrens", "Badgers", "Newts"];
-const teamsOf = (n: number, division: (i: number) => string | null = () => null): Team[] =>
-  NAMES.slice(0, n).map((name, i) => ({ id: name, name, division: division(i) }));
+const teamsOf = (n: number): Team[] => NAMES.slice(0, n).map((name) => ({ id: name, name }));
 
 /** Two times, two courts; `gaps` are the days from Monday that play each week */
-function setupOf(teams: Team[], weeks: number, gaps = [0], hasDivisions = false): Setup {
+function setupOf(teams: Team[], weeks: number, gaps = [0]): Setup {
   const nights: Night[] = Array.from({ length: weeks }, (_, w) =>
     gaps.map((gap) => ({
       dayId: `w${w}d${gap}`,
@@ -21,7 +20,7 @@ function setupOf(teams: Team[], weeks: number, gaps = [0], hasDivisions = false)
       places: ["c1", "c2"].map((key, i) => ({ key, courtId: key, label: `Court ${i + 1}` })),
     })),
   ).flat();
-  return { teams, hasDivisions, nights, apart: [], requests: [] };
+  return { teams, nights, apart: [], requests: [] };
 }
 
 const rounds = (teams: Team[]) =>
@@ -134,25 +133,5 @@ describe("scheduleGrids", () => {
     expect(courts.rows.find((r) => r.id === games[0].home)!.cells[2].n).toBe(1);
     expect(grid(eight, changed, "Opponents").rows.map((r, i) => r.cells[i].n)).toEqual(Array(8).fill(14));
     expect(grid(eight, changed, "Times").cols).toHaveLength(2);
-  });
-
-  it("shows opponents per division", () => {
-    const setup = setupOf(
-      teamsOf(8, (i) => (i < 4 ? "a" : "b")),
-      6,
-      [0],
-      true,
-    );
-    const made = [setup.teams.slice(0, 4), setup.teams.slice(4)].flatMap((teams, d) =>
-      rounds(teams).flatMap((round, n) =>
-        round.games.map((g, i) => ({ night: setup.nights[n].dayId, slot: d ? "late" : "early", place: `c${i + 1}`, ...g })),
-      ),
-    );
-    const grids = scheduleGrids(setup, made).filter((g) => g.pairs);
-    expect(grids.map((g) => [g.title, g.rows.length, g.off])).toEqual([
-      ["Opponents · Division 1", 4, 0],
-      ["Opponents · Division 2", 4, 0],
-    ]);
-    expect(grids[0].rows[0].cells.map((c) => c.n)).toEqual([6, 2, 2, 2]);
   });
 });

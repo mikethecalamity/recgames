@@ -7,8 +7,7 @@ const sport = sportOf("volleyball");
 const teams = ["Net Gains (Maya)", "Spike Lee", "Sand Crabs", "Block Party"];
 const dates = ["2027-01-05", "2027-01-12"];
 const setup: Setup = {
-  teams: teams.map((name, i) => ({ id: `t${i}`, name, division: null })),
-  hasDivisions: false,
+  teams: teams.map((name, i) => ({ id: `t${i}`, name })),
   nights: dates.map((date, i) => ({
     dayId: `d${i}`,
     date,

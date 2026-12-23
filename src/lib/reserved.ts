@@ -64,10 +64,12 @@ export const RESERVED_ORG_SLUGS = new Set([
 export const RESERVED_SEASON_SLUGS = new Set([
   "admin",
   "brackets",
+  "games",
   "import",
   "live",
   "new",
   "now",
+  "pages",
   "schedule",
   "settings",
   "standings",

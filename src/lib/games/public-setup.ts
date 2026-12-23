@@ -18,15 +18,13 @@ interface Row {
  */
 export function publicSetup({
   teams,
-  hasDivisions,
   days,
   matches,
   courts,
   parks,
   timeZone,
 }: {
-  teams: { id: string; name: string; division_id: string | null }[];
-  hasDivisions: boolean;
+  teams: { id: string; name: string }[];
   days: { id: string; plays_on: string; is_blackout: boolean }[];
   matches: Row[];
   /** Where a game is ("RP Court 1") by court id */
@@ -70,8 +68,7 @@ export function publicSetup({
   });
   return {
     setup: {
-      teams: teams.map((t) => ({ id: t.id, name: t.name, division: t.division_id })),
-      hasDivisions,
+      teams: teams.map((t) => ({ id: t.id, name: t.name })),
       nights,
       apart: [],
       requests: [],

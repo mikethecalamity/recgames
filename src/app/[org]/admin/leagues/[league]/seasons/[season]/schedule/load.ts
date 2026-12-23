@@ -34,21 +34,19 @@ export async function loadSchedule(supabase: Client, league: League, seasonId: s
   const eid = event.data.id;
   const all = (table: string) => supabase.from(table).select("*", { count: "exact" }).eq("event_id", eid);
 
-  const [teams, divisions, days, slots, eventVenues, eventCourts, venues, conflicts, requests, roster, playerRules, matches] =
-    await Promise.all([
-      supabase.from("teams").select("id, name, division_id", { count: "exact" }).eq("season_id", seasonId).order("name"),
-      supabase.from("divisions").select("id").eq("season_id", seasonId),
-      all("event_days").eq("is_playoffs", false).eq("is_blackout", false).order("plays_on"),
-      all("event_slots"),
-      all("event_venues"),
-      all("event_courts"),
-      supabase.from("venues").select("*, courts(*)").eq("org_id", league.org_id),
-      all("team_conflicts"),
-      all("team_requests"),
-      supabase.from("team_players").select("team_id, player_id", { count: "exact" }).eq("season_id", seasonId),
-      supabase.from("player_conflicts").select("player_a, player_b", { count: "exact" }).eq("org_id", league.org_id),
-      supabase.from("matches").select("*, match_sets(*)", { count: "exact" }).eq("event_id", eid).is("bracket_id", null),
-    ]);
+  const [teams, days, slots, eventVenues, eventCourts, venues, conflicts, requests, roster, playerRules, matches] = await Promise.all([
+    supabase.from("teams").select("id, name", { count: "exact" }).eq("season_id", seasonId).order("name"),
+    all("event_days").eq("is_playoffs", false).eq("is_blackout", false).order("plays_on"),
+    all("event_slots"),
+    all("event_venues"),
+    all("event_courts"),
+    supabase.from("venues").select("*, courts(*)").eq("org_id", league.org_id),
+    all("team_conflicts"),
+    all("team_requests"),
+    supabase.from("team_players").select("team_id, player_id", { count: "exact" }).eq("season_id", seasonId),
+    supabase.from("player_conflicts").select("player_a, player_b", { count: "exact" }).eq("org_id", league.org_id),
+    supabase.from("matches").select("*, match_sets(*)", { count: "exact" }).eq("event_id", eid).is("bracket_id", null),
+  ]);
 
   const byTeam = Map.groupBy(rows<{ team_id: string; player_id: string }>(roster), (r) => r.team_id);
   const { apart } = teamsKeptApart(
@@ -58,12 +56,7 @@ export async function loadSchedule(supabase: Client, league: League, seasonId: s
   const kept = rows<{ team_a: string; team_b: string }>(conflicts).map((c): [string, string] => [c.team_a, c.team_b]);
   const fromPlayers = [...apart].map((k) => k.split("|") as [string, string]);
   const setup: Setup = {
-    teams: rows<{ id: string; name: string; division_id: string | null }>(teams).map((t) => ({
-      id: t.id,
-      name: t.name,
-      division: t.division_id,
-    })),
-    hasDivisions: rows(divisions).length > 0,
+    teams: rows<{ id: string; name: string }>(teams).map((t) => ({ id: t.id, name: t.name })),
     nights: buildNights({
       days: rows(days),
       slots: rows(slots),
@@ -86,16 +79,15 @@ export async function loadSchedule(supabase: Client, league: League, seasonId: s
   const played = new Map(matchRows.flatMap((m) => (hasResult(m) ? [[m.id, PLAYED[m.status] ?? "Score sent in"]] : [])));
   if (played.size) {
     const sport = sportOf(league.sport);
-    const teamRows = rows<{ id: string; division_id: string | null }>(teams);
     const done = matchRows.filter((m) => (m.status === "final" || m.status === "forfeit") && m.home_team_id && m.away_team_id);
-    const { all, byDivision } = seedStandings(
-      teamRows,
+    const ranked = seedStandings(
+      setup.teams,
       done as unknown as PlayedMatch[],
       event.data.tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
       sport.scoring === "sets" ? "sets" : "wins",
       sport.ties,
     );
-    setup.underway = { today: todayIn(league.timezone), ranked: setup.hasDivisions ? Object.values(byDivision).flat() : all };
+    setup.underway = { today: todayIn(league.timezone), ranked };
   }
   const nights = new Map(setup.nights.map((n) => [n.dayId, n]));
   const games = savedGames(setup, matchRows).map((g) => {
