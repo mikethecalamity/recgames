@@ -89,7 +89,10 @@ export function PagesEditor({ orgId, orgSlug, about, pages }: { orgId: string; o
       </Card>
       <Card title="Pages">
         <p className="text-sm text-neutral-500">
-          Rules, past champions, anything else. They get a menu across the top of your public pages, in this order.
+          Rules, past champions, anything else. They get a menu across the top of your public pages, in this order.{" "}
+          <Link href="/help/custom-pages" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+            What pages can do
+          </Link>
         </p>
         {top.length > 0 && (
           <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">

@@ -43,6 +43,9 @@ export function SiteFooter() {
           <Wordmark />
           <Beta className="text-[0.85em] font-normal" />
         </Link>
+        <Link href="/help" className="hover:underline">
+          Help
+        </Link>
         <Link href="/contact" className="hover:underline">
           Contact
         </Link>

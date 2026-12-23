@@ -80,3 +80,13 @@ export const findLeague = cache(async (orgSlug: string, typed?: string) => {
 export async function loadLeagueBySlugs(orgSlug: string, leagueSlug?: string) {
   return (await findLeague(orgSlug, leagueSlug)) ?? notFound();
 }
+
+/** Whether the visitor runs this organization or one of its leagues. Admin rows are readable only by admins (site admins too). */
+export const runsOrg = cache(async (orgId: string): Promise<boolean> => {
+  const supabase = await createClient();
+  const [{ count: orgAdmins }, { count: leagueAdmins }] = await Promise.all([
+    supabase.from("org_admins").select("user_id", { count: "exact", head: true }).eq("org_id", orgId),
+    supabase.from("league_admins").select("user_id, leagues!inner(org_id)", { count: "exact", head: true }).eq("leagues.org_id", orgId),
+  ]);
+  return (orgAdmins ?? 0) + (leagueAdmins ?? 0) > 0;
+});

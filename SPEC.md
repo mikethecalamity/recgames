@@ -200,7 +200,13 @@ RecDraft's sister app or talk about drafting.
   `<div data-doc="published Google Doc link">` gets the Doc's text (Mike, Dec 23) the same way (`doc-html.ts`): headings one
   level down, paragraphs, bold, italic, links, simple tables and lists, nested and numbered as in the Doc, with none of
   Google's look and no pictures. `data-collapse="h3"` makes each h3 (Google's Heading 2) open and close what's under it, up to
-  the next heading as big or bigger. Visitors read "Couldn't load this content." when there's no copy.
+  the next heading as big or bigger. Visitors read "Couldn't load this content." when there's no copy. There's no photo upload for pages (Mike, Dec 23).
+  Admins see **Refresh now** at the top right of a page (or About) that uses either, with when it was last updated: it replaces
+  the copy with Google's latest, at most every 30 seconds for each sheet or Doc, and keeps the old copy if Google doesn't answer (Mike, Dec 23).
+- **Help** (`/help`, in the footer; Mike, Dec 23) lists guides, as RecDraft does. The first is **Custom pages**
+  (`/help/custom-pages`, linked from Pages and its editor), with examples shown as a real page would. **Copy Markdown for AI**
+  at its top right copies the same guide plus exact rules, light and dark colors and design advice, to paste into an AI that
+  then builds the page. Both come from `custom-pages-guide.ts`: change it whenever pages can do something new.
 - **Dashboards** are tiles with back links, no tab bars. A one-league organization has separate **Organization
   settings** and **League settings** blocks, plus Referees, and its league and season pages go back there (Mike, Dec 23).
   An admin on a season's public page goes back to that season's dashboard; everyone else to the league's public page.

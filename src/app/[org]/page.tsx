@@ -6,9 +6,10 @@ import { Suspense } from "react";
 import { Logo, Watermark } from "@/components/logo";
 import { RichText } from "@/components/rich-text";
 import { SponsorStrip } from "@/components/sponsor-strip";
-import { findLeague, loadOrg } from "@/lib/org-load";
+import { findLeague, loadOrg, runsOrg } from "@/lib/org-load";
 import { loadSponsors } from "@/lib/sponsors";
 import type { League } from "@/lib/types";
+import { GoogleRefresh } from "./google-refresh";
 import { ActiveSeasons, SeasonList } from "./season-view";
 
 export async function generateMetadata({ params }: PageProps<"/[org]">): Promise<Metadata> {
@@ -31,12 +32,7 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
   const { org, supabase } = await loadOrg(slug);
   // One league: this page is its home too
   const league = org.multiple_leagues ? null : ((await findLeague(slug))?.league ?? null);
-  // Admin rows are readable only by admins (org admins, the league's admins, site admins)
-  const [{ count: orgAdmins }, { count: leagueAdmins }] = await Promise.all([
-    supabase.from("org_admins").select("user_id", { count: "exact", head: true }).eq("org_id", org.id),
-    supabase.from("league_admins").select("user_id, leagues!inner(org_id)", { count: "exact", head: true }).eq("leagues.org_id", org.id),
-  ]);
-  const isAdmin = (orgAdmins ?? 0) + (leagueAdmins ?? 0) > 0;
+  const isAdmin = await runsOrg(org.id);
   // "none" = typed or bookmarked. An admin who follows a link here (Public page, Home) still gets this page.
   if (isAdmin && (await headers()).get("sec-fetch-site") === "none") redirect(`/${org.slug}/admin`);
   const { data: leagues } = org.multiple_leagues
@@ -63,7 +59,10 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
       </header>
       {org.about?.trim() && (
         <section className="space-y-2">
-          <h2 className="text-lg font-semibold">About {org.name}</h2>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <h2 className="text-lg font-semibold">About {org.name}</h2>
+            <GoogleRefresh orgId={org.id} pageId={null} source={org.about} />
+          </div>
           <RichText source={org.about} />
         </section>
       )}

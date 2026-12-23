@@ -20,6 +20,14 @@ function embedUrl(src: string | undefined): string | null {
   return ok ? url.href : null;
 }
 
+/** The tags a page can use (and h1, with its own <style>) */
+export const TAGS = [
+  ...["h2", "h3", "h4", "h5", "h6", "p", "div", "span", "br", "hr", "blockquote", "pre", "code", "ul", "ol", "li"],
+  ...["b", "strong", "i", "em", "u", "s", "small", "sub", "sup", "a", "img", "iframe", "figure", "figcaption"],
+  ...["section", "article", "header", "footer", "aside", "details", "summary", "dl", "dt", "dd", "mark", "abbr", "time"],
+  ...["table", "caption", "colgroup", "col", "thead", "tbody", "tfoot", "tr", "th", "td"],
+];
+
 /** What a page with its own <style> starts from (the site's styles don't reach it) */
 const BASE =
   "img,iframe{max-width:100%}img{height:auto}iframe{width:100%;border:0}a{color:#10a070}summary>:is(h2,h3,h4,h5,h6){display:inline}";
@@ -58,13 +66,7 @@ export function richText(source: string): { html: string; blocked: boolean; styl
   const styled = !!css.trim();
   const plain = !LAID_OUT.test(source);
   const html = sanitizeHtml(source.trim(), {
-    allowedTags: [
-      ...(styled ? ["h1"] : []),
-      ...["h2", "h3", "h4", "h5", "h6", "p", "div", "span", "br", "hr", "blockquote", "pre", "code", "ul", "ol", "li"],
-      ...["b", "strong", "i", "em", "u", "s", "small", "sub", "sup", "a", "img", "iframe", "figure", "figcaption"],
-      ...["section", "article", "header", "footer", "aside", "details", "summary", "dl", "dt", "dd", "mark", "abbr", "time"],
-      ...["table", "caption", "colgroup", "col", "thead", "tbody", "tfoot", "tr", "th", "td"],
-    ],
+    allowedTags: [...(styled ? ["h1"] : []), ...TAGS],
     allowedAttributes: {
       // Names for its own styles to use: they stay inside its box
       "*": ["style", "title", "role", "aria-*", ...(styled ? ["class", "id"] : [])],

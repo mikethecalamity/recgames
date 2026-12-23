@@ -124,7 +124,10 @@ export function TextEditor({
                 className={`${inputClass} ${box}`}
               />
               <p className="text-xs text-neutral-500">
-                Type text, or paste HTML. To show a YouTube video, Google Doc or Google Sheet, paste its embed code.
+                Type text, or paste HTML. To show a YouTube video, Google Doc or Google Sheet, paste its embed code.{" "}
+                <a href="/help/custom-pages" target="_blank" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+                  See everything a page can do
+                </a>
               </p>
             </>
           ) : (

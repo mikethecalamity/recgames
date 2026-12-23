@@ -1,4 +1,5 @@
-import { unstable_cache } from "next/cache";
+import { unstable_cache, updateTag } from "next/cache";
+import { cache } from "react";
 import { docBlocks, docPageUrl, fillDocs, type LoadDoc } from "./doc-html";
 import { fillSheets, sheetCsvUrl, type LoadSheet } from "./sheet-html";
 
@@ -46,14 +47,52 @@ export const fetchDoc: LoadDoc = async (address) => {
   return page === null ? null : docBlocks(page);
 };
 
-// Kept for 5 minutes. After that a visitor still gets the kept copy while a new one is fetched, and when that fails the
-// kept copy stays. What's no longer published is taken down.
-const cachedSheet = unstable_cache(fetchSheet, ["google-sheet"], { revalidate: 300 });
-const cachedDoc = unstable_cache(fetchDoc, ["google-doc"], { revalidate: 300 });
+/** Something read from Google for a page. `at` is when the copy was made; null when there's no copy. */
+type Source = { url: string; at: number | null; load: (url: string) => Promise<unknown> };
+const tagOf = (url: string) => `google:${url}`;
+
+/**
+ * A copy kept for 5 minutes. After that a visitor still gets the kept copy while a new one is fetched, and when that fails
+ * the kept copy stays. What's no longer published is taken down.
+ */
+const kept = <T>(load: (url: string) => Promise<T>, url: string) =>
+  unstable_cache(async () => ({ value: await load(url), at: Date.now() }), ["google-copy", url], { revalidate: 300, tags: [tagOf(url)] })();
 
 /** What an admin typed, with its Google Docs and Sheets filled in. `fresh` asks Google now: an admin wants to see what they just changed. */
-export async function fillGoogle(source: string, fresh = false): Promise<{ source: string; problems: string[] }> {
-  const docs = await fillDocs(source, fresh ? fetchDoc : cachedDoc);
-  const sheets = await fillSheets(docs.source, fresh ? fetchSheet : cachedSheet);
-  return { source: sheets.source, problems: [...docs.problems, ...sheets.problems] };
+export const fillGoogle = cache(async (source: string, fresh = false) => {
+  const sources: Source[] = [];
+  const from =
+    <T>(load: (url: string) => Promise<T>) =>
+    async (url: string): Promise<T> => {
+      if (fresh) return load(url);
+      const entry: Source = { url, at: null, load };
+      sources.push(entry);
+      const copy = await kept(load, url);
+      entry.at = copy.at;
+      return copy.value;
+    };
+  const docs = await fillDocs(source, from(fetchDoc));
+  const sheets = await fillSheets(docs.source, from(fetchSheet));
+  return { source: sheets.source, problems: [...docs.problems, ...sheets.problems], sources };
+});
+
+const REFRESH_EVERY = 30_000;
+
+/** Replaces the kept copies a page uses with Google's latest. Server actions only. A copy stays until Google has answered. */
+export async function refreshGoogle(source: string): Promise<{ error?: string }> {
+  const { sources } = await fillGoogle(source);
+  const due = sources.filter((s) => s.at === null || Date.now() - s.at >= REFRESH_EVERY);
+  if (sources.length && !due.length) return { error: "That's less than 30 seconds old. Try again soon." };
+  const answered = await Promise.all(
+    due.map(async ({ url, load }) => {
+      try {
+        await load(url);
+      } catch {
+        return false;
+      }
+      updateTag(tagOf(url));
+      return true;
+    }),
+  );
+  return answered.every(Boolean) ? {} : { error: "Google didn't answer. Visitors still see the last copy." };
 }
