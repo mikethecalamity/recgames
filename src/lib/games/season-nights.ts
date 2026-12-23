@@ -43,3 +43,10 @@ export function seasonNights(
     if (!blackout || moved.includes(d)) weekHasGames = true;
   }
 }
+
+/** The most weeks (1 to 52) whose nights all fall by `endsOn`. */
+export function weeksUntil(startsOn: string, endsOn: string, weekdays: number[]): number {
+  let weeks = 1;
+  while (weeks < 52 && seasonNights(startsOn, weeks + 1, weekdays, []).at(-1)!.plays_on <= endsOn) weeks++;
+  return weeks;
+}

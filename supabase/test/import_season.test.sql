@@ -128,6 +128,26 @@ update matches set exhibition = false;
 reset role;
 select pg_temp.check((select bool_or(exhibition) from matches), 'a stranger changes nothing');
 rollback to savepoint exhibition;
+
+-- An import that starts from another season takes its rules; the file keeps its own format and dates
+savepoint start_from;
+update events set tiebreakers = '{point_diff}', standings_columns = '{played}', scorecard_lead = 30, sets_per_match = 5, weekdays = '{5}';
+create function pg_temp.import_from(p_from uuid) returns uuid language sql as $$
+  select import_season_from(pg_temp.lg(), jsonb_set(jsonb_set(pg_temp.season('winter-2021', 2021),
+    '{courts,0,id}', to_jsonb((select id from courts where name = 'Court 1'))),
+    '{venues,0,id}', to_jsonb((select id from venues where name = 'Northside Gym'))), p_from, '[]') $$;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c');
+select pg_temp.expect_error($$select pg_temp.import_from(null)$$, '%Only league admins%');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select pg_temp.expect_error($$select pg_temp.import_from(gen_random_uuid())$$, '%isn''t in this league%');
+select pg_temp.check(not exists (select 1 from seasons where slug = 'winter-2021'), 'and nothing is imported');
+select pg_temp.import_from((select id from seasons where slug = 'winter-2020'));
+select pg_temp.check((select (tiebreakers, standings_columns, scorecard_lead, playoffs) = ('{point_diff}'::text[], '{played}'::text[], 30, '[]'::jsonb)
+    and sets_per_match = 3 and weekdays <> '{5}'
+  from events e join seasons s on s.id = e.season_id where s.slug = 'winter-2021'), 'the other season''s rules, the file''s format');
+reset role;
+rollback to savepoint start_from;
 select pg_temp.check((select count(*) = 3 from match_sets), 'sets saved');
 select pg_temp.check((select sponsors_mode = 'own' from seasons where slug = 'winter-2020')
   and (select count(*) = 1 from sponsors s join seasons y on y.id = s.season_id where y.slug = 'winter-2020' and s.name = 'Corner Cafe'),

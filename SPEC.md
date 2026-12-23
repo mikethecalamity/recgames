@@ -200,6 +200,8 @@ RecDraft's sister app or talk about drafting.
   of its seasons, past ones too. That season's settings, venues, courts, times, game days, weeks, schedule options and playoff
   brackets are copied once (what followed the league still does); teams, games, dates, logo and sponsors aren't. A bracket's
   hand-picked teams become seeds. With a start date, the nights are made too.
+  An import has the same choice: the file sets teams, games, dates, venues, times and match format, and the chosen season the
+  standings rules, scorecards, schedule options and brackets (so the seeds too).
 - **Import a season** (one link above the Active seasons box, not in it; a finished season goes to Past seasons by itself; `season-import.ts`; the files are explained in `docs/season-import.md`): a schedule CSV and an optional teams CSV make a new season, scores and
   playoffs included. Before saving, a preview shows the schedule, the checker, filled brackets and what looks wrong.
 - **Brackets fit the season's teams** (Mike, Dec 23; `fitPlayoffs`): with Gold (seeds 1 to 4), Silver (5 to 8) and Plastic
@@ -241,7 +243,7 @@ RecDraft's sister app or talk about drafting.
   season import. Played, scored and shown like any other with an "Exhibition" label, but left out of the standings, the playoff
   seeds and the streak. Playoff seeds don't wait for one without a score.
 - **Scorecards on or off** (Mike, Dec 23): a switch by the block's title, on the league and the season. On opens the settings; off
-  folds them away (kept) and sends nothing. New seasons start with the league's switch.
+  folds them away (kept) and sends nothing. New seasons start with the league's switch, or with that of the season they start from.
 - **League settings with one league** (Mike, Dec 23) leave out the league's name, web address and homepage: they're the
   organization's, and the league takes the organization's name (a database trigger). With several leagues the web address sits
   right under the league's name. The number of teams is a maximum.

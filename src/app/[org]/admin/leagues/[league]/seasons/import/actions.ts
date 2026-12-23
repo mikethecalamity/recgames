@@ -10,6 +10,7 @@ import { RESERVED_SEASON_SLUGS } from "@/lib/reserved";
 import { importView, type ImportView } from "@/lib/season-import-preview";
 import { importPayload, planImport, type Answers, type KnownVenue, type Plan } from "@/lib/season-import";
 import { isSiteAdmin } from "@/lib/site-admin";
+import { seasonSource } from "@/lib/season-source";
 import { slugify } from "@/lib/slug";
 import { oldAddresses } from "@/lib/web-address";
 
@@ -71,6 +72,8 @@ async function read(admin: Admin, files: Files, answers: Answers) {
     return { error: "Choose your files again." };
   if ([files.schedule, files.teams].some((f) => Buffer.byteLength(f) > MAX_BYTES))
     return { error: "That file is too big: 250 KB at most. Split the season, or drop columns you don't need." };
+  const source = answers.from ? await seasonSource(supabase, league.id, answers.from) : null;
+  if (source && "error" in source) return source;
   const [{ data: venues, error: venueError }, players, { data: orgAdmin }, { data: defaults }] = await Promise.all([
     supabase.from("venues").select("*, courts(id, name)").eq("org_id", org.id).order("sort_order").returns<KnownVenue[]>(),
     allPlayers(admin),
@@ -88,11 +91,11 @@ async function read(admin: Admin, files: Files, answers: Answers) {
     teamsCsv: files.teams,
     answers: { ...answers, year: Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : undefined },
     sport: sportOf(league.sport),
-    leagueFormat: { kind: league.set_format, sets: league.sets_per_match },
+    leagueFormat: { kind: source?.set_format ?? league.set_format, sets: source?.sets_per_match ?? league.sets_per_match },
     venues: venues ?? [],
     players,
-    playoffs: extra.playoffs,
-    tiebreakers: extra.tiebreakers,
+    playoffs: source?.playoffs ?? extra.playoffs,
+    tiebreakers: (source?.tiebreakers as Tiebreaker[] | null | undefined) ?? extra.tiebreakers,
     today: todayIn(league.timezone),
     canAddPlaces,
     defaultVenues: defaults?.map((d) => d.venue_id),
@@ -101,7 +104,7 @@ async function read(admin: Admin, files: Files, answers: Answers) {
     plan.newPlaces.length && !canAddPlaces
       ? `Only an organization admin can add venues (${plan.newPlaces.slice(0, 5).join(", ")}). Pick existing ones above, or ask an organization admin to add them first.`
       : null;
-  return { plan, blocked };
+  return { plan, blocked, source };
 }
 
 export async function previewImport(leagueId: string, files: Files, answers: Answers): Promise<Preview | { error: string }> {
@@ -166,9 +169,12 @@ export async function importSeason(
   if (!r.plan.ready) return { error: "Answer the questions and fix the file's problems first." };
 
   // create_season checks the address against the other leagues and seasons
-  const { error } = await supabase.rpc("import_season", { p_league: league.id, p_season: importPayload(r.plan, name, slug) });
+  const values = { p_league: league.id, p_season: importPayload(r.plan, name, slug) };
+  const { error } = r.source
+    ? await supabase.rpc("import_season_from", { ...values, p_from: r.source.seasonId, p_playoffs: r.source.playoffs })
+    : await supabase.rpc("import_season", values);
   if (error) {
-    if (error.code === "PGRST202") return { error: "Season import isn't set up on the database yet." };
+    if (error.code === "PGRST202") return { error: "Almost ready: try again in a minute." };
     if (error.code === "23505") return { error: "That address (or a name in the files) is already taken. Nothing was saved." };
     return {
       error: ["22023", "23503", "42501"].includes(error.code)

@@ -22,7 +22,13 @@ export default function ImportSeasonPage({ params }: Props) {
 
 async function Import({ params }: { params: Props["params"] }) {
   const { org: orgSlug, league: leagueSlug } = await params;
-  const { league, org } = await adminLeague(orgSlug, leagueSlug);
+  const { league, org, supabase } = await adminLeague(orgSlug, leagueSlug);
+  const { data: seasons } = await supabase
+    .from("seasons")
+    .select("id, name")
+    .eq("league_id", league.id)
+    .order("starts_on", { ascending: false })
+    .returns<{ id: string; name: string }[]>();
   const sport = sportOf(league.sport);
   return (
     <Page title="Import a season" back={leagueHome(org, league)} wide>
@@ -31,6 +37,7 @@ async function Import({ params }: { params: Props["params"] }) {
       </p>
       <ImportSeason
         leagueId={league.id}
+        seasons={seasons ?? []}
         scoring={sport.scoring}
         playoffsHref={`${leagueAdminPath(org.slug, league.slug)}/playoffs`}
         addressBase={publicSeasonPath(org.slug, league, "")}

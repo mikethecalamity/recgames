@@ -26,6 +26,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 export function ImportSeason({
   leagueId,
+  seasons,
   scoring,
   playoffsHref,
   addressBase,
@@ -33,6 +34,8 @@ export function ImportSeason({
   teamsExample,
 }: {
   leagueId: string;
+  /** What it can start from */
+  seasons: { id: string; name: string }[];
   scoring: Scoring;
   playoffsHref: string;
   addressBase: string;
@@ -56,7 +59,7 @@ export function ImportSeason({
   // A changed file has different lines and names, so earlier answers no longer fit
   const change = (next: Partial<Files>) => {
     setFiles({ ...files, ...next });
-    setAnswers({});
+    setAnswers({ from: answers.from });
     setPreview(null);
     setReview(false);
   };
@@ -124,6 +127,30 @@ export function ImportSeason({
           value={files.teams}
           onChange={(teams) => change({ teams })}
         />
+        {seasons.length > 0 && (
+          <Field
+            label="Start from"
+            hint="A season's standings rules, scorecards and playoff brackets are used. The file still sets the teams, games, dates, venues and times."
+          >
+            <Select
+              value={answers.from ?? ""}
+              disabled={pending}
+              onChange={(e) => {
+                // Other brackets have other questions
+                const next = { ...answers, from: e.target.value || undefined, brackets: {} };
+                if (preview) answer(next);
+                else setAnswers(next);
+              }}
+            >
+              <option value="">League settings</option>
+              {seasons.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <button type="button" disabled={pending || !files.schedule.trim()} onClick={() => read(answers)} className={primary}>
           {pending && !preview ? "Reading…" : "Read the files"}
         </button>
@@ -302,7 +329,7 @@ export function ImportSeason({
             onAnswer={(line, v) => answer({ ...answers, players: { ...answers.players, [line]: v } })}
           />
 
-          <Missing names={preview.playoffs.missing} href={playoffsHref} />
+          <Missing names={preview.playoffs.missing} href={playoffsHref} season={seasons.find((x) => x.id === answers.from)?.name} />
           {preview.blocked && <p className="text-sm text-red-600 dark:text-red-400">{preview.blocked}</p>}
           <button
             type="button"
@@ -364,8 +391,7 @@ export function ImportSeason({
           )}
           {preview.formatDiffers && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
-              These matches aren&apos;t in the league&apos;s usual format. They&apos;re saved as played; the league&apos;s settings stay as
-              they are.
+              These matches aren&apos;t in the usual format. They&apos;re saved as played; your settings stay as they are.
             </p>
           )}
           {preview.winnerOnly > 0 && (
@@ -390,7 +416,7 @@ export function ImportSeason({
               {preview.columns.map((c) => `${c.index + 1} ${ROLES[c.role]}`).join(" · ")}. Back to change one.
             </p>
           )}
-          <Missing names={preview.playoffs.missing} href={playoffsHref} />
+          <Missing names={preview.playoffs.missing} href={playoffsHref} season={seasons.find((x) => x.id === answers.from)?.name} />
           {preview.playoffs.summary.length > 0 && (
             <p className="text-sm text-neutral-500">
               {preview.playoffs.seeding === "games"
@@ -430,16 +456,23 @@ function orderChoices(raw: string): string[] {
   return [name(a, b), name(b, a)];
 }
 
-function Missing({ names, href }: { names: string[]; href: string }) {
+function Missing({ names, href, season }: { names: string[]; href: string; season?: string }) {
   if (!names.length) return null;
   return (
     <p className="text-sm text-amber-700 dark:text-amber-400">
-      This file has playoff games, but the league has no bracket called {names.join(" or ")}. To include them, set it up in{" "}
-      <a href={href} target="_blank" rel="noreferrer" className="font-medium underline">
-        Playoffs
-      </a>{" "}
-      first (opens in a new tab), then start this import again. Or carry on without it: the season is imported with no bracket for those
-      games.
+      This file has playoff games, but {season ?? "the league"} has no bracket called {names.join(" or ")}. To include them,{" "}
+      {season ? (
+        "pick another season (or League settings) under Start from."
+      ) : (
+        <>
+          set it up in{" "}
+          <a href={href} target="_blank" rel="noreferrer" className="font-medium underline">
+            Playoffs
+          </a>{" "}
+          first (opens in a new tab), then start this import again.
+        </>
+      )}{" "}
+      Or carry on without it: the season is imported with no bracket for those games.
     </p>
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seasonNights } from "./season-nights";
+import { seasonNights, weeksUntil } from "./season-nights";
 
 const dates = (n: { plays_on: string; blackout: boolean }[]) => n.map((x) => (x.blackout ? `${x.plays_on} off` : x.plays_on));
 
@@ -39,4 +39,13 @@ describe("seasonNights", () => {
     expect(() => seasonNights("2027-01-05", 3, [])).toThrow(/days/);
     expect(() => seasonNights("2027-01-05", 0, [2])).toThrow(/weeks/);
   });
+});
+
+it("weeksUntil never runs past the end date", () => {
+  // Wednesdays and Saturdays from Wed Jan 6: the second Saturday is the 16th
+  expect(weeksUntil("2027-01-06", "2027-01-15", [3, 6])).toBe(1);
+  expect(weeksUntil("2027-01-06", "2027-01-16", [3, 6])).toBe(2);
+  expect(weeksUntil("2027-01-05", "2027-04-06", [2])).toBe(14);
+  expect(weeksUntil("2027-01-05", "2027-01-05", [2])).toBe(1);
+  expect(weeksUntil("2027-01-05", "2099-01-05", [2])).toBe(52);
 });

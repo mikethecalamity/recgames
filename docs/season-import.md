@@ -8,7 +8,8 @@ Two CSV files make a whole season, past or upcoming:
 Go to the league → **Import season** (above Active seasons), add the files and press **Read the files**. You see a
 preview and answer any questions first. Nothing is saved until you press **Import season**.
 
-Set these up in the league **before** importing:
+Under **Start from**, keep the league's settings or pick one of its seasons to use that season's standings rules, scorecards and
+playoff brackets instead. If you keep the league's, set these up in the league **before** importing:
 
 - **Sport**, and the match format and tiebreakers. The standings, and so the playoff seeds, are worked out with the tiebreakers.
 - **Playoffs**, if the file has playoff games (see [Playoffs](#playoffs)).

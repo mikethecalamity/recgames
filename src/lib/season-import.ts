@@ -27,6 +27,8 @@ export interface KnownVenue {
 }
 
 export interface Answers {
+  /** Id of the season whose settings and brackets are used in place of the league's */
+  from?: string;
   /** Teams file line → a player's id or "new" */
   players?: Record<number, string>;
   /** Schedule team name (lowercase) → a teams-file team's name, or "new" */
