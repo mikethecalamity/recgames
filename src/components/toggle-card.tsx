@@ -25,7 +25,11 @@ export function ToggleCard({
       <div>
         <Switch
           name={name}
-          label={<span className="text-lg font-semibold">{title}</span>}
+          label={
+            <span role="heading" aria-level={2} className="text-lg font-semibold">
+              {title}
+            </span>
+          }
           hint={hint}
           checked={on}
           onChange={(e) => setOn(e.target.checked)}
