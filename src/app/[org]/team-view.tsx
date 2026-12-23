@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { publicSeasonPath } from "@/app/paths";
+import { Watermark } from "@/components/logo";
 import { linkOrigin } from "@/lib/site-url";
+import { logoPathFor } from "@/lib/sponsors";
 import { createClient } from "@/lib/supabase/server";
 import { loadTeam, type TeamGame } from "@/lib/team-load";
 import { notFound } from "next/navigation";
@@ -81,6 +83,7 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
 
   return (
     <>
+      <Watermark path={logoPathFor(org, league, season)} />
       <header>
         <Link href={seasonPath} className="text-sm text-neutral-500 hover:underline">
           ← {season.name}

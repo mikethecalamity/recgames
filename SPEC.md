@@ -177,7 +177,10 @@ RecDraft's sister app or talk about drafting.
   always. Owners manage admins. Changes go to the activity log.
 - **Public pages** (`/<org>`, `/<org>/<x>`, `/<org>/<league>/<season>`): private organizations and leagues show as
   not found to anyone but their admins. With several leagues, the organization's homepage shows each active league and
-  season as one block, then the leagues; past seasons are on each league's page (Mike, Dec 23).
+  season as one block, then the leagues; past seasons are on each league's page (Mike, Dec 23). The lists show admins only
+  what the public sees: private leagues and seasons aren't on them, but open from the dashboard. An active season has a red
+  **IN SEASON** badge from its start date to its end date, and a gray **UPCOMING** one before. The logo is big and washed
+  out behind every public page (Mike, Dec 23).
 - **Custom pages** (`/<org>/pages/<page>`, Mike, Dec 23): a title and one block of text or HTML. Organization admins write
   them under Pages, with an **About** block for the homepage (above the seasons), in a pop-out with Write and Preview. Once
   there's a page, public pages get a menu on top: Home, then the pages in the admin's order; the pages under one show in a
@@ -189,6 +192,8 @@ RecDraft's sister app or talk about drafting.
 - **Dashboards** are tiles with back links, no tab bars. A one-league organization has separate **Organization
   settings** and **League settings** blocks, plus Referees, and its league and season pages go back there (Mike, Dec 23).
   An admin on a season's public page goes back to that season's dashboard; everyone else to the league's public page.
+  An admin who types or bookmarks `/<org>` lands on its admin page; **Public page** and other links still open the public one
+  (Mike, Dec 23). Capitals in an address don't matter.
   Lists of organizations show their logos. Season tiles: Settings, Venues, Teams, Referees,
   Schedule (Referees above it: Mike, Dec 23), Scores and Playoffs; **View schedule** opens the public page.
 - **Players** belong to the organization: contacts, photos, extra fields, history, merge duplicates, CSV in and out.

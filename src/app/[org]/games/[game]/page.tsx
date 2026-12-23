@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense, type CSSProperties } from "react";
 import { publicSeasonPath } from "@/app/paths";
+import { Watermark } from "@/components/logo";
 import { periodLabels, periodScores } from "@/lib/games/periods";
 import { setRulesFor } from "@/lib/games/scorecard";
 import { sportOf } from "@/lib/games/sports";
 import { loadMatch } from "@/lib/match-load";
 import { loadOrg } from "@/lib/org-load";
 import { formatOf, scoreOf, type MatchRow } from "@/lib/scores";
+import { logoPathFor } from "@/lib/sponsors";
 import { createClient } from "@/lib/supabase/server";
 import { disputableSeason, GameDispute } from "../../game-dispute";
 import { ScoreButton } from "../../score-button";
@@ -89,6 +91,7 @@ async function Match({ params }: { params: PageProps<"/[org]/games/[game]">["par
 
   return (
     <>
+      <Watermark path={logoPathFor(org, league, season)} />
       <Link href={seasonPath} className="text-sm text-neutral-500 hover:underline">
         ← {season.name}
       </Link>

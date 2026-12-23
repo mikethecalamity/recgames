@@ -22,3 +22,15 @@ export function Logo({ path }: { path: string | null }) {
   // eslint-disable-next-line @next/next/no-img-element -- storage URL
   return <img src={photoUrl(path)!} alt="" className="h-12 w-12 shrink-0 object-contain" />;
 }
+
+/** The logo big and washed out behind a public page, as behind RecDraft's draft board; nothing when there isn't one. */
+export function Watermark({ path }: { path: string | null }) {
+  if (!path) return null;
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none fixed inset-0 -z-10 bg-contain bg-center bg-no-repeat opacity-[0.07] grayscale-[30%] dark:opacity-[0.09]"
+      style={{ backgroundImage: `url(${photoUrl(path)})`, backgroundSize: "min(70vw, 70vh)" }}
+    />
+  );
+}

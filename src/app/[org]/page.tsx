@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { Logo } from "@/components/logo";
+import { Logo, Watermark } from "@/components/logo";
 import { RichText } from "@/components/rich-text";
 import { SponsorStrip } from "@/components/sponsor-strip";
 import { findLeague, loadOrg } from "@/lib/org-load";
@@ -35,13 +37,16 @@ async function OrgHome({ params }: { params: PageProps<"/[org]">["params"] }) {
     supabase.from("league_admins").select("user_id, leagues!inner(org_id)", { count: "exact", head: true }).eq("leagues.org_id", org.id),
   ]);
   const isAdmin = (orgAdmins ?? 0) + (leagueAdmins ?? 0) > 0;
+  // "none" = typed or bookmarked. An admin who follows a link here (Public page, Home) still gets this page.
+  if (isAdmin && (await headers()).get("sec-fetch-site") === "none") redirect(`/${org.slug}/admin`);
   const { data: leagues } = org.multiple_leagues
-    ? await supabase.from("leagues").select("*").eq("org_id", org.id).order("name").returns<League[]>()
+    ? await supabase.from("leagues").select("*").eq("org_id", org.id).eq("is_private", false).order("name").returns<League[]>()
     : { data: [] as League[] };
   const sponsors = await loadSponsors(supabase, org);
 
   return (
     <>
+      <Watermark path={org.logo_path ?? null} />
       <header>
         {isAdmin && (
           <Link

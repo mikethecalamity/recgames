@@ -79,7 +79,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     color: string | null;
   } | null>(await db.from("teams").select("id, name, season_id, color").eq("id", teamId).maybeSingle());
   if (!team) return null;
-  const season = ok<{ id: string; league_id: string; slug: string; name: string; is_private: boolean } | null>(
+  const season = ok<{ id: string; league_id: string; slug: string; name: string; is_private: boolean; logo_path?: string | null } | null>(
     await db.from("seasons").select("*").eq("id", team.season_id).maybeSingle(),
   );
   if (!season) return null;

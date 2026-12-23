@@ -26,7 +26,16 @@ type Row = BracketRow & {
   day: { plays_on: string } | null;
   court: { name: string; venue: Venue | null } | null;
   venue: Venue | null;
-  event: { season: { id: string; slug: string; name: string; archived_at: string | null; league: League & { org: Organization } } | null };
+  event: {
+    season: {
+      id: string;
+      slug: string;
+      name: string;
+      archived_at: string | null;
+      logo_path?: string | null;
+      league: League & { org: Organization };
+    } | null;
+  };
 };
 interface Venue {
   name: string;

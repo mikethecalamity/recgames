@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { dateRange } from "@/app/[org]/admin/leagues/[league]/seasons/format";
 import { publicLeaguePath, publicSeasonPath } from "@/app/paths";
-import { Logo } from "@/components/logo";
+import { Logo, Watermark } from "@/components/logo";
 import { SponsorStrip } from "@/components/sponsor-strip";
-import { photoUrl } from "@/lib/photos";
 import { loadSponsors, logoPathFor, type SponsorsMode } from "@/lib/sponsors";
 import { findLeague, findSeason } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { runsLeague, SeasonSchedule } from "@/app/[org]/season-schedule";
+import { todayIn } from "@/lib/scores";
 import { createClient } from "@/lib/supabase/server";
 import type { League, Organization } from "@/lib/types";
 
@@ -32,8 +32,25 @@ export async function getSeason(orgSlug: string, leagueSlug: string | undefined,
 
 type SeasonItem = Pick<SeasonRow, "slug" | "name" | "starts_on" | "ends_on">;
 
-/** One season to open. `leagueName` when it's listed beside other leagues' seasons. */
-function SeasonCard({ href, season, leagueName }: { href: string; season: SeasonItem; leagueName?: string }) {
+/** Red like RecDraft's LIVE while the season is on; gray before it starts. Nothing without a start date, or once it's over. */
+function SeasonBadge({ season, today }: { season: SeasonItem; today: string }) {
+  if (!season.starts_on || (season.ends_on && season.ends_on < today)) return null;
+  const on = season.starts_on <= today;
+  return (
+    <span
+      className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ${
+        on
+          ? "animate-pulse bg-red-600 text-white motion-reduce:animate-none"
+          : "bg-neutral-200 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+      }`}
+    >
+      {on ? "IN SEASON" : "UPCOMING"}
+    </span>
+  );
+}
+
+/** One season to open. `leagueName` when it's listed beside other leagues' seasons; `today` gives an active one its badge. */
+function SeasonCard({ href, season, leagueName, today }: { href: string; season: SeasonItem; leagueName?: string; today?: string }) {
   const dates = dateRange(season.starts_on, season.ends_on);
   return (
     <Link
@@ -41,29 +58,41 @@ function SeasonCard({ href, season, leagueName }: { href: string; season: Season
       className="block rounded-xl border border-neutral-200 p-4 transition hover:border-emerald-500 dark:border-neutral-800"
     >
       {leagueName && <span className="block truncate text-sm font-medium text-emerald-700 dark:text-emerald-400">{leagueName}</span>}
-      <span className="block truncate font-semibold">{season.name}</span>
+      <span className="flex items-center justify-between gap-3">
+        <span className="truncate font-semibold">{season.name}</span>
+        {today && <SeasonBadge season={season} today={today} />}
+      </span>
       {dates && <span className="block text-sm text-neutral-500">{dates}</span>}
     </Link>
   );
 }
+
+// Row-level security shows admins private seasons too; these lists show everyone what the public sees
 
 /** Every league's active seasons, one block for each league and season, newest first. For organizations with several leagues. */
 export async function ActiveSeasons({ org }: { org: Organization }) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("seasons")
-    .select("id, slug, name, starts_on, ends_on, leagues!inner(name, slug, is_main, org_id)")
+    .select("id, slug, name, starts_on, ends_on, leagues!inner(name, slug, is_main, org_id, timezone)")
     .eq("leagues.org_id", org.id)
+    .eq("leagues.is_private", false)
+    .eq("is_private", false)
     .is("archived_at", null)
     .order("starts_on", { ascending: false, nullsFirst: true })
     .order("created_at", { ascending: false })
-    .returns<(SeasonItem & { id: string; leagues: Pick<League, "name" | "slug" | "is_main"> })[]>();
+    .returns<(SeasonItem & { id: string; leagues: Pick<League, "name" | "slug" | "is_main" | "timezone"> })[]>();
   if (!data?.length) return <p className="text-neutral-500">No seasons yet.</p>;
   return (
     <ul className="space-y-2">
       {data.map((s) => (
         <li key={s.id}>
-          <SeasonCard href={publicSeasonPath(org.slug, s.leagues, s.slug)} season={s} leagueName={s.leagues.name} />
+          <SeasonCard
+            href={publicSeasonPath(org.slug, s.leagues, s.slug)}
+            season={s}
+            leagueName={s.leagues.name}
+            today={todayIn(s.leagues.timezone)}
+          />
         </li>
       ))}
     </ul>
@@ -77,24 +106,25 @@ export async function SeasonList({ org, league }: { org: Organization; league: L
     .from("seasons")
     .select("slug, name, starts_on, ends_on, archived_at")
     .eq("league_id", league.id)
+    .eq("is_private", false)
     .order("starts_on", { ascending: false, nullsFirst: true })
     .order("created_at", { ascending: false })
     .returns<(SeasonItem & { archived_at: string | null })[]>();
   if (!data?.length) return <p className="text-neutral-500">No seasons yet.</p>;
   const active = data.filter((s) => !s.archived_at);
   const past = data.filter((s) => s.archived_at);
-  const list = (items: typeof data) => (
+  const list = (items: typeof data, today?: string) => (
     <ul className="space-y-2">
       {items.map((s) => (
         <li key={s.slug}>
-          <SeasonCard href={publicSeasonPath(org.slug, league, s.slug)} season={s} />
+          <SeasonCard href={publicSeasonPath(org.slug, league, s.slug)} season={s} today={today} />
         </li>
       ))}
     </ul>
   );
   return (
     <div className="space-y-6">
-      {active.length > 0 && list(active)}
+      {active.length > 0 && list(active, todayIn(league.timezone))}
       {past.length > 0 && (
         <section className="space-y-2">
           <h2 className="text-lg font-semibold">Past seasons</h2>
@@ -149,14 +179,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
 
   return (
     <>
-      {logo && (
-        // Washed-out logo behind the schedule, as behind RecDraft's draft board
-        <div
-          aria-hidden
-          className="pointer-events-none fixed inset-0 -z-10 bg-contain bg-center bg-no-repeat opacity-[0.07] grayscale-[30%] dark:opacity-[0.09]"
-          style={{ backgroundImage: `url(${photoUrl(logo)})`, backgroundSize: "min(70vw, 70vh)" }}
-        />
-      )}
+      <Watermark path={logo} />
       <header>
         {/* Admins come here from the season's dashboard, so back takes them there */}
         <Link

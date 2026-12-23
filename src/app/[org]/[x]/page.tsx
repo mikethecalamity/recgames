@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { publicSeasonPath } from "@/app/paths";
-import { Logo } from "@/components/logo";
+import { Logo, Watermark } from "@/components/logo";
 import { SponsorStrip } from "@/components/sponsor-strip";
 import { findLeague, loadOrg } from "@/lib/org-load";
 import { loadSponsors, logoPathFor } from "@/lib/sponsors";
@@ -45,6 +45,7 @@ async function Child({ params }: { params: PageProps<"/[org]/[x]">["params"] }) 
   const sponsors = await loadSponsors(await createClient(), org, league);
   return (
     <>
+      <Watermark path={logoPathFor(org, league)} />
       <header>
         <Link href={`/${org.slug}`} className="text-sm text-neutral-500 hover:underline">
           ← {org.name}

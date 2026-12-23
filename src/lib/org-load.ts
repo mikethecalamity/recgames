@@ -5,6 +5,7 @@ import { createClient } from "./supabase/server";
 import type { League, Organization } from "./types";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+// Addresses are saved in lowercase; typing one in capitals opens the same page
 
 type Db = Awaited<ReturnType<typeof createClient>>;
 
@@ -33,7 +34,8 @@ async function oldLeague(supabase: Db, orgId: string, slug: string) {
 }
 
 /** A league's season by its address, or by one it used to have. Null when it isn't visible. */
-export async function findSeason<T>(supabase: Db, leagueId: string, slug: string): Promise<T | null> {
+export async function findSeason<T>(supabase: Db, leagueId: string, typed: string): Promise<T | null> {
+  const slug = typed.toLowerCase();
   if (!SLUG.test(slug)) return null;
   // "*" tolerates columns that haven't landed yet
   const { data } = await supabase.from("seasons").select("*").eq("league_id", leagueId).eq("slug", slug).maybeSingle();
@@ -49,7 +51,8 @@ export async function findSeason<T>(supabase: Db, leagueId: string, slug: string
 }
 
 /** An organization by address, for pages. Hidden (private) ones are a 404 for people who can't see them. */
-export const loadOrg = cache(async (orgSlug: string) => {
+export const loadOrg = cache(async (typed: string) => {
+  const orgSlug = typed.toLowerCase();
   if (!SLUG.test(orgSlug)) notFound();
   const supabase = await createClient();
   const { data: live } = await supabase.from("organizations").select("*").eq("slug", orgSlug).maybeSingle<Organization>();
@@ -62,7 +65,8 @@ export const loadOrg = cache(async (orgSlug: string) => {
  * A league by addresses. No leagueSlug means the organization's only league; with several, the one whose seasons used to
  * live at the organization's address (not `is_main` any more). Null when it isn't visible (private).
  */
-export const findLeague = cache(async (orgSlug: string, leagueSlug?: string) => {
+export const findLeague = cache(async (orgSlug: string, typed?: string) => {
+  const leagueSlug = typed?.toLowerCase();
   const { org, supabase } = await loadOrg(orgSlug);
   if (leagueSlug !== undefined && !SLUG.test(leagueSlug)) return null;
   const q = supabase.from("leagues").select("*").eq("org_id", org.id);

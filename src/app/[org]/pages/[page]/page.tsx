@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
+import { Watermark } from "@/components/logo";
 import { RichText } from "@/components/rich-text";
 import { loadOrg } from "@/lib/org-load";
 import type { OrgPage } from "@/lib/types";
@@ -29,9 +30,10 @@ export default function CustomPage({ params }: PageProps<"/[org]/pages/[page]">)
 
 async function Content({ params }: { params: PageProps<"/[org]/pages/[page]">["params"] }) {
   const { org, page: slug } = await params;
-  const { page } = await loadPage(org, slug);
+  const { org: owner, page } = await loadPage(org, slug);
   return (
     <>
+      <Watermark path={owner.logo_path ?? null} />
       <h1 className="text-3xl font-extrabold tracking-tight">{page.title}</h1>
       <RichText source={page.body} />
     </>
