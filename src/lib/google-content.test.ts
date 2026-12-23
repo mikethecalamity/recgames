@@ -91,22 +91,29 @@ describe("refreshGoogle", () => {
   it("asks Google again, then lets go of the kept copy", async () => {
     clock(30_000);
     const fetch = google(csv("A\n1\n"), csv("A\n2\n"));
-    expect(await refreshGoogle(page)).toEqual({});
+    expect(await refreshGoogle([page])).toEqual({});
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(updateTag).toHaveBeenCalledExactlyOnceWith(`google:${url}`);
+  });
+  it("asks once for a sheet that two pages use", async () => {
+    vi.spyOn(Date, "now").mockReturnValueOnce(0).mockReturnValueOnce(0).mockReturnValueOnce(30_000);
+    const fetch = google(csv("A\n1\n"), csv("A\n1\n"), csv("A\n2\n"));
+    expect(await refreshGoogle([page, `${page} again`])).toEqual({});
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(updateTag).toHaveBeenCalledTimes(1);
   });
   it("waits 30 seconds between tries", async () => {
     clock(29_999);
     const fetch = google(csv("A\n1\n"));
-    expect((await refreshGoogle(page)).error).toContain("30 seconds");
+    expect((await refreshGoogle([page])).error).toContain("30 seconds");
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(updateTag).not.toHaveBeenCalled();
   });
   it("keeps the old copy when Google doesn't answer, and waits after that too", async () => {
     clock(30_000, 40_000);
     const fetch = google(csv("A\n1\n"), new Response("", { status: 503 }), csv("A\n1\n"));
-    expect((await refreshGoogle(page)).error).toContain("last copy");
-    expect((await refreshGoogle(page)).error).toContain("30 seconds");
+    expect((await refreshGoogle([page])).error).toContain("last copy");
+    expect((await refreshGoogle([page])).error).toContain("30 seconds");
     expect(fetch).toHaveBeenCalledTimes(3);
     expect(updateTag).not.toHaveBeenCalled();
   });

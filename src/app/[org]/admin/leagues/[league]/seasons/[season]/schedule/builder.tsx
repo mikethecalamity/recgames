@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { StatusText, type RowStatus } from "@/components/autosave";
+import { StatusText, TrashButton, type RowStatus } from "@/components/autosave";
 import { Card, Field, Select } from "@/components/ui";
 import {
   DEFAULT_SETTINGS,
@@ -54,7 +54,8 @@ const clock = (t: string) => {
 const day = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const pack = (games: Game[]) => JSON.stringify(games.map((g) => [g.night, g.slot, g.place, g.home, g.away, !!g.locked]).sort());
+const pack = (games: Game[]) =>
+  JSON.stringify(games.map((g) => [g.night, g.slot, g.place, g.home, g.away, !!g.locked, !!g.exhibition]).sort());
 
 export function ScheduleBuilder({
   setup: loaded,
@@ -321,8 +322,10 @@ export function ScheduleBuilder({
     setAsk(null);
     setStatus({ state: "idle" });
   };
-  const remove = (i: number) => {
-    setGames((list) => list.filter((_, j) => j !== i));
+  /** Off the page's schedule; saved with the rest, and Discard brings them back */
+  const remove = (which: number[], ask: string) => {
+    if (!confirm(`${ask} Nothing changes for anyone else until you save.`)) return;
+    setGames((list) => list.filter((_, j) => !which.includes(j)));
     setOpen(null);
     setSwap(null);
     setStatus({ state: "idle" });
@@ -410,11 +413,56 @@ export function ScheduleBuilder({
           offered.map((t) => [t.id, t.name]),
           (v) => change(i, { away: v }),
         )}
-        <div className="flex items-end">
-          <button type="button" disabled={busy} onClick={() => remove(i)} className={`${secondary} ${red}`}>
-            Remove game
-          </button>
-        </div>
+        <label className="flex items-center gap-2 text-sm sm:self-end sm:py-2">
+          <input
+            type="checkbox"
+            checked={!!g.exhibition}
+            disabled={busy}
+            onChange={(e) => change(i, e.target.checked ? { exhibition: true, locked: true } : { exhibition: undefined })}
+            className="h-4 w-4 accent-emerald-600"
+          />
+          <span>
+            Exhibition <span className="text-neutral-500">(doesn&apos;t count in the standings)</span>
+          </span>
+        </label>
+      </div>
+    );
+  };
+
+  /** A day's lock (just another way to press each game's: on while all of them are) and its trash can */
+  const dayButtons = (n: Night | undefined, list: { g: Game; i: number }[]) => {
+    const open = list.filter(({ g }) => !g.played);
+    if (!open.length) return null;
+    const can = nightOver(setup, n) ? [] : open.filter(({ g }) => !g.exhibition).map(({ i }) => i);
+    const all = open.every(({ g }) => g.locked);
+    const when = n ? `on ${day(n.date)}` : "with no night";
+    const kept = list.length - open.length;
+    return (
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          className={all ? chipOn : chipOff}
+          disabled={busy || !can.length}
+          aria-pressed={all}
+          aria-label={`Lock every game ${when}`}
+          title={all ? "Unlock the whole day" : "Lock the whole day"}
+          onClick={() => {
+            setGames((list) => list.map((g, j) => (can.includes(j) ? { ...g, locked: !all } : g)));
+            setStatus({ state: "idle" });
+          }}
+        >
+          {all ? "🔒" : "🔓"}
+        </button>
+        <TrashButton
+          label={`Remove every game ${when}`}
+          disabled={busy}
+          onClick={() =>
+            remove(
+              open.map(({ i }) => i),
+              `Remove ${plural(open.length, "game")} ${when}?${kept ? ` ${plural(kept, "game")} with a result will stay.` : ""}`,
+            )
+          }
+        />
       </div>
     );
   };
@@ -531,15 +579,26 @@ export function ScheduleBuilder({
                       <span>
                         {i + 1}. {RULE_LABELS[r]}
                       </span>
-                      <button
-                        type="button"
-                        className={chipOff}
-                        disabled={busy || i === 0}
-                        onClick={() => moveUp(i)}
-                        aria-label={`Move up: ${RULE_LABELS[r]}`}
-                      >
-                        ↑
-                      </button>
+                      <span className="flex shrink-0 gap-1">
+                        <button
+                          type="button"
+                          className={chipOff}
+                          disabled={busy || i === 0}
+                          onClick={() => moveUp(i)}
+                          aria-label={`Move up: ${RULE_LABELS[r]}`}
+                        >
+                          ↑
+                        </button>
+                        <button
+                          type="button"
+                          className={chipOff}
+                          disabled={busy || i === ranked.length - 1}
+                          onClick={() => moveUp(i + 1)}
+                          aria-label={`Move down: ${RULE_LABELS[r]}`}
+                        >
+                          ↓
+                        </button>
+                      </span>
                     </li>
                   ))}
                 </ol>
@@ -675,7 +734,7 @@ export function ScheduleBuilder({
         <div className="items-start gap-6 lg:grid lg:grid-cols-2">
           <div className={`min-w-0 space-y-6 ${tab === "games" ? "" : "hidden lg:block"}`}>
             {nightsShown.map(({ id, night: n, list }) => (
-              <Card key={id} title={n ? day(n.date) : "No night"}>
+              <Card key={id} title={n ? day(n.date) : "No night"} action={dayButtons(n, list)}>
                 <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
                   {list.map(({ g, i }) => (
                     <li key={i} id={`game-${i}`} className={`py-2 ${flagged.has(i) ? "border-l-4 border-amber-500 pl-2" : ""}`}>
@@ -684,6 +743,7 @@ export function ScheduleBuilder({
                           <p className="text-xs text-neutral-500">
                             {n?.slots.some((s) => s.id === g.slot) ? clock(n.slots.find((s) => s.id === g.slot)!.time) : "No time"} ·{" "}
                             {n?.places.find((p) => p.key === g.place)?.label ?? "No venue"}
+                            {g.exhibition && " · Exhibition"}
                           </p>
                           <p className="text-sm">
                             {name(g.home)} <span className="text-neutral-500">vs</span> {name(g.away)}
@@ -692,19 +752,21 @@ export function ScheduleBuilder({
                         {g.played ? (
                           <span className="shrink-0 text-xs text-neutral-500">🔒 {g.played}</span>
                         ) : (
-                          <div className="flex shrink-0 gap-1">
+                          <div className="flex shrink-0 items-center gap-1">
                             <button
                               type="button"
                               className={g.locked ? chipOn : chipOff}
-                              disabled={busy || nightOver(setup, n)}
+                              disabled={busy || !!g.exhibition || nightOver(setup, n)}
                               aria-pressed={!!g.locked}
                               aria-label="Lock this game"
                               title={
-                                nightOver(setup, n)
-                                  ? "This night is over, so Generate won't move it"
-                                  : g.locked
-                                    ? "Locked: Generate won't move it"
-                                    : "Lock"
+                                g.exhibition
+                                  ? "An exhibition is always locked"
+                                  : nightOver(setup, n)
+                                    ? "This night is over, so Generate won't move it"
+                                    : g.locked
+                                      ? "Locked: Generate won't move it"
+                                      : "Lock"
                               }
                               onClick={() => change(i, { locked: !g.locked })}
                             >
@@ -727,6 +789,11 @@ export function ScheduleBuilder({
                             >
                               {open === i ? "Done" : "Edit"}
                             </button>
+                            <TrashButton
+                              label={`Remove ${name(g.home)} vs ${name(g.away)}`}
+                              disabled={busy}
+                              onClick={() => remove([i], `Remove ${name(g.home)} vs ${name(g.away)}?`)}
+                            />
                           </div>
                         )}
                       </div>
@@ -779,7 +846,12 @@ export function ScheduleBuilder({
                 >
                   Discard
                 </button>
-                <button type="button" disabled={busy || !games.length} onClick={onSave} className={primary}>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => (games.length || confirm("Save an empty schedule? Every game saved before is removed.")) && onSave()}
+                  className={primary}
+                >
                   Save schedule
                 </button>
               </>

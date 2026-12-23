@@ -4,7 +4,9 @@ import { Page } from "@/components/ui";
 import { requireOrgAdmin } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
 import type { OrgPage } from "@/lib/types";
+import { googleSources } from "@/lib/google-content";
 import { PagesEditor } from "./pages-editor";
+import { RefreshButton } from "./refresh-button";
 
 export const metadata: Metadata = { title: "Pages" };
 
@@ -28,7 +30,15 @@ async function Pages({ params }: { params: PageProps<"/[org]/admin/pages">["para
     .order("created_at")
     .returns<OrgPage[]>();
   return (
-    <Page title="Pages" back={{ href: `/${org.slug}/admin`, label: org.name }}>
+    <Page
+      title="Pages"
+      back={{ href: `/${org.slug}/admin`, label: org.name }}
+      actions={
+        <Suspense fallback={null}>
+          <GoogleRefresh orgId={org.id} pages={[org.about ?? "", ...(data ?? []).map((p) => p.body)]} />
+        </Suspense>
+      }
+    >
       {error ? (
         <p className="text-sm text-red-600">Couldn&apos;t load the pages. Reload to try again.</p>
       ) : (
@@ -36,4 +46,11 @@ async function Pages({ params }: { params: PageProps<"/[org]/admin/pages">["para
       )}
     </Page>
   );
+}
+
+/** Only when a page uses a Google Sheet or Doc */
+async function GoogleRefresh({ orgId, pages }: { orgId: string; pages: string[] }) {
+  const times = (await googleSources(pages)).map((s) => s.at);
+  if (!times.length) return null;
+  return <RefreshButton orgId={orgId} updatedAt={times.includes(null) ? null : Math.min(...(times as number[]))} />;
 }

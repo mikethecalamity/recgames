@@ -4,7 +4,6 @@ import { cache, Suspense } from "react";
 import { Watermark } from "@/components/logo";
 import { RichText } from "@/components/rich-text";
 import { loadOrg } from "@/lib/org-load";
-import { GoogleRefresh } from "../../google-refresh";
 import type { OrgPage } from "@/lib/types";
 
 const loadPage = cache(async (orgSlug: string, slug: string) => {
@@ -35,12 +34,7 @@ async function Content({ params }: { params: PageProps<"/[org]/pages/[page]">["p
   return (
     <>
       <Watermark path={owner.logo_path ?? null} />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h1 className="min-w-0 flex-1 text-3xl font-extrabold tracking-tight">{page.title}</h1>
-        <Suspense fallback={null}>
-          <GoogleRefresh orgId={owner.id} pageId={page.id} source={page.body} />
-        </Suspense>
-      </div>
+      <h1 className="text-3xl font-extrabold tracking-tight">{page.title}</h1>
       <RichText source={page.body} />
     </>
   );

@@ -250,7 +250,7 @@ export const SECTIONS: Section[] = [
         list: [
           "What you save on RecGames shows right away.",
           "Changes in a Google Sheet or Doc take about 5 minutes. After that, the first visitor may still see the old copy, and the next one sees the new one. Google can take a few minutes of its own too.",
-          "Can't wait? As an admin, open the page and choose **Refresh now** at the top. It gets the latest from Google and shows when the page was last updated. It works about once every 30 seconds.",
+          "Can't wait? On your dashboard, open **Pages** and choose **Refresh now** at the top. It gets the latest from Google for all your pages and shows when they were last updated. It works about once every 30 seconds.",
           "**Preview** always asks Google for the latest.",
           'If Google is down, visitors keep seeing the last good copy. If you stop publishing the sheet or Doc, its content comes off your page and visitors see "Couldn\'t load this data" or "this content" in its place.',
         ],

@@ -2,11 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
+import { HideWhilePending } from "@/components/undo-later";
 import { leagueHome } from "@/lib/organizations";
 import { allPlayers } from "@/lib/roster";
 import { adminLeague } from "../../../admin-league";
 import { setRefActive } from "./actions";
 import { AddRef } from "./add-ref";
+import { DeleteRefButton } from "./delete-ref";
 import { ActionButton } from "./controls";
 import { leagueRefs } from "./load";
 
@@ -35,28 +37,31 @@ async function Refs({ params }: { params: Params }) {
         {refs.length === 0 && <p className="text-sm text-neutral-500">No refs yet. They don&apos;t have to be on a team.</p>}
         <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
           {refs.map((r) => (
-            <li key={r.id} className="flex flex-wrap items-center gap-x-2 py-1">
-              <div className="min-w-0 flex-1">
-                <p className={`truncate ${r.active ? "" : "text-neutral-400"}`}>
-                  {r.name}
-                  {!r.active && " · Inactive"}
-                </p>
-                <p className="text-xs break-words text-neutral-500">
-                  {[r.phone, r.email].filter(Boolean).join(" · ") || "No contact info"}
-                </p>
-                {r.active && r.needs && <p className="text-xs text-amber-700 dark:text-amber-400">{r.needs}</p>}
-              </div>
-              <Link
-                href={`/${org.slug}/admin/players/${r.playerId}`}
-                aria-label={`Edit ${r.name}`}
-                className="rounded-lg px-2 py-2 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-              >
-                Edit
-              </Link>
-              <ActionButton action={setRefActive.bind(null, league.id, r.id, !r.active)}>
-                {r.active ? "Mark inactive" : "Mark active"}
-              </ActionButton>
-            </li>
+            <HideWhilePending key={r.id} id={r.id}>
+              <li className="flex flex-wrap items-center gap-x-2 py-1">
+                <div className="min-w-0 flex-1">
+                  <p className={`truncate ${r.active ? "" : "text-neutral-400"}`}>
+                    {r.name}
+                    {!r.active && " · Inactive"}
+                  </p>
+                  <p className="text-xs break-words text-neutral-500">
+                    {[r.phone, r.email].filter(Boolean).join(" · ") || "No contact info"}
+                  </p>
+                  {r.active && r.needs && <p className="text-xs text-amber-700 dark:text-amber-400">{r.needs}</p>}
+                </div>
+                <Link
+                  href={`/${org.slug}/admin/players/${r.playerId}`}
+                  aria-label={`Edit ${r.name}`}
+                  className="rounded-lg px-2 py-2 text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+                >
+                  Edit
+                </Link>
+                <ActionButton action={setRefActive.bind(null, league.id, r.id, !r.active)}>
+                  {r.active ? "Mark inactive" : "Mark active"}
+                </ActionButton>
+                <DeleteRefButton leagueId={league.id} officialId={r.id} name={r.name} />
+              </li>
+            </HideWhilePending>
           ))}
         </ul>
         <div className="border-t border-neutral-200 pt-4 dark:border-neutral-800">

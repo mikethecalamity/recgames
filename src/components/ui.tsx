@@ -88,10 +88,18 @@ export function Radio({ label, hint, ...props }: InputHTMLAttributes<HTMLInputEl
   );
 }
 
-export function Card({ title, children }: { title?: string; children: ReactNode }) {
+/** `action`: a small button in the top right corner */
+export function Card({ title, action, children }: { title?: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="space-y-4 rounded-xl border border-neutral-200 p-4 sm:p-6 dark:border-neutral-800">
-      {title && <h2 className="text-lg font-semibold">{title}</h2>}
+      {action ? (
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">{title}</h2>
+          {action}
+        </div>
+      ) : (
+        title && <h2 className="text-lg font-semibold">{title}</h2>
+      )}
       {children}
     </section>
   );

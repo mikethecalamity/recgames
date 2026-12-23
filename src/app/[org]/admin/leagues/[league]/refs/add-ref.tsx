@@ -88,9 +88,9 @@ export function AddRef({
             </Field>
           </div>
           <div className="flex justify-end">
-            <SubmitButton>Add ref</SubmitButton>
+            <SubmitButton>Add</SubmitButton>
           </div>
-          {/* After "Add ref", so Enter never answers the question by itself */}
+          {/* After "Add", so Enter never answers the question by itself */}
           {same && (
             <div className="space-y-2 rounded-lg border border-amber-500 p-3" role="status">
               <p className="text-sm font-medium">Same person?</p>

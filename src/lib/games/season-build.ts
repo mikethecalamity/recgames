@@ -80,6 +80,8 @@ export interface Game {
   home: string;
   away: string;
   locked?: boolean;
+  /** Doesn't count in the standings. Always locked: the generator would drop it or lose the mark. */
+  exhibition?: boolean;
   /** Has a result, or was postponed or cancelled: never moved, whatever the reason given here ("Final") */
   played?: string;
 }
@@ -130,6 +132,7 @@ export function keepIds(setup: Setup, before: Game[], after: Game[]): Game[] {
       .sort((a, b) => Math.abs((at.get(a.night) ?? 0) - at.get(g.night)!) - Math.abs((at.get(b.night) ?? 0) - at.get(g.night)!))[0];
     if (!found) return;
     g.id = found.id;
+    if (found.exhibition) Object.assign(g, { exhibition: true, locked: true });
     free.splice(free.indexOf(found), 1);
   };
   for (const g of out) claim(g, true);
@@ -199,6 +202,7 @@ export function savedGames(
     venue_id?: string | null;
     home_team_id: string | null;
     away_team_id: string | null;
+    exhibition?: boolean;
   }[],
 ): Game[] {
   const nights = new Map(setup.nights.map((n) => [n.dayId, n]));
@@ -223,6 +227,7 @@ export function savedGames(
       place: place?.key ?? "",
       home: r.home_team_id ?? "",
       away: r.away_team_id ?? "",
+      ...(r.exhibition && { exhibition: true, locked: true }),
     };
   });
   return sortGames(setup, games, order);
@@ -923,10 +928,12 @@ export function improve(setup: Setup, settings: Settings, games: Game[], effort:
     setup,
     games.filter((g) => g.played),
   );
+  const spot = (g: Game) => `${g.night}|${g.slot}|${g.place}|${g.home}|${g.away}`;
+  const exhibitions = new Set(games.filter((g) => g.exhibition).map(spot));
   // Games with a result come back exactly as they were
   const report: OnBest = (next, step, steps) => {
     if (!next) return onBest(next, step, steps);
-    const out = keepIds(setup, games, next);
+    const out = keepIds(setup, games, next).map((g) => (exhibitions.has(spot(g)) ? { ...g, exhibition: true, locked: true } : g));
     if (!setup.underway) return onBest(out, step, steps);
     const stay = locked.filter((g) => !elsewhere.includes(g));
     onBest(sortGames(setup, [...withLocked(stay, out), ...elsewhere]), step, steps);
@@ -1088,7 +1095,8 @@ export function checkGames(setup: Setup, raw: unknown, played: Game[] = []): Gam
       place: g.place as string,
       home: home.id,
       away: away.id,
-      locked: g.locked === true,
+      locked: g.locked === true || g.exhibition === true,
+      ...(g.exhibition === true && { exhibition: true }),
     };
   });
   const error = issuesOf(setup, [...games, ...played]).find((i) => i.level === "error");
@@ -1112,6 +1120,7 @@ export function saveRows(setup: Setup, games: Game[], timeZone: string) {
       starts_at: zonedInstant(night.date, night.slots.find((s) => s.id === g.slot)!.time, timeZone).toISOString(),
       home_team_id: g.home,
       away_team_id: g.away,
+      exhibition: !!g.exhibition,
     };
   });
 }

@@ -117,9 +117,7 @@ export function ImportCard({
           </ul>
           {plan.playoffs > 0 && <p className="text-sm text-neutral-500">{count(plan.playoffs, "playoff game")} left out.</p>}
           {plan.scored > 0 && (
-            <p className="text-sm text-neutral-500">
-              {count(plan.scored, "game")} with a score, a status or marked an exhibition: loaded without it.
-            </p>
+            <p className="text-sm text-neutral-500">{count(plan.scored, "game")} with a score or a status: loaded without it.</p>
           )}
           {plan.unplaced > 0 && (
             <label className={`flex items-center gap-2 text-sm ${amber}`}>

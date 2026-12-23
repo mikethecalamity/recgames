@@ -80,6 +80,12 @@ describe("loading a CSV into a season", () => {
     expect(plan.games).toHaveLength(2);
   });
 
+  it("keeps the file's exhibitions", () => {
+    const plan = loadCsv(setup, csv([clean[0].replace("Match", "Exhibition"), ...clean.slice(1)]), sport);
+    expect(plan.games.map((g) => !!g.exhibition)).toEqual([true, false, false, false]);
+    expect(plan.scored).toBe(0);
+  });
+
   it("keeps a saved game's id when the file has the same game", () => {
     const saved: Game[] = [{ id: "m1", night: "d1", slot: "early", place: "c2", home: "t0", away: "t1" }];
     const games = keepIds(setup, saved, loadCsv(setup, csv(clean), sport).games);

@@ -77,6 +77,15 @@ export async function setRefActive(leagueId: string, officialId: string, active:
   return error ? failed(error) : done(admin, { official_id: officialId, active });
 }
 
+/** Off the league's refs and its seasons'; played games keep them, and they stay one of the organization's players. */
+export async function removeRef(leagueId: string, officialId: string): Promise<Result> {
+  const admin = await requireLeagueAdmin(leagueId);
+  if (!isUuid(officialId)) return { error: BAD };
+  const { error } = await admin.supabase.rpc("remove_ref", { p_league: admin.league.id, p_official: officialId });
+  if (error?.code === "PGRST202") return { error: "Almost ready: try again in a minute." };
+  return error ? failed(error) : done(admin, { official_id: officialId, removed: true });
+}
+
 export async function addSeasonRef(leagueId: string, eventId: string, officialId: string): Promise<Result> {
   const admin = await requireLeagueAdmin(leagueId);
   await leagueEvent(admin, eventId);

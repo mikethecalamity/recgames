@@ -47,7 +47,6 @@ export async function saveSchedule(
   } catch (e) {
     return { error: (e as Error).message };
   }
-  if (!games.length && !played.length) return { error: "There are no games to save." };
 
   const version = Number.isInteger(input.version) ? (input.version as number) : null;
   const { error } = await supabase.rpc("save_schedule", {

@@ -91,7 +91,7 @@ export async function loadSchedule(supabase: Client, league: League, seasonId: s
   const nights = new Map(setup.nights.map((n) => [n.dayId, n]));
   const games = savedGames(setup, matchRows).map((g) => {
     const result = played.get(g.id!);
-    const stays = !!result || nightOver(setup, nights.get(g.night)) || locked.has(gameKey(g));
+    const stays = !!result || nightOver(setup, nights.get(g.night)) || g.locked || locked.has(gameKey(g));
     return { ...g, ...(stays && { locked: true }), ...(result && { played: result }) };
   });
   // Read before the games, so it's never newer than they are

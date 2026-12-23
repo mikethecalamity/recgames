@@ -195,6 +195,24 @@ describe("saving", () => {
     expect(() => checkGames(s, [game, { ...game, home: "t2", away: "t3" }])).toThrow("same venue");
   });
 
+  it("keeps an exhibition marked and locked, saved or not, through a save and Improve", () => {
+    const [saved] = savedGames(s, [
+      { id: "m1", day_id: "d0", slot_id: "s18:30", court_id: "c1", home_team_id: "t0", away_team_id: "t1", exhibition: true },
+    ]);
+    expect(saved).toMatchObject({ exhibition: true, locked: true });
+    const checked = checkGames(s, [{ ...game, exhibition: true, locked: false }]);
+    expect(checked[0]).toMatchObject({ exhibition: true, locked: true });
+    expect(saveRows(s, [...checked, { ...game, night: "spring" }], "UTC").map((r) => r.exhibition)).toEqual([true, false]);
+    for (const own of [saved, checked[0]]) {
+      let best: Game[] = [];
+      improve(s, DEFAULT_SETTINGS, [own, { ...game, night: "spring" }], "low", (g) => (best = g ?? best));
+      expect(best.map((g) => [g.night, !!g.exhibition])).toEqual([
+        ["d0", true],
+        ["spring", false],
+      ]);
+    }
+  });
+
   it("reads stored settings, ignoring junk", () => {
     expect(readSettings({ meetings: 99, rules: "x" })).toEqual(DEFAULT_SETTINGS);
     expect(readSettings({ meetings: 2, rules: ["court_split"] }).rules[0]).toBe("court_split");

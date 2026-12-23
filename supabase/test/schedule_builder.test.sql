@@ -101,6 +101,20 @@ from (values
   ('{"sets":9}', '%format doesn''t fit%')
 ) t(bad, want);
 
+-- An exhibition: marked on a new game, kept when the save says nothing, and taken off when it says so
+savepoint exhibitions;
+select pg_temp.save(pg_temp.games('{"exhibition":true}'));
+select pg_temp.check((select count(*) filter (where exhibition) = 1 and count(*) = 2 from matches), 'one new exhibition');
+create function pg_temp.again(p_extra jsonb) returns int language sql as $$
+  select pg_temp.save(jsonb_build_array((pg_temp.games() -> 0) || p_extra
+    || jsonb_build_object('id', (select id from matches where court_id is not null)), pg_temp.games() -> 1))
+$$;
+select pg_temp.again('{}');
+select pg_temp.check((select exhibition from matches where court_id is not null), 'still an exhibition');
+select pg_temp.again('{"exhibition":false}');
+select pg_temp.check((select not exhibition from matches where court_id is not null), 'a regular game again');
+rollback to exhibitions;
+
 -- A game sent with its id is that game: note, format and sets stay, wherever it moves and whichever side is home
 update matches set note = 'Bring the net', sets = 2 where home_team_id = '40000000-0000-0000-0000-000000000001';
 create temp table before as select id, home_team_id from matches;

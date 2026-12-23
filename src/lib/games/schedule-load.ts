@@ -28,7 +28,7 @@ export interface LoadPlan {
   /** Games that can't be placed because of what's missing */
   unplaced: number;
   playoffs: number;
-  /** Games that come in without their score, status or exhibition mark */
+  /** Games that come in without their score or status */
   scored: number;
   /** The games that can be placed, locked */
   games: Game[];
@@ -139,7 +139,7 @@ export function loadCsv(setup: Setup, text: string, sport: Sport, answers: LoadA
   const missing = { dates: new Set<string>(), times: new Set<string>(), courts: new Set(out.missing.courts) };
   const lines: number[] = [];
   for (const g of file.games) {
-    if (g.sets.length || g.status !== "scheduled" || g.exhibition) out.scored++;
+    if (g.sets.length || g.status !== "scheduled") out.scored++;
     const night = setup.nights.find((n) => n.date === g.date);
     const slot = night?.slots.find((s) => s.time === g.time);
     const key = place.get(placeKey(g));
@@ -155,7 +155,15 @@ export function loadCsv(setup: Setup, text: string, sport: Sport, answers: LoadA
       continue;
     }
     lines.push(g.line);
-    out.games.push({ night: night.dayId, slot: slot.id, place: at.key, home, away, locked: true });
+    out.games.push({
+      night: night.dayId,
+      slot: slot.id,
+      place: at.key,
+      home,
+      away,
+      locked: true,
+      ...(g.exhibition && { exhibition: true }),
+    });
   }
   out.missing.dates = [...missing.dates];
   out.missing.times = [...missing.times];

@@ -1,5 +1,4 @@
 import { unstable_cache, updateTag } from "next/cache";
-import { cache } from "react";
 import { docBlocks, docPageUrl, fillDocs, type LoadDoc } from "./doc-html";
 import { fillSheets, sheetCsvUrl, type LoadSheet } from "./sheet-html";
 
@@ -59,7 +58,7 @@ const kept = <T>(load: (url: string) => Promise<T>, url: string) =>
   unstable_cache(async () => ({ value: await load(url), at: Date.now() }), ["google-copy", url], { revalidate: 300, tags: [tagOf(url)] })();
 
 /** What an admin typed, with its Google Docs and Sheets filled in. `fresh` asks Google now: an admin wants to see what they just changed. */
-export const fillGoogle = cache(async (source: string, fresh = false) => {
+export async function fillGoogle(source: string, fresh = false) {
   const sources: Source[] = [];
   const from =
     <T>(load: (url: string) => Promise<T>) =>
@@ -74,15 +73,21 @@ export const fillGoogle = cache(async (source: string, fresh = false) => {
   const docs = await fillDocs(source, from(fetchDoc));
   const sheets = await fillSheets(docs.source, from(fetchSheet));
   return { source: sheets.source, problems: [...docs.problems, ...sheets.problems], sources };
-});
+}
+
+/** Every Google Sheet and Doc these pages use, once each */
+export async function googleSources(pages: string[]): Promise<Source[]> {
+  const filled = await Promise.all(pages.map((source) => fillGoogle(source)));
+  return [...new Map(filled.flatMap((f) => f.sources).map((s) => [s.url, s])).values()];
+}
 
 const REFRESH_EVERY = 30_000;
 // shortcut: counts tries on one server only (a try that failed leaves no newer copy to go by), move to the database if Google complains
 const lastTry = new Map<string, number>();
 
-/** Replaces the kept copies a page uses with Google's latest. Server actions only. A copy stays until Google has answered. */
-export async function refreshGoogle(source: string): Promise<{ error?: string }> {
-  const { sources } = await fillGoogle(source);
+/** Replaces the kept copies these pages use with Google's latest. Server actions only. A copy stays until Google has answered. */
+export async function refreshGoogle(pages: string[]): Promise<{ error?: string }> {
+  const sources = await googleSources(pages);
   const now = Date.now();
   const due = sources.filter((s) => now - Math.max(s.at ?? -Infinity, lastTry.get(s.url) ?? -Infinity) >= REFRESH_EVERY);
   if (sources.length && !due.length) return { error: "That was checked less than 30 seconds ago. Try again soon." };

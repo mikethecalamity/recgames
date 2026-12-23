@@ -201,8 +201,9 @@ RecDraft's sister app or talk about drafting.
   level down, paragraphs, bold, italic, links, simple tables and lists, nested and numbered as in the Doc, with none of
   Google's look and no pictures. `data-collapse="h3"` makes each h3 (Google's Heading 2) open and close what's under it, up to
   the next heading as big or bigger. Visitors read "Couldn't load this content." when there's no copy. There's no photo upload for pages (Mike, Dec 23).
-  Admins see **Refresh now** at the top right of a page (or About) that uses either, with when it was last updated: it replaces
-  the copy with Google's latest, at most every 30 seconds for each sheet or Doc, and keeps the old copy if Google doesn't answer (Mike, Dec 23).
+  **Refresh now**, at the top right of the admin Pages screen only (Mike, Dec 23), replaces every page's copies (and About's) with
+  Google's latest and shows when they were last updated. At most every 30 seconds for each sheet or Doc; the old copy stays if
+  Google doesn't answer. Visitors can't refresh.
 - **Help** (`/help`, in the footer; Mike, Dec 23) lists guides, as RecDraft does. The first is **Custom pages**
   (`/help/custom-pages`, linked from Pages and its editor), with examples shown as a real page would. **Copy Markdown for AI**
   at its top right copies the same guide plus exact rules, light and dark colors and design advice, to paste into an AI that
@@ -214,6 +215,9 @@ RecDraft's sister app or talk about drafting.
   (Mike, Dec 23). Capitals in an address don't matter.
   Lists of organizations show their logos. Season tiles: Settings, Venues, Teams, Referees,
   Schedule (Referees above it: Mike, Dec 23), Scores and Playoffs; **View schedule** opens the public page.
+- A league's **Referees** list has a trash can for each ref (Mike, Dec 23), with Undo: they come off the league and all its
+  seasons, their upcoming games open up and their score links stop. Played games keep them, and they stay a player.
+  **Mark inactive** only pauses them.
 - **Players** belong to the organization: contacts, photos, extra fields, history, merge duplicates, CSV in and out.
   Adding someone to a roster (by hand or CSV) links them by name and asks when unsure. Seasons flag missing contacts.
 - **Seasons:** name, start date, weekdays, weeks and skipped dates; times, venues and places to play for all days or per weekday.
@@ -271,7 +275,7 @@ RecDraft's sister app or talk about drafting.
   admins add those on the match page. They must add up to the final score, and are hidden if it's changed later.
 - **Logos and sponsors:** organization → league → season, each able to use its own. A league's sponsors work like a season's
   (Mike, Dec 23): none, the organization's (to start), those plus its own, or only its own.
-- **Exhibition matches** (Mike, Dec 23): an Exhibition checkbox in the add/edit score box (Scores page, public schedule and match page; it saves with or without a score), or Type `Exhibition` in the
+- **Exhibition matches** (Mike, Dec 23): an Exhibition checkbox in the add/edit score box (Scores page, public schedule and match page; it saves with or without a score), under Edit on the Schedule page, or Type `Exhibition` in a schedule or the
   season import. Played, scored and shown like any other with an "Exhibition" label, but left out of the standings, the playoff
   seeds and the streak. Playoff seeds don't wait for one without a score.
 - **Scorecards on or off** (Mike, Dec 23): a switch by the block's title, on the league and the season. On opens the settings; off
@@ -327,12 +331,16 @@ League            (sport, time zone, privacy, who enters scores, tiebreaker orde
 
 ## Schedule page
 
-- **Games by hand:** add, move, swap, remove or lock any game. **Import schedule** loads a CSV into the season (Date, Time,
+- **Games by hand:** add, move, swap, remove or lock any game. A trash can on each game, and one in the corner of
+  each day for all its games (Mike, Dec 23), ask first; games with a result stay, and nothing is saved until **Save schedule**.
+  **Edit** has an Exhibition checkbox (Mike, Dec 23): an exhibition is always locked. **Import schedule** loads a CSV into the season (Date, Time,
   Venue, Type, Team 1, Team 2): its games come in locked, and names that don't match are asked about.
 - **Generate** fills in the rest around locked games. The admin sets how many games, the
   rule order, team conflicts, games per week (several game days) and how long to try. **This is good** stops early with the
   best so far; **Improve** works from the schedule on the page.
-- **Rule order** is a list the admin rearranges; "Usual order" puts it back. An order saved before repeats left the list
+- **A day's lock** (Mike, Dec 23), by its trash can, locks or unlocks all its games at once. It only shows whether they're all
+  locked: unlock one and the day's opens while the others stay locked.
+- **Rule order** is a list the admin rearranges with up and down arrows; "Usual order" puts it back. An order saved before repeats left the list
   becomes today's usual order if it was never changed, and otherwise keeps the admin's choices.
 - A final week that repeats week 1 has no setting of its own (Mike, Dec 22): enter or import those games and lock them.
 - **Team conflicts:** two teams that never play at the same time, unless they play each other: added here with **+ Conflict** (two boxes appear, and the pair saves once both

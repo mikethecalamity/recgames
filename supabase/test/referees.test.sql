@@ -206,4 +206,40 @@ update seasons set archived_at = now() where slug = 'fall';
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
 select pg_temp.err(format('select set_ref(%L, null)', fall), '%Unarchive%') from ids;
 
+
+-- remove_ref: only this league's admins and refs. Gone from every season, archived too; played games keep them, and they
+-- stay a player who can be added again.
+reset role;
+update seasons set archived_at = null where slug = 'fall';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
+select set_ref_active(lg, refs.ann, true), add_season_ref(fall, refs.ann) from ids, refs;
+select set_ref(fall, refs.ann, p_match => '70000000-0000-0000-0000-000000000002') from ids, refs;
+select set_ref(fall, refs.ann, p_day => '30000000-0000-0000-0000-000000000001') from ids, refs;
+select set_ref(fall, refs.ann) from ids, refs;
+select pg_temp.act('service_role');
+insert into access_links (token, kind, event_id, official_id, plays_on)
+  select 'ref-token-000000000000001', 'ref', fall, refs.ann, current_date from ids, refs;
+reset role;
+update seasons set archived_at = now() where slug = 'fall';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a3');
+select pg_temp.err(format('select remove_ref(%L, %L)', lg, refs.ann), '%Only league admins%') from ids, refs;
+select pg_temp.err(format('select remove_ref(%L, %L)', jr, refs.ann), '%aren''t one of this league%') from ids, refs;
+select pg_temp.act('anon');
+select pg_temp.err(format('select remove_ref(%L, %L)', lg, elmer), '%permission denied%') from ids;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
+select remove_ref(lg, refs.ann) from ids, refs;
+select pg_temp.check((select count(*) from league_officials, refs, ids where official_id = refs.ann and league_id = lg) = 0, 'off the league');
+select pg_temp.check((select count(*) from event_officials, refs where official_id = refs.ann) = 0, 'off its seasons');
+select pg_temp.check((select count(*) from ref_assignments, refs where official_id = refs.ann and match_id is null) = 0, 'no rules left');
+select pg_temp.check((select count(*) from ref_assignments, refs where official_id = refs.ann
+  and match_id = '70000000-0000-0000-0000-000000000002') = 0, 'the upcoming game opens up');
+select pg_temp.check((select count(*) from ref_assignments, refs where official_id = refs.ann and match_id in
+  ('70000000-0000-0000-0000-000000000003', '70000000-0000-0000-0000-000000000004')) = 2, 'played games keep ann');
+select pg_temp.check((select count(*) from players, ids where id = ann) = 1, 'still a player');
+reset role;
+select pg_temp.check((select revoked_at is not null from access_links where token = 'ref-token-000000000000001'), 'link turned off for good');
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
+select pg_temp.err(format('select remove_ref(%L, %L)', lg, refs.ann), '%aren''t one of this league%') from ids, refs;
+select pg_temp.check(add_ref(lg, ann) is not null, 'can be added again') from ids;
+
 rollback;

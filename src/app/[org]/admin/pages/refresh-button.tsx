@@ -1,15 +1,15 @@
 "use client";
 
 import { useState, useSyncExternalStore, useTransition } from "react";
-import { refreshPage } from "./google-actions";
+import { refreshPages } from "./google-actions";
 
 const never = () => () => {};
 
-/** `updatedAt`: when the oldest of the page's copies was made, or null when one couldn't be loaded. `pageId` null = About. */
-export function RefreshButton({ orgId, pageId, updatedAt }: { orgId: string; pageId: string | null; updatedAt: number | null }) {
+/** `updatedAt`: when the oldest copy of a Google Sheet or Doc was made, or null when one couldn't be loaded. */
+export function RefreshButton({ orgId, updatedAt }: { orgId: string; updatedAt: number | null }) {
   const [error, setError] = useState("");
   const [busy, start] = useTransition();
-  // In the visitor's own time zone, which the server doesn't know
+  // In the admin's own time zone, which the server doesn't know
   const time = useSyncExternalStore(
     never,
     () => (updatedAt ? new Date(updatedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""),
@@ -24,7 +24,7 @@ export function RefreshButton({ orgId, pageId, updatedAt }: { orgId: string; pag
         onClick={() =>
           start(async () => {
             try {
-              setError((await refreshPage(orgId, pageId)).error ?? "");
+              setError((await refreshPages(orgId)).error ?? "");
             } catch {
               setError("Couldn't reach the server. Check your connection and try again.");
             }
@@ -40,7 +40,7 @@ export function RefreshButton({ orgId, pageId, updatedAt }: { orgId: string; pag
         </p>
       )}
       <p className="basis-full text-right text-xs text-neutral-500">
-        {time && `Last updated ${time}. `}Google can take about 5 minutes to publish an edit. Only admins see this.
+        {time && `Last updated ${time}. `}Google can take about 5 minutes to publish an edit.
       </p>
     </>
   );
