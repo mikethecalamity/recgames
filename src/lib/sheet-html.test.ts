@@ -78,6 +78,13 @@ describe("fillSheets", () => {
     expect(many.html.match(/<p>/g)).toHaveLength(1000);
     expect(many.problems[0]).toContain("1,000");
   });
+  it("stops before a page gets too big or too slow", async () => {
+    const big = await show("{{A}}".repeat(19_000), `A\n${"x".repeat(50_000)}\n`);
+    expect(big.html.length).toBeLessThan(100);
+    expect(big.problems[0]).toContain("too much");
+    const slow = await show('<p data-if="B">x</p>'.repeat(5000), "A,B\n" + "1,\n".repeat(1000));
+    expect(slow.problems[0]).toContain("too much");
+  });
   it("never asks for another site's address, and shows visitors a short message", async () => {
     const load = vi.fn();
     const r = await fillSheets(page("{{A}}", "https://x.example/a.csv"), load);

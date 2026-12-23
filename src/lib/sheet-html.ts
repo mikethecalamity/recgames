@@ -7,7 +7,8 @@ import { parseCsv } from "./csv";
 const TEMPLATE = /<template\b(?=[^>]*\sdata-sheet\s*=)([^>]*)>([\s\S]*?)<\/template\s*>/gi;
 const MAX_ROWS = 1000;
 const MAX_SHEETS = 10;
-const MAX_HTML = 2_000_000;
+/** Characters of template and values worked through for one page: every visit fills it in again */
+const MAX_WORK = 2_000_000;
 const FAILED = "<p>Couldn&#39;t load this data.</p>";
 
 /** A sheet's CSV, or null when it isn't published. Throws when Google can't be reached. */
@@ -38,7 +39,7 @@ export function sheetCsvUrl(link: string): string | null {
   return `https://docs.google.com/spreadsheets/d/e/${id}/pub?${gid && /^\d+$/.test(gid) ? `gid=${gid}&` : ""}single=true&output=csv`;
 }
 
-function fillRows(template: string, csv: string, room: number): { html: string; problems: string[] } {
+function fillRows(template: string, csv: string, room: { left: number }): { html: string; problems: string[] } {
   const [header = [], ...rows] = parseCsv(csv);
   const columns = header.map((h) => h.trim());
   const missing = new Set<string>();
@@ -53,6 +54,8 @@ function fillRows(template: string, csv: string, room: number): { html: string; 
     .replace(/\{\{([^{}<]*)\}\}/g, (_, name) => `{{${column(name)}}}`)
     .replace(/(\sdata-if\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (_, start, a, b) => `${start}"${column(a ?? b)}"`);
 
+  const tokens = [...numbered.matchAll(/\{\{(\d+)\}\}/g)];
+
   const problems: string[] = [];
   if (missing.size) {
     const names = [...missing].map((m) => `"${m}"`).join(", ");
@@ -63,6 +66,12 @@ function fillRows(template: string, csv: string, room: number): { html: string; 
 
   let html = "";
   for (const row of rows.slice(0, MAX_ROWS)) {
+    room.left -= numbered.length;
+    for (const [, i] of tokens) room.left -= row[Number(i)]?.length ?? 0;
+    if (room.left < 0) {
+      problems.push("That's too much to show: some rows were left out.");
+      break;
+    }
     const fill = (text: string, value: (s: string) => string) => text.replace(/\{\{(-?\d+)\}\}/g, (_, i) => value(row[Number(i)] ?? ""));
     html += sanitizeHtml(numbered, {
       // Everything stays for richText to judge; this only puts the values in, as text
@@ -75,10 +84,6 @@ function fillRows(template: string, csv: string, room: number): { html: string; 
       textFilter: (text) => fill(text, (s) => encode(s)),
       exclusiveFilter: (f) => "data-if" in f.attribs && !row[Number(f.attribs["data-if"])]?.trim(),
     });
-    if (html.length > room) {
-      problems.push("That's too much to show: some rows were left out.");
-      break;
-    }
   }
   return { html, problems };
 }
@@ -107,11 +112,12 @@ export async function fillSheets(source: string, load: LoadSheet): Promise<{ sou
       }
     }),
   );
+  const room = { left: MAX_WORK };
   let out = "";
   let at = 0;
   found.forEach((m, i) => {
     const sheet = sheets[i];
-    const r = "csv" in sheet ? fillRows(m[2], sheet.csv, MAX_HTML - out.length) : { html: FAILED, problems: [sheet.problem] };
+    const r = "csv" in sheet ? fillRows(m[2], sheet.csv, room) : { html: FAILED, problems: [sheet.problem] };
     out += source.slice(at, m.index) + r.html;
     at = m.index + m[0].length;
     problems.push(...r.problems);

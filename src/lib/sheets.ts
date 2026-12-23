@@ -8,7 +8,7 @@ const allowed = (url: URL) =>
 /** A published sheet's CSV straight from Google; null when it isn't published. Throws on anything else. */
 export async function fetchSheet(address: string): Promise<string | null> {
   if (sheetCsvUrl(address) !== address) throw new Error("Not a published sheet");
-  const signal = AbortSignal.timeout(8000);
+  const signal = AbortSignal.timeout(5000);
   let url = new URL(address);
   for (let hop = 0; hop < 5; hop++) {
     const res = await fetch(url, { redirect: "manual", cache: "no-store", signal });
