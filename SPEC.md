@@ -169,6 +169,8 @@ RecDraft's sister app or talk about drafting.
 - **Organization admin** (`/<org>/admin`): settings, admins, leagues (with multiple leagues) and players.
 - **Dashboard order** (Mike, Dec 23): the organization and league dashboards follow the season's: admins, settings, venues,
   referees, players, playoffs, and activity last.
+- **Activity in blocks** (Mike, Dec 23): one person's settings changes, or the same thing done again, with under 30 minutes
+  between are one block ("changed the settings"), and **What changed** lists them.
 - **League admin** (`/<org>/admin/leagues/<league>`): settings (name, homepage, private, sport, time zone, who enters scores,
   tiebreaker order, match format, volleyball scoring), and admins: owners and admins, email invites, at least one owner
   always. Owners manage admins. Changes go to the activity log.

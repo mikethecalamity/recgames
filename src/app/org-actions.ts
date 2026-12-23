@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { changedKeys } from "@/lib/league-settings";
 import { parsePrivacy } from "@/lib/privacy";
 import { isUuid, cleanEmail } from "@/lib/accounts";
 import { logOrgAction } from "@/lib/activity";
@@ -117,13 +118,11 @@ export async function saveOrgSettings(orgId: string, _: FormState, fd: FormData)
   if (name.length > 100) return { error: "That name is too long." };
   const rule = text(fd, "contact_rule");
   if (!isContactRule(rule)) return { error: "Pick what players need to give." };
-  const { error } = await supabase
-    .from("organizations")
-    .update({ name, contact_rule: rule, name_sort: fd.get("name_sort") === "last" ? "last" : "first" })
-    .eq("id", org.id);
+  const values = { name, contact_rule: rule, name_sort: fd.get("name_sort") === "last" ? "last" : "first" };
+  const { error } = await supabase.from("organizations").update(values).eq("id", org.id);
   if (error) return { error: "Couldn't save settings." };
   refresh();
-  await logOrgAction(org.id, user, "org_settings_saved", { detail: { contact_rule: rule } });
+  await logOrgAction(org.id, user, "org_settings_saved", { detail: { changed: changedKeys(org, values) } });
   return { message: "Saved." };
 }
 
@@ -133,6 +132,7 @@ export async function startMultipleLeagues(orgId: string, _: FormState, fd: Form
   const picked = leagueFields(fd);
   if ("error" in picked) return picked;
   const { error } = await supabase.rpc("start_multiple_leagues", { p_org: org.id, p_name: picked.name, p_slug: picked.slug });
+  if (error?.code === "23505") return { error: "One of your seasons uses that address. Pick another." };
   if (error) return { error: error.code === "55000" ? "Multiple leagues is already on." : "Couldn't turn it on." };
   await logOrgAction(org.id, user, "org_settings_saved", { detail: { multiple_leagues: true } });
   redirect(`/${org.slug}/admin/leagues`);
@@ -191,7 +191,7 @@ export async function saveOrgPrivacy(orgId: string, _: FormState, fd: FormData):
   if (error?.code === "PGRST204") return { error: "Almost ready: try again in a minute." };
   if (error) return { error: "Couldn't save settings." };
   refresh();
-  await logOrgAction(org.id, user, "org_settings_saved", { detail: { ...values } });
+  await logOrgAction(org.id, user, "org_settings_saved", { detail: { changed: changedKeys(org, values) } });
   return { message: "Saved." };
 }
 
@@ -228,7 +228,7 @@ export async function createLeague(orgId: string, _: FormState, fd: FormData): P
   const { data, error } = await supabase.rpc("create_league", { p_org: org.id, p_name: name, p_slug: slug });
   if (error)
     return {
-      error: error.code === "23505" ? "That address is taken, or another league's old links use it." : "Couldn't create the league.",
+      error: error.code === "23505" ? "That address is taken, or a season or old link uses it." : "Couldn't create the league.",
     };
   await logOrgAction(org.id, user, "league_created", { detail: { league_id: data, name } });
   redirect(leagueAdminPath(org.slug, slug));

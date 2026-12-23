@@ -25,7 +25,7 @@ export interface OldAddress {
   slug: string;
   league_id: string;
   season_id: string | null;
-  league: { name: string; is_main: boolean } | null;
+  league: { name: string; is_main: boolean; had_org_address?: boolean } | null;
   season: { name: string } | null;
 }
 
@@ -41,7 +41,10 @@ export function leadsTo(
   for (const o of old) {
     if (o.slug.toLowerCase() !== slug) continue;
     if (o.season_id) {
-      const same = taker.kind === "season" ? o.league_id === taker.league.id && o.season_id !== taker.id : o.league?.is_main;
+      const same =
+        taker.kind === "season"
+          ? o.league_id === taker.league.id && o.season_id !== taker.id
+          : o.league?.is_main || o.league?.had_org_address;
       if (same && o.season) return o.season.name;
     } else if (o.league && (taker.kind === "league" ? o.league_id !== taker.id : taker.league.is_main && !o.league.is_main)) {
       return o.league.name;

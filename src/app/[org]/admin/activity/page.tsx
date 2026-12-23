@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { accountFullName } from "@/lib/account-name";
 import { ACTIVITY_KINDS } from "@/lib/activity";
-import { activityDetail } from "@/lib/activity-lines";
+import { activityDetail, groupLines, groupRows } from "@/lib/activity-lines";
 import { requireOrgStaff } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
@@ -12,7 +12,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Activity" };
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 100;
 
 interface Row {
   id: number;
@@ -20,6 +20,7 @@ interface Row {
   action: string;
   detail: Record<string, unknown>;
   user_id: string | null;
+  league_id: string;
   events: { seasons: { name: string } | null } | null;
 }
 
@@ -46,7 +47,7 @@ async function Activity({ params, searchParams }: Pick<PageProps<"/[org]/admin/a
   // Row-level security leaves out the leagues (and organization events) this admin can't see
   const { data, count, error } = await supabase
     .from("activity_log")
-    .select("id, at, action, detail, user_id, events(seasons(name))", { count: "exact" })
+    .select("id, at, action, detail, user_id, league_id, events(seasons(name))", { count: "exact" })
     .in("league_id", league ? [league.id] : (leagues ?? []).map((l) => l.id))
     .order("at", { ascending: false })
     .order("id", { ascending: false })
@@ -83,10 +84,13 @@ async function Activity({ params, searchParams }: Pick<PageProps<"/[org]/admin/a
       ) : (
         <Card>
           <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
-            {rows.map((r) => {
-              const what = activityDetail(r, names);
-              const season = r.events?.seasons?.name;
-              const label = r.action === "admin_login" ? "signed in" : (ACTIVITY_KINDS[r.action] ?? "made a change").toLowerCase();
+            {groupRows(rows).map((g) => {
+              const r = g.rows[0];
+              const many = g.rows.length > 1;
+              const season = r.events?.seasons?.name ?? (many && names.seasons.get(String(r.detail.season_id ?? r.detail.season)));
+              const kind = r.action === "admin_login" ? "signed in" : (ACTIVITY_KINDS[r.action] ?? "made a change").toLowerCase();
+              const label = !many ? kind : g.settings ? "changed the settings" : `${kind} ${g.rows.length} times`;
+              const what = [season, !many && activityDetail(r, names)].filter(Boolean).join(" · ");
               return (
                 <li key={r.id} className="space-y-0.5 py-2 first:pt-0 last:pb-0">
                   <p className="break-words">
@@ -94,12 +98,22 @@ async function Activity({ params, searchParams }: Pick<PageProps<"/[org]/admin/a
                     <span className="font-medium">{r.user_id ? (names.admins.get(r.user_id) ?? "An admin") : "Captain or ref"}</span>{" "}
                     <span className="text-neutral-600 dark:text-neutral-300">
                       {label}
-                      {[season, what].filter(Boolean).length > 0 && `: ${[season, what].filter(Boolean).join(" · ")}`}
+                      {what && `: ${what}`}
                     </span>
                   </p>
                   <time dateTime={r.at} className="block text-xs text-neutral-500">
                     {when.format(new Date(r.at))}
                   </time>
+                  {many && (
+                    <details>
+                      <summary className="cursor-pointer text-xs font-medium text-emerald-700 dark:text-emerald-400">What changed</summary>
+                      <ul className="mt-1 list-disc space-y-0.5 pl-5 text-neutral-600 dark:text-neutral-300">
+                        {groupLines(g.rows, names, ACTIVITY_KINDS).map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
                 </li>
               );
             })}

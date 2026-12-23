@@ -21,7 +21,7 @@ begin
     -- Its own list wasn't showing, so it isn't part of what this season had
     delete from sponsors where season_id = s.id;
   end if;
-  -- The league's sponsors first (as they show today), then any of the season's own after them
+  -- What the league shows first (as it shows today), then any of the season's own after them
   update sponsors set sort_order = sort_order + 100000 where season_id = s.id;
   insert into sponsors (org_id, league_id, season_id, name, link_url, logo_path, tile, sort_order, created_at)
   select org.id, s.league_id, s.id, l.name, l.link_url, l.logo_path, l.tile,

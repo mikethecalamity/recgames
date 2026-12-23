@@ -30,7 +30,7 @@ export async function oldAddresses(
 ): Promise<OldAddress[]> {
   const q = supabase
     .from("old_addresses")
-    .select("slug, league_id, season_id, league:leagues(name, is_main), season:seasons(name)")
+    .select("slug, league_id, season_id, league:leagues(name, is_main, had_org_address), season:seasons(name)")
     .eq("org_id", orgId)
     .not("league_id", "is", null);
   const { data } = await (slug === undefined ? q : q.eq("slug", slug)).returns<OldAddress[]>();

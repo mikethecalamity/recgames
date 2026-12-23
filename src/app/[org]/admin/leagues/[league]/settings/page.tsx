@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 import { PrivacySettings } from "@/components/privacy-settings";
 import { Card, Page } from "@/components/ui";
@@ -31,11 +32,19 @@ async function LeagueAdmin({ params }: { params: PageProps<"/[org]/admin/leagues
       {/* With one league, the organization's settings hold the logo and sponsors */}
       {org.multiple_leagues && <LogoCard level="league" id={league.id} logoPath={league.logo_path ?? null} inherited={org.logo_path} />}
       <LeagueSettings league={league} textsOff={await textsBlocked(org.contact_rule)} />
-      {!league.is_main && (
-        <Card title="Address">
+      <Card title="Address">
+        {league.is_main ? (
+          <p className="text-sm text-neutral-500">
+            With one league, its address is the organization&apos;s: recgames.app/{org.slug}. Organization admins can change it in{" "}
+            <Link href={`/${org.slug}/admin/settings`} className="text-emerald-700 hover:underline dark:text-emerald-400">
+              Organization settings
+            </Link>
+            .
+          </p>
+        ) : (
           <AddressForm key={league.slug} action={saveLeagueAddress.bind(null, league.id)} base={`/${org.slug}`} slug={league.slug} />
-        </Card>
-      )}
+        )}
+      </Card>
       {org.multiple_leagues && <PrivacySettings action={saveLeaguePrivacy.bind(null, league.id)} values={league} org={org} />}
       {org.multiple_leagues && <SponsorsCard orgId={org.id} league={league} />}
     </Page>

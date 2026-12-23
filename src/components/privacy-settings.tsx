@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { AutoSaveForm } from "@/components/form";
 import { Segmented } from "@/components/segmented";
 import { Card, Switch } from "@/components/ui";
@@ -47,8 +48,8 @@ export function PrivacySettings({
   // Either way the form saves right after (without the fields, the league follows the organization)
   const change = (e: { currentTarget: HTMLElement }, next: boolean) => {
     const form = e.currentTarget.closest("form");
-    setOwn(next);
-    setTimeout(() => form?.requestSubmit(), 50);
+    flushSync(() => setOwn(next));
+    form?.requestSubmit();
   };
   return (
     <Card title="Privacy">

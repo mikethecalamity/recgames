@@ -39,7 +39,6 @@ export interface OrgPage {
 export interface League extends PrivacyColumns {
   id: string;
   org_id: string;
-  /** The organization's main league (exactly one each) */
   /** The only league of an organization with one: it lives at the organization's own address */
   is_main: boolean;
   slug: string;

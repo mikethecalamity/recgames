@@ -5,6 +5,37 @@
 -- Its seasons used to live at /<org>/<season>: the app sends those old links on
 alter table leagues add column had_org_address boolean not null default false;
 
+-- No league (itself included) takes an address one of those links uses: /<org>/<x> opens a league before a season
+create function private.keep_season_links() returns trigger language plpgsql security definer set search_path = public, private as $$
+begin
+  if exists (
+    select 1 from seasons s join leagues m on m.id = s.league_id
+    where m.org_id = new.org_id and s.slug = new.slug and (case when m.id = new.id then new.had_org_address else m.had_org_address end)
+  ) then
+    raise exception 'A season already uses that address' using errcode = '23505';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function private.keep_season_links() from public, anon, authenticated;
+create trigger keep_season_links before insert or update of slug on leagues for each row execute function private.keep_season_links();
+
+-- As before, and those seasons' own old addresses are an organization admin's to give away too
+create or replace function private.keep_others_links(p_org uuid, p_league uuid, p_kind text, p_slug citext) returns void
+language plpgsql security definer set search_path = public, private as $$
+begin
+  if auth.uid() is null or private.is_org_admin(p_org) then return; end if;
+  if exists (
+    select 1 from old_addresses a join leagues l on l.id = a.league_id
+    where a.org_id = p_org and a.slug = p_slug and a.league_id <> p_league
+      and (case when p_kind = 'league' then a.season_id is null or l.is_main or l.had_org_address
+                else a.season_id is null and exists (select 1 from leagues m where m.id = p_league and m.is_main) end)
+  ) then
+    raise exception 'Another league''s old links use that address. An organization admin can reuse it.' using errcode = '23505';
+  end if;
+end;
+$$;
+
 create function public.start_multiple_leagues(p_org uuid, p_name text, p_slug text) returns void
 language plpgsql security definer set search_path = public, private as $$
 begin
