@@ -82,7 +82,7 @@ describe("fillSheets", () => {
   it("shows data-if-empty elements for a blank cell, and neither kind for a dash", async () => {
     const { html, problems } = await show(
       '<article data-if="Video"><h3>{{Season}}</h3><iframe src="https://www.youtube.com/embed/{{Video}}"></iframe></article>' +
-        '<article data-if-empty="Video"><h3>{{Season}}</h3><p><em>Coming soon</em></p></article><img data-if-empty="Video" src="https://x.example/soon.png">',
+        '<article data-if-empty="Video"><h3>{{Season}}</h3><p><em>Coming soon</em></p></article><img data-if-empty=Video src="https://x.example/soon.png">',
       "Season,Video\nFilled,abc\nBlank,\nSpaces,  \nDash, - \n",
     );
     expect(html.match(/<h3>\w+/g)).toEqual(["<h3>Filled", "<h3>Blank", "<h3>Spaces"]);

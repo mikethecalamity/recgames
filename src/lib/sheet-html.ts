@@ -42,7 +42,10 @@ function fillRows(template: string, csv: string, room: { left: number }): { html
   // Columns by number from here on: the parser would cut a name with "&" in two
   const numbered = template
     .replace(/\{\{([^{}<]*)\}\}/g, (_, name) => `{{${column(name)}}}`)
-    .replace(/(\sdata-if(?:-empty)?\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (_, start, a, b) => `${start}"${column(a ?? b)}"`);
+    .replace(
+      /(\sdata-if(?:-empty)?\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/gi,
+      (_, start, a, b, c) => `${start}"${column(a ?? b ?? c)}"`,
+    );
 
   const tokens = [...numbered.matchAll(/\{\{(\d+)\}\}/g)];
 
