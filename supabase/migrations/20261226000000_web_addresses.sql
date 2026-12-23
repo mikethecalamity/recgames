@@ -24,6 +24,23 @@ create policy "read" on old_addresses for select using (
 );
 revoke insert, update, delete on old_addresses from anon, authenticated;
 
+-- /<org>/<x> is shared by the main league's seasons and the other leagues. Old links there that lead to another league's
+-- things are only an organization admin's to give away, however the address is taken (rename, new, import).
+create function private.keep_others_links(p_org uuid, p_league uuid, p_kind text, p_slug citext) returns void
+language plpgsql security definer set search_path = public, private as $$
+begin
+  if auth.uid() is null or private.is_org_admin(p_org) then return; end if;
+  if exists (
+    select 1 from old_addresses a join leagues l on l.id = a.league_id
+    where a.org_id = p_org and a.slug = p_slug and a.league_id <> p_league
+      and (case when p_kind = 'league' then a.season_id is null or l.is_main
+                else a.season_id is null and exists (select 1 from leagues m where m.id = p_league and m.is_main) end)
+  ) then
+    raise exception 'Another league''s old links use that address. An organization admin can reuse it.' using errcode = '23505';
+  end if;
+end;
+$$;
+
 -- Runs whenever an address is taken or changed, however that happens
 create function private.keep_old_address() returns trigger
 language plpgsql security definer set search_path = public, private as $$
@@ -39,14 +56,16 @@ begin
       insert into old_addresses (slug, org_id) values (old.slug, new.id);
     end if;
   elsif tg_table_name = 'leagues' then
+    perform private.keep_others_links(new.org_id, new.id, 'league', new.slug);
     delete from old_addresses where org_id = new.org_id and league_id is not null and season_id is null and slug = new.slug;
     if tg_op = 'UPDATE' and old.slug <> new.slug then
       insert into old_addresses (slug, org_id, league_id) values (old.slug, new.org_id, new.id);
     end if;
   else
+    select org_id into org from leagues where id = new.league_id;
+    perform private.keep_others_links(org, new.league_id, 'season', new.slug);
     delete from old_addresses where league_id = new.league_id and season_id is not null and slug = new.slug;
     if tg_op = 'UPDATE' and old.slug <> new.slug then
-      select org_id into org from leagues where id = new.league_id;
       insert into old_addresses (slug, org_id, league_id, season_id) values (old.slug, org, new.league_id, new.id);
     end if;
   end if;
@@ -124,3 +143,8 @@ begin
       and not exists (select 1 from leagues o where o.org_id = p_org and o.slug = p_slug::citext);
 end;
 $$;
+
+revoke all on function public.set_season_address(uuid, text), public.set_league_address(uuid, text) from public, anon;
+grant execute on function public.set_season_address(uuid, text), public.set_league_address(uuid, text) to authenticated, service_role;
+revoke all on function public.approve_org_address(uuid, text) from public, anon, authenticated;
+grant execute on function public.approve_org_address(uuid, text) to service_role;

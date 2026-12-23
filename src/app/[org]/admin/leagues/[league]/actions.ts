@@ -39,7 +39,7 @@ export async function saveLeagueAddress(leagueId: string, _: FormState, fd: Form
   const ask = await askBeforeReuse(supabase, org.id, slug, { kind: "league", id: league.id }, fd);
   if (ask) return ask;
   const { error } = await supabase.rpc("set_league_address", { p_league: league.id, p_slug: slug });
-  if (error) return { error: error.code === "23505" ? `This organization already uses "${slug}".` : "Couldn't change the address." };
+  if (error) return { error: error.code === "23505" ? `"${slug}" is taken, or another league's old links use it.` : "Couldn't change the address." };
   await logAdminAction(league, user, "league_address_changed", { detail: { slug } });
   redirect(`${leagueAdminPath(org.slug, slug)}/settings`);
 }

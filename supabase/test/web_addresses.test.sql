@@ -22,7 +22,9 @@ $$;
 
 insert into auth.users values
   ('00000000-0000-0000-0000-00000000000a', 'owner@example.com', now()),
-  ('00000000-0000-0000-0000-00000000000b', 'stranger@example.com', now());
+  ('00000000-0000-0000-0000-00000000000b', 'stranger@example.com', now()),
+  ('00000000-0000-0000-0000-00000000000c', 'kick@example.com', now()),
+  ('00000000-0000-0000-0000-00000000000d', 'main@example.com', now());
 select pg_temp.act('service_role');
 select create_organization('Harbor Rec', 'harbor', '00000000-0000-0000-0000-00000000000a', 'a');
 select create_organization('Pine Hall', 'pine', '00000000-0000-0000-0000-00000000000b', 'b');
@@ -57,6 +59,27 @@ select set_league_address((select l from s), 'sunday');
 select pg_temp.check((select league_id from old_addresses where slug = 'coed' and season_id is null) = (select l from s), 'a league''s old address is kept');
 select pg_temp.check(pg_temp.code($q$select set_league_address((select l from s), 'autumn')$q$) = '23505', 'a league can''t take a main season''s address');
 select pg_temp.check(pg_temp.code($q$select set_league_address((select main from ids), 'x')$q$) = '42501', 'the main league has no address of its own');
+
+-- An admin of one league can't take another league's old links; an organization admin can
+create temp table k as select create_league((select org from ids), 'Kickball', 'kick') as l;
+grant select on k to public;
+reset role;
+insert into league_admins (league_id, user_id, role) values
+  ((select l from k), '00000000-0000-0000-0000-00000000000c', 'owner'), ((select main from ids), '00000000-0000-0000-0000-00000000000d', 'owner');
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
+select set_season_address((select b from s), 'spring-27');
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000c', 'kick@example.com');
+select pg_temp.check(pg_temp.code($q$select set_league_address((select l from k), 'coed')$q$) = '23505', 'not another league''s old address');
+select pg_temp.check(pg_temp.code($q$select set_league_address((select l from k), 'fall')$q$) = '23505', 'nor an old one of a main season');
+select pg_temp.check(pg_temp.code($q$select set_league_address((select l from k), 'kickers')$q$) = 'ok', 'a free one is fine');
+select pg_temp.check(pg_temp.code($q$select create_season((select l from k), 'Coed', 'coed', null, null)$q$) = 'ok', 'their own seasons don''t share those addresses');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000d', 'main@example.com');
+select pg_temp.check(pg_temp.code($q$select create_season((select main from ids), 'Coed', 'coed', null, null)$q$) = '23505', 'nor may a main season take it');
+select pg_temp.check(pg_temp.code($q$select set_season_address((select b from s), 'fall')$q$) = 'ok', 'a league reuses its own old ones');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
+select pg_temp.check(pg_temp.code($q$select create_season((select main from ids), 'Coed', 'kick', null, null)$q$) = 'ok', 'an organization admin may');
 
 -- Nobody writes these directly, and an organization can't change its own address
 select pg_temp.check(pg_temp.code($q$update organizations set slug = 'x'$q$) = '42501', 'no direct organization address');

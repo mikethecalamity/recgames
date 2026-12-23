@@ -206,7 +206,8 @@ RecDraft's sister app or talk about drafting.
   database trigger). They open the page; they don't redirect. Renaming never changes the address.
 - **Reusing one asks first:** "You've used "fall" before, and old links to it still open Fall 2026." Going ahead points it at
   the new season or league for good. A season import shows the same warning.
-- An organization's old address is never given to another organization. Private things don't show through old addresses.
+- An organization's old address is never given to another organization. Private things don't show through old
+  addresses. Only an organization admin can reuse an address whose old links lead to another league's things.
 
 ## Hierarchy
 

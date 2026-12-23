@@ -11,6 +11,7 @@ import { EMAIL_DOMAIN, noticeEmail, sendEmail } from "@/lib/email";
 import { canCreateOrganization } from "@/lib/league-creators";
 import { addressClash, isContactRule, leagueAdminPath } from "@/lib/organizations";
 import { RESERVED_LEAGUE_SLUGS } from "@/lib/reserved";
+import { oneLine } from "@/lib/one-line";
 import { text } from "@/lib/roster";
 import { siteAdminEmails } from "@/lib/site-admin";
 import { outboundOrigin } from "@/lib/site-url";
@@ -54,7 +55,8 @@ export async function createOrganization(_: FormState, fd: FormData): Promise<Fo
 
 /** Says while typing whether an organization address is free (`orgId`: the organization asking to change to it). */
 export async function checkOrgAddress(slug: string, orgId?: string): Promise<{ error?: string }> {
-  await requireUser();
+  const allowed = orgId === undefined ? await canCreateOrganization(await requireUser()) : await requireOrgAdmin(orgId);
+  if (!allowed) return {};
   return { error: (await orgAddressProblem(String(slug), orgId)) ?? undefined };
 }
 
@@ -64,7 +66,7 @@ export async function requestOrgAddress(orgId: string, _: FormState, fd: FormDat
   const slug = slugify(text(fd, "slug"));
   const problem = await orgAddressProblem(slug, org.id);
   if (problem) return { error: problem };
-  const reason = text(fd, "reason").slice(0, 500);
+  const reason = oneLine(fd.get("reason")).slice(0, 500);
   const { error } = await createAdminClient()
     .from("address_requests")
     .insert({ org_id: org.id, slug, reason: reason || null, requested_by: user.email ?? "" });
@@ -78,12 +80,23 @@ export async function requestOrgAddress(orgId: string, _: FormState, fd: FormDat
   if (origin) {
     const mail = noticeEmail({
       subject: `RecGames: ${org.name} wants a new web address`,
-      lines: [`${org.name} (${user.email}) asks to change /${org.slug} to /${slug}.`, ...(reason ? [reason] : [])],
+      lines: [`${org.name} (${user.email}) asks to change /${org.slug} to /${slug}.`, ...(reason ? [`Their reason: ${reason}`] : [])],
       link: `${origin}/system`,
       linkText: "Approve or decline",
     });
     const to = await siteAdminEmails();
-    await Promise.all(to.map((email) => sendEmail({ from: `"RecGames" <noreply@${EMAIL_DOMAIN}>`, to: email, ...mail })));
+    // One email a day per organization, however often a request is cancelled and sent again
+    const day = new Date().toISOString().slice(0, 10);
+    await Promise.all(
+      to.map((email) =>
+        sendEmail({
+          from: `"RecGames" <noreply@${EMAIL_DOMAIN}>`,
+          to: email,
+          ...mail,
+          idempotencyKey: `address-${org.id}-${day}-${email}`,
+        }),
+      ),
+    );
   }
   return { message: "Sent." };
 }
@@ -176,7 +189,9 @@ export async function createLeague(orgId: string, _: FormState, fd: FormData): P
 
   const { data, error } = await supabase.rpc("create_league", { p_org: org.id, p_name: name, p_slug: slug });
   if (error)
-    return { error: error.code === "23505" ? "This organization already has a league at that address." : "Couldn't create the league." };
+    return {
+      error: error.code === "23505" ? "That address is taken, or another league's old links use it." : "Couldn't create the league.",
+    };
   await logOrgAction(org.id, user, "league_created", { detail: { league_id: data, name } });
   redirect(leagueAdminPath(org.slug, slug));
 }

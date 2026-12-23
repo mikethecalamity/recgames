@@ -78,7 +78,7 @@ export async function saveSeasonAddress(leagueId: string, seasonId: string, _: F
   const ask = await askBeforeReuse(supabase, org.id, slug, { kind: "season", id: seasonId, league }, fd);
   if (ask) return ask;
   const { error } = await supabase.rpc("set_season_address", { p_season: seasonId, p_slug: slug });
-  if (error) return { error: error.code === "23505" ? `You already use "${slug}" for something else.` : "Couldn't change the address." };
+  if (error) return { error: error.code === "23505" ? `"${slug}" is taken, or another league's old links use it.` : "Couldn't change the address." };
   await logAdminAction(league, user, "season_address_changed", { detail: { season_id: seasonId, slug } });
   redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${slug}/settings`);
 }
