@@ -52,12 +52,11 @@ export async function saveLeagueSettings(leagueId: string, _: FormState, formDat
 
   let { error } = await supabase.from("leagues").update(parsed.settings).eq("id", league.id);
   if (error?.code === "PGRST204") {
-    // The scorecard_channel column hasn't landed yet: save the rest
-    if (parsed.settings.scorecard_channel && parsed.settings.scorecard_channel !== "text")
-      return { error: "Sending by email or both isn't available yet. Try again later." };
+    // The scorecards_auto column hasn't landed yet: save the rest
+    if (parsed.settings.scorecards_auto) return { error: "Almost ready: try again in a minute." };
     ({ error } = await supabase
       .from("leagues")
-      .update({ ...parsed.settings, scorecard_channel: undefined })
+      .update({ ...parsed.settings, scorecards_auto: undefined })
       .eq("id", league.id));
   }
   if (error) return { error: "Couldn't save settings." };

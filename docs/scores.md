@@ -69,7 +69,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - Settings (league, season can change them): who gets one (the "who enters scores" chips), when (at their first game,
   or 15, 30, 60 or 120 minutes before; default 15), how it's sent (text, the default; email;
   or both), what refs get (one for the night, or one per game), and how long the link works. Captains and players always get one a night with all their team's games.
-- **Send scorecards automatically** is a switch on the season, off until an admin turns it on. Emails about a score
+- **The Scorecards switch** on the season sends them automatically. A new season starts with the league's switch (off until turned on). Emails about a score
   someone entered ("check this score", disputes) go out either way. "Send me a test" emails the signed-in account's own
   address, and texts it too only if that account has its own verified phone; one a minute, ten a day.
 - Text: a text, or an email for someone with no phone. Email: never a text. Both: a text and an email, each to whoever

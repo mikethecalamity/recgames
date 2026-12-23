@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { AutoSaveForm } from "@/components/form";
+import { ToggleCard } from "@/components/toggle-card";
 import { Card, Switch } from "@/components/ui";
 import { entryLabel, type ScoreRole } from "@/lib/games/scorecard";
 import { effectiveScorecards, type RefCards, type SendBy } from "@/lib/games/scorecard-send";
@@ -45,6 +46,7 @@ function Override({
   setOn,
   children,
   footer,
+  toggle,
 }: {
   name: string;
   title: string;
@@ -54,6 +56,8 @@ function Override({
   children: ReactNode;
   /** Shown in the card either way */
   footer?: ReactNode;
+  /** The card has an on/off switch by its title */
+  toggle?: Omit<ComponentProps<typeof ToggleCard>, "title" | "children">;
 }) {
   // Changing either way submits the form (a hidden input says whether this one is overridden)
   const submit = (e: { currentTarget: HTMLElement }) => {
@@ -61,8 +65,8 @@ function Override({
     setTimeout(() => form?.requestSubmit(), 50);
   };
   const link = "text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400";
-  return (
-    <Card title={title}>
+  const body = (
+    <>
       <input type="hidden" name={`o_${name}`} value={on ? "1" : ""} />
       {on ? (
         <>
@@ -97,7 +101,14 @@ function Override({
         </div>
       )}
       {footer}
-    </Card>
+    </>
+  );
+  return toggle ? (
+    <ToggleCard title={title} {...toggle}>
+      {body}
+    </ToggleCard>
+  ) : (
+    <Card title={title}>{body}</Card>
   );
 }
 
@@ -176,7 +187,13 @@ export function SeasonOverrides({
         leagueValue={scorecardLabel(league)}
         on={on.scores}
         setOn={set("scores")}
-        footer={<ScorecardSending seasonId={seasonId} on={season.scorecards_auto} archived={archived} next={next} />}
+        toggle={{
+          name: "scorecards_auto",
+          hint: "Sent automatically before each night's games. Emails about a score someone entered go out either way.",
+          defaultOn: season.scorecards_auto,
+          disabled: archived,
+        }}
+        footer={<ScorecardSending seasonId={seasonId} next={next} />}
       >
         <ScorecardFields defaultValue={effectiveScorecards(league, season)} textsOff={textsOff} />
       </Override>

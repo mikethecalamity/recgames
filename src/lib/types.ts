@@ -55,6 +55,8 @@ export interface League extends PrivacyColumns {
   timezone: string;
   /** Who enters scores (admins always can); see src/lib/games/scorecard.ts */
   score_entry: ("refs" | "coaches" | "captains" | "players")[];
+  /** New seasons start with automatic scorecards on; each season has its own switch */
+  scorecards_auto?: boolean;
   scorecard_lead?: number;
   scorecard_refs?: "night" | "game";
   scorecard_days?: number;

@@ -231,6 +231,8 @@ RecDraft's sister app or talk about drafting.
   admins add those on the match page. They must add up to the final score, and are hidden if it's changed later.
 - **Logos and sponsors:** organization → league → season, each able to use its own. A league's sponsors work like a season's
   (Mike, Dec 23): none, the organization's (to start), those plus its own, or only its own.
+- **Scorecards on or off** (Mike, Dec 23): a switch by the block's title, on the league and the season. On opens the settings; off
+  folds them away (kept) and sends nothing. New seasons start with the league's switch.
 - **League privacy** (several leagues) follows the organization in one line until **Change for this league** opens its own
   settings; "Same as the organization" goes back (Mike, Dec 23).
 - **Standings columns** start without set win %; it's there to add (Mike, Dec 23). Tiebreakers are unchanged.

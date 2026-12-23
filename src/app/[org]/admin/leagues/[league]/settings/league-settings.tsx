@@ -1,4 +1,5 @@
 import { AutoSaveForm } from "@/components/form";
+import { ToggleCard } from "@/components/toggle-card";
 import { Card, Field, Input, Select, Switch } from "@/components/ui";
 import { effectiveScorecards } from "@/lib/games/scorecard-send";
 import { SPORTS, sportOf, standingsColumns, tiebreakersFor } from "@/lib/games/sports";
@@ -62,9 +63,14 @@ export function LeagueSettings({ league, textsOff }: { league: League; textsOff:
         </Field>
       </Card>
 
-      <Card title="Scorecards">
+      <ToggleCard
+        title="Scorecards"
+        hint="Sent automatically before each night's games. New seasons start with this; each season has its own switch."
+        name="scorecards_auto"
+        defaultOn={!!league.scorecards_auto}
+      >
         <ScorecardFields defaultValue={effectiveScorecards(league)} textsOff={textsOff} />
-      </Card>
+      </ToggleCard>
 
       <Card title="Standings">
         <TiebreakerEditor key={sport.key} sport={sport.key} defaultValue={picked.length ? picked : sport.tiebreakers} />

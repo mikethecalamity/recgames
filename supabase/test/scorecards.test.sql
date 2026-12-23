@@ -36,6 +36,11 @@ grant select on ids to anon, authenticated, service_role;
 select pg_temp.check(
   (select (scorecard_lead, scorecard_refs, scorecard_days) = (15, 'night', 7) from leagues where slug = 'heron'), 'the defaults');
 select pg_temp.check((select not scorecards_auto from events where id = (select event from ids)), 'sending starts off');
+savepoint league_switch;
+update leagues set scorecards_auto = true;
+select create_season(id, 'Next', 'next', null, null) from leagues limit 1;
+select pg_temp.check((select scorecards_auto from events where name = 'Next'), 'or on, when the league has it on');
+rollback to savepoint league_switch;
 
 insert into teams (id, season_id, name) select '41000000-0000-0000-0000-0000000000b1', season, 'Kites' from ids;
 insert into teams (id, season_id, name) select '41000000-0000-0000-0000-0000000000b2', season, 'Terns' from ids;

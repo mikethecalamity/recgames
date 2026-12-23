@@ -9,6 +9,7 @@ export interface LeagueSettingsInput {
   sport: string;
   timezone: string;
   score_entry: ScoreRole[];
+  scorecards_auto: boolean;
   scorecard_lead?: number;
   scorecard_refs?: RefCards;
   scorecard_days?: number;
@@ -130,6 +131,7 @@ export function parseLeagueSettings(form: FormData, currentSport?: string): { se
       sport: sportKey,
       timezone,
       score_entry: entry,
+      scorecards_auto: form.get("scorecards_auto") === "on",
       ...scorecard,
       tiebreakers,
       standings_columns: columns,

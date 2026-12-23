@@ -78,7 +78,7 @@ export interface SeasonContext {
   archived: boolean;
   entry: ScoreRole[];
   settings: ScorecardSettings;
-  /** The season's "Send scorecards automatically": nothing is texted until it's on */
+  /** The season's Scorecards switch: nothing is texted until it's on */
   auto: boolean;
   league: League;
 }

@@ -42,7 +42,7 @@ export function Switch({
   hint,
   badge,
   ...props
-}: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; badge?: string }) {
+}: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: string; badge?: string }) {
   return (
     <label className={`flex items-start justify-between gap-4 ${props.disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}>
       <span>
