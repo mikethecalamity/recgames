@@ -3,6 +3,7 @@ import { buildBrackets, type BracketMatch } from "./brackets";
 import {
   fillSeeds,
   fitPlayoffs,
+  freshPlayoffs,
   parsePlayoffs,
   playoffsOutdated,
   placePlayoffGames,
@@ -68,6 +69,17 @@ function check(ms: BracketMatch[], placed: ReturnType<typeof placePlayoffGames>,
     expect(new Set(overlapping.map((x) => placed.get(x.key)!.court)).size).toBe(overlapping.length);
   }
 }
+
+it("a copy for a new season has no dates, and seeds in place of last season's teams", () => {
+  const picked: PlayoffConfig = [
+    toilet,
+    { ...finals, seeds: [{ kind: "team", team: "x" }, seeds(1, 1)[0], { kind: "team", team: "y" }, finals.seeds[3]] },
+  ];
+  const fresh = parsePlayoffs(freshPlayoffs(picked));
+  expect(fresh.flatMap((b) => b.schedule.dates)).toEqual([]);
+  expect(fresh.find((b) => b.key === "finals")!.seeds).toEqual([...seeds(2, 2), ...seeds(1, 1), ...seeds(3, 3), finals.seeds[3]]);
+  expect(picked[0].schedule.dates).toEqual(["2026-04-20"]);
+});
 
 describe("parsePlayoffs", () => {
   it("accepts the BVLA example and normalizes stray flags", () => {

@@ -48,6 +48,34 @@ select pg_temp.check(pg_temp.fails($q$select create_season('10000000-0000-0000-0
   'a taken season address is refused');
 select pg_temp.check(pg_temp.fails($q$select create_season('10000000-0000-0000-0000-000000000001', 'Bad', 'Not A Slug', null, null)$q$),
   'a bad season address is refused');
+savepoint start_from;
+reset role;
+insert into venues (id, org_id, name) values ('50000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'Riverside Park');
+insert into courts (id, venue_id, name) values ('51000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 'Court 1');
+update events set tiebreakers = '{point_diff}', set_format = 'best_of', sets_per_match = 5, scorecards_auto = true, show_captains = true,
+  scorecard_lead = 30, weekdays = '{2}', regular_weeks = 9, schedule_rules = '{"meetings": 2, "locked": ["x"]}';
+insert into event_venues (event_id, venue_id) select id, '50000000-0000-0000-0000-000000000001' from events;
+insert into event_courts (event_id, court_id) select id, '51000000-0000-0000-0000-000000000001' from events;
+insert into event_slots (event_id, weekday, starts_at) select id, 2, '19:00' from events;
+insert into teams (season_id, name) select id, 'Otters' from seasons;
+create function pg_temp.from_fall(p_slug text) returns uuid language sql as $$ select create_season_from('10000000-0000-0000-0000-000000000001',
+  'Spring', p_slug, null, null, (select id from seasons where slug = 'fall-2026'), '[]') $$;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b', 'stranger@example.com');
+select pg_temp.check(pg_temp.fails($q$select pg_temp.from_fall('spring')$q$), 'a stranger can''t copy a season');
+reset role;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
+select pg_temp.from_fall('spring');
+select pg_temp.check((select (tiebreakers, set_format::text, sets_per_match, scorecards_auto, show_captains, scorecard_lead, weekdays, regular_weeks,
+    schedule_rules, playoffs) = ('{point_diff}'::text[], 'best_of', 5, true, true, 30, '{2}'::smallint[], 9, '{"meetings": 2}'::jsonb, '[]'::jsonb)
+  from events e join seasons s on s.id = e.season_id where s.slug = 'spring'), 'its settings are copied, not its locks');
+select pg_temp.check((select count(*) = 2 from event_venues) and (select count(*) = 2 from event_courts) and (select count(*) = 2 from event_slots)
+  and (select count(*) = 1 from teams), 'so are its venues, courts and times, but not its teams');
+select pg_temp.check((select is_private and archived_at is null from seasons where slug = 'spring'), 'it starts private and active');
+select pg_temp.check(pg_temp.fails($q$select create_season_from('10000000-0000-0000-0000-000000000001', 'No', 'no', null, null, gen_random_uuid(), null)$q$)
+  and not exists (select 1 from seasons where slug = 'no'), 'a season from elsewhere is refused, and nothing is made');
+reset role;
+rollback to savepoint start_from;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
 
 -- Import: new players, an existing one reused, divisions created
 select import_teams((select id from seasons where slug = 'fall-2026'), $j$[

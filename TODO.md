@@ -222,9 +222,3 @@ Organization follow-ups:
       short, try Mike's idea: start from our schedule and let Claude (API key) improve it, checked by the same rules.
 - [ ] More than one game day a week, for leagues with divisions: they still use the one-pass way, with no weekly counts,
       even split of days or "Games per week" setting.
-
-- [ ] **Season templates** (Mike, Dec 23, thinking about it): League settings gets a list of season templates. A template holds
-      what a season starts with: scorecards, standings, match format, max number of teams (each season can override it), venues
-      and playoffs. A new season picks a template. The league keeps its name, address, sport, time zone, logo and privacy;
-      sponsors are set in the season after it's made. To settle: whether changing a template changes seasons already made
-      (suggested: no, a season copies it), and when to build it (suggested: after January 5).

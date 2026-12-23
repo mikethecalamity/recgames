@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { publicLeaguePath } from "@/app/paths";
 import { ActionForm, SubmitButton } from "@/components/form";
-import { Card, Field, Input } from "@/components/ui";
+import { Card, Field, Input, Select } from "@/components/ui";
 import { NameAddress } from "@/components/web-address";
 import { HideWhilePending } from "@/components/undo-later";
 import { splitSeasons } from "@/lib/season-archive";
@@ -25,6 +25,10 @@ export async function SeasonsCard({ org, league, past = 1 }: { org: Organization
     .eq("league_id", league.id)
     .returns<SeasonItem[]>();
   const { active, past: pastPage, page, pages } = splitSeasons(data ?? [], past);
+  const all = [
+    ...active,
+    ...(data ?? []).filter((s) => s.archived_at).sort((a, b) => (b.starts_on ?? "").localeCompare(a.starts_on ?? "")),
+  ];
   const base = leagueAdminPath(org.slug, league.slug);
   const row = (s: SeasonItem, archived: boolean) => (
     <HideWhilePending key={s.id} id={s.id}>
@@ -65,6 +69,21 @@ export async function SeasonsCard({ org, league, past = 1 }: { org: Organization
               <summary className={`cursor-pointer list-none ${headerLink}`}>+ New season</summary>
               <ActionForm action={createSeason.bind(null, league.id)} className="mt-3 space-y-4">
                 <NameAddress base={publicLeaguePath(org.slug, league)} field="season_slug" placeholder="Fall 2026" />
+                {all.length > 0 && (
+                  <Field
+                    label="Start from"
+                    hint="A season's settings, venues, times, game days and playoff brackets are copied. Teams, games and sponsors aren't."
+                  >
+                    <Select name="from" defaultValue="">
+                      <option value="">League settings</option>
+                      {all.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                )}
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Starts">
                     <Input name="starts_on" type="date" />

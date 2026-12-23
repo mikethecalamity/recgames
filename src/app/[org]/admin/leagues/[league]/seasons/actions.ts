@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { logAdminAction } from "@/lib/activity";
 import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
+import { freshPlayoffs, parsePlayoffs, type PlayoffConfig } from "@/lib/games/playoffs";
 import { parseTeamCsv } from "@/lib/games/team-import";
 import { linkPlayer, samePersonCheck, type Candidate } from "@/lib/player-match";
 import { leagueAdminPath } from "@/lib/organizations";
@@ -16,9 +17,12 @@ import { slugify } from "@/lib/slug";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/lib/types";
 import { askBeforeReuse, MAX_ADDRESS } from "@/lib/web-address";
+import { saveSeasonDates } from "./[season]/settings/actions";
 
 type Admin = Awaited<ReturnType<typeof requireLeagueAdmin>>;
 type Result = { error?: string };
+/** What a new season reads from the one it starts from */
+type Source = { playoffs: unknown; weekdays: number[]; regular_weeks: number | null };
 
 const dates = (fd: FormData) => {
   const s = cleanDate(text(fd, "starts_on"));
@@ -42,19 +46,43 @@ export async function createSeason(leagueId: string, _: FormState, fd: FormData)
   const ask = await askBeforeReuse(supabase, org.id, seasonSlug, { kind: "season", league }, fd);
   if (ask) return ask;
 
-  const { data, error } = await supabase.rpc("create_season", {
-    p_league: league.id,
-    p_name: name,
-    p_slug: seasonSlug,
-    p_starts_on: d.starts_on,
-    p_ends_on: d.ends_on,
-  });
+  const values = { p_league: league.id, p_name: name, p_slug: seasonSlug, p_starts_on: d.starts_on, p_ends_on: d.ends_on };
+  const from = text(fd, "from");
+  let source: Source | null = null;
+  let playoffs: PlayoffConfig | null = null;
+  if (from) {
+    if (!isUuid(from)) return { error: "Pick a season to start from." };
+    const read = await supabase
+      .from("events")
+      .select("playoffs, weekdays, regular_weeks")
+      .eq("season_id", from)
+      .eq("league_id", league.id)
+      .maybeSingle<Source>();
+    source = read.data;
+    if (!source) return { error: "Couldn't read the season to start from. Try again." };
+    try {
+      playoffs = source.playoffs ? freshPlayoffs(parsePlayoffs(source.playoffs)) : null;
+    } catch {
+      return { error: "That season's playoff brackets can't be copied. Open its Playoffs page and save them again." };
+    }
+  }
+  const { data, error } = from
+    ? await supabase.rpc("create_season_from", { ...values, p_from: from, p_playoffs: playoffs })
+    : await supabase.rpc("create_season", values);
+  if (error?.code === "PGRST202") return { error: "Almost ready: try again in a minute." };
   if (error) {
     return {
       error: error.code === "23505" ? "That address is already taken in this league or organization." : "Couldn't create the season.",
     };
   }
   await logAdminAction(league, user, "season_created", { detail: { season_id: data, name } });
+  // With a start date the copied game days make the nights now. If that fails, its Dates box still has them to save.
+  if (source?.weekdays.length && d.starts_on) {
+    const weeks = d.ends_on
+      ? Math.min(52, Math.ceil((Date.parse(d.ends_on) - Date.parse(d.starts_on) + 86_400_000) / (7 * 86_400_000)))
+      : source.regular_weeks;
+    if (weeks) await saveSeasonDates(data as string, { starts_on: d.starts_on, weeks, weekdays: source.weekdays, blackouts: [] });
+  }
   redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${seasonSlug}`);
 }
 

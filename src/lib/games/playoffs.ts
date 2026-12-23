@@ -28,6 +28,22 @@ export interface PlayoffBracket {
 
 export type PlayoffConfig = PlayoffBracket[];
 
+/** A season's brackets for a new season: no dates, and a seed in place of each team picked by hand. */
+export function freshPlayoffs(config: PlayoffConfig): PlayoffConfig {
+  const used = new Set(config.flatMap((b) => b.seeds.flatMap((s) => (s.kind === "seed" ? [s.seed] : []))));
+  const nextSeed = () => {
+    let n = 1;
+    while (used.has(n)) n++;
+    used.add(n);
+    return n;
+  };
+  return config.map((b) => ({
+    ...b,
+    seeds: b.seeds.map((s) => (s.kind === "team" ? { kind: "seed", seed: nextSeed() } : s)),
+    schedule: { ...b.schedule, dates: [] },
+  }));
+}
+
 const fail = (msg: string): never => {
   throw new Error(msg);
 };

@@ -196,6 +196,10 @@ RecDraft's sister app or talk about drafting.
 - **Seasons:** name, start date, weekdays, weeks and skipped dates; times, venues and places to play for all days or per weekday.
   Any league setting can be changed for one season (blank = the league's). Seasons archive by hand or a month after they
   end. Archiving fixes the logo and sponsors; a season archived with no logo shows whatever is added later.
+- **Start from** (Mike, Dec 23, instead of separate season templates): New season starts from the league's settings or from any
+  of its seasons, past ones too. That season's settings, venues, courts, times, game days, weeks, schedule options and playoff
+  brackets are copied once (what followed the league still does); teams, games, dates, logo and sponsors aren't. A bracket's
+  hand-picked teams become seeds. With a start date, the nights are made too.
 - **Import a season** (one link above the Active seasons box, not in it; a finished season goes to Past seasons by itself; `season-import.ts`; the files are explained in `docs/season-import.md`): a schedule CSV and an optional teams CSV make a new season, scores and
   playoffs included. Before saving, a preview shows the schedule, the checker, filled brackets and what looks wrong.
 - **Brackets fit the season's teams** (Mike, Dec 23; `fitPlayoffs`): with Gold (seeds 1 to 4), Silver (5 to 8) and Plastic
