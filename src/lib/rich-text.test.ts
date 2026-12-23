@@ -12,14 +12,50 @@ describe("richText", () => {
   it("leaves HTML that lays itself out alone", () => {
     expect(html("<h1>Rules</h1>\n<p><b>One</b></p>")).toBe("<h2>Rules</h2>\n<p><b>One</b></p>");
   });
-  it("removes scripts, forms, and anything that could cover the page", () => {
+  it("keeps the design of HTML with its own <style>, and nothing that runs", () => {
+    const r = richText(
+      `<style>.card{color:red}@container (width<300px){p{color:blue}}</style><section class="card" id="r" aria-label="Rules" onclick="x()">` +
+        `<h1>Hi</h1><details open><summary>More</summary><dl><dt>Early</dt><dd>6:30</dd></dl></details><script>alert(1)</script></section>`,
+    );
+    expect(r.styled).toBe(true);
+    expect(r.html).toContain(".card{color:red}@container (width<300px){p{color:blue}}</style>");
+    expect(r.html).toContain('<section class="card" id="r" aria-label="Rules"><h1>Hi</h1><details open');
+    expect(r.html).toContain("<dl><dt>Early</dt><dd>6:30</dd></dl>");
+    expect(r.html).not.toMatch(/script|onclick/);
+  });
+  it("lets styles load pictures from other sites only, however it's written", () => {
+    const load = [
+      "url(/auth/confirm)",
+      'url("//x.example/a")',
+      "URL( 'http://x.example/a')",
+      "\\75 rl(/a)",
+      "\\000075\r\nrl(/a)",
+      "u\\rl(/a)",
+      "ur\\6\\63 (/a)",
+      'image-set("/a" 1x)',
+      'image\\-set("/a" 1x)',
+      'src("/a")',
+    ];
+    for (const v of load) {
+      expect(html(`<style>p{background:${v}}</style><p>x</p>`)).toContain("{background:blocked(");
+      expect(html(`<p style='background:${v.replaceAll("'", "&#39;")}'>x</p>`)).not.toMatch(/url|set|src|75|63/i);
+    }
+    expect(html('<style>@import "/a";@\\69mport "/b";</style><p>x</p>')).not.toMatch(/@import|69/);
+    const fine = 'p{background:url("https://img.example/a.png"),url(data:image/png;base64,AA)}p::before{content:"\\2014"}';
+    expect(html(`<style>${fine}</style><p>x</p>`)).toContain(fine);
+  });
+  it("can't end its styles early", () => {
+    const out = html(`<style>a{}</sty</style><p>x</p><style>b{content:"</template><img src=x onerror=x()>"}</style>`);
+    expect(out.match(/<\//g)).toHaveLength(2); // the style's own end, and the paragraph's
+  });
+  it("removes scripts, forms, and names the site's own styles use", () => {
     const out = html(
-      `<script>alert(1)</script><style>*{}</style><img src=x onerror=alert(1)><a href="javascript:alert(1)">x</a>` +
+      `<script>alert(1)</script><style></style><img src=x onerror=alert(1)><a href="javascript:alert(1)">x</a>` +
         `<form action="https://evil.example"><input name=password></form><svg onload=alert(1)></svg>` +
         `<div class="fixed inset-0" id="a" style="position:fixed;text-align:center" onclick="x()">Hi</div>`,
     );
-    expect(out).not.toMatch(/script|style>|onerror|onclick|onload|javascript|form|input|svg|class|id=|fixed/);
-    expect(out).toContain('<div style="text-align:center">Hi</div>');
+    expect(out).not.toMatch(/script|style>|onerror|onclick|onload|javascript|form|input|svg|class|id=/);
+    expect(out).toContain('<div style="position:fixed;text-align:center">Hi</div>'); // held in by its box: .rich-text's contain
   });
   it("keeps pictures from other sites, never an address on ours", () => {
     expect(html('<img src="https://img.example/a.png" alt="Team">')).toContain('src="https://img.example/a.png"');
@@ -53,7 +89,7 @@ describe("richText", () => {
       "data:text/html,x",
       "",
     ]) {
-      expect(richText(`Hi <iframe src="${src}" srcdoc="<b>x</b>"></iframe>`)).toEqual({ html: "Hi ", blocked: true });
+      expect(richText(`Hi <iframe src="${src}" srcdoc="<b>x</b>"></iframe>`)).toEqual({ html: "Hi ", blocked: true, styled: false });
     }
   });
 });

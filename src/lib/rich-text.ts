@@ -1,7 +1,7 @@
 import sanitizeHtml from "sanitize-html";
 
 /** Tags that already break lines: with one of these, the text is laid out by its HTML and line breaks mean nothing. */
-const LAID_OUT = /<(p|div|br|h[1-6]|ul|ol|table|blockquote|hr|pre)\b/i;
+const LAID_OUT = /<(style|section|article|details|dl|p|div|br|h[1-6]|ul|ol|table|blockquote|hr|pre)\b/i;
 
 /** The address of an embed we allow (YouTube; Google Docs, Sheets, Slides, Forms, Calendar, Drive and Maps), or null. */
 function embedUrl(src: string | undefined): string | null {
@@ -20,34 +20,64 @@ function embedUrl(src: string | undefined): string | null {
   return ok ? url.href : null;
 }
 
+/** What a page with its own <style> starts from (the site's styles don't reach it) */
+const BASE = "img,iframe{max-width:100%}img{height:auto}iframe{width:100%;border:0}a{color:#10a070}";
+
+/** CSS that loads nothing but pictures from other sites, like <img>: an address on ours could do something as the visitor. */
+function safeCss(css: string): string {
+  // Letters and dashes can be written as codes (\75 rl = url): spell them out first, until none are left
+  for (let was = "", round = 0; was !== css; round++) {
+    if (round > 9) return ""; // nobody writes codes inside codes this deep
+    was = css;
+    css = css
+      .replace(/\\([0-9a-f]{1,6})(?:\r\n|\s)?/gi, (code, hex) => {
+        const letter = String.fromCharCode(parseInt(hex, 16) & 0xffff);
+        return parseInt(hex, 16) < 128 && /[a-z-]/i.test(letter) ? letter : code;
+      })
+      .replace(/\\([g-z-])/gi, "$1");
+  }
+  return css
+    .replace(/@import/gi, "@blocked")
+    .replace(/(image-set|image|src)\(/gi, "blocked(")
+    .replace(/url\((?!\s*["']?(https:\/\/|data:image\/))/gi, "blocked(");
+}
+
 /**
- * What an admin typed (plain text or HTML), made safe to show on a public page: scripts, forms, classes and page-covering
- * styles are gone, and only embeds from YouTube and Google stay. `blocked`: an embed was left out.
+ * What an admin typed (plain text or HTML), made safe to show on a public page: scripts and forms are gone, and only
+ * embeds from YouTube and Google stay. `blocked`: an embed was left out. `styled`: it has its own <style>, so its design is
+ * kept. Show it with RichHtml only, whose box keeps styles from reaching or covering the rest of the page.
  * Runs on the server every time it's shown, because an admin can write to the table without going through our editor.
  */
-export function richText(source: string): { html: string; blocked: boolean } {
+export function richText(source: string): { html: string; blocked: boolean; styled: boolean } {
   let blocked = false;
+  const css = [...source.matchAll(/<style\b[^<>]*>([\s\S]*?)(?:<\/style\s*>|$)/gi)].map((m) => m[1]).join("\n");
+  const styled = !!css.trim();
   const plain = !LAID_OUT.test(source);
   const html = sanitizeHtml(source.trim(), {
     allowedTags: [
+      ...(styled ? ["h1"] : []),
       ...["h2", "h3", "h4", "h5", "h6", "p", "div", "span", "br", "hr", "blockquote", "pre", "code", "ul", "ol", "li"],
       ...["b", "strong", "i", "em", "u", "s", "small", "sub", "sup", "a", "img", "iframe", "figure", "figcaption"],
-      ...["table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td"],
+      ...["section", "article", "header", "footer", "aside", "details", "summary", "dl", "dt", "dd", "mark", "abbr", "time"],
+      ...["table", "caption", "colgroup", "col", "thead", "tbody", "tfoot", "tr", "th", "td"],
     ],
     allowedAttributes: {
-      "*": ["style"],
+      // Names for its own styles to use: they stay inside its box
+      "*": ["style", "title", "role", "aria-*", ...(styled ? ["class", "id"] : [])],
+      details: ["open", "name"],
       a: ["href", "target", "rel"],
       img: ["src", "alt", "width", "height", "loading"],
       iframe: ["src", "title", "height", "loading", "allowfullscreen", "sandbox"],
-      th: ["colspan", "rowspan"],
+      col: ["span"],
+      th: ["colspan", "rowspan", "scope"],
       td: ["colspan", "rowspan"],
     },
-    allowedStyles: { "*": { "text-align": [/^(left|right|center)$/] } },
     allowedSchemes: ["https", "http", "mailto", "tel"],
     allowedSchemesByTag: { img: ["https"], iframe: ["https"] },
     allowProtocolRelative: false,
     transformTags: {
-      h1: "h2", // the page's title is its h1
+      ...(!styled && { h1: "h2" }), // the page's title is its h1
+      "*": (tagName, a) => ({ tagName, attribs: a.style ? { ...a, style: safeCss(a.style) } : a }),
       a: (tagName, a) => ({ tagName, attribs: { ...a, target: "_blank", rel: "noopener nofollow" } }),
       img: (tagName, a) => ({ tagName, attribs: { ...a, loading: "lazy" } }),
       iframe: (tagName, a) => {
@@ -71,5 +101,7 @@ export function richText(source: string): { html: string; blocked: boolean } {
     exclusiveFilter: (f) => (f.tag === "iframe" && !f.attribs.src) || (f.tag === "img" && !/^https:\/\//i.test(f.attribs.src ?? "")),
     textFilter: (text) => (plain ? text.replace(/\r?\n/g, "<br />") : text),
   });
-  return { html, blocked };
+  if (!styled) return { html, blocked, styled };
+  // "</" could end the style early
+  return { html: `<style>${BASE}${safeCss(css).replace(/<\//g, "<\\/")}</style>${html}`, blocked, styled };
 }

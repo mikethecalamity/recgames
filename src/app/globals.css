@@ -100,8 +100,11 @@ body {
 
 /* Text an admin wrote (RichText): the page's look for plain HTML tags, which Tailwind strips */
 .rich-text {
-  overflow-wrap: anywhere;
+  /* Not "anywhere": that lets a table's columns break words */
+  overflow-wrap: break-word;
   line-height: 1.6;
+  /* An admin's inline styles can't cover the rest of the page */
+  contain: layout paint;
   > * + * {
     margin-top: 0.75rem;
   }

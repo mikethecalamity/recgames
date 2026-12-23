@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { inputClass } from "@/components/autosave";
+import { RichHtml } from "@/components/rich-html";
 import { Field, Input, Select } from "@/components/ui";
 import { MAX_PAGE_TEXT, MAX_PAGE_TITLE } from "@/lib/org-pages";
 import { previewText } from "./actions";
@@ -139,11 +140,7 @@ export function TextEditor({
                       An embed was left out. Only YouTube and Google embeds work.
                     </p>
                   )}
-                  {preview.html ? (
-                    <div className="rich-text" dangerouslySetInnerHTML={{ __html: preview.html }} />
-                  ) : (
-                    <p className="text-sm text-neutral-500">Nothing to show yet.</p>
-                  )}
+                  {preview.html ? <RichHtml {...preview} /> : <p className="text-sm text-neutral-500">Nothing to show yet.</p>}
                 </>
               )}
             </div>

@@ -182,8 +182,9 @@ RecDraft's sister app or talk about drafting.
   them under Pages, with an **About** block for the homepage (above the seasons), in a pop-out with Write and Preview. Once
   there's a page, public pages get a menu on top: Home, then the pages in the admin's order; the pages under one show in a
   second row when it's open. No Seasons in the menu: Home lists them. A page's address never changes. `rich-text.ts` cleans
-  the HTML each time it's shown: no scripts, forms or page-covering styles, embeds only from YouTube and Google, and pictures
-  only from other sites (one on ours could act as the visitor; email sign-in links also refuse to load as a picture).
+  the HTML each time it's shown: no scripts or forms, embeds only from YouTube and Google, and pictures
+  only from other sites (one on ours could act as the visitor; email sign-in links also refuse to load as a picture). HTML with its own `<style>` keeps its design, sealed in a box: it can't
+  restyle or cover the site, and the site's styles don't reach it; without one it gets the site's look (Mike, Dec 23).
 - **Dashboards** are tiles with back links, no tab bars. A one-league organization has separate **Organization
   settings** and **League settings** blocks, plus Referees, and its league and season pages go back there (Mike, Dec 23).
   An admin on a season's public page goes back to that season's dashboard; everyone else to the league's public page.

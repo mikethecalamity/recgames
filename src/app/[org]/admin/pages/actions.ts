@@ -16,7 +16,7 @@ const tooLong = (text: unknown) => typeof text !== "string" || text.length > MAX
 const TOO_LONG = `That's too long: ${MAX_PAGE_TEXT.toLocaleString("en-US")} characters at most.`;
 
 /** The text as the public will see it, without saving it. */
-export async function previewText(orgId: string, text: string): Promise<{ html: string; blocked: boolean } | { error: string }> {
+export async function previewText(orgId: string, text: string): Promise<ReturnType<typeof richText> | { error: string }> {
   await requireOrgAdmin(orgId);
   return tooLong(text) ? { error: TOO_LONG } : richText(text);
 }
