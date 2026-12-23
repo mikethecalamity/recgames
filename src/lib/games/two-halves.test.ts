@@ -84,6 +84,14 @@ it("shares the repeats evenly between teams, and leaves a schedule that already 
   }
 });
 
+it("finishes a season under way with no team at one time or court 3 weeks running", () => {
+  const { games } = solve({ locked, keepApart: [[T(1), T(4)]] });
+  const played = games.filter((g) => g.week < 3);
+  const rest = solve({ locked: played, seed: 2 });
+  expect(count(rest.games, 14)).toMatchObject(clean);
+  for (const g of played) expect(rest.games).toContainEqual(g);
+});
+
 it("stops at once when nothing can be better", () => {
   const setup: Setup = {
     teams: teams.map((name) => ({ id: name, name, division: null })),

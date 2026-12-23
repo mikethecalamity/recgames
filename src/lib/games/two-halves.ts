@@ -10,6 +10,7 @@ import type { Laid, Problem, Rng } from "./season-solver";
  *
  * With the first and last weeks locked, what it returns is proven best. Otherwise those two weeks are drawn at random
  * and the rest is best for them.
+ * With weeks already played, many last weeks are drawn and the best season among them wins.
  */
 
 const TEAMS = 8;
@@ -18,6 +19,10 @@ const ALL = 255;
 const HALF_KEY = 2 ** 24;
 /** Halves kept per try: far more than a season with locked weeks has (about 70,000) */
 const MOST = 600_000;
+
+/** Few enough ways to play the first round to try many last weeks against them, and how many */
+const FEW = 20_000;
+const LAST_WEEKS = 40;
 
 /** A week's times: who plays whom, and which 4 teams play early (bit per team) */
 interface Week {
@@ -192,19 +197,22 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
   };
 
   const timeFirst = p.rules.indexOf("time_b2b") < p.rules.indexOf("court_b2b");
-  const second = new Map<number, Half[]>();
+  // The round is listed once and kept; the weeks after it are looked up in it as they're listed
+  const round = new Map<number, Half[]>();
+  let ways = 0;
   list(
-    Array.from({ length: W - ROUND }, (_, i) => W - 1 - i),
+    Array.from({ length: ROUND }, (_, w) => w),
     (key, half) => {
-      const same = second.get(key);
+      ways++;
+      const same = round.get(key);
       if (same) same.push(half);
-      else second.set(key, [half]);
+      else round.set(key, [half]);
     },
   );
   // Fewest repeats first, so a look through them can stop early
   const main = timeFirst ? "timeRepeats" : "courtRepeats";
-  for (const halves of second.values()) halves.sort((x, y) => x[main] - y[main]);
-  if (!second.size) return { L: null, proven };
+  for (const halves of round.values()) halves.sort((x, y) => x[main] - y[main]);
+  if (!round.size) return { L: null, proven };
 
   // Every team plays half its games early and half on the first court
   let each = 0;
@@ -236,12 +244,14 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
   let lowest = Infinity;
   let evenest = Infinity;
   let ties = 0;
-  list(
-    Array.from({ length: ROUND }, (_, w) => w),
-    (key, a) => {
-      const fits = second.get(whole - key);
+  const after = Array.from({ length: W - ROUND }, (_, i) => W - 1 - i);
+  // Weeks already played leave few ways to finish the round, and most last weeks fit none of them: draw more
+  const draws = options[W - 1].length > 1 && ways < FEW ? LAST_WEEKS : 1;
+  for (let d = 0; d < draws; d++) {
+    list(after, (key, b) => {
+      const fits = round.get(whole - key);
       if (!fits) return;
-      for (const b of fits) {
+      for (const a of fits) {
         if ((a[main] + b[main]) * 1000 > lowest) break;
         const time = ~(a.weeks[ROUND - 1].early ^ b.weeks[W - ROUND - 1].early) & ALL;
         if (time & (a.timeStay | b.timeStay)) continue;
@@ -260,8 +270,8 @@ export function solveTwoHalves(p: Problem, r: Rng): { L: Laid | null; proven: bo
         // Any of the equally good ones, so another seed gives another schedule
         if (r.int(++ties) === 0) best = L;
       }
-    },
-  );
+    });
+  }
   if (!best) return { L: null, proven };
 
   setHomes(p, best);

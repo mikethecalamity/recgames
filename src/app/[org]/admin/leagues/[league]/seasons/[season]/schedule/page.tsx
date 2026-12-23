@@ -31,7 +31,7 @@ export default function SchedulePage({ params }: { params: Params }) {
 async function Schedule({ params }: { params: Params }) {
   const { org: orgSlug, league: leagueSlug, season: seasonSlug } = await params;
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
-  const data = await loadSchedule(supabase, org.id, season.id);
+  const data = await loadSchedule(supabase, league, season.id);
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
 
   return (
@@ -41,7 +41,6 @@ async function Schedule({ params }: { params: Params }) {
         sport={sportOf(league.sport)}
         savedSettings={data.settings}
         savedGames={data.games}
-        hasResults={data.hasResults}
         loadedVersion={data.version}
         links={{ teams: `${base}/teams`, venues: `${base}/venues`, settings: `${base}/settings` }}
         save={saveSchedule.bind(null, season.id)}

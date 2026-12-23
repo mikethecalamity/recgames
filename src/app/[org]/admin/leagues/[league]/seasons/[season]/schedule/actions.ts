@@ -11,7 +11,7 @@ import { loadSchedule } from "./load";
 /**
  * Saves the regular-season schedule. League admins only: the season is looked up by id, then its league is checked with
  * requireLeagueAdmin. Every night, time, court and team is checked against what the season has. Playoff games are never
- * touched, and nothing is saved once a game has a result. save_schedule does the change in one transaction and logs it.
+ * touched, nor are games with a result; the save is refused if one came in meanwhile. save_schedule does the change in one transaction and logs it.
  * The generator's settings have their own save, below.
  */
 export async function saveSchedule(
@@ -29,26 +29,26 @@ export async function saveSchedule(
 
   let data;
   try {
-    data = await loadSchedule(supabase, league.org_id, season.id);
+    data = await loadSchedule(supabase, league, season.id);
   } catch {
     return { error: "Couldn't read the season, so nothing was changed. Try again." };
   }
-  if (data.hasResults) {
-    return { error: "Games already have results (or are postponed or cancelled), so the schedule can't be replaced." };
-  }
+  // Never changed here, and left out of what's saved
+  const played = data.games.filter((g) => g.played);
   let games;
   try {
-    games = dropChangedIds(data.games, checkGames(data.setup, input?.games));
+    games = dropChangedIds(data.games, checkGames(data.setup, input?.games, played));
   } catch (e) {
     return { error: (e as Error).message };
   }
-  if (!games.length) return { error: "There are no games to save." };
+  if (!games.length && !played.length) return { error: "There are no games to save." };
 
   const version = Number.isInteger(input.version) ? (input.version as number) : null;
   const { error } = await supabase.rpc("save_schedule", {
     p_event: data.eventId,
     p_matches: saveRows(data.setup, games, league.timezone),
     p_version: version,
+    p_played: played.map((g) => g.id),
   });
   // 55000: a result came in, or someone else saved first; nothing changed
   if (error?.code === "55000") return { error: `${error.message}. Reload to see it.` };
@@ -60,10 +60,10 @@ export async function saveSchedule(
     .update({ schedule_rules: { ...data.stored, locked: [...locked] } })
     .eq("id", data.eventId);
   // Read back so the page has the new games' ids for its next save
-  const fresh = await loadSchedule(supabase, league.org_id, season.id).catch(() => null);
+  const fresh = await loadSchedule(supabase, league, season.id).catch(() => null);
   const saved = {
     version: version === null ? null : version + 1,
-    games: fresh?.games.map((g) => ({ ...g, locked: locked.has(gameKey(g)) })),
+    games: fresh?.games.map((g) => ({ ...g, locked: !!g.locked || locked.has(gameKey(g)) })),
   };
   refresh();
   if (rulesError) return { ...saved, error: "The games are saved, but the locks aren't. Save again." };

@@ -145,8 +145,23 @@ select pg_temp.expect_error($$update matches set venue_id = 'b0000000-0000-0000-
 
 -- Once there's a result the schedule stays
 select save_match_result(id, '[{"home":25,"away":20}]') from matches where court_id is not null;
-select pg_temp.expect_error($$select pg_temp.save(pg_temp.games())$$, 'Games already have results');
+select pg_temp.expect_error($$select pg_temp.save(pg_temp.games())$$, 'A game got a result%');
 select pg_temp.check((select count(*) = 1 from match_sets), 'the score is still there');
+
+-- ...but the games around it can change, when the caller knows which have one
+create temp table played as select id from matches where court_id is not null;
+grant select on played to authenticated;
+create function pg_temp.rest(p jsonb, p_played uuid[] default null) returns int language sql as $$
+  select save_schedule('30000000-0000-0000-0000-000000000001', p, null, coalesce(p_played, (select array_agg(id) from played)))
+$$;
+select pg_temp.rest(jsonb_build_array(pg_temp.games('{"starts_at":"2027-01-06T01:00:00Z"}') -> 0));
+select pg_temp.check((select count(*) = 1 from match_sets) and (select count(*) = 2 from matches)
+  and (select count(*) = 1 from matches m join played p on p.id = m.id where m.court_id is not null and m.status = 'final'),
+  'the played game stays as it was and the others are replaced');
+select pg_temp.expect_error($$select pg_temp.rest((select jsonb_build_array(pg_temp.games() -> 0 || jsonb_build_object('id', id)) from played))$$,
+  '%with a result can''t be changed%');
+select pg_temp.expect_error($$select pg_temp.rest(pg_temp.games(), array_append((select array_agg(id) from played),
+  (select id from matches where status = 'scheduled')))$$, 'A game got a result%');
 
 -- Imports with matches that ran out of time, one of them tied
 create function pg_temp.short(p_slug text, p_sets int, p_played int, p_scores jsonb) returns uuid language sql as $$

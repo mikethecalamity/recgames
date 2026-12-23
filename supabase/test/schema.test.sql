@@ -137,7 +137,7 @@ update matches set note = 'Moved to court 2' where home_team_id = '40000000-0000
 select pg_temp.check((select note is not null from matches where home_team_id = '40000000-0000-0000-0000-000000000003'), 'admins can move games');
 
 -- A schedule can't be rebuilt once there are scores
-select pg_temp.expect_error($$select save_schedule('30000000-0000-0000-0000-000000000001', '[]')$$, 'Games already have results');
+select pg_temp.expect_error($$select save_schedule('30000000-0000-0000-0000-000000000001', '[]')$$, 'A game got a result%');
 select pg_temp.check((select count(*) from matches) = 2, 'played games are still there');
 reset role;
 

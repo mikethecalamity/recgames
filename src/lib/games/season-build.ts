@@ -10,6 +10,7 @@ import { lexLess } from "./anneal";
 import { checkSchedule, describeIssue, type CheckMatch, type ScheduleIssue } from "./check-schedule";
 import { mondayOf, weekday } from "./dates";
 import { zonedInstant } from "./links";
+import { matchupsLeft, type Meeting } from "./mid-season";
 import type { Calendar } from "./multi-day";
 import { roundRobin } from "./round-robin";
 import {
@@ -17,6 +18,7 @@ import {
   EFFORT_LABELS,
   RANKED,
   withSoft,
+  rng,
   scheduleReport,
   solveSeason,
   type Effort,
@@ -59,6 +61,8 @@ export interface Setup {
   nights: Night[];
   apart: [string, string][];
   requests: { team: string; kind: "bye" | "early" | "late"; date: string | null; priority: number }[];
+  /** Set once any game has a result: nights up to today take no new games. `ranked`: team ids, best first (each division) */
+  underway?: { today: string; ranked: string[] };
 }
 export interface Settings {
   /** Times each pair plays; null = fill every night */
@@ -68,6 +72,8 @@ export interface Settings {
   perWeek: number | null;
   /** How long to try */
   effort: Effort;
+  /** Once the season is under way: match teams by the standings for this many nights (0 = all left); null = everyone plays everyone */
+  swiss: number | null;
 }
 /** A game by id: night = event_days, slot = event_slots, place = Place.key ("" = not set) */
 export interface Game {
@@ -79,9 +85,11 @@ export interface Game {
   home: string;
   away: string;
   locked?: boolean;
+  /** Has a result, or was postponed or cancelled: never moved, whatever the reason given here ("Final") */
+  played?: string;
 }
 
-export const DEFAULT_SETTINGS: Settings = { meetings: null, rules: [...RANKED], perWeek: null, effort: "high" };
+export const DEFAULT_SETTINGS: Settings = { meetings: null, rules: [...RANKED], perWeek: null, effort: "high", swiss: null };
 export const PER_WEEK = [1, 2, 3];
 
 /** events.schedule_rules → settings; anything odd falls back to the default. */
@@ -105,8 +113,12 @@ export function readSettings(json: unknown): Settings {
     rules,
     perWeek: PER_WEEK.includes(o.perWeek as number) ? (o.perWeek as number) : null,
     effort: EFFORTS.includes(o.effort as Effort) ? (o.effort as Effort) : DEFAULT_SETTINGS.effort,
+    swiss: Number.isInteger(o.swiss) && (o.swiss as number) >= 0 && (o.swiss as number) <= 100 ? (o.swiss as number) : null,
   };
 }
+
+/** A night that takes no new games: today's or earlier, once the season is under way. */
+export const nightOver = (setup: Setup, night: Night | undefined) => !!setup.underway && !!night && night.date <= setup.underway.today;
 
 export const gameKey = (g: Game) => `${g.night}|${g.home}|${g.away}`;
 
@@ -718,6 +730,8 @@ export function generate(setup: Setup, settings: Settings, locked: Game[], effor
   const end = time && time.now() + time.ms;
   const plan = planSeason(setup, settings);
   if (plan.problems.length) throw new Error(plan.problems[0].text);
+  if (setup.underway && (settings.swiss !== null || !solverTakes(setup, plan, locked)))
+    return fillRest(setup, settings, locked, effort, onBest);
   const stuck = lockProblem(setup, plan, locked);
   if (stuck) throw new Error(stuck);
   const apart = apartSet(setup);
@@ -762,9 +776,97 @@ export function generate(setup: Setup, settings: Settings, locked: Game[], effor
       show(r.games, step);
     } else onBest(null, step, steps);
   });
-  if (!best) throw new Error(failed);
+  if (!best) {
+    if (setup.underway) return fillRest(setup, settings, locked, effort, onBest);
+    throw new Error(failed);
+  }
   if ((best as Best).proven) return "best";
   return time ? keepGoing(time, end!, input, effort, best, took, (games) => show(games, steps)) : "time";
+}
+
+/** Whether the full search can work around the games already played: only when they look like the start of one of its schedules. */
+function solverTakes(setup: Setup, plan: Plan, locked: Game[]): boolean {
+  if (!plan.shape || plan.groups.length > 1) return false;
+  const n = plan.groups[0].teams.length;
+  if (!plan.calendar && plan.groups[0].perNight < Math.floor(n / 2)) return false;
+  // It fills every night, so one that's over mustn't have room left
+  const full = (night: Night) => Math.min(Math.floor(n / 2), night.slots.length * night.places.length);
+  if (setup.nights.slice(0, plan.weeks).some((x) => nightOver(setup, x) && locked.filter((g) => g.night === x.dayId).length < full(x)))
+    return false;
+  return !lockProblem(setup, plan, locked) && locked.every((g) => g.played !== "Cancelled" && toSolved(setup, plan, g));
+}
+
+/**
+ * The nights left of a season under way, around the games that stay: matchups night by night (mid-season.ts), then
+ * times and venues. For Swiss, and for whatever the full search can't start from.
+ */
+function fillRest(setup: Setup, settings: Settings, locked: Game[], effort: Effort, onBest: OnBest): Ended {
+  // Played games may clash with each other; that's history
+  const clash = issuesOf(setup, locked).find((i) => i.level === "error");
+  if (clash) throw new Error(`Locked games: ${clash.text}`);
+  const { nights } = setup;
+  const at = new Map(nights.map((n, i) => [n.dayId, i]));
+  const week = (i: number) => (nights[i] ? mondayOf(nights[i].date) : "");
+  const room = (n: Night) => n.slots.length * n.places.length - locked.filter((g) => g.night === n.dayId).length;
+  let left = nights.flatMap((n, night) => (!nightOver(setup, n) && room(n) > 0 ? [{ night, room: room(n), week: week(night) }] : []));
+  if (settings.swiss) left = left.slice(0, settings.swiss);
+  if (!left.length) throw new Error("There are no game nights left to fill. Add dates in the season's settings.");
+  const kept = locked
+    .filter((g) => g.played !== "Cancelled")
+    .map((g) => ({ night: at.get(g.night) ?? -9, home: g.home, away: g.away, week: week(at.get(g.night) ?? -1) }))
+    .sort((a, b) => a.night - b.night);
+  const teams = setup.hasDivisions
+    ? [...Map.groupBy(setup.teams, (t) => t.division).values()].map((l) => l.map((t) => t.id))
+    : [setup.teams.map((t) => t.id)];
+  const ranks = settings.swiss === null ? null : new Map(setup.underway!.ranked.map((t, i) => [t, i]));
+  const top = EFFORTS.indexOf(effort);
+  let best: { games: Meeting[]; cost: number } | null = null;
+  for (let seed = 1; seed <= 10 * 2 ** top; seed++) {
+    const r = rng(seed);
+    const free = new Map(left.map((n) => [n.night, n.room]));
+    const made = teams.map((ids) => {
+      const mine = matchupsLeft({
+        ...{ teams: ids, ranks, rng: r, meetings: settings.meetings, perWeek: multiDay(nights) ? settings.perWeek : null },
+        kept: kept.filter((g) => ids.includes(g.home) && ids.includes(g.away)),
+        nights: left.map((n) => ({ ...n, room: free.get(n.night)! })),
+      });
+      for (const g of mine.games) free.set(g.night, free.get(g.night)! - 1);
+      return mine;
+    });
+    const cost = made.reduce((sum, m) => sum + m.cost, 0);
+    if (!best || cost < best.cost) best = { games: made.flatMap((m) => m.games), cost };
+  }
+  if (!best!.games.length) throw new Error("There are no games left to add: every pair has met as often as you asked.");
+  const { spots, elsewhere } = split(setup, locked);
+  const loose = [...spots, ...best!.games.map((g): Loose => ({ ...g, cell: -1, locked: false }))];
+  const placed = fromLoose(setup, place(nights, loose, apartSet(setup), MOVES * 2 ** top));
+  onBest(
+    sortGames(setup, [
+      ...withLocked(
+        locked.filter((g) => !elsewhere.includes(g)),
+        placed,
+      ),
+      ...elsewhere,
+    ]),
+    1,
+    1,
+  );
+  return "time";
+}
+
+/** Locked games by night and cell, and those with no night, time or venue of this season's any more (played ones can be). */
+function split(setup: Setup, locked: Game[]): { spots: Loose[]; elsewhere: Game[] } {
+  const elsewhere: Game[] = [];
+  const spots = locked.flatMap((g): Loose[] => {
+    const night = setup.nights.findIndex((n) => n.dayId === g.night);
+    const n = setup.nights[night];
+    const slot = n?.slots.findIndex((s) => s.id === g.slot) ?? -1;
+    const at = n?.places.findIndex((p) => p.key === g.place) ?? -1;
+    if (slot >= 0 && at >= 0) return [{ night, home: g.home, away: g.away, cell: slot * n.places.length + at, locked: true }];
+    elsewhere.push(g);
+    return [];
+  });
+  return { spots, elsewhere };
 }
 
 /** Round-robin matchups around the locked games, night by night. */
@@ -854,11 +956,24 @@ const IMPROVE_ROUNDS = 3;
  */
 export function improve(setup: Setup, settings: Settings, games: Game[], effort: Effort, onBest: OnBest, seed = 1, time?: Time): Ended {
   const end = time && time.now() + time.ms;
-  const report: OnBest = (next, step, steps) => onBest(next && keepIds(setup, games, next), step, steps);
   const plan = planSeason(setup, settings);
   const locked = games.filter((g) => g.locked);
+  const { elsewhere } = split(
+    setup,
+    games.filter((g) => g.played),
+  );
+  // Games with a result come back exactly as they were
+  const report: OnBest = (next, step, steps) => {
+    if (!next) return onBest(next, step, steps);
+    const out = keepIds(setup, games, next);
+    if (!setup.underway) return onBest(out, step, steps);
+    const stay = locked.filter((g) => !elsewhere.includes(g));
+    onBest(sortGames(setup, [...withLocked(stay, out), ...elsewhere]), step, steps);
+  };
   const solved = games.map((g) => toSolved(setup, plan, g));
-  if (plan.shape && solved.every((s) => s)) {
+  // Matched by the standings: the full search would change who plays whom
+  const swiss = setup.underway && settings.swiss !== null;
+  if (!swiss && plan.shape && solved.every((s) => s)) {
     let current = solved as SolvedGame[];
     const locks = games.flatMap((g, i) => (g.locked ? [current[i]] : []));
     const input = solverInput(setup, settings, plan);
@@ -884,15 +999,17 @@ export function improve(setup: Setup, settings: Settings, games: Game[], effort:
     }
   }
   // Keeps every matchup and night; moves times and courts
-  const loose = games.map((g) => {
-    const night = setup.nights.findIndex((n) => n.dayId === g.night);
-    const n = setup.nights[night];
-    if (!n) throw new Error("A game isn't on a game night. Give it one first.");
-    const slot = n.slots.findIndex((s) => s.id === g.slot);
-    const at = n.places.findIndex((p) => p.key === g.place);
-    const cell = slot < 0 || at < 0 ? -1 : slot * n.places.length + at;
-    return { night, home: g.home, away: g.away, cell, locked: !!g.locked && cell >= 0 };
-  });
+  const loose = games
+    .filter((g) => !elsewhere.includes(g))
+    .map((g) => {
+      const night = setup.nights.findIndex((n) => n.dayId === g.night);
+      const n = setup.nights[night];
+      if (!n) throw new Error("A game isn't on a game night. Give it one first.");
+      const slot = n.slots.findIndex((s) => s.id === g.slot);
+      const at = n.places.findIndex((p) => p.key === g.place);
+      const cell = slot < 0 || at < 0 ? -1 : slot * n.places.length + at;
+      return { night, home: g.home, away: g.away, cell, locked: !!g.locked && cell >= 0 };
+    });
   report(fromLoose(setup, place(setup.nights, loose, apartSet(setup), MOVES * 2 ** EFFORTS.indexOf(effort))), 1, 1);
   return "timesOnly";
 }
@@ -954,14 +1071,18 @@ export function issuesOf(setup: Setup, games: Game[]): Issue[] {
         : []),
     ];
   });
-  return [
-    ...own,
-    ...checkSchedule(asMatches(setup, games), { apart: apartSet(setup) }).map((i) => ({
-      ...i,
-      text: describeIssue(i, name),
-      stuck: i.matchIds.every((m) => games[Number(m)].locked),
-    })),
-  ];
+  return (
+    [
+      ...own,
+      ...checkSchedule(asMatches(setup, games), { apart: apartSet(setup) }).map((i) => ({
+        ...i,
+        text: describeIssue(i, name),
+        stuck: i.matchIds.every((m) => games[Number(m)].locked),
+      })),
+    ]
+      // Between games already played it's history
+      .filter((i) => !i.matchIds.every((m) => games[Number(m)].played))
+  );
 }
 
 export function reportOf(setup: Setup, games: Game[]): (TeamReport & { byes: number })[] {
@@ -984,12 +1105,17 @@ export function reportOf(setup: Setup, games: Game[]): (TeamReport & { byes: num
   ).map((r) => ({ ...r, byes: nights.length - r.played }));
 }
 
-/** Games from the browser, checked against the season; throws a message fit to show. */
-export function checkGames(setup: Setup, raw: unknown): Game[] {
+/**
+ * Games from the browser, checked against the season and the games already played (`played`, as saved: whatever the
+ * browser says about those is dropped); throws a message fit to show.
+ */
+export function checkGames(setup: Setup, raw: unknown, played: Game[] = []): Game[] {
   if (!Array.isArray(raw) || raw.length > 3000) throw new Error("That isn't a schedule.");
   const teams = new Map(setup.teams.map((t) => [t.id, t]));
   const nights = new Map(setup.nights.map((n) => [n.dayId, n]));
-  const games = raw.map((x): Game => {
+  const done = new Set(played.map((g) => g.id));
+  const mine = raw.filter((x) => !done.has((x as Game | null)?.id) || !(x as Game | null)?.id);
+  const games = mine.map((x): Game => {
     const g = (x ?? {}) as Record<string, unknown>;
     const night = nights.get(g.night as string);
     if (!night) throw new Error("A game is on a date that isn't a game night. Reload and try again.");
@@ -1009,7 +1135,7 @@ export function checkGames(setup: Setup, raw: unknown): Game[] {
       locked: g.locked === true,
     };
   });
-  const error = issuesOf(setup, games).find((i) => i.level === "error");
+  const error = issuesOf(setup, [...games, ...played]).find((i) => i.level === "error");
   if (error) throw new Error(error.text);
   return games;
 }

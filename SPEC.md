@@ -118,6 +118,16 @@ RecDraft's sister app or talk about drafting.
   minutes), the best so far is always complete and valid, and the admin can stop at any point. It stops itself when the
   schedule is proven the best possible, or after a third of the time with nothing better, and says which. The third restarts at every
   gain. Among equally good schedules the exact search takes the one that shares back-to-backs most evenly between teams.
+- **Mid-season** (Mike, Dec 22): the schedule can be generated again once games are played, to finish a half-made season or to
+  replace every unplayed game. A game with a result (or postponed or cancelled) is locked for good: it can't be edited, moved or
+  removed here, and `save_schedule` refuses to touch it, or to save if a result came in meanwhile. Nights up to today take no
+  new games; a game there without a score stays unless moved by hand. Played games count toward matchups, byes, times, venues
+  and home/away. The full search is used when the played games look like the start of one of its schedules; otherwise
+  (rematches, gaps, divisions, teams sitting out) matchups are made night by night (`mid-season.ts`), then times and venues.
+- **Swiss** (Mike, Dec 22), offered only mid-season: teams meet others near them in the standings, and nobody twice while someone
+  is still unplayed. For the next 1 to 4 nights (later nights stay empty until generated with newer scores) or all that's left.
+  Improve then moves only times and venues.
+- The settings fold away when a run starts, so the schedule is what's on the screen; one press opens them again.
 - **Quality is measured, not assumed.** Any change to rules or weights is compared before and after over several seeds, for 7,
   8 and 10 teams and for two days a week. Tests keep firm limits for what must hold and print targets for the rest.
 - **Standings are never stored**; they're worked out from results, so a corrected score fixes everything.

@@ -14,6 +14,7 @@ import {
   meetingsLine,
   multiDay,
   nextGame,
+  nightOver,
   PER_WEEK,
   planSeason,
   sortGames,
@@ -68,7 +69,6 @@ export function ScheduleBuilder({
   sport,
   savedSettings,
   savedGames,
-  hasResults,
   loadedVersion,
   links,
   save,
@@ -83,7 +83,6 @@ export function ScheduleBuilder({
   sport: Sport;
   savedSettings: Settings;
   savedGames: Game[];
-  hasResults: boolean;
   /** The schedule's version as loaded, so a save can't overwrite someone else's */
   loadedVersion: number | null;
   links: Record<"teams" | "venues" | "settings", string>;
@@ -123,6 +122,9 @@ export function ScheduleBuilder({
   const [lastNight, setLastNight] = useState<string>();
   const added = useRef<number | null>(null);
   const [importing, setImporting] = useState(false);
+  /** Folded away while a schedule is being made, so the games are what's on the screen */
+  const [settingsOpen, setSettingsOpen] = useState(true);
+  const underway = !!loaded.underway;
 
   const dirty = pack(games) !== pack(saved);
   const settingsUnsaved = settingsStatus.state === "saving" || settingsStatus.state === "error";
@@ -174,6 +176,7 @@ export function ScheduleBuilder({
     setSwap(null);
     setNote(null);
     setStatus({ state: "idle" });
+    setSettingsOpen(false);
     let w: Worker;
     try {
       w = new Worker(new URL("./solve.worker.ts", import.meta.url));
@@ -306,7 +309,7 @@ export function ScheduleBuilder({
     changeSettings({ ...settings, rules });
   };
 
-  const next = nextGame(setup, games, lastNight);
+  const next = nextGame(setup, games, lastNight ?? setup.nights.find((n) => !nightOver(setup, n))?.dayId);
   const add = () => {
     if (!next) return;
     setLastNight(next.night);
@@ -333,7 +336,9 @@ export function ScheduleBuilder({
     setNote({ text: `${plural(list.length, "game")} loaded. Look them over, then Save schedule.` });
   };
   const locked = games.filter((g) => g.locked).length;
-  const lockedText = plural(locked, "locked game");
+  const lockedText = `${locked} ${underway ? "played or " : ""}locked game${locked === 1 ? "" : "s"}`;
+  const nightsLeft = setup.nights.filter((n) => !nightOver(setup, n)).length;
+  const swiss = underway && settings.swiss !== null;
   const fact = meetingsLine(plan);
 
   const order = (n: Night | undefined, g: Game) =>
@@ -424,187 +429,223 @@ export function ScheduleBuilder({
   return (
     <>
       <div className="max-w-2xl space-y-6">
-        {hasResults && (
-          <p className={`text-sm ${amber}`}>
-            Games already have results (or are postponed or cancelled), so this schedule can&apos;t be rebuilt or edited here.
-          </p>
-        )}
-
-        {!hasResults && (
-          <Card title={games.length ? "Make it again" : "Make the schedule"}>
-            {plan.problems.length > 0 && (
-              <ul className={`space-y-1 text-sm ${amber}`}>
-                {plan.problems.map((p) => (
-                  <li key={p.text}>
-                    ⚠ {p.text}{" "}
-                    {p.page && (
-                      <a href={links[p.page]} className="font-medium underline">
-                        {p.page === "teams" ? "Teams" : p.page === "venues" ? "Venues" : "Season settings"}
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-            {plan.room > 0 && (
-              <p className="text-sm text-neutral-500">
-                {plural(plan.needed, "game")} needed · room for {plan.room} on {plural(setup.nights.length, "night")}
-              </p>
-            )}
-            {fact && <p className="text-sm text-neutral-500">{fact}</p>}
-            <Field label="How many games">
-              <Select
-                value={settings.meetings ?? ""}
-                disabled={busy}
-                onChange={(e) => changeSettings({ ...settings, meetings: e.target.value ? Number(e.target.value) : null })}
-              >
-                <option value="">Fill every night</option>
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <option key={n} value={n}>
-                    Each pair plays {n === 1 ? "once" : n === 2 ? "twice" : `${n} times`}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {severalDays && (
-              <div className="space-y-1">
-                <p className="text-sm font-medium">Games per week for each team</p>
-                <div className="flex flex-wrap gap-2" role="group" aria-label="Games per week for each team">
-                  {[null, ...PER_WEEK].map((k) => (
-                    <button
-                      key={k ?? "auto"}
-                      type="button"
-                      disabled={busy}
-                      aria-pressed={settings.perWeek === k}
-                      className={settings.perWeek === k ? chipOn : chipOff}
-                      onClick={() => changeSettings({ ...settings, perWeek: k })}
-                    >
-                      {k ?? "Automatic"}
-                    </button>
+        <Card title={underway ? "The rest of the season" : games.length ? "Make it again" : "Make the schedule"}>
+          {underway && (
+            <p className="text-sm text-neutral-500">
+              Played games and nights that are over stay as they are. Generate fills the {plural(nightsLeft, "night")} left and counts what
+              was already played.
+            </p>
+          )}
+          {plan.problems.length > 0 && (
+            <ul className={`space-y-1 text-sm ${amber}`}>
+              {plan.problems.map((p) => (
+                <li key={p.text}>
+                  ⚠ {p.text}{" "}
+                  {p.page && (
+                    <a href={links[p.page]} className="font-medium underline">
+                      {p.page === "teams" ? "Teams" : p.page === "venues" ? "Venues" : "Season settings"}
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!swiss && plan.room > 0 && (
+            <p className="text-sm text-neutral-500">
+              {plural(plan.needed, "game")} needed · room for {plan.room} on {plural(setup.nights.length, "night")}
+            </p>
+          )}
+          {!swiss && fact && <p className="text-sm text-neutral-500">{fact}</p>}
+          <button
+            type="button"
+            aria-expanded={settingsOpen}
+            onClick={() => setSettingsOpen(!settingsOpen)}
+            className="flex w-full items-center justify-between rounded-lg border border-neutral-200 px-3 py-2 text-sm font-medium dark:border-neutral-800"
+          >
+            Settings <span aria-hidden>{settingsOpen ? "▴" : "▾"}</span>
+          </button>
+          {settingsOpen && (
+            <div className="space-y-4">
+              {underway && (
+                <Field
+                  label="Who plays whom"
+                  hint={
+                    swiss
+                      ? `Teams meet others near them in the standings, and nobody twice until they have to.${settings.swiss ? " Later nights stay empty, so you can generate them once new scores are in." : ""}`
+                      : undefined
+                  }
+                >
+                  <Select
+                    value={settings.swiss ?? ""}
+                    disabled={busy}
+                    onChange={(e) => changeSettings({ ...settings, swiss: e.target.value === "" ? null : Number(e.target.value) })}
+                  >
+                    <option value="">Everyone plays everyone</option>
+                    {[1, 2, 3, 4].map((n) => (
+                      <option key={n} value={n}>
+                        By the standings (Swiss) · next {n === 1 ? "night" : `${n} nights`}
+                      </option>
+                    ))}
+                    <option value={0}>By the standings (Swiss) · every night left</option>
+                  </Select>
+                </Field>
+              )}
+              <Field label="How many games">
+                <Select
+                  value={settings.meetings ?? ""}
+                  disabled={busy}
+                  onChange={(e) => changeSettings({ ...settings, meetings: e.target.value ? Number(e.target.value) : null })}
+                >
+                  <option value="">Fill every night</option>
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <option key={n} value={n}>
+                      Each pair plays {n === 1 ? "once" : n === 2 ? "twice" : `${n} times`}
+                    </option>
                   ))}
+                </Select>
+              </Field>
+              {severalDays && (
+                <div className="space-y-1">
+                  <p className="text-sm font-medium">Games per week for each team</p>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Games per week for each team">
+                    {[null, ...PER_WEEK].map((k) => (
+                      <button
+                        key={k ?? "auto"}
+                        type="button"
+                        disabled={busy}
+                        aria-pressed={settings.perWeek === k}
+                        className={settings.perWeek === k ? chipOn : chipOff}
+                        onClick={() => changeSettings({ ...settings, perWeek: k })}
+                      >
+                        {k ?? "Automatic"}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            )}
-            <details>
-              <summary className="cursor-pointer text-sm font-medium">Rule order</summary>
-              <p className="mt-2 text-xs text-neutral-500">
-                A rule never gives way to one below it. After all of these, teams get as few repeats of the same time
-                {severalDays ? ", venue or day" : " or venue"} in a row as possible.
-              </p>
-              <ol className="mt-2 space-y-1">
-                {ranked.map((r, i) => (
-                  <li key={r} className="flex items-center justify-between gap-2 text-sm">
-                    <span>
-                      {i + 1}. {RULE_LABELS[r]}
-                    </span>
-                    <button
-                      type="button"
-                      className={chipOff}
-                      disabled={busy || i === 0}
-                      onClick={() => moveUp(i)}
-                      aria-label={`Move up: ${RULE_LABELS[r]}`}
-                    >
-                      ↑
-                    </button>
-                  </li>
-                ))}
-              </ol>
-              <button
-                type="button"
-                className={`${chipOff} mt-2`}
-                disabled={busy}
-                onClick={() => changeSettings({ ...settings, rules: DEFAULT_SETTINGS.rules })}
+              )}
+              <details>
+                <summary className="cursor-pointer text-sm font-medium">Rule order</summary>
+                <p className="mt-2 text-xs text-neutral-500">
+                  A rule never gives way to one below it. After all of these, teams get as few repeats of the same time
+                  {severalDays ? ", venue or day" : " or venue"} in a row as possible.
+                </p>
+                <ol className="mt-2 space-y-1">
+                  {ranked.map((r, i) => (
+                    <li key={r} className="flex items-center justify-between gap-2 text-sm">
+                      <span>
+                        {i + 1}. {RULE_LABELS[r]}
+                      </span>
+                      <button
+                        type="button"
+                        className={chipOff}
+                        disabled={busy || i === 0}
+                        onClick={() => moveUp(i)}
+                        aria-label={`Move up: ${RULE_LABELS[r]}`}
+                      >
+                        ↑
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                <button
+                  type="button"
+                  className={`${chipOff} mt-2`}
+                  disabled={busy}
+                  onClick={() => changeSettings({ ...settings, rules: DEFAULT_SETTINGS.rules })}
+                >
+                  Usual order
+                </button>
+              </details>
+              {saveConflict && (
+                <TeamConflicts
+                  teams={setup.teams}
+                  pairs={pairs}
+                  fromPlayers={fromPlayers}
+                  disabled={busy}
+                  save={saveConflict}
+                  onChange={setPairs}
+                />
+              )}
+              <Field
+                label="Effort"
+                hint="More effort gives a fairer schedule and takes longer. It stops sooner when nothing better turns up."
               >
-                Usual order
-              </button>
-            </details>
-            {saveConflict && (
-              <TeamConflicts
-                teams={setup.teams}
-                pairs={pairs}
-                fromPlayers={fromPlayers}
-                disabled={busy}
-                save={saveConflict}
-                onChange={setPairs}
-              />
-            )}
-            <Field
-              label="Effort"
-              hint="More effort gives a fairer schedule and takes longer. It stops sooner when nothing better turns up."
-            >
-              <Select
-                value={settings.effort}
-                disabled={busy}
-                onChange={(e) => changeSettings({ ...settings, effort: e.target.value as Effort })}
-              >
-                {EFFORTS.map((e) => (
-                  <option key={e} value={e}>
-                    {EFFORT_LABELS[e]} · up to {length(EFFORT_SECONDS[e])}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <div role="status">
-              <StatusText status={settingsStatus} />
+                <Select
+                  value={settings.effort}
+                  disabled={busy}
+                  onChange={(e) => changeSettings({ ...settings, effort: e.target.value as Effort })}
+                >
+                  {EFFORTS.map((e) => (
+                    <option key={e} value={e}>
+                      {EFFORT_LABELS[e]} · up to {length(EFFORT_SECONDS[e])}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
             </div>
+          )}
+          <div role="status">
+            <StatusText status={settingsStatus} />
+          </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {run ? (
-                <span className="text-sm text-neutral-500">Working…</span>
-              ) : ask ? (
-                <>
-                  <span className="text-sm">
-                    {ask === "generate" &&
-                      games.length > 0 &&
-                      (locked ? `Your ${lockedText} will stay. ` : "No games are locked. ") +
-                        (games.length > locked ? "The others are replaced; nothing is saved until you save." : "The rest is filled in.")}
-                  </span>
-                  <button type="button" onClick={() => start(ask)} className={primary}>
-                    Start
-                  </button>
-                  <button type="button" onClick={() => setAsk(null)} className={secondary}>
-                    Cancel
-                  </button>
-                </>
-              ) : (
-                <>
+          <div className="flex flex-wrap items-center gap-3">
+            {run ? (
+              <span className="text-sm text-neutral-500">Working…</span>
+            ) : ask ? (
+              <>
+                <span className="text-sm">
+                  {ask === "generate" &&
+                    games.length > 0 &&
+                    (locked ? `Your ${lockedText} will stay. ` : "No games are locked. ") +
+                      (games.length > locked ? "The others are replaced; nothing is saved until you save." : "The rest is filled in.")}
+                </span>
+                <button type="button" onClick={() => start(ask)} className={primary}>
+                  Start
+                </button>
+                <button type="button" onClick={() => setAsk(null)} className={secondary}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={busy || plan.problems.length > 0}
+                  onClick={() => request("generate")}
+                  className={games.length ? secondary : primary}
+                >
+                  Generate
+                </button>
+                {games.length > 0 && (
                   <button
                     type="button"
                     disabled={busy || plan.problems.length > 0}
-                    onClick={() => request("generate")}
-                    className={games.length ? secondary : primary}
+                    onClick={() => request("improve")}
+                    className={secondary}
                   >
-                    Generate
+                    Improve
                   </button>
-                  {games.length > 0 && (
-                    <button
-                      type="button"
-                      disabled={busy || plan.problems.length > 0}
-                      onClick={() => request("improve")}
-                      className={secondary}
-                    >
-                      Improve
-                    </button>
-                  )}
-                  <button type="button" disabled={busy || !next} onClick={add} className={secondary}>
-                    Add game
-                  </button>
+                )}
+                <button type="button" disabled={busy || !next} onClick={add} className={secondary}>
+                  Add game
+                </button>
+                {!underway && (
                   <button type="button" disabled={busy} onClick={() => setImporting(true)} className={secondary}>
                     Import schedule
                   </button>
-                </>
-              )}
-            </div>
-            <p className="text-xs text-neutral-500">
-              {locked
-                ? `Generate and Improve keep your ${lockedText} where ${locked === 1 ? "it is" : "they are"}.`
-                : "Games you add by hand are locked: Generate fills in around them."}
-            </p>
-            {note && <p className={`text-sm ${note.error ? red : "text-neutral-500"}`}>{note.text}</p>}
-          </Card>
-        )}
+                )}
+              </>
+            )}
+          </div>
+          <p className="text-xs text-neutral-500">
+            {locked
+              ? `Generate and Improve keep your ${lockedText} where ${locked === 1 ? "it is" : "they are"}.`
+              : "Games you add by hand are locked: Generate fills in around them."}
+          </p>
+          {note && <p className={`text-sm ${note.error ? red : "text-neutral-500"}`}>{note.text}</p>}
+        </Card>
 
-        {!hasResults && importing && !busy && (
+        {importing && !busy && (
           <ImportCard setup={setup} sport={sport} replaces={games.length} links={links} onLoad={load} onClose={() => setImporting(false)} />
         )}
 
@@ -668,15 +709,23 @@ export function ScheduleBuilder({
                             {name(g.home)} <span className="text-neutral-500">vs</span> {name(g.away)}
                           </p>
                         </div>
-                        {!hasResults && (
+                        {g.played ? (
+                          <span className="shrink-0 text-xs text-neutral-500">🔒 {g.played}</span>
+                        ) : (
                           <div className="flex shrink-0 gap-1">
                             <button
                               type="button"
                               className={g.locked ? chipOn : chipOff}
-                              disabled={busy}
+                              disabled={busy || nightOver(setup, n)}
                               aria-pressed={!!g.locked}
                               aria-label="Lock this game"
-                              title={g.locked ? "Locked: Generate won't move it" : "Lock"}
+                              title={
+                                nightOver(setup, n)
+                                  ? "This night is over, so Generate won't move it"
+                                  : g.locked
+                                    ? "Locked: Generate won't move it"
+                                    : "Lock"
+                              }
                               onClick={() => change(i, { locked: !g.locked })}
                             >
                               {g.locked ? "🔒" : "🔓"}
@@ -701,7 +750,7 @@ export function ScheduleBuilder({
                           </div>
                         )}
                       </div>
-                      {open === i && !hasResults && editor(g, i)}
+                      {open === i && !g.played && editor(g, i)}
                     </li>
                   ))}
                 </ul>
@@ -735,7 +784,7 @@ export function ScheduleBuilder({
         </div>
       )}
 
-      {!run && !hasResults && (dirty || status.state !== "idle") && (
+      {!run && (dirty || status.state !== "idle") && (
         <div className="sticky bottom-0 z-20 flex flex-wrap items-center justify-between gap-3 border-t border-neutral-200 bg-white py-3 dark:border-neutral-800 dark:bg-neutral-950">
           <span className={`text-sm font-medium ${dirty ? amber : ""}`}>{dirty ? "Unsaved changes" : ""}</span>
           <div className="flex flex-wrap items-center gap-3">
