@@ -1,5 +1,5 @@
 import "server-only";
-import { venueLabel } from "./venue-label";
+import { byTimeThenVenue, venueLabel } from "./venue-label";
 import { effectivePrivacy, shortName, type PrivacyColumns } from "./privacy";
 import { createHash } from "node:crypto";
 import { notFound } from "next/navigation";
@@ -449,6 +449,7 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
       venueLabel(c.venues, c.name),
     ]),
   );
+  mine.sort(byTimeThenVenue((m) => courtName.get(m.court_id ?? "")));
   const theirs = new Set(must<{ match_id: string }[]>(asked).map((d) => d.match_id));
   const refs = await linkRefNames(
     db,

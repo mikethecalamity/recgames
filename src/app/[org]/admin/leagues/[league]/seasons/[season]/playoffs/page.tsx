@@ -1,4 +1,4 @@
-import { venueLabel } from "@/lib/venue-label";
+import { byTimeThenVenue, venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
@@ -108,8 +108,9 @@ async function Playoffs({ params }: { params: Params }) {
 
   const placed = placedMatches(rows ?? [], config, bracketName);
   const clashes = [...outOfOrder(placed), ...doubleBooked(placed)];
+  const inOrder = byTimeThenVenue((r: Row) => courtName.get(r.court_id ?? ""));
   const games = all
-    .sort((x, y) => (x.row.starts_at ?? "").localeCompare(y.row.starts_at ?? "") || x.row.bracket_key.localeCompare(y.row.bracket_key))
+    .sort((x, y) => inOrder(x.row, y.row) || x.row.bracket_key.localeCompare(y.row.bracket_key))
     .map(
       ({ row, match }): PlayoffGame => ({
         id: row.id,

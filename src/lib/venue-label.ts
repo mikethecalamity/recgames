@@ -8,3 +8,13 @@ export function venueLabel(venue: { name: string; nickname?: string | null } | n
   const named = [short, venue?.name ?? ""].some((v) => v && ` ${place} `.toLowerCase().includes(` ${v} `.toLowerCase()));
   return named || !short ? place : `${short} ${place}`;
 }
+
+/** Sorts after any text: "~" doesn't, in localeCompare */
+export const LAST = "\uffff";
+
+/** Games by start time, then by venue as people read it: Court 1, Court 2, Court 10. One without comes last. */
+export const byTimeThenVenue =
+  <G extends { starts_at: string | null }>(venue: (g: G) => string | null | undefined) =>
+  (a: G, b: G): number =>
+    (a.starts_at ?? LAST).localeCompare(b.starts_at ?? LAST) ||
+    (venue(a) ?? LAST).localeCompare(venue(b) ?? LAST, undefined, { numeric: true });

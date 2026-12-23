@@ -488,7 +488,7 @@ All pure, all tested (`npx vitest run`).
   whole night, overridden for one night (on a court or all courts) or one match (match → night on a court → night →
   season on a court → season; "no ref" can override); who may enter, confirm or dispute a score, and who is asked to
   check one. `src/lib/scores.ts` applies these to saves, disputes, personal links and emails. Admins have a Scores
-  page per season. The link page's states and order are in `link-page.ts`.
+  page per season. Every list of games goes by time, then venue in reading order (Court 1, 2, 10). The link page's states and order are in `link-page.ts`.
 - **Links** (`links.ts`): 24-character tokens. Personal links last until the season is archived or they're turned off.
 - **Team import** (`team-import.ts`): one row per player (Team, First name, Last name, Captain); explains every problem by line.
 

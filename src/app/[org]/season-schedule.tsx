@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { venueLabel } from "@/lib/venue-label";
+import { byTimeThenVenue, venueLabel } from "@/lib/venue-label";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { diagramGames } from "@/lib/games/diagram";
@@ -389,11 +389,7 @@ export async function SeasonSchedule({
     };
   };
   const listNights = nights.flatMap((d) => {
-    const games = (byDay.get(d.id) ?? []).sort(
-      (a, b) =>
-        (a.starts_at ?? "").localeCompare(b.starts_at ?? "") ||
-        (where(a) ?? "").localeCompare(where(b) ?? "", undefined, { numeric: true }),
-    );
+    const games = (byDay.get(d.id) ?? []).sort(byTimeThenVenue(where));
     if (!d.is_blackout && !games.length) return [];
     return [
       {

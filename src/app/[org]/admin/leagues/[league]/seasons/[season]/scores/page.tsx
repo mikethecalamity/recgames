@@ -1,4 +1,4 @@
-import { venueLabel } from "@/lib/venue-label";
+import { byTimeThenVenue, venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -77,7 +77,6 @@ async function Scores({ params }: { params: Params }) {
       .not("home_team_id", "is", null)
       .not("away_team_id", "is", null)
       .order("starts_at")
-      .order("court_id")
       .order("id")
       .limit(2000)
       .then((r) => must<Game[]>(r)),
@@ -136,7 +135,7 @@ async function Scores({ params }: { params: Params }) {
             label="Ref for this game"
             value={value}
             options={[
-              { value: "usual", label: "Usual" },
+              { value: "usual", label: "Default" },
               ...allRefs
                 .filter((r) => (r.active && reffing.ids.includes(r.id)) || r.id === value)
                 .map((r) => ({ value: r.id, label: refName.get(r.id)! })),
@@ -170,6 +169,7 @@ async function Scores({ params }: { params: Params }) {
       .filter(Boolean)
       .join(" · ");
 
+  games.sort(byTimeThenVenue((g) => court.get(g.court_id ?? "")));
   const byDate = new Map<string | null, Game[]>();
   for (const m of games) byDate.set(dateOf(m), [...(byDate.get(dateOf(m)) ?? []), m]);
   const unscored = (list: Game[]) =>

@@ -56,7 +56,7 @@ it("copyMessage says what was copied and skipped", () => {
   expect(
     copyMessage({ refs: 2, inactive: 1, copied: ["c1"], unused: ["c2"], chosen: ["00000000-0000-0000-0000-000000000000"] }, name),
   ).toBe(
-    "Copied 2 refs and the usual ref for Court 1. Skipped 1 inactive ref. Skipped Court 2: not used this season. Kept this season's choice for every game.",
+    "Copied 2 refs and the default ref for Court 1. Skipped 1 inactive ref. Skipped Court 2: not used this season. Kept this season's choice for every game.",
   );
 });
 

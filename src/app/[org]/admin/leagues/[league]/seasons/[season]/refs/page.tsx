@@ -1,4 +1,4 @@
-import { venueLabel } from "@/lib/venue-label";
+import { byTimeThenVenue, venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -101,7 +101,6 @@ async function Refs({ params }: { params: Params }) {
       .or(["day_id.is.null", ...(days.length ? [`day_id.in.(${days.map((d) => d.id).join(",")})`] : [])].join(","))
       .not("status", "in", "(cancelled,postponed)")
       .order("starts_at")
-      .order("court_id")
       .order("id")
       .limit(2000)
       .then((r) => must<Game[]>(r)),
@@ -113,6 +112,7 @@ async function Refs({ params }: { params: Params }) {
   ]);
 
   const courtName = new Map(courts.map((c) => [c.id, venueLabel(c.venues, c.name)]));
+  games.sort(byTimeThenVenue((g) => courtName.get(g.court_id ?? "")));
   const seasonCourts = [...courtName].sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }));
   const parks = [...new Set(venues.flatMap(({ venues: v }) => (v && !v.courts.length ? [v.nickname || v.name] : [])))];
   const byId = new Map(all.map((r) => [r.id, r]));
@@ -155,8 +155,9 @@ async function Refs({ params }: { params: Params }) {
       <Chips label={label} options={[...first, ...choicesFor(value)]} value={value} save={save(target)} />
     </div>
   );
-  /** "Usual" is having no swap of its own */
-  const swap = (label: string, target: RefTarget) => chips(label, target, ruleAt(target) || "usual", [{ value: "usual", label: "Usual" }]);
+  /** "Default" is having no swap of its own */
+  const swap = (label: string, target: RefTarget) =>
+    chips(label, target, ruleAt(target) || "usual", [{ value: "usual", label: "Default" }]);
 
   const game = (g: (typeof reffed)[number]) => (
     <li key={g.id} className="py-2">

@@ -1,10 +1,10 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { loadCsv } from "./games/schedule-load";
 import { scheduleCsv, type ExportGame } from "./games/schedule-export";
 import type { Setup } from "./games/season-build";
 import { sportOf } from "./games/sports";
 import { planImport, splitVenue, type KnownVenue } from "./season-import";
-import { venueLabel } from "./venue-label";
+import { byTimeThenVenue, venueLabel } from "./venue-label";
 
 const rp = { name: "Riverside Park", nickname: "RP" };
 
@@ -74,4 +74,29 @@ it("imports a season with one venue column or two", () => {
   expect([one.venues.length, one.courts.length]).toEqual([3, 21]);
   const two = plan("Date,Time,Venue,Court,Home,Away", ["Riverside Field 2,Court 1", "Riverside Field 2,"]);
   expect(two.venues.map((v) => v.name)).toEqual(["Riverside Field 2"]);
+});
+
+describe("byTimeThenVenue", () => {
+  it("goes by time, then Court 1, 2, 10, whatever the ids are", () => {
+    const venue = new Map([
+      ["z", "RP Court 1"],
+      ["m", "RP Court 2"],
+      ["a", "RP Court 10"],
+    ]);
+    const g = (starts_at: string | null, court_id: string | null) => ({ starts_at, court_id });
+    const games = [
+      g(null, "z"),
+      g("2027-01-05T19:30", "z"),
+      g("2027-01-05T18:30", null),
+      ...["a", "m", "z"].map((c) => g("2027-01-05T18:30", c)),
+    ];
+    expect(games.sort(byTimeThenVenue((g) => venue.get(g.court_id ?? ""))).map((x) => [x.starts_at?.slice(11), x.court_id])).toEqual([
+      ["18:30", "z"],
+      ["18:30", "m"],
+      ["18:30", "a"],
+      ["18:30", null],
+      ["19:30", "z"],
+      [undefined, "z"],
+    ]);
+  });
 });

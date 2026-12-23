@@ -68,7 +68,7 @@ const everyGame = "00000000-0000-0000-0000-000000000000";
 export function copyMessage(r: CopyReport, courtName: (id: string) => string): string {
   const names = (ids: string[]) => ids.map((id) => (id === everyGame ? "every game" : courtName(id))).join(", ");
   return [
-    `Copied ${r.refs} ref${r.refs === 1 ? "" : "s"}${r.copied.length ? ` and the usual ref for ${names(r.copied)}` : ""}.`,
+    `Copied ${r.refs} ref${r.refs === 1 ? "" : "s"}${r.copied.length ? ` and the default ref for ${names(r.copied)}` : ""}.`,
     r.inactive ? `Skipped ${r.inactive} inactive ref${r.inactive === 1 ? "" : "s"}.` : "",
     r.unused.length ? `Skipped ${names(r.unused)}: not used this season.` : "",
     r.chosen.length ? `Kept this season's choice for ${names(r.chosen)}.` : "",

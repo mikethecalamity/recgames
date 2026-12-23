@@ -1,4 +1,5 @@
 /** A bracket's match rows as the drawing's games: the season page and the import preview both use this. Pure. */
+import { LAST } from "../venue-label";
 import type { DiagramGame, DiagramSide } from "@/app/[org]/bracket-diagram";
 import { secondFinal, type BracketMatch, type Source } from "./brackets";
 
@@ -37,7 +38,7 @@ export function diagramGames<R extends DiagramRow>(own: R[], words: DiagramWords
     .filter((r) => secondFinal(r, own) !== "no")
     .sort(
       (a, c) =>
-        (a.starts_at ?? "~").localeCompare(c.starts_at ?? "~") ||
+        (a.starts_at ?? LAST).localeCompare(c.starts_at ?? LAST) ||
         PART[a.part!] - PART[c.part!] ||
         a.bracket_round! - c.bracket_round! ||
         a.position! - c.position!,

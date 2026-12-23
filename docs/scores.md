@@ -119,7 +119,7 @@ Use the address that doesn't redirect (a redirect drops the header). Check it wi
 ## Refs
 
 - **Change ref** on any game of the Scores page swaps the ref for that game only; the scorecard goes to the new one.
-- The season's Refs page: pick refs from the organization's players, a usual ref per court, and
+- The season's Refs page: pick refs from the organization's players, a default ref per court, and
   swaps for one night (all courts or one) or one game, including "no ref". Rules already in
   `src/lib/games/scorecard.ts` (`refFor`).
 

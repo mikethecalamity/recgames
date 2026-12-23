@@ -1,5 +1,5 @@
 import "server-only";
-import { venueLabel } from "./venue-label";
+import { LAST, venueLabel } from "./venue-label";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { bracketMatch, gameName, secondFinal, type BracketRow } from "./games/brackets";
 import { countedMatches, standingsMatches } from "./games/season-playoffs";
@@ -244,7 +244,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   // A playoff night with no games on it yet is everyone's, until a playoff game has a team: who gets there can't be told then
   if (bracketRows.length && bracketRows.every((r) => !r.home_team_id && !r.away_team_id))
     for (const d of open.filter((d) => d.is_playoffs && !bracketRows.some((r) => r.day_id === d.id))) games.push(placeholder(d.id, {}));
-  games.sort((a, b) => (a.date ?? "~").localeCompare(b.date ?? "~") || (a.startsAt ?? "~").localeCompare(b.startsAt ?? "~"));
+  games.sort((a, b) => (a.date ?? LAST).localeCompare(b.date ?? LAST) || (a.startsAt ?? LAST).localeCompare(b.startsAt ?? LAST));
 
   // Ranked as the season page does: on regular-season games
   const table: StandingRow[] = standings(
