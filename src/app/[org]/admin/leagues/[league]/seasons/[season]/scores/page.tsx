@@ -17,7 +17,6 @@ import { leagueRefs } from "../../../refs/load";
 import { loadSeason } from "../../load";
 import { seasonRefs } from "../refs/load";
 import { DisputeButtons } from "./dispute-buttons";
-import { ExhibitionSwitch } from "./exhibition-switch";
 import { GameCard } from "./game-card";
 import { LinkNights } from "./link-nights";
 import { SendLog } from "./send-log";
@@ -291,16 +290,12 @@ async function Scores({ params }: { params: Params }) {
               return (
                 <GameCard
                   // A score changed elsewhere (an approved dispute, a new team) starts the card over
-                  key={JSON.stringify([m.id, m.home_team_id, m.away_team_id, saved, m.result_status])}
+                  key={JSON.stringify([m.id, m.home_team_id, m.away_team_id, saved, m.result_status, m.exhibition])}
                   leagueId={league.id}
                   matchId={m.id}
                   when={when(m)}
-                  refLine={
-                    <>
-                      {refLine(m)}
-                      {!m.bracket_id && !season.archived_at && <ExhibitionSwitch leagueId={league.id} matchId={m.id} on={!!m.exhibition} />}
-                    </>
-                  }
+                  refLine={refLine(m)}
+                  exhibition={m.bracket_id ? undefined : !!m.exhibition}
                   {...sides(m)}
                   format={format}
                   rules={setRulesFor(sport.key, format)}

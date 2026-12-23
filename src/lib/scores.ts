@@ -506,11 +506,13 @@ export async function markExhibition(leagueId: string, matchId: string, on: unkn
   if (!ctx || ctx.league.id !== league.id) notFound();
   if (ctx.archived) return { error: "This season is archived." };
   if (m.bracket_id) return { error: "A playoff game can't be an exhibition." };
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("matches")
     .update({ exhibition: on === true })
-    .eq("id", m.id);
-  if (error) return { error: error.code === "PGRST204" ? "Almost ready: try again in a minute." : "Couldn't save that. Try again." };
+    .eq("id", m.id)
+    .select("id");
+  if (error || !data.length)
+    return { error: error?.code === "PGRST204" ? "Almost ready: try again in a minute." : "Couldn't save that. Try again." };
   await logAdminAction(league, user, "exhibition_changed", { detail: { season_id: ctx.seasonId } });
   return {};
 }

@@ -140,7 +140,8 @@ async function Match({ params }: { params: PageProps<"/[org]/games/[game]">["par
             {canEnter && (
               <ScoreButton
                 // A score changed elsewhere starts the box over
-                key={JSON.stringify([match.status, match.winner_team_id, saved.sets, match.result_status])}
+                key={JSON.stringify([match.status, match.winner_team_id, saved.sets, match.result_status, match.exhibition])}
+                exhibition={match.bracket_key ? undefined : !!match.exhibition}
                 scored={match.status !== "scheduled"}
                 leagueId={league.id}
                 matchId={match.id}

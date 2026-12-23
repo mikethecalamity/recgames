@@ -2,9 +2,10 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { inputClass } from "@/components/autosave";
+import { Checkbox } from "@/components/ui";
 import { checkScore, type Score, type ResultStatus } from "@/lib/games/scorecard";
 import type { MatchFormat, SetRules } from "@/lib/games/sets";
-import { saveGameScore } from "./actions";
+import { saveGameScore, setExhibition } from "./actions";
 
 const OTHER = {
   "": "Forfeit, cancel…",
@@ -36,12 +37,13 @@ export function GameCard({
   setWord,
   saved,
   result: savedResult,
+  exhibition,
   onSaved,
 }: {
   leagueId: string;
   matchId: string;
   when: string;
-  /** Under the scores: who refs it and whether it counts, with ways to change them */
+  /** Who refs it, with a way to change that */
   refLine?: ReactNode;
   home: string;
   away: string;
@@ -50,6 +52,8 @@ export function GameCard({
   setWord: string;
   saved: Score;
   result: ResultStatus;
+  /** Left out for a playoff game, which always counts */
+  exhibition?: boolean;
   onSaved?: () => void;
 }) {
   const boxes = (s: Score) =>
@@ -58,6 +62,8 @@ export function GameCard({
   const [other, setOther] = useState<Other>("");
   const [dirty, setDirty] = useState(false);
   const [now, setNow] = useState({ score: saved, result: savedResult });
+  const [friendly, setFriendly] = useState(!!exhibition);
+  const marked = friendly !== !!exhibition;
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
 
@@ -75,16 +81,23 @@ export function GameCard({
   const warnings = dirty && "warnings" in check ? check.warnings : [];
 
   function save() {
-    if ("error" in check) return setError(check.error);
+    if (dirty && "error" in check) return setError(check.error);
     setError("");
     start(async () => {
       try {
-        const r = await saveGameScore(leagueId, matchId, check.score);
-        if ("error" in r) return setError(r.error);
-        setNow({ score: check.score, result: r.status });
-        setRows(boxes(check.score));
-        setOther("");
-        setDirty(false);
+        if (dirty && "score" in check) {
+          const r = await saveGameScore(leagueId, matchId, check.score);
+          if ("error" in r) return setError(r.error);
+          setNow({ score: check.score, result: r.status });
+          setRows(boxes(check.score));
+          setOther("");
+          setDirty(false);
+        }
+        // Last: it refreshes the page, which starts this card over
+        if (marked) {
+          const r = await setExhibition(leagueId, matchId, friendly);
+          if (r.error) return setError(r.error);
+        }
         onSaved?.();
       } catch {
         setError("Couldn't save. Check your connection, then try again.");
@@ -147,6 +160,18 @@ export function GameCard({
           {error}
         </p>
       )}
+      {exhibition !== undefined && (
+        <Checkbox
+          label="Exhibition"
+          hint="Doesn't count in the standings"
+          checked={friendly}
+          disabled={pending}
+          onChange={(e) => {
+            setFriendly(e.target.checked);
+            setError("");
+          }}
+        />
+      )}
       <div className="flex items-center justify-between gap-2">
         <select
           aria-label={`Other outcomes for ${home} vs ${away}`}
@@ -168,7 +193,7 @@ export function GameCard({
         <button
           type="button"
           onClick={save}
-          disabled={pending || !dirty}
+          disabled={pending || !(dirty || marked)}
           className="shrink-0 rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-emerald-700 disabled:opacity-40"
         >
           {pending ? "Saving…" : "Save"}

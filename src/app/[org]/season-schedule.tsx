@@ -336,7 +336,8 @@ export async function SeasonSchedule({
           {canEnter && (
             <ScoreButton
               // A score changed elsewhere starts the box over
-              key={JSON.stringify([g.status, g.winner_team_id, sets, g.result_status])}
+              key={JSON.stringify([g.status, g.winner_team_id, sets, g.result_status, g.exhibition])}
+              exhibition={g.bracket_id ? undefined : !!g.exhibition}
               scored={g.status !== "scheduled"}
               leagueId={league.id}
               matchId={g.id}
