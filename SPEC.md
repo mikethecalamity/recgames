@@ -218,6 +218,8 @@ RecDraft's sister app or talk about drafting.
   (Mike, Dec 23). Capitals in an address don't matter.
   Lists of organizations show their logos. Season tiles: Settings, Venues, Teams, Referees,
   Schedule (Referees above it: Mike, Dec 23), Scores and Playoffs; **View schedule** opens the public page.
+- A season's **Referees** page has a row of bubbles for each venue: its refs and **No ref** (Mike, Dec 23). No "every game" choice;
+  nights and single games can be swapped below.
 - A league's **Referees** list has a trash can for each ref (Mike, Dec 23), with Undo: they come off the league and all its
   seasons, their upcoming games open up and their score links stop. Played games keep them, and they stay a player.
   **Mark inactive** only pauses them.

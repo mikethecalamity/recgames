@@ -149,25 +149,14 @@ async function Refs({ params }: { params: Params }) {
     );
     return a ? (a.officialId ?? "none") : "";
   };
-  /** One rule's chips; `unset` is the chip for having no rule of its own */
-  const rule = (label: string, target: RefTarget, unset?: string) => {
-    const value = ruleAt(target) || (unset ? "usual" : "");
-    const options = [...(unset ? [{ value: "usual", label: unset }] : []), ...choicesFor(value)];
-    return (
-      <div className="space-y-1">
-        <p className="text-xs text-neutral-500">{label}</p>
-        <Chips label={label} options={options} value={value} save={save(target)} />
-      </div>
-    );
-  };
-  const swap = (label: string, target: RefTarget) => rule(label, target, "Usual");
-  const said = (v: string) => (v === "none" ? "No ref" : v ? nameOf(v) : "");
-  const usualText = [
-    said(ruleAt({})) && `Every game: ${said(ruleAt({}))}`,
-    ...seasonCourts.map(([id, name]) => said(ruleAt({ courtId: id })) && `${name}: ${said(ruleAt({ courtId: id }))}`),
-  ]
-    .filter(Boolean)
-    .join(". ");
+  const chips = (label: string, target: RefTarget, value: string, first: { value: string; label: string }[] = []) => (
+    <div className="space-y-1">
+      <p className="text-xs text-neutral-500">{label}</p>
+      <Chips label={label} options={[...first, ...choicesFor(value)]} value={value} save={save(target)} />
+    </div>
+  );
+  /** "Usual" is having no swap of its own */
+  const swap = (label: string, target: RefTarget) => chips(label, target, ruleAt(target) || "usual", [{ value: "usual", label: "Usual" }]);
 
   const game = (g: (typeof reffed)[number]) => (
     <li key={g.id} className="py-2">
@@ -272,15 +261,13 @@ async function Refs({ params }: { params: Params }) {
       {!season.archived_at && mine.length > 0 && (
         <Card title="Who refs each venue">
           <p className="text-sm text-neutral-500">Set each venue&apos;s ref here. They stay there every night unless you swap below.</p>
-          {usualText && <p className="text-sm">{usualText}.</p>}
           {parks.length > 0 && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
-              {parks.join(", ")}: no places to play listed, so no ref of its own yet. Use &quot;Every game&quot;, or swap single games.
+              {parks.join(", ")}: no places to play listed, so no ref of its own yet. Set each night&apos;s ref below.
             </p>
           )}
-          {rule("Every game", {})}
           {seasonCourts.map(([id, name]) => (
-            <div key={id}>{rule(name, { courtId: id }, "Same as every game")}</div>
+            <div key={id}>{chips(name, { courtId: id }, ruleAt({ courtId: id }) || "none")}</div>
           ))}
         </Card>
       )}
