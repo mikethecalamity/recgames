@@ -110,6 +110,10 @@ select pg_temp.check((select slug from organizations where id = (select org from
 select pg_temp.check((select slug from leagues where id = (select main from ids)) = 'harbor-rec', 'the main league follows');
 select pg_temp.check((select org_id from old_addresses where slug = 'harbor' and league_id is null) = (select org from ids), 'the old address leads to it');
 select pg_temp.check(not exists (select 1 from address_requests), 'the request is done');
+insert into address_requests (org_id, slug, requested_by) select org, 'coed', 'owner@example.com' from ids;
+select approve_org_address((select org from ids), 'coed');
+select pg_temp.check((select league_id from old_addresses where slug = 'coed' and season_id is null) = (select l from s),
+  'an organization''s new address leaves a league''s old links alone');
 select pg_temp.check(pg_temp.code($q$select create_organization('Copy', 'harbor', '00000000-0000-0000-0000-00000000000b', 'b')$q$) = '23505',
   'nobody else can take an old organization address');
 insert into address_requests (org_id, slug, requested_by) select org, 'pine', 'owner@example.com' from ids;

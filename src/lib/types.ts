@@ -1,7 +1,6 @@
 import type { PrivacyColumns } from "./privacy";
 
-/** What a server action reports back to its form. */
-/** `confirm` asks before going on: its button sends the form again with "confirmed" set to `value`. */
+/** What a server action reports back to its form. `confirm` asks before going on: its button sends the form again with "confirmed" set to `value`. */
 export type FormState = { error?: string; message?: string; confirm?: { text: string; value: string } } | undefined;
 
 export type AdminRole = "owner" | "admin";

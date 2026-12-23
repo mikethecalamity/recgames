@@ -15,7 +15,7 @@ async function resolve(orgSlug: string, x: string) {
   const { org } = await loadOrg(orgSlug);
   const league = org.multiple_leagues ? (await findLeague(orgSlug, x))?.league : undefined;
   // A season's old address gives way to a league that has it now
-  if (season && !(season.season.slug !== x && league?.slug === x)) return { kind: "season" as const, ...season };
+  if (season && !(season.season.slug !== x && league?.slug === x && !league.is_main)) return { kind: "season" as const, ...season };
   if (!league) notFound();
   if (league.is_main) redirect(`/${org.slug}`); // the main league lives at the organization's own address
   return { kind: "league" as const, org, league };

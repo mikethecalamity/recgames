@@ -140,7 +140,9 @@ begin
   update organizations set slug = p_slug where id = p_org;
   update leagues set slug = p_slug
     where org_id = p_org and is_main and slug = was
-      and not exists (select 1 from leagues o where o.org_id = p_org and o.slug = p_slug::citext);
+      and not exists (select 1 from leagues o where o.org_id = p_org and o.slug = p_slug::citext)
+      -- another league's old links there keep working
+      and not exists (select 1 from old_addresses a where a.org_id = p_org and a.league_id <> leagues.id and a.season_id is null and a.slug = p_slug::citext);
 end;
 $$;
 

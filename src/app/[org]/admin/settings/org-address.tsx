@@ -19,7 +19,12 @@ export function OrgAddress({ orgId, slug, requested }: { orgId: string; slug: st
   return (
     <Card title="Web address">
       <div className="space-y-2">
-        <Input aria-label="Web address" value={`recgames.app/${slug}`} disabled className="cursor-not-allowed bg-neutral-100! text-neutral-500 dark:bg-neutral-800!" />
+        <Input
+          aria-label="Web address"
+          value={`recgames.app/${slug}`}
+          disabled
+          className="cursor-not-allowed bg-neutral-100! text-neutral-500 dark:bg-neutral-800!"
+        />
         {requested ? (
           <p className="text-sm text-neutral-500">
             You asked for <span className="font-medium text-neutral-800 dark:text-neutral-200">recgames.app/{requested}</span>. We&apos;ll
@@ -28,7 +33,12 @@ export function OrgAddress({ orgId, slug, requested }: { orgId: string; slug: st
               type="button"
               disabled={pending}
               className={link}
-              onClick={() => start(async () => setError((await cancelOrgAddress(orgId)).error))}
+              onClick={() =>
+                start(async () => {
+                  setOpen(false);
+                  setError((await cancelOrgAddress(orgId)).error);
+                })
+              }
             >
               Cancel request
             </button>

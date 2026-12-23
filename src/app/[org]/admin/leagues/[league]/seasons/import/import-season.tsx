@@ -88,11 +88,13 @@ export function ImportSeason({
     read(next);
   };
 
-  const save = () =>
+  const save = () => {
+    if (reused && !confirm(`Old links to "${address}" still open ${reused.name}. Use it for this season instead?`)) return;
     call(async () => {
       const r = await importSeason(leagueId, files, answers, { name: seasonName, slug });
       if (r?.error) setError(r.error);
     });
+  };
 
   return (
     <div className={`mx-auto space-y-6 ${review ? "" : "max-w-2xl"}`}>
