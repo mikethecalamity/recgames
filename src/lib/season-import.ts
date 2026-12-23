@@ -113,7 +113,7 @@ export interface Plan {
   nights: SeasonNight[];
   slots: { weekday: number | null; times: string[] }[];
   places: { weekday: number | null; venues: string[]; courts: string[] }[];
-  venues: { key: string; id: string | null; name: string; address: string }[];
+  venues: { key: string; id: string | null; name: string; nickname?: string | null; address: string }[];
   courts: { key: string; venue: string; id: string | null; name: string }[];
   /** Everything is answered and nothing is wrong */
   ready: boolean;
@@ -444,6 +444,7 @@ export function planImport(input: {
       venues.push({
         key: planKey,
         id: existing?.id ?? null,
+        ...(existing?.nickname && { nickname: existing.nickname }),
         name,
         address: existing ? "" : (answers.addresses?.[key] ?? "").trim().slice(0, 200),
       });

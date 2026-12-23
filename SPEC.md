@@ -310,7 +310,7 @@ RecDraft's sister app or talk about drafting.
 - **Link previews:** a public link in a text or chat app shows the organization's logo, the page's name and one line about
   the organization (Mike, Dec 23).
 - **Public season page:** standings (columns and order are a league setting a season can change), schedule by week,
-  playoffs and brackets. Tabs on a phone, Standings first but the schedule opens by default; standings left of
+  playoffs and brackets (brackets above teams on desktop; Mike, Dec 23). Tabs on a phone, Standings first but the schedule opens by default; standings left of
   the schedule on desktop, and the schedule checker, when switched on, right of it (above it
   in a window under 1280px) (Mike, Dec 23). Team pages are as public as their season: an Add to calendar
   button (it asks first, then Apple or Outlook, Google, or copy the link), the roster, then the schedule (Mike, Dec 23).

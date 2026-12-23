@@ -38,8 +38,16 @@ const off = (status: string) => status === "cancelled" || status === "postponed"
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 function schedule(plan: Plan) {
-  const venue = new Map(plan.venues.map((v) => [v.key, v.name]));
-  const court = new Map(plan.courts.map((c) => [c.key, venueLabel({ name: venue.get(c.venue)! }, c.name)]));
+  const venue = new Map(plan.venues.map((v) => [v.key, venueLabel(v)]));
+  const court = new Map(
+    plan.courts.map((c) => [
+      c.key,
+      venueLabel(
+        plan.venues.find((v) => v.key === c.venue),
+        c.name,
+      ),
+    ]),
+  );
   const placeOf = (g: Plan["games"][number]) => g.courtKey ?? g.venueKey ?? "";
   const label = (key: string) => court.get(key) ?? venue.get(key) ?? "";
   const rows = [...plan.games].sort(
@@ -90,9 +98,15 @@ function brackets(plan: Plan): ImportView["brackets"] {
     ...(m.if_necessary && { ifNecessary: true }),
   }));
   const courtName = new Map(
-    plan.courts.map((c) => [c.key, venueLabel({ name: plan.venues.find((v) => v.key === c.venue)!.name }, c.name)]),
+    plan.courts.map((c) => [
+      c.key,
+      venueLabel(
+        plan.venues.find((v) => v.key === c.venue),
+        c.name,
+      ),
+    ]),
   );
-  const venueName = new Map(plan.venues.map((v) => [v.key, v.name]));
+  const venueName = new Map(plan.venues.map((v) => [v.key, venueLabel(v)]));
   const rows = save.matches.map((m) => {
     const home = seats.get(m.key)?.home ?? m.home_team_id;
     const away = seats.get(m.key)?.away ?? m.away_team_id;

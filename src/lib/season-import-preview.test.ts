@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sportOf } from "./games/sports";
-import { planImport, type Answers } from "./season-import";
+import { planImport, type Answers, type KnownVenue } from "./season-import";
 import { importView } from "./season-import-preview";
 
 const TEAMS = ["Net Gains", "Spike Lee", "Sand Crabs", "Block Party"];
@@ -30,14 +30,14 @@ const playoff = (week: number, time: string, a: number, b: number) =>
   `${date(week)},${time},Court 1,Finals,${TEAMS[a]},${TEAMS[b]},${sweep}`;
 const bracket = [playoff(3, "18:30", 0, 3), playoff(3, "19:30", 1, 2), playoff(4, "18:30", 0, 1)];
 
-function view(rows: string[], answers: Answers = {}) {
+function view(rows: string[], answers: Answers = {}, venues: KnownVenue[] = []) {
   const plan = planImport({
     scheduleCsv: ["Date,Time,Court,Type,Home,Away,Set 1,Set 2,Set 3", ...rows].join("\n"),
     teamsCsv: "",
     answers: { venueName: "Northside Gym", ...answers },
     sport: sportOf("volleyball"),
     leagueFormat: { kind: "best_of", sets: 3 },
-    venues: [],
+    venues,
     players: [],
     playoffs: [FINALS],
   });
@@ -58,6 +58,12 @@ describe("the import's preview", () => {
     const final = v.brackets[0].games.find((g) => g.round === 2)!;
     expect(final.home).toMatchObject({ label: "Net Gains", score: 2, won: true, champion: true });
     expect(final.away).toMatchObject({ label: "Spike Lee", score: 0, lost: true });
+  });
+
+  it("uses a venue's nickname", () => {
+    const rp = { id: "v", name: "Riverside Park", nickname: "RP", courts: ["Court 1", "Court 2"].map((name) => ({ id: name, name })) };
+    const v = view(regular, { venues: { "": "v" } }, [rp]);
+    expect(v.setup.nights[0].places.map((p) => p.label)).toEqual(["RP Court 1", "RP Court 2"]);
   });
 
   it("draws what's known of an unfinished bracket", () => {

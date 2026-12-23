@@ -142,8 +142,8 @@ export function SeasonTabs(panels: Partial<Record<Tab, ReactNode>>) {
             : "lg:hidden",
         )}
       </div>
-      {panel("teams")}
       {panel("playoffs")}
+      {panel("teams")}
     </div>
   );
 }

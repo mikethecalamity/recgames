@@ -30,7 +30,7 @@ export function parseSocials(get: (key: SocialKey) => unknown): { values: Record
     typed = typed.replace(/^@/, "");
     // An address that isn't a page there (a short link, another site, or no page at all)
     const site = /^(https?:|[a-z0-9.-]*\b(facebook|fb|instagram|tiktok)\.(com|me)(\/|$))/i.test(typed);
-    if (typed && (site || !handle.test(typed)))
+    if ((typed || address) && (site || !handle.test(typed)))
       return { error: `That doesn't look like a handle on ${label}. Try just the name, like sandbarsports.` };
     values[key] = typed || null;
   }
