@@ -6,7 +6,19 @@ import { Segmented } from "@/components/segmented";
 import { Stepper } from "@/components/stepper";
 import { Card, Field, Input, Select, Switch } from "@/components/ui";
 import { FormatPicker } from "./settings/match-format";
-import { parsePlayoffs, roundsOf, type PlayoffBracket, type PlayoffConfig, type SeedPick } from "@/lib/games/playoffs";
+import {
+  combine,
+  isCombined,
+  parsePlayoffs,
+  roundsOf,
+  seedInTurn,
+  separate,
+  type PlayoffBracket,
+  type PlayoffConfig,
+  type SeedPick,
+} from "@/lib/games/playoffs";
+import { divisionSeed, seedOrder } from "@/lib/games/brackets";
+import { ordinal } from "@/lib/ordinal";
 import { clock } from "@/lib/games/dates";
 import { beforeEnd, type RegularEnd } from "@/lib/games/season-playoffs";
 
@@ -19,22 +31,22 @@ export interface EditorSport {
 }
 
 const link = "text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-400";
-const ordinal = (n: number) => {
-  const r = n % 100;
-  return `${n}${r >= 11 && r <= 13 ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th")}`;
-};
 const slug = (s: string) =>
   s
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 const encode = (p: SeedPick) =>
-  p.kind === "seed" ? `s:${p.seed}` : p.kind === "team" ? `t:${p.team}` : `${p.kind === "championOf" ? "c" : "r"}:${p.bracket}`;
+  p.kind === "seed"
+    ? `s:${p.seed}${p.division === undefined ? "" : `:${p.division}`}`
+    : p.kind === "team"
+      ? `t:${p.team}`
+      : `${p.kind === "championOf" ? "c" : "r"}:${p.bracket}`;
 const decode = (v: string): SeedPick => {
   const [k, ...rest] = v.split(":");
   const x = rest.join(":");
   return k === "s"
-    ? { kind: "seed", seed: Number(x) }
+    ? { kind: "seed", seed: Number(rest[0]), ...(rest[1] && { division: Number(rest[1]) }) }
     : k === "t"
       ? { kind: "team", team: x }
       : { kind: k === "c" ? "championOf" : "runnerUpOf", bracket: x };
@@ -50,7 +62,9 @@ const strip = (d: Draft): PlayoffBracket => {
 
 let counter = 0;
 const uid = () => `b${++counter}`;
-const blank = (n: number): Draft => ({
+/** `divisions`: how many a combined playoff takes seeds from; 0 for one overall list */
+const seedAt = (n: number, divisions: number): SeedPick => (divisions ? seedInTurn(n, divisions) : { kind: "seed", seed: n });
+const blank = (n: number, divisions: number): Draft => ({
   uid: uid(),
   key: "",
   name: `Bracket ${n}`,
@@ -58,22 +72,37 @@ const blank = (n: number): Draft => ({
   size: 4,
   thirdPlace: false,
   reset: false,
-  seeds: [1, 2, 3, 4].map((seed) => ({ kind: "seed", seed })),
+  seeds: [1, 2, 3, 4].map((seed) => seedAt(seed, divisions)),
   format: { all: { kind: "fixed", sets: 1 } },
   schedule: { dates: [], startTime: "18:00", minutesPerSet: 30 },
 });
 
 /** Seeds after a size change: keep the first picks, fill new rows with the lowest unused standings seed. */
-function resize(seeds: SeedPick[], size: number): SeedPick[] {
+function resize(seeds: SeedPick[], size: number, divisions: number): SeedPick[] {
   const out = seeds.slice(0, size);
-  for (let n = 1; out.length < size; n++) if (!out.some((s) => s.kind === "seed" && s.seed === n)) out.push({ kind: "seed", seed: n });
+  for (let n = 1; out.length < size; n++) {
+    const next = seedAt(n, divisions);
+    if (!out.some((s) => encode(s) === encode(next))) out.push(next);
+  }
   return out;
+}
+
+/** First-round games between two seeds of one division, as "1st, North and 4th, North". */
+function insideOne(seeds: SeedPick[], divisions: { name: string }[]): string[] {
+  const order = seedOrder(2 ** Math.ceil(Math.log2(seeds.length)));
+  return order.flatMap((s, i) => {
+    const [a, b] = [seeds[s - 1], seeds[order[i + 1] - 1]];
+    if (i % 2 || a?.kind !== "seed" || b?.kind !== "seed" || a.division === undefined || a.division !== b.division) return [];
+    const name = divisions[a.division]?.name ?? "";
+    return [`${divisionSeed(a.seed, name)} and ${divisionSeed(b.seed, name)}`];
+  });
 }
 
 function BracketCard({
   d,
   others,
   teams,
+  combined,
   teamCount,
   sport,
   withSchedule,
@@ -87,6 +116,8 @@ function BracketCard({
   d: Draft;
   others: { key: string; name: string }[];
   teams: { id: string; name: string }[];
+  /** The divisions a combined playoff takes its seeds from */
+  combined: { name: string; teams: number }[] | null;
   teamCount: number | null;
   sport: EditorSport;
   withSchedule: boolean;
@@ -116,6 +147,7 @@ function BracketCard({
   const byRound = "byRound" in d.format ? d.format.byRound : null;
   const allFormat = "all" in d.format ? d.format.all : (Object.values(d.format.byRound)[0] ?? { kind: "fixed" as const, sets: 1 });
   const seedCount = Math.max(teamCount ?? d.size, d.size);
+  const inside = combined ? insideOne(d.seeds, combined) : [];
   const isNew = !d.saved;
   const nights = d.schedule.dates.map((date, i) => ({ date, time: d.schedule.startTimes?.[i] ?? d.schedule.startTime }));
   const setNights = (list: { date: string; time: string }[]) => {
@@ -190,7 +222,7 @@ function BracketCard({
             onSubmit={(e) => {
               e.preventDefault();
               const size = Number(new FormData(e.currentTarget).get("size"));
-              if (size >= 2 && size <= 32 && size !== d.size) patch({ size, seeds: resize(d.seeds, size) });
+              if (size >= 2 && size <= 32 && size !== d.size) patch({ size, seeds: resize(d.seeds, size, combined?.length ?? 0) });
             }}
             onBlur={(e) => e.currentTarget.requestSubmit()}
           >
@@ -220,13 +252,25 @@ function BracketCard({
                 value={encode(s)}
                 onChange={(e) => patch({ seeds: d.seeds.map((x, n) => (n === i ? decode(e.target.value) : x)) })}
               >
-                <optgroup label="Standings">
-                  {Array.from({ length: seedCount }, (_, n) => (
-                    <option key={n} value={`s:${n + 1}`}>
-                      {ordinal(n + 1)} seed
-                    </option>
-                  ))}
-                </optgroup>
+                {combined ? (
+                  combined.map((v, k) => (
+                    <optgroup key={k} label={v.name}>
+                      {Array.from({ length: Math.max(v.teams, d.size, s.kind === "seed" ? s.seed : 0) }, (_, n) => (
+                        <option key={n} value={encode({ kind: "seed", seed: n + 1, division: k })}>
+                          {divisionSeed(n + 1, v.name)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))
+                ) : (
+                  <optgroup label="Standings">
+                    {Array.from({ length: seedCount }, (_, n) => (
+                      <option key={n} value={`s:${n + 1}`}>
+                        {ordinal(n + 1)} seed
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
                 {others.length > 0 && (
                   <optgroup label="Other brackets">
                     {others.flatMap((o) => [
@@ -251,6 +295,11 @@ function BracketCard({
               </Select>
             </div>
           ))}
+          {inside.length > 0 && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              Same division in the first round: {inside.join("; ")}. Change the seeds above to mix them.
+            </p>
+          )}
         </fieldset>
 
         {sport.scoring === "sets" && (
@@ -410,6 +459,7 @@ export function PlayoffsEditor({
   leagueConfig,
   template = false,
   teams = [],
+  divisions = null,
   teamCount,
   sport,
   save,
@@ -422,6 +472,8 @@ export function PlayoffsEditor({
   /** A season template: no dates to pick */
   template?: boolean;
   teams?: { id: string; name: string }[];
+  /** Season only: its divisions, when they're on */
+  divisions?: { name: string; teams: number }[] | null;
   teamCount: number | null;
   sport: EditorSport;
   save: (config: PlayoffConfig | null) => Promise<Result>;
@@ -505,6 +557,21 @@ export function PlayoffsEditor({
     setDrafts((l) => l.filter((x) => x.uid !== d.uid));
   }
 
+  const [shared, setShared] = useState(() => isCombined(season && !initialOwn ? (leagueConfig ?? []) : initial));
+  const combined = divisions && shared ? divisions : null;
+  /** Combined playoffs on or off: the same brackets, their seeds from the divisions in turn or from each one's own standings */
+  async function share(on: boolean) {
+    const turn = <T extends PlayoffBracket>(l: T[]) => (on ? combine(l, divisions!.length) : separate(l));
+    setTop({ state: "saving" });
+    const config = turn(savedOf(drafts));
+    const error = config.length ? await send(config) : null;
+    if (error) return setTop({ state: "error", error });
+    setDrafts((l) => turn(l).map((d, i) => ({ ...d, saved: l[i].saved && turn([l[i].saved])[0] })));
+    setShared(on);
+    if (config.length) setOwn(true);
+    setTop({ state: "saved" });
+  }
+
   async function backToLeague() {
     setTop({ state: "saving" });
     try {
@@ -514,6 +581,7 @@ export function PlayoffsEditor({
       return setTop({ state: "error", error: "Couldn't reach the server. Check your connection and try again." });
     }
     setDrafts([]);
+    setShared(isCombined(leagueConfig ?? []));
     setOwn(false);
     setTop({ state: "idle" });
   }
@@ -563,12 +631,29 @@ export function PlayoffsEditor({
       ) : (
         <p className="text-sm text-neutral-500">Dates are picked per season. Each season starts with these brackets.</p>
       )}
+      {divisions && (
+        <Card>
+          <Switch
+            label="Combined playoffs"
+            hint={
+              shared
+                ? "One set of brackets for every division. Seeds are places in a division."
+                : "Off, each division plays the brackets below on its own."
+            }
+            checked={shared}
+            disabled={top.state === "saving"}
+            onChange={(e) => void share(e.target.checked)}
+          />
+        </Card>
+      )}
       {drafts.map((d) => (
         <BracketCard
           key={d.uid}
           d={d}
           others={drafts.flatMap((x) => (x.uid !== d.uid && x.saved ? [{ key: x.saved.key, name: x.saved.name }] : []))}
-          teams={season ? teams : []}
+          // Each division plays the brackets, so a team by name would be in all of them
+          teams={season && (!divisions || combined) ? teams : []}
+          combined={combined}
           teamCount={teamCount}
           sport={sport}
           withSchedule={season && !template}
@@ -585,7 +670,7 @@ export function PlayoffsEditor({
         />
       ))}
       {drafts.length === 0 && <p className="text-sm text-neutral-500">No brackets yet.</p>}
-      <AddButton onClick={() => setDrafts((l) => [...l, blank(l.length + 1)])}>Add bracket</AddButton>
+      <AddButton onClick={() => setDrafts((l) => [...l, blank(l.length + 1, combined?.length ?? 0)])}>Add bracket</AddButton>
     </div>
   );
 }

@@ -217,6 +217,20 @@ select pg_temp.check(clear_playoff_seeds(pg_temp.ev(), pg_temp.br('finals')) = 1
 select pg_temp.check((select home_team_id is null from matches where bracket_key = 'finals:W1-1'), 'the other bracket is left alone');
 select fill_playoff_seeds(pg_temp.ev(),
   '{"all":["40000000-0000-0000-0000-000000000001","40000000-0000-0000-0000-000000000002","40000000-0000-0000-0000-000000000003"]}', pg_temp.br('finals'));
+-- A seed that names a division takes that division's list, on each side of the game by itself
+reset role;
+create temp table was as select id, home_source, away_source from matches where bracket_key = 'toilet-bowl:F1';
+update matches set home_source = '{"kind":"seed","seed":1,"division":1}', away_source = '{"kind":"seed","seed":1,"division":0}' where bracket_key = 'toilet-bowl:F1';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select fill_playoff_seeds(pg_temp.ev(), '{"all":[],"divisions":[["40000000-0000-0000-0000-000000000003"],["40000000-0000-0000-0000-000000000001","40000000-0000-0000-0000-000000000002"]]}', pg_temp.br('toilet-bowl'));
+select pg_temp.check((select home_team_id = '40000000-0000-0000-0000-000000000001' and away_team_id = '40000000-0000-0000-0000-000000000003'
+  from matches where bracket_key = 'toilet-bowl:F1'), 'each side comes from its own division');
+select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":[],"divisions":[["40000000-0000-0000-0000-000000000009"]]}')$$, '%isn''t in this season%');
+reset role;
+update matches m set home_source = was.home_source, away_source = was.away_source from was where was.id = m.id;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select fill_playoff_seeds(pg_temp.ev(),
+  '{"all":["40000000-0000-0000-0000-000000000001","40000000-0000-0000-0000-000000000002","40000000-0000-0000-0000-000000000003"]}', pg_temp.br('toilet-bowl'));
 select pg_temp.expect_error($$select clear_playoff_seeds(pg_temp.ev(), '30000000-0000-0000-0000-000000000009')$$, '%isn''t in this season%');
 select pg_temp.expect_error($$select fill_playoff_seeds(pg_temp.ev(), '{"all":[]}', '30000000-0000-0000-0000-000000000009')$$, '%isn''t in this season%');
 

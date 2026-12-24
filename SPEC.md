@@ -325,6 +325,12 @@ RecDraft's sister app or talk about drafting.
     (`?division=north`), kept when switching between Standings and Schedule. A playoff game whose teams aren't known yet stays.
   - **A cross-division game** has a gray "Cross-division" label and each team's division under its name, on the schedule, its match page and
     the schedule builder, not in calendars. It's worked out from the two teams, never stored. A playoff game keeps its bracket label.
+  - **Playoffs → Combined playoffs** (shown with divisions on, off to start): on, one set of brackets for every division, each seed a place in
+    a division ("1st, North"), taken in turn (1st North, 1st South, 2nd North…), so four teams play N1 v S2 and S1 v N2. Every seed can be
+    changed; a first-round game inside one division is noted in amber. Off, each division plays the season's bracket setup on its own
+    ("North · Finals"), so a team can't be picked by name. A seed its division has no team for is left out. Turning divisions or this on or
+    off, or moving teams, makes the brackets out of date: the Playoffs page offers to update them.
+  - **Importing a past season**: a playoff game between two divisions means they shared the playoffs; otherwise each has its own brackets.
 - **Captains:** a team can have any number (the star on its roster), and each gets the same links and scorecards (Mike, Dec 23).
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
 - **Link previews:** a public link in a text or chat app shows the organization's logo, the page's name and one line about

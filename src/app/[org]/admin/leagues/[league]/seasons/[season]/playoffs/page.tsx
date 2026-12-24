@@ -4,7 +4,18 @@ import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { bracketMatch, describeSource, gameName, type BracketRow, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
-import { doubleBooked, fitPlayoffs, outOfOrder, parsePlayoffs, playoffsOutdated, type PlayoffConfig } from "@/lib/games/playoffs";
+import {
+  doubleBooked,
+  isCombined,
+  outOfOrder,
+  parsePlayoffs,
+  playoffsOutdated,
+  seasonBrackets,
+  separate,
+  type PlayoffConfig,
+} from "@/lib/games/playoffs";
+import { loadDivisions } from "@/lib/divisions";
+import { divisionSizes } from "@/lib/games/divisions";
 import { nightOf } from "@/lib/games/scorecard-send";
 import { placedMatches, tooEarly } from "@/lib/games/season-playoffs";
 import { sportOf } from "@/lib/games/sports";
@@ -87,11 +98,13 @@ async function Playoffs({ params }: { params: Params }) {
       .eq("event_id", event?.id ?? "")
       .returns<{ court: { id: string; name: string; venue: { name: string; nickname: string | null } | null } | null }[]>(),
   ]);
-  const [refs, end] = await Promise.all([
+  const [divisions, refs, end] = await Promise.all([
+    loadDivisions(supabase, season),
     publicRefs(supabase, season.id),
     // The save checks it too
     event && !season.is_template ? loadRegularEnd(supabase, event.id, league.timezone).catch(() => null) : null,
   ]);
+  const sizes = divisionSizes(divisions);
   const teamName = new Map((teams ?? []).map((t) => [t.id, t.name]));
   const courtName = new Map(
     (courts ?? []).flatMap(({ court }) => (court ? [[court.id, venueLabel(court.venue, court.name)] as const] : [])),
@@ -100,18 +113,33 @@ async function Playoffs({ params }: { params: Params }) {
   const all = (rows ?? []).map((r) => ({ row: r, match: bracketMatch(r) }));
   const everything = all.map((x) => x.match);
   const side = (id: string | null, s: Source | null, bracket: string) =>
-    id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName, bracket) : "To be set";
+    id
+      ? (teamName.get(id) ?? "Team")
+      : s
+        ? describeSource(
+            s,
+            everything,
+            bracketName,
+            bracket,
+            sizes?.map((d) => d.name),
+          )
+        : "To be set";
 
   const own = event?.playoffs != null;
   const leagueConfig = read(lg?.playoffs);
-  const config = own ? read(event?.playoffs) : leagueConfig;
+  const saved = own ? read(event?.playoffs) : leagueConfig;
+  // Divisions turned off since: one overall list of seeds again
+  const config = sizes || !isCombined(saved) ? saved : separate(saved);
   const count = (teams ?? []).length;
-  const fitted = count ? fitPlayoffs(config, count) : { config, skipped: [] };
+  let fitted: ReturnType<typeof seasonBrackets> = { config, skipped: [] };
+  try {
+    fitted = seasonBrackets(config, count, sizes);
+  } catch {} // the editor says what's wrong when it's saved
   // An empty setup beside saved games is one that couldn't be read: updating from it would delete them
   const outdated =
     config.length > 0 && (rows ?? []).every((r) => r.result_status === "none") && playoffsOutdated(fitted.config, everything);
 
-  const placed = placedMatches(rows ?? [], config, bracketName);
+  const placed = placedMatches(rows ?? [], fitted.config, bracketName);
   const clashes = [...tooEarly(placed, end, league.timezone), ...outOfOrder(placed), ...doubleBooked(placed)];
   const inOrder = byTimeThenVenue((r: Row) => courtName.get(r.court_id ?? ""));
   const games = all
@@ -146,7 +174,7 @@ async function Playoffs({ params }: { params: Params }) {
               <span className="font-medium">{fitted.skipped.join(", ")}</span>.
             </p>
           )}
-          {outdated && <UpdateBrackets save={saveSeasonPlayoffs.bind(null, season.id, own ? config : null)} />}
+          {outdated && <UpdateBrackets divisions={!!sizes} save={saveSeasonPlayoffs.bind(null, season.id, own ? config : null)} />}
         </Card>
       )}
       <PlayoffsEditor
@@ -156,6 +184,7 @@ async function Playoffs({ params }: { params: Params }) {
         leagueConfig={leagueConfig}
         template={season.is_template}
         teams={teams ?? []}
+        divisions={sizes}
         teamCount={season.is_template ? league.team_count : (teams ?? []).length || 2}
         sport={{ scoring: sport.scoring, set: sport.set }}
         save={saveSeasonPlayoffs.bind(null, season.id)}

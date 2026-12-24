@@ -3,14 +3,14 @@
 import { useState, useTransition } from "react";
 
 /** Makes the brackets again for the teams the season has now. */
-export function UpdateBrackets({ save }: { save: () => Promise<{ error?: string }> }) {
+export function UpdateBrackets({ save, divisions }: { divisions: boolean; save: () => Promise<{ error?: string }> }) {
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   return (
     <div className="space-y-2">
       <p className="text-sm text-amber-700 dark:text-amber-400">
-        The playoff games below were made for a different number of teams. Updating makes them again: their dates and courts come from the
-        brackets&apos; settings, and refs need assigning again.
+        The playoff games below were made for {divisions ? "other teams or divisions" : "a different number of teams"}. Updating makes them
+        again: their dates and courts come from the brackets&apos; settings, and refs need assigning again.
       </p>
       <button
         type="button"

@@ -9,7 +9,8 @@ import { buildBrackets, roundKeyOf, roundName, type BracketDef, type BracketMatc
 import { validFormat, type MatchFormat } from "./sets";
 
 export type SeedPick =
-  | { kind: "seed"; seed: number }
+  /** `division`: its position in the season's list, from 0; the seed is then the place in that division */
+  | { kind: "seed"; seed: number; division?: number }
   | { kind: "team"; team: string }
   | { kind: "championOf"; bracket: string }
   | { kind: "runnerUpOf"; bracket: string };
@@ -29,18 +30,76 @@ export interface PlayoffBracket {
 
 export type PlayoffConfig = PlayoffBracket[];
 
+/** One playoff for all the divisions: its seeds name one. Otherwise each division plays the whole setup on its own. */
+export const isCombined = (config: Pick<PlayoffBracket, "seeds">[]) =>
+  config.some((b) => b.seeds.some((s) => s.kind === "seed" && s.division !== undefined));
+
+/** The n-th seed (from 1) of `divisions` divisions taken in turn: 1st North, 1st South, 2nd North… */
+export const seedInTurn = (n: number, divisions: number): SeedPick => ({
+  kind: "seed",
+  seed: Math.floor((n - 1) / divisions) + 1,
+  division: (n - 1) % divisions,
+});
+/** Its number again. A seed that names no division is its own. */
+export const turnOf = (s: { seed: number; division?: number }, divisions: number) =>
+  s.division === undefined ? s.seed : (s.seed - 1) * divisions + s.division + 1;
+
+const mapSeeds = <T extends Pick<PlayoffBracket, "seeds">>(config: T[], to: (s: Extract<SeedPick, { kind: "seed" }>) => SeedPick): T[] =>
+  config.map((b) => ({ ...b, seeds: b.seeds.map((s) => (s.kind === "seed" ? to(s) : s)) }));
+/** One overall list of seeds → the divisions in turn, so the first round is played across divisions. */
+export const combine = <T extends Pick<PlayoffBracket, "seeds">>(config: T[], divisions: number) =>
+  mapSeeds(config, (s) => (s.division === undefined ? seedInTurn(s.seed, divisions) : s));
+/** And back. */
+export function separate<T extends Pick<PlayoffBracket, "seeds">>(config: T[]): T[] {
+  const named = config.flatMap((b) => b.seeds.flatMap((s) => (s.kind === "seed" && s.division !== undefined ? [s.division + 1] : [])));
+  return mapSeeds(config, (s) => ({ kind: "seed", seed: turnOf(s, Math.max(2, ...named)) }));
+}
+
+/** A setup's brackets as a season with these divisions plays them: one set for all, or one for each ("North · Finals"). */
+export function divisionPlayoffs(config: PlayoffConfig, divisions: { name: string }[] | null): PlayoffConfig {
+  if (!divisions) return isCombined(config) ? separate(config) : config;
+  if (isCombined(config)) return config;
+  const picked = config.find((b) => b.seeds.some((s) => s.kind === "team"));
+  if (picked)
+    fail(`"${picked.name}" has a team picked by name. Each division plays this setup, so pick seeds, or turn on Combined playoffs.`);
+  return divisions.flatMap((d, i) =>
+    config.map((b) => ({
+      ...b,
+      key: `${b.key}-d${i + 1}`,
+      name: `${d.name} · ${b.name}`,
+      seeds: b.seeds.map(
+        (s): SeedPick => (s.kind === "seed" ? { ...s, division: i } : s.kind === "team" ? s : { ...s, bracket: `${s.bracket}-d${i + 1}` }),
+      ),
+    })),
+  );
+}
+
+/** The brackets a season plays: its setup, for its divisions, cut down to its teams once they're all in (and in a division). */
+export function seasonBrackets(config: PlayoffConfig, teamCount: number, divisions: { name: string; teams: number }[] | null) {
+  const all = divisionPlayoffs(config, divisions);
+  const placed = divisions?.reduce((n, d) => n + d.teams, 0) ?? teamCount;
+  if (!teamCount || placed < teamCount) return { config: all, skipped: [] };
+  return fitPlayoffs(
+    all,
+    teamCount,
+    divisions?.map((d) => d.teams),
+  );
+}
+
 /** A season's brackets for a new season: no dates, and a seed in place of each team picked by hand. */
 export function freshPlayoffs(config: PlayoffConfig): PlayoffConfig {
-  const used = new Set(config.flatMap((b) => b.seeds.flatMap((s) => (s.kind === "seed" ? [s.seed] : []))));
-  const nextSeed = () => {
+  const shared = isCombined(config);
+  const divisions = Math.max(2, ...config.flatMap((b) => b.seeds.flatMap((s) => (s.kind === "seed" ? [(s.division ?? 0) + 1] : []))));
+  const used = new Set(config.flatMap((b) => b.seeds.flatMap((s) => (s.kind === "seed" ? [turnOf(s, divisions)] : []))));
+  const nextSeed = (): SeedPick => {
     let n = 1;
     while (used.has(n)) n++;
     used.add(n);
-    return n;
+    return shared ? seedInTurn(n, divisions) : { kind: "seed", seed: n };
   };
   return config.map((b) => ({
     ...b,
-    seeds: b.seeds.map((s) => (s.kind === "team" ? { kind: "seed", seed: nextSeed() } : s)),
+    seeds: b.seeds.map((s) => (s.kind === "team" ? nextSeed() : s)),
     schedule: { dates: [], startTime: b.schedule.startTime, minutesPerSet: b.schedule.minutesPerSet },
   }));
 }
@@ -65,8 +124,11 @@ function parseFormat(v: unknown, where: string): MatchFormat {
 
 function parseSeed(v: unknown, where: string): SeedPick {
   if (!isObj(v)) return fail(`${where}: a seed needs a choice.`);
-  if (v.kind === "seed" && Number.isInteger(v.seed) && (v.seed as number) >= 1 && (v.seed as number) <= 256)
-    return { kind: "seed", seed: v.seed as number };
+  if (v.kind === "seed" && Number.isInteger(v.seed) && (v.seed as number) >= 1 && (v.seed as number) <= 256) {
+    if (v.division === undefined) return { kind: "seed", seed: v.seed as number };
+    if (Number.isInteger(v.division) && (v.division as number) >= 0 && (v.division as number) < 20)
+      return { kind: "seed", seed: v.seed as number, division: v.division as number };
+  }
   if (v.kind === "team" && typeof v.team === "string" && v.team && v.team.length <= 64) return { kind: "team", team: v.team };
   if ((v.kind === "championOf" || v.kind === "runnerUpOf") && typeof v.bracket === "string") return { kind: v.kind, bracket: v.bracket };
   return fail(`${where}: that seed choice isn't valid.`);
@@ -89,7 +151,9 @@ export function parsePlayoffs(json: unknown): PlayoffConfig {
     const size = raw.size as number;
     if (!Array.isArray(raw.seeds) || raw.seeds.length !== size) fail(`${at}: needs one seed for each of the ${size} teams.`);
     const seeds = (raw.seeds as unknown[]).map((s, n) => parseSeed(s, `${at} seed ${n + 1}`));
-    const ids = seeds.map((s) => (s.kind === "seed" ? `s${s.seed}` : s.kind === "team" ? `t${s.team}` : `${s.kind}${s.bracket}`));
+    const ids = seeds.map((s) =>
+      s.kind === "seed" ? `s${s.division ?? ""}:${s.seed}` : s.kind === "team" ? `t${s.team}` : `${s.kind}${s.bracket}`,
+    );
     if (new Set(ids).size !== ids.length) fail(`${at}: the same seed or team is used twice.`);
 
     const s = raw.schedule;
@@ -209,14 +273,15 @@ function fitFormat(b: PlayoffBracket, size: number): PlayoffBracket["format"] {
 /**
  * The playoffs a season with this many teams can play. A bracket whose seeds are partly past the last team gets smaller;
  * one left with fewer than two teams is skipped (its only team goes straight on to where its winner would have gone).
+ * `divisions`: how many teams each has, for seeds that name one.
  */
-export function fitPlayoffs(config: PlayoffConfig, teamCount: number): { config: PlayoffConfig; skipped: string[] } {
+export function fitPlayoffs(config: PlayoffConfig, teamCount: number, divisions?: number[]): { config: PlayoffConfig; skipped: string[] } {
   const fitted = new Map<string, PlayoffBracket>();
   /** Skipped brackets, with the one team each still had */
   const alone = new Map<string, SeedPick | undefined>();
   for (const b of topoSort(config)) {
     const seeds = b.seeds.flatMap((s): SeedPick[] => {
-      if (s.kind === "seed") return s.seed <= teamCount ? [s] : [];
+      if (s.kind === "seed") return s.seed <= (s.division === undefined ? teamCount : (divisions?.[s.division] ?? 0)) ? [s] : [];
       if (s.kind === "team" || !alone.has(s.bracket)) return [s];
       const team = alone.get(s.bracket);
       return s.kind === "championOf" && team ? [team] : [];
@@ -236,8 +301,8 @@ export function fitPlayoffs(config: PlayoffConfig, teamCount: number): { config:
 
 /** Whether saved playoff games no longer match the brackets they came from: teams joined or left since. */
 export function playoffsOutdated(fitted: PlayoffConfig, saved: Pick<BracketMatch, "home" | "away">[]): boolean {
-  const seeds = (list: { kind: string; seed?: number }[]) =>
-    [...new Set(list.flatMap((s) => (s.kind === "seed" ? [s.seed!] : [])))].sort((a, b) => a - b).join();
+  const seeds = (list: { kind: string; seed?: number; division?: number }[]) =>
+    [...new Set(list.flatMap((s) => (s.kind === "seed" ? [`${s.division ?? ""}:${s.seed}`] : [])))].sort().join();
   return saved.length > 0 && seeds(fitted.flatMap((b) => b.seeds)) !== seeds(saved.flatMap((m) => [m.home, m.away]));
 }
 

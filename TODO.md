@@ -210,8 +210,7 @@ Organization follow-ups:
 - [ ] Alerts on the schedule; reminders and change notices.
 - [ ] Reschedule requests between captains, approved by an admin.
 - [x] Custom pages, the menu over public pages, and an About block on the organization's homepage (Mike, Dec 23).
-- [ ] **Divisions** (Mike, Dec 24; SPEC.md): [x] settings, Teams page, imports, standings, menu, season page, labels. [ ] Combined playoffs, seeds named by division (until then every bracket seeds from one overall
-      list). [ ] The generator: own division only, **Cross-division games**, **Finish own division first**, then Swiss opponents (own, other,
+- [ ] **Divisions** (Mike, Dec 24; SPEC.md): [x] settings, Teams page, imports, standings, menu, season page, labels. [x] Combined playoffs, or a set each. [ ] The generator: own division only, **Cross-division games**, **Finish own division first**, then Swiss opponents (own, other,
       anyone), designed with the cross-league matches below.
 - [ ] Scheduling once games have been played offers three choices (Mike, Dec 23): 1. **Schedule more matches**: today's scheduler, from here on. 2. **Schedule Swiss matches**: first confirm the seeding, the current standings or a new order, then pair by it. 3. **Schedule cross-league matches**: pick two leagues, a season of each, the date or dates, and the venues, any mix of
       both leagues' (games spread over all the ones picked). The games show in both seasons, with a label like the playoff

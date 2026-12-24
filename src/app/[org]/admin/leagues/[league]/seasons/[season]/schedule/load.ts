@@ -7,7 +7,7 @@ import type { League } from "@/lib/types";
 import { todayIn } from "@/lib/scores";
 import type { Tiebreaker } from "@/lib/games/standings";
 import type { createClient } from "@/lib/supabase/server";
-import { loadDivisions } from "@/lib/divisions";
+import { loadDivisions, type DivisionSeason } from "@/lib/divisions";
 import { asCounted } from "@/lib/games/divisions";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -26,11 +26,7 @@ const hasResult = (m: Match) => m.status !== "scheduled" || m.result_status !== 
 const PLAYED: Record<string, string> = { final: "Final", forfeit: "Forfeit", postponed: "Postponed", cancelled: "Cancelled" };
 
 /** Everything the schedule builder needs about one season. Session client: row-level security applies. */
-export async function loadSchedule(
-  supabase: Client,
-  league: League,
-  season: { id: string; divisions_on?: boolean; cross_division_counts?: boolean },
-) {
+export async function loadSchedule(supabase: Client, league: League, season: DivisionSeason) {
   const seasonId = season.id;
   const event = await supabase
     .from("events")

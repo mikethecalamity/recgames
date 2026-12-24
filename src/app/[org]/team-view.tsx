@@ -1,3 +1,4 @@
+import { ordinal } from "@/lib/ordinal";
 import Link from "next/link";
 import { publicSeasonPath } from "@/app/paths";
 import { Watermark } from "@/components/logo";
@@ -8,8 +9,6 @@ import { loadTeam, type TeamGame } from "@/lib/team-load";
 import { notFound } from "next/navigation";
 import { AddToCalendar } from "./add-to-calendar";
 
-const ORDINAL: Record<string, string> = { one: "st", two: "nd", few: "rd", other: "th" };
-const ordinal = (n: number) => `${n}${ORDINAL[new Intl.PluralRules("en-US", { type: "ordinal" }).select(n)]}`;
 const STATUS: Partial<Record<TeamGame["status"], string>> = { forfeit: "Forfeit", postponed: "Postponed", cancelled: "Cancelled" };
 
 /** A team's public page. Read with the session client, so private seasons are a 404 for everyone but their admins. */

@@ -11,10 +11,12 @@
  * Every match records where its two teams come from. featuresOf() turns that into "winner goes to match X,
  * home side" pointers, which is what the database stores and save_match_result follows.
  */
+import { ordinal } from "../ordinal";
 import { validFormat, type MatchFormat, type Side } from "./sets";
 
 export type Source =
-  | { kind: "seed"; seed: number }
+  /** `division`: its position in the season's list, from 0; the seed is then the place in that division */
+  | { kind: "seed"; seed: number; division?: number }
   | { kind: "team"; team: string }
   | { kind: "winner"; match: string }
   | { kind: "loser"; match: string }
@@ -437,12 +439,19 @@ export function champions(matches: BracketMatch[], results: Map<string, { winner
 
 /**
  * A side that isn't known yet, for display: "Seed 3", "Winner of Semifinal 1", "Loser of Winners round 1, game 2". From
- * a bracket other than `within` (the game's own) it's that bracket's result: "Winner of Toilet Bowl".
+ * a bracket other than `within` (the game's own) it's that bracket's result: "Winner of Toilet Bowl". `divisions`: their
+ * names, for "1st, North".
  */
-export function describeSource(s: Source, matches: BracketMatch[], bracketNames?: Map<string, string>, within?: string): string {
+export function describeSource(
+  s: Source,
+  matches: BracketMatch[],
+  bracketNames?: Map<string, string>,
+  within?: string,
+  divisions?: string[],
+): string {
   switch (s.kind) {
     case "seed":
-      return `Seed ${s.seed}`;
+      return s.division === undefined ? `Seed ${s.seed}` : divisionSeed(s.seed, divisions?.[s.division] ?? `Division ${s.division + 1}`);
     case "team":
       return "Team";
     case "bye":
@@ -457,6 +466,21 @@ export function describeSource(s: Source, matches: BracketMatch[], bracketNames?
       return `${s.kind === "winner" ? "Winner" : "Loser"} of ${gameName(m, matches)}`;
     }
   }
+}
+
+/** "1st, North" */
+export const divisionSeed = (seed: number, division: string) => `${ordinal(seed)}, ${division}`;
+
+/** Whether a team of this division could still get into a game: some seed behind it is that division's, or anyone's. */
+export function openTo(division: number, game: BracketMatch, matches: BracketMatch[], seen = new Set<string>()): boolean {
+  if (seen.has(game.key)) return false;
+  seen.add(game.key);
+  return [game.home, game.away].some((s) => {
+    if (s.kind === "seed") return s.division === undefined || s.division === division;
+    if (s.kind !== "winner" && s.kind !== "loser") return s.kind === "team";
+    const from = matches.find((m) => m.key === s.match);
+    return !!from && openTo(division, from, matches, seen);
+  });
 }
 
 /**

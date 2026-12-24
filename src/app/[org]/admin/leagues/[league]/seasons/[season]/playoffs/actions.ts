@@ -8,7 +8,15 @@ import { requireLeagueAdmin } from "@/lib/auth";
 import type { BracketRow, Source } from "@/lib/games/brackets";
 import { isDate } from "@/lib/games/dates";
 import { zonedInstant } from "@/lib/games/links";
-import { doubleBooked, fitPlayoffs, isTime, outOfOrder, parsePlayoffs, playoffsOutdated, type PlayoffConfig } from "@/lib/games/playoffs";
+import {
+  doubleBooked,
+  isTime,
+  outOfOrder,
+  parsePlayoffs,
+  playoffsOutdated,
+  seasonBrackets,
+  type PlayoffConfig,
+} from "@/lib/games/playoffs";
 import {
   asSaved,
   buildSeasonPlayoffs,
@@ -22,8 +30,8 @@ import { sportOf } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import { createClient } from "@/lib/supabase/server";
 import { loadRegularEnd } from "./regular-end";
-import { loadDivisions } from "@/lib/divisions";
-import { asCounted } from "@/lib/games/divisions";
+import { loadDivisions, type DivisionSeason } from "@/lib/divisions";
+import { asCounted, divisionSizes, groups } from "@/lib/games/divisions";
 
 // A season's playoffs. League admins only: the season is looked up by id, then its league is checked with
 // requireLeagueAdmin; the database functions check it again and that every id belongs to this season.
@@ -55,18 +63,23 @@ const fail = (e: { code?: string; message: string }, fallback: string): Result =
 type Db = Awaited<ReturnType<typeof createClient>>;
 
 /** The brackets and games a setup makes, each game on its default date, time and venue. */
-async function build(db: Db, seasonId: string, eventId: string, cfg: PlayoffConfig) {
-  const [{ data: courts, error: courtsError }, { count: teamCount, error: teamsError }] = await Promise.all([
+async function build(db: Db, season: DivisionSeason, eventId: string, setup: PlayoffConfig) {
+  const [{ data: courts, error: courtsError }, { count: teamCount, error: teamsError }, divisions] = await Promise.all([
     db.from("event_courts").select("court_id").eq("event_id", eventId).is("weekday", null).order("sort_order").limit(200),
-    db.from("teams").select("id", { count: "exact", head: true }).eq("season_id", seasonId),
+    db.from("teams").select("id", { count: "exact", head: true }).eq("season_id", season.id),
+    loadDivisions(db, season).catch(() => undefined),
   ]);
-  if (courtsError || teamsError) return { error: "Couldn't read the season. Try again." };
+  if (courtsError || teamsError || divisions === undefined) return { error: "Couldn't read the season. Try again." };
   try {
     // Before any team is in, every bracket is made; the season's own setup keeps the skipped ones
-    return buildSeasonPlayoffs(
-      teamCount ? fitPlayoffs(cfg, teamCount).config : cfg,
-      (courts ?? []).map((c) => c.court_id as string),
-    );
+    const { config } = seasonBrackets(setup, teamCount ?? 0, divisionSizes(divisions));
+    return {
+      config,
+      ...buildSeasonPlayoffs(
+        config,
+        (courts ?? []).map((c) => c.court_id as string),
+      ),
+    };
   } catch (e) {
     return { error: (e as Error).message };
   }
@@ -142,14 +155,14 @@ interface Move {
 async function place(seasonId: string, pick: (games: GameRow[], usual: MatchRow[]) => Move[]): Promise<Result> {
   const { league, supabase, user, season, event } = await adminOfSeason(seasonId);
   const [setup, games] = await Promise.all([currentSetup(supabase, event.id, league.id), playoffGames(supabase, event.id)]);
-  let cfg: PlayoffConfig;
+  let own: PlayoffConfig;
   try {
-    cfg = parsePlayoffs(setup);
+    own = parsePlayoffs(setup);
   } catch (e) {
     return { error: (e as Error).message };
   }
   const [built, end] = await Promise.all([
-    build(supabase, season.id, event.id, cfg),
+    build(supabase, season, event.id, own),
     loadRegularEnd(supabase, event.id, league.timezone).catch(() => undefined),
   ]);
   if ("error" in built) return built;
@@ -167,8 +180,8 @@ async function place(seasonId: string, pick: (games: GameRow[], usual: MatchRow[
       court_id: m.court_id,
     };
   });
-  const names = new Map(cfg.map((b) => [b.key, b.name]));
-  const placed = placedMatches(after, cfg, names);
+  const names = new Map(built.config.map((b) => [b.key, b.name]));
+  const placed = placedMatches(after, built.config, names);
   const only = new Set(moves.map((m) => m.game.bracket_key));
   const [wrong] = [
     ...tooEarly(placed, end, league.timezone).filter((e) => only.has(e.key)),
@@ -219,7 +232,7 @@ export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Pro
   }
 
   const [built, games, end] = await Promise.all([
-    build(supabase, season.id, event.id, cfg),
+    build(supabase, season, event.id, cfg),
     playoffGames(supabase, event.id),
     loadRegularEnd(supabase, event.id, league.timezone).catch(() => undefined),
   ]);
@@ -240,7 +253,7 @@ export async function saveSeasonPlayoffs(seasonId: string, config: unknown): Pro
   });
   const moved = games.filter((g) => g.moved && kept.some((b) => b.key === g.bracket_key.split(":")[0]));
   const names = new Map(built.brackets.map((b) => [b.key, b.name]));
-  const placed = placedMatches(asSaved(built.matches, league.timezone, moved), cfg, names);
+  const placed = placedMatches(asSaved(built.matches, league.timezone, moved), built.config, names);
   // Two brackets on one night work around each other, so only a game moved by hand can be in the way
   const [wrong] = [
     ...tooEarly(placed, end, league.timezone),
@@ -311,22 +324,26 @@ export async function fillPlayoffSeeds(seasonId: string, bracketId: string): Pro
   ]);
   if (!slots?.length || !teams?.length) return { error: "Set up the playoffs first." };
   try {
-    const { config } = fitPlayoffs(parsePlayoffs(setup), teams.length);
+    const { config } = seasonBrackets(parsePlayoffs(setup), teams.length, divisionSizes(divisions));
     if (slots.every((m) => m.result_status === "none") && playoffsOutdated(config, slots)) {
       return {
-        error: `The brackets were made for a different number of teams (there are ${teams.length} now). Update them on the Playoffs page.`,
+        error: divisions
+          ? "The brackets were made for other teams or divisions. Update them on the Playoffs page."
+          : `The brackets were made for a different number of teams (there are ${teams.length} now). Update them on the Playoffs page.`,
       };
     }
   } catch {} // a setup that can't be read has nothing to compare
   const sport = sportOf(league.sport);
-  const all = seedStandings(
-    teams,
-    countedMatches(games),
-    (event.tiebreakers ?? league.tiebreakers) as Tiebreaker[],
-    sport.scoring === "sets" ? "sets" : "wins",
-    sport.ties,
-  );
-  const { data, error } = await supabase.rpc("fill_playoff_seeds", { p_event: event.id, p_standings: { all }, p_bracket: bracketId });
+  const order = (list: { id: string }[]) =>
+    seedStandings(
+      list,
+      countedMatches(games),
+      (event.tiebreakers ?? league.tiebreakers) as Tiebreaker[],
+      sport.scoring === "sets" ? "sets" : "wins",
+      sport.ties,
+    );
+  const standings = { all: order(teams), ...(divisions && { divisions: groups(divisions, teams).map((g) => order(g.teams)) }) };
+  const { data, error } = await supabase.rpc("fill_playoff_seeds", { p_event: event.id, p_standings: standings, p_bracket: bracketId });
   if (error) return seedsFail(error, "Couldn't fill the playoff seeds.");
   refresh();
   await logAdminAction(league, user, "playoff_seeds_filled", { detail: { season: season.id, bracket: bracketId, slots: data } });

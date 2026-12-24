@@ -106,6 +106,9 @@ Block Party,South,Owen,Vance,yes
 Two or more divisions in the file turn them on for the season, each with its own standings. With only one, they stay off and the preview
 says so. A team in two divisions is an error.
 
+Playoff seeds come from each division's standings. If the file has a playoff game between two divisions, they shared one playoff: 1st North,
+1st South, 2nd North and so on. If none does, each division gets its own brackets, and "Finals" between two North teams is North's.
+
 - Players you already have are matched by name. If it isn't sure, it asks whether it's the same person.
 - **Emails and phone numbers aren't read from this file.** Add them with **Import players** on the Players page: First name, Last name,
   Email, Phone.

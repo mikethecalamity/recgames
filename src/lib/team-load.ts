@@ -230,7 +230,9 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
   const off = new Set(days.filter((d) => d.is_blackout).flatMap((d) => [d.id, d.plays_on]));
   // Only for the nights: a game with a time but no game day (an imported one) is on its own date
   const dated = bracketRows.map((m) => ({ ...m, day_id: m.day_id ?? (m.starts_at && localDate.format(new Date(m.starts_at))) }));
-  for (const n of playoffNights(dated, team.id, length).filter((n) => !off.has(n.day) && (dayOf.get(n.day) ?? n.day) >= today)) {
+  for (const n of playoffNights(dated, team.id, length, division ? divisions!.list.indexOf(division) : undefined).filter(
+    (n) => !off.has(n.day) && (dayOf.get(n.day) ?? n.day) >= today,
+  )) {
     const at = [...new Set(n.games.map((m) => courts.find((c) => c.id === m.court_id)?.venue_id ?? m.venue_id))];
     const venue = at.length === 1 ? venues.find((v) => v.id === at[0]) : undefined;
     games.push(

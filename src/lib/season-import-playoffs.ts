@@ -3,9 +3,17 @@
  * goes to the one open bracket game between those two teams, in time order, winners and losers moving on. A row that
  * doesn't fit is listed, never forced. Teams are named by their season names here; the database swaps in ids. Pure.
  */
-import { buildBrackets, resolveBrackets, gameName, type BracketMatch, type MatchOutcome } from "./games/brackets";
+import {
+  buildBrackets,
+  divisionSeed,
+  resolveBrackets,
+  gameName,
+  type BracketMatch,
+  type MatchOutcome,
+  type Source,
+} from "./games/brackets";
 import type { ImportedGame, Issue } from "./games/schedule-import";
-import { fitPlayoffs, parsePlayoffs, toBracketDefs, type PlayoffConfig } from "./games/playoffs";
+import { combine, isCombined, parsePlayoffs, seasonBrackets, toBracketDefs, turnOf, type PlayoffConfig } from "./games/playoffs";
 import { buildSeasonPlayoffs, standingsMatches, type BracketRow, type MatchRow, type PlayedMatch } from "./games/season-playoffs";
 import { forfeitSummary, summarizeSets, validFormat, type MatchFormat, type SetScore, type Side } from "./games/sets";
 import { standings as standingRows } from "./games/standings";
@@ -44,6 +52,10 @@ export interface PlayoffPlan {
   /** Team names in standings order, and in the order the brackets were seeded */
   standings: string[];
   seeds: string[];
+  /** With divisions, what each place in those two lists is: "1st, North" */
+  seats?: string[];
+  /** The season's own setup, when the file shows the divisions shared one playoff */
+  own?: PlayoffConfig;
   /** Things to look at that leave nothing out: a short match, no champion */
   notes: string[];
 }
@@ -58,7 +70,8 @@ export interface PlayoffInput {
   regular: (ImportedGame & { format?: MatchFormat })[];
   /** Short matches are still waiting on an answer, so the standings aren't known */
   short?: boolean;
-  teams: { name: string }[];
+  /** Two or more divisions: each has its own standings, and the brackets are one set for all or one each */
+  teams: { name: string; division?: string }[];
   format: MatchFormat;
   sport: Sport;
   tiebreakers: Tiebreaker[];
@@ -173,7 +186,13 @@ function walk(built: BracketMatch[], seeds: string[], rows: Row[]): Walk {
  * The seeding the games themselves show, when exactly one set of matchups fits every row. Seedings that only swap who
  * is which side of the same game count as one; the one nearest the standings is kept. Null = none, or more than one.
  */
-export function seedsFromGames(built: BracketMatch[], rows: Row[], standings: string[]): string[] | null {
+export function seedsFromGames(
+  built: BracketMatch[],
+  rows: Row[],
+  standings: string[],
+  /** Whether a team can have a seed: only its division's */
+  allowed: (seed: number, team: string) => boolean = () => true,
+): string[] | null {
   const brackets = new Set(rows.map((r) => r.bracketKey));
   const needed = built.flatMap((m) =>
     brackets.has(m.bracket) ? [m.home, m.away].flatMap((s) => (s.kind === "seed" ? [s.seed] : [])) : [],
@@ -205,7 +224,7 @@ export function seedsFromGames(built: BracketMatch[], rows: Row[], standings: st
           const source = m[side];
           if (source.kind !== "seed") return state.get(m.key)![side] === team;
           if (next[source.seed - 1]) return next[source.seed - 1] === team;
-          if (next.includes(team)) return false;
+          if (next.includes(team) || !allowed(source.seed, team)) return false;
           next[source.seed - 1] = team;
           return true;
         };
@@ -253,22 +272,42 @@ export function planPlayoffs(input: PlayoffInput, close: (a: string, b: string) 
 
 /** Fills `placed` with the lines that went into a game, and `why` for the ones that didn't. */
 function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, placed: Set<number>, why: Map<number, LeftOut>): PlayoffPlan {
-  const { rows, sport, answers } = input;
-  if (!rows.length) return none;
-  const names = [...new Map(rows.map((r) => [r.bracket!.toLowerCase(), r.bracket!])).values()];
+  const { sport, answers } = input;
+  if (!input.rows.length) return none;
+  const divisions = [...new Set(input.teams.flatMap((t) => t.division ?? []))];
+  const split = divisions.length > 1;
+  const divisionOf = new Map(input.teams.map((t) => [t.name, t.division]));
   let config: PlayoffConfig;
+  let own: PlayoffConfig | undefined;
+  let each = false;
   try {
-    config = fitPlayoffs(parsePlayoffs(input.config ?? []), input.teams.length).config;
+    const setup = parsePlayoffs(input.config ?? []);
+    // A game between two divisions says they shared the playoffs
+    if (split && !isCombined(setup) && input.rows.some((r) => divisionOf.get(r.home) !== divisionOf.get(r.away)))
+      own = combine(setup, divisions.length);
+    each = split && !isCombined(own ?? setup);
+    const sizes = divisions.map((name) => ({ name, teams: input.teams.filter((t) => t.division === name).length }));
+    config = seasonBrackets(own ?? setup, input.teams.length, split ? sizes : null).config;
   } catch {
     config = [];
   }
-  const plan: PlayoffPlan = { ...none, questions: [], warnings: [], missing: [], summary: [], notes: [] };
+  // Each division's own brackets: "Finals" between two North teams is "North · Finals"
+  const prefix = (name: string) => (each ? divisions.map((d) => `${d} · `).find((d) => name.startsWith(d)) : undefined) ?? "";
+  const rows = input.rows.map((r) => {
+    const division = divisionOf.get(r.home);
+    const known = config.some((b) => squash(b.name) === squash(r.bracket!) || b.name.toLowerCase() === r.bracket!.toLowerCase());
+    return each && division && !known ? { ...r, bracket: `${division} · ${r.bracket}` } : r;
+  });
+  const names = [...new Map(rows.map((r) => [r.bracket!.toLowerCase(), r.bracket!])).values()];
+  const plan: PlayoffPlan = { ...none, questions: [], warnings: [], missing: [], summary: [], notes: [], own };
 
   // ------------------------------------------------------------------------------------------------ names
   const keyOf = new Map<string, string>();
   let tree: BracketMatch[];
   try {
-    tree = buildBrackets(toBracketDefs(config));
+    // Seeds are places in one list here; with divisions it takes them in turn (1st North, 1st South, 2nd North…)
+    const flat = (s: Source): Source => (s.kind === "seed" ? { kind: "seed", seed: turnOf(s, divisions.length) } : s);
+    tree = buildBrackets(toBracketDefs(config)).map((m) => ({ ...m, home: flat(m.home), away: flat(m.away) }));
   } catch (e) {
     plan.warnings.push({
       line: rows[0].line,
@@ -277,12 +316,17 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
     return plan;
   }
   // "Semifinals" or "Quarterfinals" in the file means "Finals" there is a round too, not just a bracket's name
-  const byRound = names.some((n) => ["semi", "quarter", "third"].includes(roundOfName(n) ?? ""));
+  const byRound = names.some((n) => ["semi", "quarter", "third"].includes(roundOfName(n.slice(prefix(n).length)) ?? ""));
   const roundFor = new Map<string, Round>();
   for (const name of names) {
     const low = name.toLowerCase();
     const exact = config.find((b) => b.name.toLowerCase() === low || b.key === low || squash(b.name) === squash(name));
-    const round = roundOfName(name);
+    // Within a division, its brackets go by the names in the setup
+    const mine = config
+      .filter((b) => prefix(b.name) === prefix(name))
+      .map((b) => ({ key: b.key, name: b.name.slice(prefix(b.name).length) }));
+    const said = name.slice(prefix(name).length);
+    const round = roundOfName(said);
     if (round && (round !== "final" || byRound || !exact)) roundFor.set(low, round);
     if (exact) {
       keyOf.set(low, exact.key);
@@ -291,9 +335,9 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
     // "Gold Semifinals" and "Gold Finals" are games of Gold. "Gold Finals" may be on every game, so it isn't held to a round.
     const part =
       /^(.+?)[\s:–-]+((?:semi|quarter)[\s-]?finals?|semis?|quarters?|(?:third|3rd) place|finals?|championship)(?: (?:match|game)(?:es|s)?)?$/i.exec(
-        name,
+        said,
       );
-    const owner = part && config.find((b) => squash(b.name) === squash(part[1]));
+    const owner = part && mine.find((b) => squash(b.name) === squash(part[1]));
     if (owner) {
       const named = roundOfName(part[2]);
       if (named && named !== "final") roundFor.set(low, named);
@@ -302,8 +346,8 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
     }
     // A round goes to the bracket named like the final round, or else the only one that has it
     let near = round
-      ? config.filter((b) => tree.some((m) => m.bracket === b.key && gameRound(tree, m) === round))
-      : config.filter((b) => close(b.name, name) || squash(name).includes(squash(b.name)) || squash(b.name).includes(squash(name)));
+      ? mine.filter((b) => tree.some((m) => m.bracket === b.key && gameRound(tree, m) === round))
+      : mine.filter((b) => close(b.name, said) || squash(said).includes(squash(b.name)) || squash(b.name).includes(squash(said)));
     if (round) {
       const named = near.filter((b) => roundOfName(b.name) === "final");
       if (named.length === 1) near = named;
@@ -354,13 +398,22 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
       winner_team_id: g.forfeitWinner ? (g.forfeitWinner === "home" ? g.home : g.away) : null,
       match_sets: g.sets.map((s) => ({ home_points: s.home, away_points: s.away })),
     }));
-  const table = standingRows(
-    input.teams.map((t) => t.name),
-    standingsMatches(played, sport.ties),
-    input.tiebreakers,
-    sport.scoring === "sets" ? "sets" : "wins",
+  const tables = (split ? divisions : [undefined]).map((division) =>
+    standingRows(
+      input.teams.filter((t) => !split || t.division === division).map((t) => t.name),
+      standingsMatches(played, sport.ties),
+      input.tiebreakers,
+      sport.scoring === "sets" ? "sets" : "wins",
+    ),
   );
-  const standings = table.map((r) => r.team);
+  /** A place in a table → its place in the one list, from 0. A smaller division leaves gaps */
+  const seatOf = (table: number, i: number) => i * tables.length + table;
+  const standings: string[] = [];
+  tables.forEach((t, n) => t.forEach((r, i) => (standings[seatOf(n, i)] = r.team)));
+  if (split)
+    plan.seats = Array.from({ length: standings.length }, (_, i) =>
+      divisionSeed(Math.floor(i / divisions.length) + 1, divisions[i % divisions.length]),
+    );
 
   // Brackets the admin chose to leave unscored
   const skipped = new Set(config.filter((b) => answers[`fit:${b.key}`] === "skip").map((b) => b.key));
@@ -373,17 +426,21 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
   const seeded = (bracket: string) => !skipped.has(bracket) && (withRows.has(bracket) || regularDone);
 
   // Teams level at the end of the standings: the games may settle who was seeded where, else it's asked
-  const tied = [...new Set(table.filter((r) => r.tied).map((r) => r.rank))].map((rank) => ({
-    rank,
-    teams: table.filter((r) => r.rank === rank).map((r) => r.team),
-  }));
+  const tied = tables.flatMap((table, n) =>
+    [...new Set(table.filter((r) => r.tied).map((r) => r.rank))].map((rank) => ({
+      table: n,
+      rank,
+      key: split ? `tie:${divisions[n]}:${rank}` : `tie:${rank}`,
+      teams: table.filter((r) => r.rank === rank).map((r) => r.team),
+    })),
+  );
   const orders = tied.map((t) => permutations(t.teams));
   if (tied.length && matched.length && orders.reduce((n, o) => n * o.length, 1) <= 720) {
     let choices: string[][][] = [[]];
     for (const list of orders) choices = choices.flatMap((c) => list.map((o) => [...c, o]));
     const fitting = choices.flatMap((choice) => {
       const order = [...standings];
-      choice.forEach((teams, i) => order.splice(tied[i].rank - 1, teams.length, ...teams));
+      choice.forEach((teams, i) => teams.forEach((t, j) => (order[seatOf(tied[i].table, tied[i].rank - 1 + j)] = t)));
       const w = walk(built, order, matched);
       if (w.misfits.length) return [];
       const state = resolveBrackets(built, order, w.results);
@@ -392,7 +449,7 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
     });
     const answered = fitting.filter((f) =>
       f.choice.every((teams, i) => {
-        const a = answers[`tie:${tied[i].rank}`];
+        const a = answers[tied[i].key];
         return !a || a === teams.join(SEP);
       }),
     );
@@ -400,12 +457,12 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
       seeds = answered[0].order;
       tied.forEach((t, i) => {
         // Ask only about a group whose order changes who plays whom
-        const key = `tie:${t.rank}`;
+        const key = t.key;
         const open = new Set(answered.map((f) => f.seats)).size > 1 && new Set(answered.map((f) => f.choice[i].join(SEP))).size > 1;
         if (!open && !answers[key]) return;
         plan.questions.push({
           key,
-          label: `${t.teams.join(" and ")} are level for seeds ${t.rank} to ${t.rank + t.teams.length - 1}. What order were they seeded in?`,
+          label: `${t.teams.join(" and ")} are level for ${split ? `${divisions[t.table]}'s ` : ""}seeds ${t.rank} to ${t.rank + t.teams.length - 1}. What order were they seeded in?`,
           choice: answers[key] ?? null,
           options: [...new Set(fitting.map((f) => f.choice[i].join(SEP)))].map((v) => ({ value: v, label: v.split(SEP).join(", ") })),
         });
@@ -415,7 +472,12 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
   }
   let result = walk(built, seeds, matched);
   if (result.misfits.length) {
-    const fromGames = seedsFromGames(built, matched, standings);
+    const fromGames = seedsFromGames(
+      built,
+      matched,
+      standings,
+      (seed, team) => !split || divisionOf.get(team) === divisions[(seed - 1) % divisions.length],
+    );
     const wanted = Object.entries(answers).some(([k, v]) => k.startsWith("fit:") && v === "seeds");
     if (fromGames && wanted) {
       seeds = fromGames;
@@ -467,7 +529,7 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
   );
   const matches = season.matches.map((m): PlayoffSave["matches"][number] => {
     const seat = (s: MatchRow["home_source"], known: string | null) =>
-      s.kind === "seed" && seeded(m.bracket) ? (seeds[s.seed - 1] ?? null) : known;
+      s.kind === "seed" && seeded(m.bracket) ? (seeds[turnOf(s, divisions.length) - 1] ?? null) : known;
     const at = result.assigned.get(m.key);
     return {
       ...m,

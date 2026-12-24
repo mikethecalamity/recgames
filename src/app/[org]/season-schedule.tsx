@@ -3,7 +3,7 @@ import { byTimeThenVenue, venueLabel } from "@/lib/venue-label";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { diagramGames } from "@/lib/games/diagram";
-import { bracketMatch, champions, describeSource, gameName, secondFinal, type BracketRow, type Source } from "@/lib/games/brackets";
+import { bracketMatch, champions, describeSource, gameName, openTo, secondFinal, type BracketRow, type Source } from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
 import { getSignedIn } from "@/lib/auth";
 import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
@@ -295,6 +295,8 @@ export async function SeasonSchedule({
         .map((r) => [r.bracket_key!, { winner: r.winner_team_id!, homeWon: r.winner_team_id === r.home_team_id }]),
     ),
   );
+  const divisionList = divisions?.list.map((d) => d.name);
+  const at = division ? divisions!.list.indexOf(division) : -1;
   const cross = (r: MatchRow) => divisionNames(divisions, r.home_team_id, r.away_team_id);
   const label = (r: MatchRow) => {
     const m = asMatchOf.get(r.id);
@@ -309,14 +311,18 @@ export async function SeasonSchedule({
           : null;
   };
   const side = (id: string | null, s: Source | null, g: MatchRow) =>
-    id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName, g.bracket_key?.split(":")[0]) : "To be set";
+    id
+      ? (teamName.get(id) ?? "Team")
+      : s
+        ? describeSource(s, everything, bracketName, g.bracket_key?.split(":")[0], divisionList)
+        : "To be set";
   const time = (iso: string | null) =>
     iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz }) : "Time to be set";
   const diagram = (own: MatchRow[], bracket: string) =>
     diagramGames(own, {
       team: (id) => teamName.get(id) ?? "Team",
       href: (id) => `${teamBase}/${id}`,
-      source: (src) => describeSource(src, everything, bracketName, bracket),
+      source: (src) => describeSource(src, everything, bracketName, bracket, divisionList),
       when: (g) =>
         g.starts_at
           ? `${new Date(g.starts_at).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: tz })}, ${time(g.starts_at)}`
@@ -330,7 +336,10 @@ export async function SeasonSchedule({
     (r) =>
       secondFinal(r, bracketRows) !== "no" &&
       // A playoff game whose teams aren't known yet could be theirs
-      (!division || inDivision(r.home_team_id) || inDivision(r.away_team_id) || (!!r.bracket_id && !(r.home_team_id && r.away_team_id))),
+      (!division ||
+        inDivision(r.home_team_id) ||
+        inDivision(r.away_team_id) ||
+        (!!asMatchOf.get(r.id) && !(r.home_team_id && r.away_team_id) && openTo(at, asMatchOf.get(r.id)!, everything))),
   );
   const nights = days ?? [];
   const today = todayIn(tz);
@@ -466,10 +475,15 @@ export async function SeasonSchedule({
       )}
     </section>
   );
-  const playoffs = (brackets ?? []).length > 0 && (
+  // Another division's own brackets aren't this one's
+  const shownBrackets = (brackets ?? []).filter((b) => {
+    const own = everything.filter((m) => m.bracket === b.key);
+    return !division || !own.length || own.some((m) => openTo(at, m, everything));
+  });
+  const playoffs = shownBrackets.length > 0 && (
     <section className="space-y-6">
       <h2 className="text-lg font-semibold">Brackets</h2>
-      {(brackets ?? []).map((b) => {
+      {shownBrackets.map((b) => {
         const own = bracketRows.filter((r) => r.bracket_key!.split(":")[0] === b.key);
         return (
           <div key={b.id} className="space-y-2">

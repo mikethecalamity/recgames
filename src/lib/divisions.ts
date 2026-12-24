@@ -1,11 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Division, Divisions } from "./games/divisions";
 
+export interface DivisionSeason {
+  id: string;
+  divisions_on?: boolean;
+  cross_division_counts?: boolean;
+}
+
 /** The season's divisions, or null when they're off (or the columns haven't landed). Throws when they can't be read. */
-export async function loadDivisions(
-  db: SupabaseClient,
-  season: { id: string; divisions_on?: boolean; cross_division_counts?: boolean },
-): Promise<Divisions | null> {
+export async function loadDivisions(db: SupabaseClient, season: DivisionSeason): Promise<Divisions | null> {
   if (!season.divisions_on) return null;
   const [list, teams] = await Promise.all([
     db.from("divisions").select("id, name").eq("season_id", season.id).order("sort_order").returns<Division[]>(),

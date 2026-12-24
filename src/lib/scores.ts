@@ -398,11 +398,22 @@ async function playoffNames(db: Db, eventId: string) {
   const name = new Map(must<{ key: string; name: string }[]>(brackets).map((b) => [b.key, b.name]));
   const games = must<(BracketRow & { id: string; home_team_id: string | null; winner_team_id: string | null })[]>(rows);
   const all = games.map(bracketMatch);
+  // Only seeds that name a division need the names
+  const divisions = all.some((m) => [m.home, m.away].some((s) => s.kind === "seed" && s.division !== undefined))
+    ? must<{ name: string }[]>(
+        await db
+          .from("divisions")
+          .select("name, season:seasons!inner(events!inner(id))")
+          .eq("season.events.id", eventId)
+          .order("sort_order")
+          .returns<{ name: string }[]>(),
+      ).map((d) => d.name)
+    : undefined;
   return new Map(
     games.map((g, i) => {
       const own = all[i];
       const second = secondFinal(g, games);
-      const side = (s: Source | null) => (s ? describeSource(s, all, name, own.bracket) : "To be set");
+      const side = (s: Source | null) => (s ? describeSource(s, all, name, own.bracket, divisions) : "To be set");
       const game = second === "yes" ? gameName(own, all).replace(" (if needed)", "") : gameName(own, all);
       return [
         g.id,

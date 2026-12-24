@@ -138,7 +138,7 @@ function brackets(plan: Plan): ImportView["brackets"] {
       rows.filter((r) => r.bracket === b.key),
       {
         team: (id) => id,
-        source: (s) => describeSource(s, all, names, b.key),
+        source: (s) => describeSource(s, all, names, b.key, [...new Set(plan.teams.flatMap((t) => t.division ?? []))]),
         when: (r) => (r.starts_at ? `${day(r.starts_at.slice(0, 10))}, ${clock(r.starts_at.slice(11))}` : null),
         court: (r) => r.court,
       },
@@ -229,7 +229,7 @@ const WHY = {
 };
 
 function playoffs(plan: Plan): Flag[] {
-  const { leftOut, notes, seeding, standings, seeds } = plan.playoffs;
+  const { leftOut, notes, seeding, standings, seeds, seats } = plan.playoffs;
   const flags = leftOut.map(
     (g): Flag => ({
       level: g.why === "misfit" ? "error" : "look",
@@ -240,7 +240,13 @@ function playoffs(plan: Plan): Flag[] {
   flags.push(...notes.map((text): Flag => ({ level: "look", type: "bracket", text })));
   if (seeding === "games") {
     const moved = seeds.flatMap((t, i) =>
-      t && standings[i] !== t ? [`${t} is seed ${i + 1} but stands ${standings.indexOf(t) + 1}`] : [],
+      t && standings[i] !== t
+        ? [
+            seats
+              ? `${t} is ${seats[i]} but stands ${seats[standings.indexOf(t)]}`
+              : `${t} is seed ${i + 1} but stands ${standings.indexOf(t) + 1}`,
+          ]
+        : [],
     );
     flags.push({
       level: "look",

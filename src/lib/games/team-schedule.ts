@@ -18,8 +18,10 @@ export function matchMinutes(
   sets: number,
 ): number {
   if (bracketKey && Array.isArray(playoffs)) {
-    const per = (playoffs as { key?: string; schedule?: { minutesPerSet?: unknown } }[]).find((b) => b?.key === bracketKey)?.schedule
-      ?.minutesPerSet;
+    const list = playoffs as { key?: string; schedule?: { minutesPerSet?: unknown } }[];
+    const by = (key: string) => list.find((b) => b?.key === key);
+    // A division's own bracket ("finals-d2") is in the setup as "finals"
+    const per = (by(bracketKey) ?? by(bracketKey.replace(/-d\d+$/, "")))?.schedule?.minutesPerSet;
     if (typeof per === "number" && per > 0) return per * sets;
   }
   const gaps = [...Map.groupBy(slots, (s) => s.weekday ?? -1).values()].flatMap((list) => {
@@ -48,9 +50,10 @@ export interface NightGame {
 /**
  * The playoff nights a team may still play on but has no game for yet: one per night, however many brackets share it.
  * From the night's first game to the end of its last (`minutes` is a game's length); no start when no game has a time.
- * A team without a seed may still get any open one, so its nights stay until every seed is filled.
+ * A team without a seed may still get any open one (of its own `division`, by position), so its nights stay until every
+ * seed is filled.
  */
-export function playoffNights<T extends NightGame>(games: T[], team: string, minutes: (g: T) => number) {
+export function playoffNights<T extends NightGame>(games: T[], team: string, minutes: (g: T) => number, division?: number) {
   const real = games.filter((g) => g.status !== "cancelled" && secondFinal(g, games) !== "no");
   const byKey = new Map(games.map((g) => [g.bracket_key, g]));
   const sides = (g: T) => [
@@ -62,7 +65,9 @@ export function playoffNights<T extends NightGame>(games: T[], team: string, min
   /** Whether the team may still come out of a side nobody is in yet */
   const mayFill = (side: ReturnType<typeof sides>[number], seen: Set<T>): boolean => {
     if (side.id) return side.id === team;
-    if (!side.source || side.source.kind === "seed") return !seeded;
+    if (!side.source) return !seeded;
+    if (side.source.kind === "seed")
+      return !seeded && (side.source.division === undefined || division === undefined || side.source.division === division);
     if (side.source.kind === "team") return side.source.team === team;
     if (side.source.kind === "bye") return false;
     const from = byKey.get(side.source.match);

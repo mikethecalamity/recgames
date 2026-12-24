@@ -111,7 +111,17 @@ export async function loadMatch(db: SupabaseClient, id: string) {
     const source = match[`${which}_source`];
     return {
       id: teamId,
-      name: team?.name ?? (source ? describeSource(source, all, bracketName, own?.bracket) : "To be set"),
+      name:
+        team?.name ??
+        (source
+          ? describeSource(
+              source,
+              all,
+              bracketName,
+              own?.bracket,
+              divisions?.list.map((d) => d.name),
+            )
+          : "To be set"),
       color: team?.color ?? null,
       division: cross?.[which] ?? null,
       roster: names

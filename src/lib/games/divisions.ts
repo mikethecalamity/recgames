@@ -47,6 +47,10 @@ export const asCounted = <
     ? rows
     : rows.map((r) => (!r.bracket_id && crossDivision(d, r.home_team_id, r.away_team_id) ? { ...r, exhibition: true } : r));
 
+/** Each division's name and number of teams, in order. */
+export const divisionSizes = (d: Divisions | null) =>
+  d && d.list.map((x) => ({ name: x.name, teams: [...d.of.values()].filter((id) => id === x.id).length }));
+
 /** The teams a standings table is for: one table each division (then any teams without one), or one for them all. */
 export function groups<T extends { id: string }>(d: Divisions | null, teams: T[]): { division: Division | null; teams: T[] }[] {
   if (!d) return [{ division: null, teams }];

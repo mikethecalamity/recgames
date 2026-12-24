@@ -48,6 +48,18 @@ select pg_temp.check(pg_temp.names() = 'North,South', 'traded names');
 select pg_temp.check((select d.name = 'South' from teams t join divisions d on d.id = t.division_id where t.name = 'Kites') and (select division_id is null from teams where name = 'Terns'), 'teams follow their division');
 select pg_temp.err($q$select save_divisions(pg_temp.sid(), true, true, '[{"name":"A"},{"id":"00000000-0000-0000-0000-000000000009","name":"B"}]')$q$, 'The divisions changed%');
 
+-- Its own brackets take a division's new name
+reset role;
+insert into brackets (event_id, key, name) select e.id, k, n from events e join seasons s on s.id = e.season_id and s.slug = 'spring',
+  (values ('finals-d1', 'North · Finals'), ('finals-d2', 'South · Finals'), ('gold', 'Gold')) v(k, n);
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select save_divisions(pg_temp.sid(), true, true, jsonb_build_array(jsonb_build_object('id', pg_temp.did('North'), 'name', 'South'), jsonb_build_object('id', pg_temp.did('South'), 'name', 'West')));
+select pg_temp.check((select string_agg(name, ',' order by key) from brackets) = 'South · Finals,West · Finals,Gold', 'brackets follow the names');
+select save_divisions(pg_temp.sid(), true, true, jsonb_build_array(jsonb_build_object('id', pg_temp.did('South'), 'name', 'North'), jsonb_build_object('id', pg_temp.did('West'), 'name', 'South')));
+reset role;
+delete from brackets;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+
 -- Another season takes the names, not the teams
 select create_season_from('10000000-0000-0000-0000-000000000001', 'Fall', 'fall', null, null, pg_temp.sid(), '[]');
 select pg_temp.check(pg_temp.names('fall') = 'North,South' and (select divisions_on and cross_division_counts from seasons where slug = 'fall')
