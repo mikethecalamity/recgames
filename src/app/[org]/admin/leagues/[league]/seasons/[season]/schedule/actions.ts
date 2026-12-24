@@ -30,7 +30,7 @@ export async function saveSchedule(
 
   let data;
   try {
-    data = await loadSchedule(supabase, league, season.id);
+    data = await loadSchedule(supabase, league, season);
   } catch {
     return { error: "Couldn't read the season, so nothing was changed. Try again." };
   }
@@ -65,7 +65,7 @@ export async function saveSchedule(
     .update({ schedule_rules: { ...data.stored, locked: [...locked] } })
     .eq("id", data.eventId);
   // Read back so the page has the new games' ids for its next save
-  const fresh = await loadSchedule(supabase, league, season.id).catch(() => null);
+  const fresh = await loadSchedule(supabase, league, season).catch(() => null);
   const saved = {
     version: version === null ? null : version + 1,
     games: fresh?.games.map((g) => ({ ...g, locked: !!g.locked || locked.has(gameKey(g)) })),

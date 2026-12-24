@@ -2,6 +2,8 @@ import "server-only";
 import { LAST, venueLabel } from "./venue-label";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { bracketMatch, gameName, secondFinal, type BracketRow } from "./games/brackets";
+import { loadDivisions } from "./divisions";
+import { asCounted, crossDivision, groups } from "./games/divisions";
 import { countedMatches, standingsMatches } from "./games/season-playoffs";
 import { sportOf } from "./games/sports";
 import { standings, streakText, type StandingRow, type Tiebreaker } from "./games/standings";
@@ -137,7 +139,8 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
       ])
     : [[], [], [], []];
 
-  const refs = await publicRefs(db, season.id);
+  const [refs, divisions] = await Promise.all([publicRefs(db, season.id), loadDivisions(db, season)]);
+  const division = divisions?.list.find((d) => d.id === divisions.of.get(team.id)) ?? null;
   const mine = matches.filter((m) => m.home_team_id === team.id || m.away_team_id === team.id);
   const ids = (list: (string | null | undefined)[]) => [...new Set(list.filter((x): x is string => !!x))];
   // Every playoff game's place too, for the nights the team may still play on
@@ -189,7 +192,8 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
       address: venue?.address ?? null,
       status: m.status,
       label,
-      exhibition: m.exhibition,
+      exhibition:
+        m.exhibition || (!!divisions && !divisions.counts && crossDivision(divisions, m.home_team_id, m.away_team_id) && !m.bracket_id),
       result: played ? (m.winner_team_id === team.id ? "W" : m.winner_team_id ? "L" : "T") : null,
       score: played ? `${us}–${them}` : null,
       sets: (sport.scoring === "sets" ? [...m.match_sets] : [])
@@ -248,8 +252,10 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
 
   // Ranked as the season page does: on regular-season games
   const table: StandingRow[] = standings(
-    teams.map((t) => t.id),
-    standingsMatches(countedMatches(matches), sport.ties),
+    groups(divisions, teams)
+      .find((g) => g.teams.some((t) => t.id === team.id))!
+      .teams.map((t) => t.id),
+    standingsMatches(countedMatches(asCounted(divisions, matches)), sport.ties),
     event?.tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
     sport.scoring === "sets" ? "sets" : "wins",
   );
@@ -268,6 +274,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     team: { id: team.id, name: team.name, color: team.color },
     standing: table.find((r) => r.team === team.id) ?? null,
     teamsRanked: table.length,
+    division: division?.name ?? null,
     roster: names
       .filter((p) => p.team_id === team.id)
       .map((p) => ({ name: publicName(p), captain: p.is_captain }))

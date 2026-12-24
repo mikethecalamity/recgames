@@ -96,3 +96,93 @@ begin
   return sid;
 end;
 $$;
+
+-- As before, and a file with two or more divisions turns them on
+create or replace function public.import_teams(p_season uuid, p_teams jsonb) returns int
+language plpgsql security definer set search_path = public, private as $$
+declare
+  lg uuid;
+  org uuid;
+  t jsonb;
+  p jsonb;
+  tid uuid;
+  did uuid;
+  pid uuid;
+  base text;
+  s text;
+  n int;
+  total int := 0;
+  tname text;
+  pname text;
+  em text;
+begin
+  select s2.league_id, l.org_id into lg, org from seasons s2 join leagues l on l.id = s2.league_id where s2.id = p_season;
+  if lg is null then raise exception 'No such season' using errcode = 'P0002'; end if;
+  if not (private.is_league_admin(lg) or private.is_service_role()) then
+    raise exception 'Only league admins can import teams' using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_teams) is distinct from 'array' then raise exception 'No teams to import' using errcode = '22023'; end if;
+
+  for t in select * from jsonb_array_elements(p_teams) loop
+    tname := trim(coalesce(t ->> 'name', ''));
+    if tname = '' then raise exception 'A team has no name' using errcode = '22023'; end if;
+    did := null;
+    if coalesce(trim(t ->> 'division'), '') <> '' then
+      select id into did from divisions where season_id = p_season and lower(name) = lower(trim(t ->> 'division'));
+      if did is null then
+        insert into divisions (season_id, name, sort_order)
+          values (p_season, trim(t ->> 'division'), (select coalesce(max(sort_order), 0) + 1 from divisions where season_id = p_season))
+          returning id into did;
+      end if;
+    end if;
+    select id into tid from teams where season_id = p_season and lower(name) = lower(tname);
+    if tid is null then
+      insert into teams (season_id, division_id, name, sort_order)
+        values (p_season, did, tname, (select coalesce(max(sort_order), 0) + 1 from teams where season_id = p_season))
+        returning id into tid;
+    elsif did is not null then
+      update teams set division_id = did where id = tid;
+    end if;
+
+    for p in select * from jsonb_array_elements(coalesce(t -> 'players', '[]')) loop
+      pid := nullif(p ->> 'player_id', '')::uuid;
+      em := nullif(lower(trim(coalesce(p ->> 'email', ''))), '');
+      if pid is not null then
+        if not exists (select 1 from players where id = pid and org_id = org) then
+          raise exception 'A player in the import isn''t in this organization' using errcode = '23503';
+        end if;
+      else
+        if coalesce(trim(p ->> 'first_name'), '') = '' then raise exception 'A player on % has no name', tname using errcode = '22023'; end if;
+        if em is not null and exists (select 1 from player_contacts where org_id = org and email = em) then
+          raise exception 'The email % already belongs to a player in this organization', em using errcode = '23505';
+        end if;
+        base := trim(both '-' from regexp_replace(lower(trim(coalesce(p ->> 'first_name', '') || ' ' || coalesce(p ->> 'last_name', ''))), '[^a-z0-9]+', '-', 'g'));
+        if base = '' then base := 'player'; end if;
+        s := base; n := 1;
+        while exists (select 1 from players where org_id = org and slug = s) loop n := n + 1; s := base || '-' || n; end loop;
+        insert into players (org_id, slug, first_name, last_name)
+          values (org, s, trim(p ->> 'first_name'), trim(coalesce(p ->> 'last_name', ''))) returning id into pid;
+        if em is not null or nullif(p ->> 'phone', '') is not null then
+          insert into player_contacts (player_id, phone, email) values (pid, nullif(p ->> 'phone', ''), em);
+        end if;
+      end if;
+      if exists (select 1 from team_players where season_id = p_season and player_id = pid and team_id <> tid) then
+        select first_name || ' ' || last_name into pname from players where id = pid;
+        raise exception '% is already on another team this season', trim(pname) using errcode = '23505';
+      end if;
+      insert into team_players (team_id, season_id, player_id, is_captain)
+        values (tid, p_season, pid, coalesce((p ->> 'captain')::boolean, false))
+        on conflict (team_id, player_id) do update set is_captain = excluded.is_captain or team_players.is_captain;
+      total := total + 1;
+    end loop;
+  end loop;
+  -- Two or more in the file is a season with divisions
+  if (select count(distinct lower(trim(x ->> 'division'))) >= 2 from jsonb_array_elements(p_teams) x where trim(coalesce(x ->> 'division', '')) <> '') then
+    update seasons set divisions_on = true where id = p_season and not divisions_on;
+  end if;
+  if (select count(*) > 20 from divisions where season_id = p_season) then
+    raise exception 'A season can have up to 20 divisions' using errcode = '22023';
+  end if;
+  return total;
+end;
+$$;

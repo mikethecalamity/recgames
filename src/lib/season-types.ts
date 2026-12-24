@@ -15,7 +15,7 @@ export interface TeamImportPreviewPlayer {
 export type ImportAnswers = Record<number, string>;
 
 export interface TeamImportPreview {
-  teams: { name: string; players: TeamImportPreviewPlayer[] }[];
+  teams: { name: string; division?: string; players: TeamImportPreviewPlayer[] }[];
   errors: { line: number; message: string }[];
   warnings: { line: number; message: string }[];
 }

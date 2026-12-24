@@ -7,6 +7,8 @@ import type { League } from "@/lib/types";
 import { todayIn } from "@/lib/scores";
 import type { Tiebreaker } from "@/lib/games/standings";
 import type { createClient } from "@/lib/supabase/server";
+import { loadDivisions } from "@/lib/divisions";
+import { asCounted } from "@/lib/games/divisions";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -24,7 +26,12 @@ const hasResult = (m: Match) => m.status !== "scheduled" || m.result_status !== 
 const PLAYED: Record<string, string> = { final: "Final", forfeit: "Forfeit", postponed: "Postponed", cancelled: "Cancelled" };
 
 /** Everything the schedule builder needs about one season. Session client: row-level security applies. */
-export async function loadSchedule(supabase: Client, league: League, seasonId: string) {
+export async function loadSchedule(
+  supabase: Client,
+  league: League,
+  season: { id: string; divisions_on?: boolean; cross_division_counts?: boolean },
+) {
+  const seasonId = season.id;
   const event = await supabase
     .from("events")
     .select("*")
@@ -48,6 +55,7 @@ export async function loadSchedule(supabase: Client, league: League, seasonId: s
     supabase.from("matches").select("*, match_sets(*)", { count: "exact" }).eq("event_id", eid).is("bracket_id", null),
   ]);
 
+  const divisions = await loadDivisions(supabase, season);
   const byTeam = Map.groupBy(rows<{ team_id: string; player_id: string }>(roster), (r) => r.team_id);
   const { apart } = teamsKeptApart(
     [...byTeam].map(([teamId, list]) => ({ teamId, playerIds: list.map((r) => r.player_id) })),
@@ -81,7 +89,7 @@ export async function loadSchedule(supabase: Client, league: League, seasonId: s
     const sport = sportOf(league.sport);
     const ranked = seedStandings(
       setup.teams,
-      countedMatches(matchRows),
+      countedMatches(asCounted(divisions, matchRows)),
       event.data.tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
       sport.scoring === "sets" ? "sets" : "wins",
       sport.ties,

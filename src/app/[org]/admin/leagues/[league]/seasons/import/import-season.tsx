@@ -122,7 +122,7 @@ export function ImportSeason({
         />
         <FileBox
           label="Teams and rosters (CSV, optional)"
-          hint="One row per player: Team, First name, Last name, Captain. Without it, the teams come from the schedule."
+          hint="One row per player: Team, Division (if you have them), First name, Last name, Captain. Without it, the teams come from the schedule."
           example={teamsExample}
           exampleName="teams-example.csv"
           value={files.teams}
@@ -421,10 +421,13 @@ export function ImportSeason({
                 : "Seeds come from the standings of these games."}
             </p>
           )}
-          <p className="text-sm">
-            <span className="text-neutral-500">Teams: </span>
-            {preview.teams.map((t) => t.name).join(", ")}
-          </p>
+          {/* By division when the file has them */}
+          {[...Map.groupBy(preview.teams, (t) => t.division)].map(([division, list]) => (
+            <p key={division ?? ""} className="text-sm">
+              <span className="text-neutral-500">{division ?? (preview.teams.some((t) => t.division) ? "No division" : "Teams")}: </span>
+              {list.map((t) => t.name).join(", ")}
+            </p>
+          ))}
           <div className="flex flex-wrap justify-between gap-3">
             <button type="button" disabled={pending} onClick={() => setReview(false)} className={secondary}>
               Back

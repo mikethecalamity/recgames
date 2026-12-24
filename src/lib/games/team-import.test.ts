@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizePhone, parseTeamCsv } from "./team-import";
 
 describe("parseTeamCsv", () => {
-  it("groups players into teams, ignoring a Division column", () => {
+  it("groups players into teams, each with its division", () => {
     const r = parseTeamCsv(
       [
         "Team,First name,Last name,Captain,Division",
@@ -13,9 +13,9 @@ describe("parseTeamCsv", () => {
     );
     expect(r.errors).toEqual([]);
     expect(r.warnings).toEqual([]);
-    expect(r.teams.map((t) => [t.name, t.players.length])).toEqual([
-      ["Spike Lee-ves", 2],
-      ["Net Results", 1],
+    expect(r.teams.map((t) => [t.name, t.players.length, t.division])).toEqual([
+      ["Spike Lee-ves", 2, "Upper"],
+      ["Net Results", 1, "Lower"],
     ]);
     expect(r.teams[0].players[0]).toMatchObject({
       firstName: "Ava",
@@ -48,11 +48,19 @@ describe("parseTeamCsv", () => {
     expect(r.errors).toEqual([
       { line: 2, message: "Missing a team name." },
       { line: 3, message: "Missing the player's first name." },
+      { line: 5, message: "Kill Shots is in A and in B. A team has one division." },
     ]);
-    expect(r.warnings.map((w) => w.message)).toEqual([
-      "Email and phone aren't read here. Add them on the Players page.",
-      "Gus is also on line 4. Same person?",
-    ]);
+    expect(r.warnings.map((w) => w.message)).toEqual(["Email and phone aren't read here. Add them on the Players page."]);
+  });
+
+  it("needs two divisions, unless the season has them already", () => {
+    const one = parseTeamCsv("Team,Division\nDig Deep,A\nNet Results,a");
+    expect(one.teams.map((t) => t.division)).toEqual([undefined, undefined]);
+    expect(one.warnings.at(-1)!.message).toBe("Only one division (A) is named, so divisions stay off.");
+    expect(parseTeamCsv("Team,Division\nDig Deep,A", true).teams[0].division).toBe("A");
+    const some = parseTeamCsv("Team,Name,Division\nDig Deep,Ava Stone,\nDig Deep,Ben Okafor,North\nSet,,south\nKill Shots,,");
+    expect(some.teams.map((t) => t.division)).toEqual(["North", "south", undefined]);
+    expect(some.warnings.at(-1)!.message).toBe("No division for Kill Shots. Pick its on the Teams page.");
   });
 
   it("reads a sheet of just teams, and rows with only a team", () => {

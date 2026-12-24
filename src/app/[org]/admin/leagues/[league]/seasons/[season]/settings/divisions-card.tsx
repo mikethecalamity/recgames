@@ -15,6 +15,7 @@ export function DivisionsCard({
   seasonId,
   initial,
   teams,
+  seeded,
   archived,
 }: {
   leagueId: string;
@@ -22,6 +23,8 @@ export function DivisionsCard({
   initial: { on: boolean; counts: boolean; divisions: { id: string; name: string }[] };
   /** How many teams each division has, by id */
   teams: Record<string, number>;
+  /** Playoff seeds are filled already */
+  seeded: boolean;
   archived: boolean;
 }) {
   const [now, setNow] = useState<State>({
@@ -30,6 +33,7 @@ export function DivisionsCard({
     rows: initial.divisions.map((d) => ({ ...d, key: d.id })),
   });
   const [status, setStatus] = useState<RowStatus>({ state: "idle" });
+  const [moved, setMoved] = useState(false);
   const latest = useRef(now);
   const busy = useRef(false);
   const again = useRef(false);
@@ -137,8 +141,16 @@ export function DivisionsCard({
             hint="Off, games between two divisions are still played and scored, but left out of the standings and playoff seeds."
             checked={now.counts}
             disabled={archived}
-            onChange={(e) => tap({ ...now, counts: e.target.checked })}
+            onChange={(e) => {
+              setMoved(true);
+              tap({ ...now, counts: e.target.checked });
+            }}
           />
+          {moved && seeded && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              Teams already in a bracket stay there. To seed it from the new standings, use Fill on the season&apos;s page.
+            </p>
+          )}
         </div>
       )}
       <StatusText status={status} />

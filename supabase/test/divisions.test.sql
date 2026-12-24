@@ -55,7 +55,15 @@ select pg_temp.check(pg_temp.names('fall') = 'North,South' and (select divisions
 -- Off keeps the names and the teams'
 select save_divisions(pg_temp.sid(), false, true, (select jsonb_agg(jsonb_build_object('id', id, 'name', name) order by sort_order) from divisions where season_id = pg_temp.sid()));
 select pg_temp.check(pg_temp.names() = 'North,South' and (select division_id is not null from teams where name = 'Kites') and (select not divisions_on from seasons where slug = 'spring'), 'off keeps them');
+-- An import with two or more turns them on; with one it doesn't
+select create_season('10000000-0000-0000-0000-000000000001', 'Winter', 'winter', null, null);
+select import_teams(pg_temp.sid('winter'), '[{"name":"A","division":"Rec"},{"name":"B","division":"rec"}]');
+select pg_temp.check((select not divisions_on from seasons where slug = 'winter') and pg_temp.names('winter') = 'Rec', 'one division stays off');
+select import_teams(pg_temp.sid('winter'), '[{"name":"A","division":"Rec"},{"name":"C","division":"Open"}]');
+select pg_temp.check((select divisions_on from seasons where slug = 'winter') and pg_temp.names('winter') = 'Rec,Open', 'two turn them on');
+delete from teams where season_id = pg_temp.sid('winter');
 reset role;
+delete from seasons where slug = 'winter';
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000b');
 select pg_temp.err($q$select save_divisions(pg_temp.sid('fall'), false, true, '[]')$q$, 'Only league admins%');
 reset role;

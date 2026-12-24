@@ -69,6 +69,14 @@ async function SeasonSettings({ params }: { params: Params }) {
     .eq("season_id", season.id)
     .order("sort_order")
     .returns<{ id: string; name: string; teams: { count: number }[] }[]>();
+  const { count: seeded } = event
+    ? await supabase
+        .from("matches")
+        .select("id", { count: "exact", head: true })
+        .eq("event_id", event.id)
+        .not("bracket_id", "is", null)
+        .not("home_team_id", "is", null)
+    : { count: 0 };
   const next = event ? await nextScorecards(event.id) : "";
   const textsOff = await textsBlocked(org.contact_rule);
   const ownSponsors = await loadSponsorList(supabase, org.id, league.id, season.id);
@@ -125,6 +133,7 @@ async function SeasonSettings({ params }: { params: Params }) {
         seasonId={season.id}
         initial={{ on: !!season.divisions_on, counts: season.cross_division_counts !== false, divisions: divisions ?? [] }}
         teams={Object.fromEntries((divisions ?? []).map((d) => [d.id, d.teams[0]?.count ?? 0]))}
+        seeded={!!seeded}
         archived={!!season.archived_at}
       />
       {event && (

@@ -1,9 +1,9 @@
 /**
  * Teams and rosters from a CSV (or cells pasted from a spreadsheet): one row per player.
  *
- *   Team, First name, Last name, Captain
+ *   Team, Division, First name, Last name, Captain
  *
- * Only Team is required: a row with no player just adds the team. "Name" works in place of first and last name. Captain
+ * Only Team is required: a row with no player just adds the team. A division can be on any of a team's rows. "Name" works in place of first and last name. Captain
  * is yes/y/x/1/true. Players are linked to the organization's by name; contact info lives on the player, not here.
  * Pure: the import page shows the result for review, then saves it.
  */
@@ -19,6 +19,8 @@ export interface ImportedPlayer {
 
 export interface ImportedTeam {
   name: string;
+  /** Only when the file has two or more, or the season has them already */
+  division?: string;
   players: ImportedPlayer[];
 }
 
@@ -36,6 +38,7 @@ const COLUMNS = {
   email: ["email", "email address", "e-mail"],
   phone: ["phone", "phone number", "mobile", "cell"],
   captain: ["captain", "is captain", "capt"],
+  division: ["division", "div", "division name"],
 } as const;
 
 const YES = new Set(["yes", "y", "x", "1", "true", "captain", "c"]);
@@ -49,7 +52,8 @@ export function normalizePhone(raw: string): string | null {
   return ten.length === 10 ? ten : null;
 }
 
-export function parseTeamCsv(text: string): TeamImport {
+/** `divided`: the season has divisions on already, so a file that names just one is about that one. */
+export function parseTeamCsv(text: string, divided = false): TeamImport {
   const out: TeamImport = { teams: [], errors: [], warnings: [] };
   const rows = parseCsvLines(text);
   if (!rows.length) {
@@ -70,6 +74,7 @@ export function parseTeamCsv(text: string): TeamImport {
 
   const byName = new Map<string, ImportedTeam>();
   const seenPlayer = new Map<string, number>();
+  const divisions = new Map<string, string>(); // lowercase → as first written
   rows.slice(1).forEach(({ line, cells: row }) => {
     const get = (k: keyof typeof COLUMNS) => (col[k] >= 0 ? clean(row[col[k]]) : "");
     const teamName = get("team");
@@ -91,6 +96,16 @@ export function parseTeamCsv(text: string): TeamImport {
       out.teams.push(team);
     }
 
+    const division = get("division");
+    if (division.length > 100) return void out.errors.push({ line, message: "That division name is too long." });
+    if (division) {
+      const known = divisions.get(division.toLowerCase()) ?? division;
+      divisions.set(division.toLowerCase(), known);
+      if (team.division && team.division !== known)
+        return void out.errors.push({ line, message: `${team.name} is in ${team.division} and in ${known}. A team has one division.` });
+      team.division = known;
+    }
+
     if (!first) return; // just the team
 
     const who = `${first} ${last}`.trim().toLowerCase();
@@ -104,5 +119,17 @@ export function parseTeamCsv(text: string): TeamImport {
       line,
     });
   });
+  if (divisions.size > 20) out.errors.push({ line: 1, message: "A season can have up to 20 divisions." });
+  if (divisions.size === 1 && !divided) {
+    out.warnings.push({ line: 1, message: `Only one division (${[...divisions.values()][0]}) is named, so divisions stay off.` });
+    for (const t of out.teams) delete t.division;
+  } else if (divisions.size) {
+    const none = out.teams.filter((t) => !t.division).map((t) => t.name);
+    if (none.length)
+      out.warnings.push({
+        line: 1,
+        message: `No division for ${none.join(", ")}. Pick ${none.length === 1 ? "its" : "theirs"} on the Teams page.`,
+      });
+  }
   return out;
 }

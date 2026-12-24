@@ -98,32 +98,25 @@ function counted(matches: StandingsMatch[]) {
   });
 }
 
+function add(t: Totals, sets: number, setsAgainst: number, points: number, pointsAgainst: number, result: "wins" | "losses" | "ties") {
+  t.played++;
+  t.setsWon += sets;
+  t.setsLost += setsAgainst;
+  t.pointsFor += points;
+  t.pointsAgainst += pointsAgainst;
+  t[result]++;
+}
+
 function totalsFor(teams: string[], matches: ReturnType<typeof counted>): Map<string, Totals> {
   const t = new Map(teams.map((id) => [id, zero()]));
   for (const { m, s } of matches) {
     const h = t.get(m.home);
     const a = t.get(m.away);
-    if (!h || !a) continue; // a team from outside this table
-    h.played++;
-    a.played++;
-    h.setsWon += s.homeSets;
-    h.setsLost += s.awaySets;
-    a.setsWon += s.awaySets;
-    a.setsLost += s.homeSets;
-    h.pointsFor += s.homePoints;
-    h.pointsAgainst += s.awayPoints;
-    a.pointsFor += s.awayPoints;
-    a.pointsAgainst += s.homePoints;
-    if (s.winner === "home") {
-      h.wins++;
-      a.losses++;
-    } else if (s.winner === "away") {
-      a.wins++;
-      h.losses++;
-    } else {
-      h.ties++;
-      a.ties++;
-    }
+    // Either can be from outside this table (another division): the game counts for the one in it
+    if (h)
+      add(h, s.homeSets, s.awaySets, s.homePoints, s.awayPoints, s.winner === "home" ? "wins" : s.winner === "away" ? "losses" : "ties");
+    if (a)
+      add(a, s.awaySets, s.homeSets, s.awayPoints, s.homePoints, s.winner === "away" ? "wins" : s.winner === "home" ? "losses" : "ties");
   }
   return t;
 }

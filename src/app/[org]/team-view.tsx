@@ -99,7 +99,7 @@ export async function TeamView({ seasonId, teamId }: { seasonId: string; teamId:
         <p className="text-sm text-neutral-500">
           {[
             standing?.played
-              ? `${[standing.wins, standing.losses, ...(standing.ties ? [standing.ties] : [])].join("–")} · ${ordinal(standing.rank)} of ${data.teamsRanked}`
+              ? `${[standing.wins, standing.losses, ...(standing.ties ? [standing.ties] : [])].join("–")} · ${ordinal(standing.rank)} of ${data.teamsRanked}${data.division ? ` in ${data.division}` : ""}`
               : "No games played yet",
             data.streak,
           ]

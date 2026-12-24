@@ -88,9 +88,23 @@ Block Party,Owen,Vance,yes
 | Column         | Needed? | What it means                                                                                 |
 | -------------- | ------- | --------------------------------------------------------------------------------------------- |
 | **Team**       | Yes     | The team's name, as in the schedule. A row with only a team adds the team with no players.    |
+| **Division**   | No      | The team's division, for a season with two or more. It can be on any of the team's rows.      |
 | **First name** | No      | The player's first name. One **Name** column (`Maya Okafor`) works instead of first and last. |
 | **Last name**  | No      | The player's last name.                                                                       |
 | **Captain**    | No      | `yes` for a captain, blank for everyone else. A team can have more than one.                  |
+
+With divisions, the file looks like this:
+
+```csv
+Team,Division,First name,Last name,Captain
+Net Gains,North,Maya,Okafor,yes
+Spike Lee,North,Priya,Nair,yes
+Sand Crabs,South,Noor,Haddad,yes
+Block Party,South,Owen,Vance,yes
+```
+
+Two or more divisions in the file turn them on for the season, each with its own standings. With only one, they stay off and the preview
+says so. A team in two divisions is an error.
 
 - Players you already have are matched by name. If it isn't sure, it asks whether it's the same person.
 - **Emails and phone numbers aren't read from this file.** Add them with **Import players** on the Players page: First name, Last name,

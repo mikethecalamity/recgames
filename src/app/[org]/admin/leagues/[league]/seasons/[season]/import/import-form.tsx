@@ -56,8 +56,8 @@ export function ImportForm({ leagueId, seasonId }: { leagueId: string; seasonId:
     <>
       <Card title="Your sheet">
         <p className="text-sm text-neutral-600 dark:text-neutral-300">
-          One row per player. Columns: <span className="font-medium">Team, First name, Last name, Captain</span>. Only Team is needed.
-          Players are linked to the ones you already have; anyone new is added without contact info for you to fill in.{" "}
+          One row per player. Columns: <span className="font-medium">Team, Division, First name, Last name, Captain</span>. Only Team is
+          needed. Players are linked to the ones you already have; anyone new is added without contact info for you to fill in.{" "}
           <a
             href={`data:text/csv;charset=utf-8,${encodeURIComponent(EXAMPLE)}`}
             download="teams-example.csv"
@@ -154,7 +154,10 @@ function Preview({
       {issues(preview.warnings, "text-amber-700 dark:text-amber-400")}
       {preview.teams.map((t) => (
         <section key={t.name} className="space-y-2 rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">
-          <h3 className="font-semibold">{t.name}</h3>
+          <h3 className="font-semibold">
+            {t.name}
+            {t.division && <span className="font-normal text-neutral-500"> · {t.division}</span>}
+          </h3>
           <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
             {t.players.map((p) => (
               <li key={p.line}>

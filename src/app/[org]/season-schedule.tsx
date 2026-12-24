@@ -9,6 +9,7 @@ import { getSignedIn } from "@/lib/auth";
 import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
 import { setRulesFor, type ResultStatus } from "@/lib/games/scorecard";
 import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
+import { asCounted, groups, type Divisions } from "@/lib/games/divisions";
 import { countedMatches, standingsMatches } from "@/lib/games/season-playoffs";
 import { columnValue, standings, type StandingsMatch, type Tiebreaker } from "@/lib/games/standings";
 import { isPast } from "@/lib/games/schedule-weeks";
@@ -86,6 +87,7 @@ const msNow = () => Date.now();
 
 /** Ranked as playoff seeds are. */
 function Standings({
+  title,
   league,
   teams,
   matches,
@@ -94,6 +96,8 @@ function Standings({
   teamBase,
   won = [],
 }: {
+  /** The division it's for */
+  title?: string;
   league: League;
   /** The season's champion, once there is one */
   won?: string[];
@@ -110,11 +114,11 @@ function Standings({
   // Solid, so the columns scroll underneath the rank and name
   const stuck = "sticky bg-background";
   return (
-    <section className="space-y-4">
-      <h2 className="text-lg font-semibold">Standings</h2>
+    <section className="space-y-2">
+      {title && <h3 className="font-semibold">{title}</h3>}
       <div className="overflow-x-auto rounded-xl border border-neutral-200 dark:border-neutral-800">
         <table className="w-full text-sm whitespace-nowrap">
-          <caption className="sr-only">Standings</caption>
+          <caption className="sr-only">Standings{title && `, ${title}`}</caption>
           <thead className="text-xs text-neutral-500">
             <tr>
               <th scope="col" className={`${stuck} left-0 w-10 min-w-10 py-2 pl-3 text-left font-medium`}>
@@ -175,6 +179,7 @@ export async function SeasonSchedule({
   seasonId,
   league,
   teams,
+  divisions,
   teamBase,
   gameBase,
   roster,
@@ -188,6 +193,7 @@ export async function SeasonSchedule({
   seasonId: string;
   league: League;
   teams: Team[];
+  divisions: Divisions | null;
   children?: ReactNode;
 }) {
   const supabase = await createClient();
@@ -205,15 +211,22 @@ export async function SeasonSchedule({
     }>();
   const captains = event?.show_captains ? captainNames(roster) : null;
   const table = (matches: StandingsMatch[], won?: string[]) => (
-    <Standings
-      league={league}
-      teams={teams}
-      matches={matches}
-      tiebreakers={event?.tiebreakers ?? null}
-      columns={event?.standings_columns ?? null}
-      teamBase={teamBase}
-      won={won}
-    />
+    <section className="space-y-4">
+      <h2 className="text-lg font-semibold">Standings</h2>
+      {groups(divisions, teams).map((g) => (
+        <Standings
+          key={g.division?.id ?? "all"}
+          title={divisions ? (g.division?.name ?? "No division yet") : undefined}
+          league={league}
+          teams={g.teams}
+          matches={matches}
+          tiebreakers={event?.tiebreakers ?? null}
+          columns={event?.standings_columns ?? null}
+          teamBase={teamBase}
+          won={won}
+        />
+      ))}
+    </section>
   );
   const noGames = <p className="text-neutral-500">The schedule isn&apos;t out yet.</p>;
   if (!event) return <SeasonTabs schedule={noGames} standings={teams.length > 0 && table([])} teams={children} />;
@@ -315,7 +328,7 @@ export async function SeasonSchedule({
     (r) => r.day_id!,
   );
   const hasGames = nights.some((d) => !d.is_blackout && byDay.get(d.id)?.length);
-  const played = countedMatches(rows);
+  const played = countedMatches(asCounted(divisions, rows));
   const checked =
     hasGames &&
     publicSetup({

@@ -399,7 +399,8 @@ async function readImport(
   const { league, supabase } = admin;
   if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
   if (typeof csv !== "string" || csv.length > MAX_CSV) return { error: "That file is too big." };
-  const parsed = parseTeamCsv(csv);
+  const { data: state } = await supabase.from("seasons").select("*").eq("id", seasonId).maybeSingle<{ divisions_on?: boolean }>();
+  const parsed = parseTeamCsv(csv, !!state?.divisions_on);
   const known = await allPlayers(admin.supabase, admin.org.id);
   // Going on without them would make everyone in the file a new player
   if (!known) return { error: "Couldn't load your players. Try again." };
@@ -407,6 +408,7 @@ async function readImport(
   const out: TeamImportPreview = {
     teams: parsed.teams.map((t) => ({
       name: t.name,
+      division: t.division,
       players: t.players.map((p) => {
         const { sure, candidates } = linkPlayer(p, known);
         const answer = answers?.[p.line];
@@ -475,6 +477,7 @@ export async function importTeams(leagueId: string, seasonId: string, csv: strin
     p_season: seasonId,
     p_teams: r.teams.map((t) => ({
       name: t.name,
+      division: t.division,
       players: t.players.map((p) => ({
         player_id: p.choice === "new" ? null : p.choice,
         first_name: p.first_name,

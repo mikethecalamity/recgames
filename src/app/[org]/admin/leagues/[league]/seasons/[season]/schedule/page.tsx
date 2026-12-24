@@ -32,7 +32,7 @@ export default function SchedulePage({ params }: { params: Params }) {
 async function Schedule({ params }: { params: Params }) {
   const { org: orgSlug, league: leagueSlug, season: seasonSlug } = await params;
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
-  const data = await loadSchedule(supabase, league, season.id);
+  const data = await loadSchedule(supabase, league, season);
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
 
   return (

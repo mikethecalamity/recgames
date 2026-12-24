@@ -7,6 +7,7 @@ import { SponsorStrip } from "@/components/sponsor-strip";
 import { loadSponsors, logoPathFor, type SponsorsMode } from "@/lib/sponsors";
 import { activeSeasons, findLeague, findSeason } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
+import { loadDivisions } from "@/lib/divisions";
 import { runsLeague, SeasonSchedule } from "@/app/[org]/season-schedule";
 import { todayIn } from "@/lib/scores";
 import { createClient } from "@/lib/supabase/server";
@@ -20,6 +21,8 @@ export interface SeasonRow {
   ends_on: string | null;
   logo_path?: string | null;
   sponsors_mode?: SponsorsMode;
+  divisions_on?: boolean;
+  cross_division_counts?: boolean;
 }
 
 /** A season by addresses (no leagueSlug: at the organization's own address; see findLeague). Row-level security hides private ones; null when it isn't there. */
@@ -154,11 +157,12 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
   const supabase = await createClient();
 
   // Names only: contact details are in a table the public can't read
-  const [{ data: teams }, names, sponsors, admin] = await Promise.all([
+  const [{ data: teams }, names, sponsors, admin, divisions] = await Promise.all([
     supabase.from("teams").select("id, name, color").eq("season_id", season.id).order("name").returns<TeamRow[]>(),
     publicRoster(supabase, season.id),
     loadSponsors(supabase, org, league, season),
     runsLeague(league.id, org.id),
+    loadDivisions(supabase, season),
   ]);
   const logo = logoPathFor(org, league, season);
   const all = teams ?? [];
@@ -186,6 +190,7 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
         seasonId={season.id}
         league={league}
         teams={all}
+        divisions={divisions}
         teamBase={teamBase}
         gameBase={`/${org.slug}/games`}
         roster={names ?? []}

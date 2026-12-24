@@ -74,6 +74,7 @@ export interface ImportPlayer {
 
 export interface ImportTeam {
   name: string;
+  division?: string;
   players: ImportPlayer[];
 }
 
@@ -301,6 +302,7 @@ export function planImport(input: {
   // ------------------------------------------------------------------------------------------------ teams
   const teams: ImportTeam[] = roster.teams.map((t) => ({
     name: t.name,
+    ...(t.division && { division: t.division }),
     players: t.players.map((p) => {
       const { sure, candidates } = linkPlayer(p, input.players);
       const answer = answers.players?.[p.line];
@@ -687,6 +689,7 @@ export function importPayload(plan: Plan, name: string, slug: string) {
     places: plan.places,
     teams: plan.teams.map((t) => ({
       name: t.name,
+      ...(t.division && { division: t.division }),
       players: t.players.map((p) => ({
         player_id: p.choice === "new" ? null : p.choice,
         first_name: p.first_name,

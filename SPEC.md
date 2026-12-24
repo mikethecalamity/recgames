@@ -308,8 +308,18 @@ RecDraft's sister app or talk about drafting.
   the games, and **Save schedule** waits until every red one is fixed.
 - **A season's end date** is its last night, playoffs included, kept by the database as nights are added, moved or removed (Mike, Dec 23).
 - **Team color:** a swatch, the color wheel or a hex code (Mike, Dec 23).
-- **Import teams** (season → Teams): Team, First name, Last name, Captain. No contact info. No divisions anywhere (Mike, Dec 23): a
-  group that plays only itself is its own league.
+- **Import teams** (season → Teams): Team, Division, First name, Last name, Captain. No contact info.
+- **Divisions** (Mike, Dec 24; this replaces "no divisions anywhere"): a season can be split into two or more, off by default. A group that
+  never shares a playoff with the others is still its own league. They follow the season's match format, tiebreakers and venues.
+  - **Season settings → Divisions**: a switch, their names, and **Cross-division games count in the standings** (on to start). They stay off
+    until two are named (the database refuses it too). With two left, neither can be deleted. Off keeps the names and each team's. A season
+    started from another season or a template takes the names and the switches, not the teams.
+  - **Teams page**: a division picker by each team, the list grouped by division, teams without one first in amber. Changing one with results
+    asks first; one with scheduled games says they were made for the old division.
+  - **Imports** read a Division column. Two or more turn them on; one leaves them off and says so.
+  - **Standings**: a table for each division. A cross-division game counts for both teams, each in its own table, or, with the switch off,
+    for neither: then it's like an exhibition (no streak, no seeds, and **Fill** doesn't wait for it). "Place" on a team page is in its division.
+  - Filling playoff seeds waits until every team has a division.
 - **Captains:** a team can have any number (the star on its roster), and each gets the same links and scorecards (Mike, Dec 23).
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
 - **Link previews:** a public link in a text or chat app shows the organization's logo, the page's name and one line about

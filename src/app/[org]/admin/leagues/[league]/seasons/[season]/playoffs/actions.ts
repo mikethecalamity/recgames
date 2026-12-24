@@ -22,6 +22,8 @@ import { sportOf } from "@/lib/games/sports";
 import type { Tiebreaker } from "@/lib/games/standings";
 import { createClient } from "@/lib/supabase/server";
 import { loadRegularEnd } from "./regular-end";
+import { loadDivisions } from "@/lib/divisions";
+import { asCounted } from "@/lib/games/divisions";
 
 // A season's playoffs. League admins only: the season is looked up by id, then its league is checked with
 // requireLeagueAdmin; the database functions check it again and that every id belongs to this season.
@@ -33,7 +35,7 @@ async function adminOfSeason(seasonId: string) {
     .from("seasons")
     .select("*")
     .eq("id", seasonId)
-    .maybeSingle<{ id: string; league_id: string; is_template?: boolean }>();
+    .maybeSingle<{ id: string; league_id: string; is_template?: boolean; divisions_on?: boolean; cross_division_counts?: boolean }>();
   if (!season) notFound();
   const admin = await requireLeagueAdmin(season.league_id);
   const { data: event } = await admin.supabase
@@ -289,8 +291,11 @@ export async function fillPlayoffSeeds(seasonId: string, bracketId: string): Pro
     .eq("event_id", event.id)
     .is("bracket_id", null)
     .limit(5000);
-  // An exhibition doesn't count, played or not
-  const games = (rows ?? []).filter((m) => !m.exhibition);
+  const divisions = await loadDivisions(supabase, season);
+  if (divisions && [...divisions.of.values()].some((d) => !d))
+    return { error: "Some teams have no division. Pick theirs on the Teams page first." };
+  // An exhibition doesn't count, played or not; nor does a game between divisions when the season leaves those out
+  const games = asCounted(divisions, rows ?? []).filter((m) => !m.exhibition);
   if (!games.some((m) => m.status === "final" || m.status === "forfeit")) return { error: "No regular-season games have been played yet." };
   if (games.some((m) => m.status === "scheduled")) return { error: "The regular season isn't finished: some games have no result yet." };
   const [{ data: slots }, { data: teams }, setup] = await Promise.all([
