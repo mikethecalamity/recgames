@@ -150,6 +150,15 @@ it("still fills the rest when a team played twice on one night", () => {
   expect(games.filter(crosses)).toEqual([]);
 });
 
+it("leaves a night that's over alone when its games were all cancelled, and counts an exhibition as a meeting", () => {
+  const setup = season([4, 4], 5);
+  const off: Game = { night: "d0", slot: "a", place: "c0", home: "n1", away: "n2", locked: true, played: "Cancelled" };
+  const later = { ...setup, underway: { today: setup.nights[0].date, ranked: setup.teams.map((t) => t.id) } };
+  expect(make(later, own, [off]).filter((g) => night(g) === 0)).toEqual([off]);
+  const friendly: Game = { night: "d0", slot: "a", place: "c0", home: "n1", away: "n2", locked: true, exhibition: true };
+  expect(make(setup, { ...own, meetings: 1 }, [friendly])).toHaveLength(12);
+});
+
 it("improves without breaking either checkbox, and takes out games it no longer allows", () => {
   const setup = season([4, 4], 6);
   const start = make(setup, first);
@@ -201,6 +210,13 @@ it("says when there's no room for games between divisions, and who finishes earl
   expect(meetingsLine(planSeason(setup, first))).toBe(
     "7 weeks: 3 for each division to play itself once, then 4 with cross-division games.",
   );
+  expect(meetingsLine(planSeason(setup, { ...own, meetings: 1 }))).toBe("Each pair in a division plays once.");
+  // Two nights a week, but one game a week each: a division of 8 needs 7 weeks
+  const twice = season([2, 8], 12);
+  twice.nights.forEach(
+    (n, i) => (n.date = new Date(Date.UTC(2027, 0, 5 + 7 * Math.floor(i / 2) + 2 * (i % 2))).toISOString().slice(0, 10)),
+  );
+  expect(planSeason(twice, { ...own, meetings: 1, perWeek: 1 }).problems).toHaveLength(1);
   setup.divisions!.of.set("n1", null);
   expect(planSeason(setup, own).problems).toEqual([{ text: "Put every team in a division first.", page: "teams" }]);
 });

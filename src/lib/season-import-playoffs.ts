@@ -403,7 +403,8 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
       input.teams
         .filter((t) => !split || t.division === division)
         .map((t) => t.name)
-        .sort(),
+        // As the database lists them, for teams level on everything
+        .sort((a, b) => a.localeCompare(b, "en")),
       standingsMatches(played, sport.ties),
       input.tiebreakers,
       sport.scoring === "sets" ? "sets" : "wins",

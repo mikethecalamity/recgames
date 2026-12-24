@@ -283,7 +283,7 @@ export interface Plan {
   /** More than one game night in a week: the nights and each week's games, for multi-day.ts */
   calendar: Calendar | null;
   /** Set when divisions keep some teams from meeting: the teams of each, and the nights each takes to play itself once */
-  divided?: { teams: string[][]; first: boolean; nights: number };
+  divided?: { teams: string[][]; first: boolean; nights: number; meetings: number | null };
 }
 
 /** The divisions as groups of teams, when the settings keep them from meeting (at first, or at all). */
@@ -359,6 +359,13 @@ function planDivided(setup: Setup, settings: Settings, divisions: string[][]): P
   const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
   const own = sum(divisions.map((d) => Math.floor(d.length / 2)));
   const all = Math.floor(teams.length / 2);
+  const problems: Problem[] = [];
+  if (!first && divisions.some((d) => d.length < 2))
+    problems.push({ text: "A division with one team has nobody to play. Move the team, or turn on Cross-division games.", page: "teams" });
+  const perDay = nights.map((n) => Math.min(cap(n), first ? all : own));
+  const weekOf = [...new Set(nights.map((n) => mondayOf(n.date)))];
+  const days = weekOf.map((w) => nights.flatMap((n, i) => (mondayOf(n.date) === w ? [i] : [])));
+  const most = settings.perWeek ?? undefined;
   /** Nights until every pair of a division has met `times` times: by the room there is, and at least its own rounds */
   const until = (times: number) => {
     const games = times * sum(divisions.map((d) => pairs(d.length)));
@@ -367,15 +374,17 @@ function planDivided(setup: Setup, settings: Settings, divisions: string[][]): P
     const rounds = times * Math.max(...divisions.map((d) => (d.length > 1 ? roundsOf(d.length) : 0)));
     // Past the season's end, as if every night were its fullest
     const beyond = nights.length + Math.ceil((games - have) / Math.max(1, Math.min(own, Math.max(...nights.map(cap)))));
-    return Math.max(rounds, byRoom || beyond);
+    // A team plays at most `most` rounds in a week
+    let had = 0;
+    let byRounds = 0;
+    for (const d of days) {
+      const here = Math.min(d.length, most ?? d.length, rounds - had);
+      had += here;
+      byRounds += here && had === rounds ? here : here && d.length;
+    }
+    if (had < rounds) byRounds = nights.length + rounds - had;
+    return Math.max(byRounds, byRoom || beyond);
   };
-  const problems: Problem[] = [];
-  if (!first && divisions.some((d) => d.length < 2))
-    problems.push({ text: "A division with one team has nobody to play. Move the team, or turn on Cross-division games.", page: "teams" });
-  const perDay = nights.map((n) => Math.min(cap(n), first ? all : own));
-  const weekOf = [...new Set(nights.map((n) => mondayOf(n.date)))];
-  const days = weekOf.map((w) => nights.flatMap((n, i) => (mondayOf(n.date) === w ? [i] : [])));
-  const most = settings.perWeek ?? undefined;
   const games = days.map((d) => Math.min(sum(d.map((i) => perDay[i])), most ? Math.floor((teams.length * most) / 2) : Infinity));
   const room = sum(games);
   const needed =
@@ -404,7 +413,7 @@ function planDivided(setup: Setup, settings: Settings, divisions: string[][]): P
       games,
       most,
     },
-    divided: { teams: divisions, first, nights: until(1) },
+    divided: { teams: divisions, first, nights: until(1), meetings: settings.meetings },
   };
 }
 
@@ -909,7 +918,7 @@ function divisionGames(setup: Setup, settings: Settings, plan: Plan, locked: Gam
   const busy = Math.max(...[...Map.groupBy(nights, (n) => mondayOf(n.date)).values()].map((l) => l.length));
   const made: (Meeting & { week: string })[] = [];
   let from = 0;
-  if (!kept.length && (settings.perWeek === null || settings.perWeek >= busy) && nights.every((_, i) => cap(i) >= own)) {
+  if (!setup.underway && !kept.length && (settings.perWeek === null || settings.perWeek >= busy) && nights.every((_, i) => cap(i) >= own)) {
     // Room for every division's whole round each night
     const until = first ? Math.min(plan.divided!.nights, nights.length) : nights.length;
     const rounds = divisions.map((d) => {
@@ -979,7 +988,15 @@ function divide(setup: Setup, settings: Settings, plan: Plan, locked: Game[], ef
     // Played games it can't start from: a team twice in one night, say
     return plain();
   }
-  if (settings.meetings !== null && start.games.filter((g) => !g.exhibition).length < plan.needed)
+  const met = Map.groupBy(
+    start.games.filter((g) => g.played !== "Cancelled"),
+    (g) => pairKey(g.home, g.away),
+  );
+  const groupsOf = plan.divided!.first ? [plan.teams] : plan.divided!.teams;
+  const unmet = groupsOf.some((d) =>
+    d.some((a, i) => d.slice(i + 1).some((b) => (met.get(pairKey(a, b))?.length ?? 0) < (settings.meetings ?? 0))),
+  );
+  if (unmet)
     throw new Error(
       "The games don't all fit around the nights the season has. Add nights, times or venues, or have pairs play fewer times.",
     );
@@ -1149,7 +1166,11 @@ function fill(setup: Setup, settings: Settings, plan: Plan, locked: Game[]): Loo
 const gamesIn = (plan: Plan) => (plan.calendar ? plan.needed : plan.games ? plan.games.length : plan.weeks * plan.perNight);
 
 function dividedLine({ divided, weeks, calendar }: Plan): string {
-  const { first, nights } = divided!;
+  const { first, nights, meetings } = divided!;
+  if (meetings !== null) {
+    const often = meetings === 1 ? "once" : meetings === 2 ? "twice" : `${meetings} times`;
+    return first ? `Each pair plays ${often}, starting with its own division.` : `Each pair in a division plays ${often}.`;
+  }
   const unit = calendar!.games.length < weeks ? "night" : "week";
   const some = (n: number) => `${n} ${unit}${n === 1 ? "" : "s"}`;
   if (!first) return `${some(weeks)}: every team plays only its own division.`;
@@ -1177,7 +1198,9 @@ export function divisionNotes(setup: Setup, plan: Plan): string[] {
   const most = Math.max(...rounds.map((r) => r.n));
   const early = rounds.filter((r) => r.n && r.n < most).map((r) => r.name);
   if (early.length && plan.weeks > Math.min(...rounds.map((r) => r.n)))
-    out.push(`${early.join(" and ")} has fewer teams, so it plays rematches (or sits out) while the biggest division finishes.`);
+    out.push(
+      `${early.join(" and ")} ${early.length > 1 ? "have fewer teams, so they play" : "has fewer teams, so it plays"} rematches or ${early.length > 1 ? "sit" : "sits"} out while the biggest division finishes.`,
+    );
   return out;
 }
 
