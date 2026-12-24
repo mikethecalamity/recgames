@@ -10,11 +10,13 @@ export function TeamDivision({
   team,
   division,
   divisions,
+  archived,
 }: {
   leagueId: string;
   team: { id: string; name: string };
   division: string | null;
   divisions: { id: string; name: string }[];
+  archived: boolean;
 }) {
   const [picked, setPicked] = useState(division ?? "");
   const [note, setNote] = useState("");
@@ -44,7 +46,7 @@ export function TeamDivision({
       <select
         aria-label={`${team.name}'s division`}
         value={picked}
-        disabled={pending}
+        disabled={pending || archived}
         onChange={(e) => pick(e.target.value)}
         className={`${inputClass} w-full truncate ${picked ? "" : "border-amber-500! text-amber-700 dark:text-amber-400"}`}
       >

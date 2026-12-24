@@ -245,7 +245,7 @@ export async function deleteTeam(leagueId: string, teamId: string): Promise<Resu
 export async function saveDivisions(
   leagueId: string,
   seasonId: string,
-  input: { on: boolean; counts: boolean; divisions: { id?: string; name: string }[] },
+  input: { on: boolean; counts: boolean; divisions: { id?: string; name: string }[]; deleted: string[] },
 ): Promise<{ error: string } | { divisions: { id: string; name: string }[] }> {
   const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
@@ -254,7 +254,9 @@ export async function saveDivisions(
     typeof input?.on !== "boolean" ||
     typeof input.counts !== "boolean" ||
     !Array.isArray(list) ||
-    !list.every((d) => typeof d?.name === "string" && (d.id === undefined || isUuid(d.id)))
+    !list.every((d) => typeof d?.name === "string" && (d.id === undefined || isUuid(d.id))) ||
+    !Array.isArray(input.deleted) ||
+    !input.deleted.every(isUuid)
   )
     return { error: "Couldn't save the divisions." };
   const { data, error } = await supabase.rpc("save_divisions", {
@@ -262,6 +264,7 @@ export async function saveDivisions(
     p_on: input.on,
     p_counts: input.counts,
     p_divisions: list.map((d) => ({ id: d.id, name: d.name })),
+    p_deleted: input.deleted,
   });
   if (error?.code === "PGRST202") return { error: "Almost ready: try again in a minute." };
   if (error)
@@ -284,6 +287,13 @@ export async function setTeamDivision(
   const { league, supabase, user } = await requireLeagueAdmin(leagueId);
   const team = await teamInLeague(supabase, league.id, teamId);
   if (!team || (divisionId !== null && !isUuid(divisionId))) return { error: "That team isn't in this league." };
+  const { data: now } = await supabase
+    .from("teams")
+    .select("division_id, seasons!inner(archived_at)")
+    .eq("id", teamId)
+    .maybeSingle<{ division_id: string | null; seasons: { archived_at: string | null } }>();
+  if (!now) return { error: "Couldn't change the division. Try again." };
+  if (now.seasons.archived_at) return { error: "Unarchive the season to change its divisions." };
   const { data: games, error: gamesError } = await supabase
     .from("matches")
     .select("result_status")
@@ -300,7 +310,9 @@ export async function setTeamDivision(
   if (error) return { error: "Couldn't change the division." };
   await logAdminAction(league, user, "team_changed", { detail: { team_id: teamId } });
   refresh();
-  return games.length > played ? { warning: "Its games on the schedule were made for its old division." } : {};
+  return now.division_id && now.division_id !== divisionId && games.length > played
+    ? { warning: "Its games on the schedule were made for its old division." }
+    : {};
 }
 
 // ---------------------------------------------------------------------------------------------- rosters
@@ -399,8 +411,11 @@ async function readImport(
   const { league, supabase } = admin;
   if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
   if (typeof csv !== "string" || csv.length > MAX_CSV) return { error: "That file is too big." };
-  const { data: state } = await supabase.from("seasons").select("*").eq("id", seasonId).maybeSingle<{ divisions_on?: boolean }>();
-  const parsed = parseTeamCsv(csv, !!state?.divisions_on);
+  const [{ count: divisions }, { data: placed }] = await Promise.all([
+    supabase.from("divisions").select("id", { count: "exact", head: true }).eq("season_id", seasonId),
+    supabase.from("teams").select("name").eq("season_id", seasonId).not("division_id", "is", null).returns<{ name: string }[]>(),
+  ]);
+  const parsed = parseTeamCsv(csv, (divisions ?? 0) >= 2 ? (placed ?? []).map((t) => t.name) : undefined);
   const known = await allPlayers(admin.supabase, admin.org.id);
   // Going on without them would make everyone in the file a new player
   if (!known) return { error: "Couldn't load your players. Try again." };

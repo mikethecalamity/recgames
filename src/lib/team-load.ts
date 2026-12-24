@@ -272,7 +272,8 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     streak,
     isPrivate: org.is_private || league.is_private || season.is_private,
     team: { id: team.id, name: team.name, color: team.color },
-    standing: table.find((r) => r.team === team.id) ?? null,
+    // No place among teams that are only waiting for a division
+    standing: (divisions && !division ? null : table.find((r) => r.team === team.id)) ?? null,
     teamsRanked: table.length,
     division: division?.name ?? null,
     roster: names

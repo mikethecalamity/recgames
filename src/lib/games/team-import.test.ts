@@ -57,10 +57,12 @@ describe("parseTeamCsv", () => {
     const one = parseTeamCsv("Team,Division\nDig Deep,A\nNet Results,a");
     expect(one.teams.map((t) => t.division)).toEqual([undefined, undefined]);
     expect(one.warnings.at(-1)!.message).toBe("Only one division (A) is named, so divisions stay off.");
-    expect(parseTeamCsv("Team,Division\nDig Deep,A", true).teams[0].division).toBe("A");
+    const added = parseTeamCsv("Team,Division\nDig Deep,A\nSet,\nAces,", ["set"]);
+    expect(added.teams[0].division).toBe("A");
+    expect(added.warnings.at(-1)!.message).toBe("No division for Aces. Pick one for it on the Teams page.");
     const some = parseTeamCsv("Team,Name,Division\nDig Deep,Ava Stone,\nDig Deep,Ben Okafor,North\nSet,,south\nKill Shots,,");
     expect(some.teams.map((t) => t.division)).toEqual(["North", "south", undefined]);
-    expect(some.warnings.at(-1)!.message).toBe("No division for Kill Shots. Pick its on the Teams page.");
+    expect(some.warnings.at(-1)!.message).toBe("No division for Kill Shots. Pick one for it on the Teams page.");
   });
 
   it("reads a sheet of just teams, and rows with only a team", () => {

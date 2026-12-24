@@ -22,9 +22,10 @@ revoke all on function private.enough_divisions() from public, anon, authenticat
 create trigger enough_divisions after insert or update of divisions_on on seasons for each row execute function private.enough_divisions();
 create trigger enough_divisions after delete on divisions for each row execute function private.enough_divisions();
 
--- The season's divisions in order: [{ "id"?, "name" }]. One left out is deleted, and its teams have no division.
+-- The season's divisions in order: [{ "id"?, "name" }]. The ones in p_deleted go, and their teams have no division; one in neither
+-- was added since the page was opened, so nothing is saved.
 -- Turning them off keeps the names and each team's. Returns them with their ids.
-create function public.save_divisions(p_season uuid, p_on boolean, p_counts boolean, p_divisions jsonb) returns jsonb
+create function public.save_divisions(p_season uuid, p_on boolean, p_counts boolean, p_divisions jsonb, p_deleted uuid[] default '{}') returns jsonb
 language plpgsql security definer set search_path = public, private as $$
 declare
   lg uuid;
@@ -35,7 +36,7 @@ begin
     raise exception 'Only league admins can change divisions' using errcode = '42501';
   end if;
   if archived is not null then raise exception 'Unarchive the season to change its divisions' using errcode = '55000'; end if;
-  if p_on is null or p_counts is null or jsonb_typeof(p_divisions) is distinct from 'array' or jsonb_array_length(p_divisions) > 20 then
+  if p_on is null or p_counts is null or p_deleted is null or jsonb_typeof(p_divisions) is distinct from 'array' or jsonb_array_length(p_divisions) > 20 then
     raise exception 'A season can have up to 20 divisions' using errcode = '22023';
   end if;
   if exists (select 1 from jsonb_array_elements(p_divisions) x where length(trim(coalesce(x ->> 'name', ''))) not between 1 and 100) then
@@ -46,12 +47,13 @@ begin
     raise exception 'Two divisions have the same name' using errcode = '22023';
   end if;
   if exists (select 1 from jsonb_array_elements(p_divisions) x where x ->> 'id' is not null
-      and not exists (select 1 from divisions d where d.id = (x ->> 'id')::uuid and d.season_id = p_season)) then
+      and not exists (select 1 from divisions d where d.id = (x ->> 'id')::uuid and d.season_id = p_season))
+    or exists (select 1 from divisions d where d.season_id = p_season and d.id <> all (p_deleted)
+      and not exists (select 1 from jsonb_array_elements(p_divisions) x where (x ->> 'id')::uuid = d.id)) then
     raise exception 'The divisions changed since this was opened. Reload the page.' using errcode = '55000';
   end if;
   update seasons set divisions_on = false where id = p_season and divisions_on;
-  delete from divisions d where d.season_id = p_season
-    and not exists (select 1 from jsonb_array_elements(p_divisions) x where (x ->> 'id')::uuid = d.id);
+  delete from divisions d where d.season_id = p_season and d.id = any (p_deleted);
   update divisions set name = id::text where season_id = p_season; -- aside, so two can trade names
   update divisions d set name = trim(x.v ->> 'name'), sort_order = x.n
     from jsonb_array_elements(p_divisions) with ordinality x(v, n) where d.id = (x.v ->> 'id')::uuid;
@@ -61,8 +63,8 @@ begin
   return (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name) order by sort_order), '[]') from divisions where season_id = p_season);
 end;
 $$;
-revoke all on function public.save_divisions(uuid, boolean, boolean, jsonb) from public, anon;
-grant execute on function public.save_divisions(uuid, boolean, boolean, jsonb) to authenticated, service_role;
+revoke all on function public.save_divisions(uuid, boolean, boolean, jsonb, uuid[]) from public, anon;
+grant execute on function public.save_divisions(uuid, boolean, boolean, jsonb, uuid[]) to authenticated, service_role;
 
 -- As before, and the names of the divisions come along (a template's too), without teams
 create or replace function public.create_season_from(

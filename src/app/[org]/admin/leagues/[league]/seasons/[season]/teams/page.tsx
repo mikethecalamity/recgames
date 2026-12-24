@@ -72,7 +72,14 @@ async function Teams({ params }: { params: PageProps<"/[org]/admin/leagues/[leag
             </span>
           </Link>
           {divisions.length > 0 && (
-            <TeamDivision key={t.division_id} leagueId={league.id} team={t} division={t.division_id} divisions={divisions} />
+            <TeamDivision
+              key={t.division_id}
+              leagueId={league.id}
+              team={t}
+              division={t.division_id}
+              divisions={divisions}
+              archived={!!season.archived_at}
+            />
           )}
         </li>
       </HideWhilePending>

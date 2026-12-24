@@ -52,8 +52,8 @@ export function normalizePhone(raw: string): string | null {
   return ten.length === 10 ? ten : null;
 }
 
-/** `divided`: the season has divisions on already, so a file that names just one is about that one. */
-export function parseTeamCsv(text: string, divided = false): TeamImport {
+/** `placed`, only for a season that has divisions: its teams already in one. A file that names just one is then about that one. */
+export function parseTeamCsv(text: string, placed?: string[]): TeamImport {
   const out: TeamImport = { teams: [], errors: [], warnings: [] };
   const rows = parseCsvLines(text);
   if (!rows.length) {
@@ -120,15 +120,15 @@ export function parseTeamCsv(text: string, divided = false): TeamImport {
     });
   });
   if (divisions.size > 20) out.errors.push({ line: 1, message: "A season can have up to 20 divisions." });
-  if (divisions.size === 1 && !divided) {
+  if (divisions.size === 1 && !placed) {
     out.warnings.push({ line: 1, message: `Only one division (${[...divisions.values()][0]}) is named, so divisions stay off.` });
     for (const t of out.teams) delete t.division;
   } else if (divisions.size) {
-    const none = out.teams.filter((t) => !t.division).map((t) => t.name);
+    const none = out.teams.filter((t) => !t.division && !placed?.some((p) => p.toLowerCase() === t.name.toLowerCase())).map((t) => t.name);
     if (none.length)
       out.warnings.push({
         line: 1,
-        message: `No division for ${none.join(", ")}. Pick ${none.length === 1 ? "its" : "theirs"} on the Teams page.`,
+        message: `No division for ${none.join(", ")}. Pick ${none.length === 1 ? "one for it" : "theirs"} on the Teams page.`,
       });
   }
   return out;

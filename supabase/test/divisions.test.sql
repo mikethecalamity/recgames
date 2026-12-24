@@ -42,7 +42,8 @@ select save_divisions(pg_temp.sid(), true, false, jsonb_build_array(jsonb_build_
 select pg_temp.check(pg_temp.names() = 'North,South,East' and (select divisions_on and not cross_division_counts from seasons), 'three, on');
 insert into teams (season_id, name, division_id) values (pg_temp.sid(), 'Kites', pg_temp.did('North')), (pg_temp.sid(), 'Terns', pg_temp.did('East'));
 -- Two trade names and one goes: its team has none
-select save_divisions(pg_temp.sid(), true, true, jsonb_build_array(jsonb_build_object('id', pg_temp.did('South'), 'name', 'North'), jsonb_build_object('id', pg_temp.did('North'), 'name', 'South')));
+select pg_temp.err($q$select save_divisions(pg_temp.sid(), true, true, jsonb_build_array(jsonb_build_object('id', pg_temp.did('South'), 'name', 'North'), jsonb_build_object('id', pg_temp.did('North'), 'name', 'South')))$q$, 'The divisions changed%');
+select save_divisions(pg_temp.sid(), true, true, jsonb_build_array(jsonb_build_object('id', pg_temp.did('South'), 'name', 'North'), jsonb_build_object('id', pg_temp.did('North'), 'name', 'South')), array[pg_temp.did('East')]);
 select pg_temp.check(pg_temp.names() = 'North,South', 'traded names');
 select pg_temp.check((select d.name = 'South' from teams t join divisions d on d.id = t.division_id where t.name = 'Kites') and (select division_id is null from teams where name = 'Terns'), 'teams follow their division');
 select pg_temp.err($q$select save_divisions(pg_temp.sid(), true, true, '[{"name":"A"},{"id":"00000000-0000-0000-0000-000000000009","name":"B"}]')$q$, 'The divisions changed%');

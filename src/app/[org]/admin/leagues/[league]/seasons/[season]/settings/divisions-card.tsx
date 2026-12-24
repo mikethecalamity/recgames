@@ -35,6 +35,9 @@ export function DivisionsCard({
   const [status, setStatus] = useState<RowStatus>({ state: "idle" });
   const [moved, setMoved] = useState(false);
   const latest = useRef(now);
+  // What the switches are saved with while a name in a box can't be
+  const saved = useRef(initial.divisions);
+  const deleted = useRef<string[]>([]);
   const busy = useRef(false);
   const again = useRef(false);
   const update = (next: State) => {
@@ -50,23 +53,32 @@ export function DivisionsCard({
     }
     const { on, counts, rows } = latest.current;
     const list = named(rows);
-    if (rows.some((r) => r.id && !r.name.trim())) return setStatus({ state: "error", error: "Name every division." });
-    if (new Set(list.map((r) => r.name.trim().toLowerCase())).size !== list.length)
-      return setStatus({ state: "error", error: "Two divisions have the same name." });
+    const bad = rows.some((r) => r.id && !r.name.trim())
+      ? "Name every division."
+      : new Set(list.map((r) => r.name.trim().toLowerCase())).size !== list.length
+        ? "Two divisions have the same name."
+        : null;
+    const gone = [...deleted.current];
+    const send = bad ? saved.current.filter((d) => !gone.includes(d.id)) : list.map((x) => ({ id: x.id, name: x.name.trim() }));
     busy.current = true;
     setStatus({ state: "saving" });
     try {
       const r = await saveDivisions(leagueId, seasonId, {
-        on: on && list.length >= 2,
+        on: on && send.length >= 2,
         counts,
-        divisions: list.map((x) => ({ id: x.id, name: x.name.trim() })),
+        divisions: send,
+        deleted: gone,
       });
       if ("error" in r) setStatus({ state: "error", error: r.error });
       else {
-        // The new ones have ids now
-        const ids = new Map(list.map((x, i) => [x.key, r.divisions[i]?.id]));
-        update({ ...latest.current, rows: latest.current.rows.map((x) => ({ ...x, id: x.id ?? ids.get(x.key) })) });
-        setStatus({ state: "saved" });
+        saved.current = r.divisions;
+        deleted.current = deleted.current.filter((id) => !gone.includes(id));
+        if (!bad) {
+          // The new ones have ids now
+          const ids = new Map(list.map((x, i) => [x.key, r.divisions[i]?.id]));
+          update({ ...latest.current, rows: latest.current.rows.map((x) => ({ ...x, id: x.id ?? ids.get(x.key) })) });
+        }
+        setStatus(bad ? { state: "error", error: bad } : { state: "saved" });
       }
     } catch {
       setStatus({ state: "error", error: "Couldn't save. Check your connection." });
@@ -92,6 +104,7 @@ export function DivisionsCard({
     const count = row.id ? (teams[row.id] ?? 0) : 0;
     const what = count === 1 ? "1 team is in it and will have no division." : `${count} teams are in it and will have no division.`;
     if (count && !confirm(`Delete ${row.name}? ${what}`)) return;
+    if (row.id) deleted.current.push(row.id);
     tap({ ...now, rows: now.rows.filter((r) => r.key !== row.key) });
   }
 

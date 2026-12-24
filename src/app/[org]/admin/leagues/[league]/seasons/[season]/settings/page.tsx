@@ -14,6 +14,7 @@ import { LogoCard } from "../../../../../brand/cards";
 import { SponsorModes } from "../../../../../brand/sponsor-modes";
 import { saveSeason, saveSeasonAddress } from "../../actions";
 import { loadSeason } from "../../load";
+import { ResetOnLeave } from "@/components/reset-on-leave";
 import { DivisionsCard } from "./divisions-card";
 import { SeasonDates, TemplateDays } from "./season-dates";
 import { SeasonOverrides } from "./season-overrides";
@@ -128,14 +129,17 @@ async function SeasonSettings({ params }: { params: Params }) {
           moved={(days ?? []).filter((d) => d.moved).map((d) => d.plays_on)}
         />
       )}
-      <DivisionsCard
-        leagueId={league.id}
-        seasonId={season.id}
-        initial={{ on: !!season.divisions_on, counts: season.cross_division_counts !== false, divisions: divisions ?? [] }}
-        teams={Object.fromEntries((divisions ?? []).map((d) => [d.id, d.teams[0]?.count ?? 0]))}
-        seeded={!!seeded}
-        archived={!!season.archived_at}
-      />
+      {/* Teams and imports change divisions too: start from what's saved on every visit */}
+      <ResetOnLeave>
+        <DivisionsCard
+          leagueId={league.id}
+          seasonId={season.id}
+          initial={{ on: !!season.divisions_on, counts: season.cross_division_counts !== false, divisions: divisions ?? [] }}
+          teams={Object.fromEntries((divisions ?? []).map((d) => [d.id, d.teams[0]?.count ?? 0]))}
+          seeded={!!seeded}
+          archived={!!season.archived_at}
+        />
+      </ResetOnLeave>
       {event && (
         <SeasonOverrides
           seasonId={season.id}
