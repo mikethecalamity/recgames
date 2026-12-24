@@ -65,5 +65,7 @@ async function Menu({ params }: { params: LayoutProps<"/[org]">["params"] }) {
       href: publicSeasonPath(org.slug, s.leagues, s.slug),
       name: org.multiple_leagues ? `${s.leagues.name} · ${s.name}` : s.name,
     }));
-  return pages.length || seasons.length ? <OrgMenu home={`/${org.slug}`} pages={pages} seasons={seasons} /> : null;
+  return pages.length || seasons.length ? (
+    <OrgMenu home={`/${org.slug}`} pages={pages} seasons={seasons} leagues={org.multiple_leagues} />
+  ) : null;
 }

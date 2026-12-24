@@ -64,6 +64,7 @@ export async function loadSchedule(
   const kept = rows<{ team_a: string; team_b: string }>(conflicts).map((c): [string, string] => [c.team_a, c.team_b]);
   const fromPlayers = [...apart].map((k) => k.split("|") as [string, string]);
   const setup: Setup = {
+    divisions,
     teams: rows<{ id: string; name: string }>(teams).map((t) => ({ id: t.id, name: t.name })),
     nights: buildNights({
       days: rows(days),

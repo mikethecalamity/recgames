@@ -6,6 +6,8 @@ import { publicName } from "./games/team-schedule";
 import { publicRefs } from "./public-refs";
 import type { League, Organization } from "./types";
 import { venueLabel } from "./venue-label";
+import { loadDivisions } from "./divisions";
+import { divisionNames } from "./games/divisions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -67,7 +69,7 @@ export async function loadMatch(db: SupabaseClient, id: string) {
   if (!match || !season) return null;
   const { league } = season;
 
-  const [teams, names, refs, brackets, bracketRows] = await Promise.all([
+  const [teams, names, refs, divisions, brackets, bracketRows] = await Promise.all([
     db
       .from("teams")
       .select("id, name, color")
@@ -78,6 +80,7 @@ export async function loadMatch(db: SupabaseClient, id: string) {
       .rpc("public_roster", { p_season: season.id })
       .then(ok<{ team_id: string; first_name: string; last_name: string; is_captain: boolean }[]>),
     publicRefs(db, season.id),
+    loadDivisions(db, season),
     match.bracket_key
       ? db
           .from("brackets")
@@ -101,6 +104,7 @@ export async function loadMatch(db: SupabaseClient, id: string) {
   const bracketName = new Map(brackets.map((b) => [b.key, b.name]));
   const own = match.bracket_key ? bracketMatch(match) : null;
   const second = secondFinal(match, bracketRows);
+  const cross = divisionNames(divisions, match.home_team_id, match.away_team_id);
   const side = (which: "home" | "away") => {
     const teamId = match[`${which}_team_id`];
     const team = teams.find((t) => t.id === teamId);
@@ -109,6 +113,7 @@ export async function loadMatch(db: SupabaseClient, id: string) {
       id: teamId,
       name: team?.name ?? (source ? describeSource(source, all, bracketName, own?.bracket) : "To be set"),
       color: team?.color ?? null,
+      division: cross?.[which] ?? null,
       roster: names
         .filter((p) => p.team_id === teamId)
         .map((p) => ({ name: publicName(p), captain: p.is_captain }))
@@ -127,7 +132,11 @@ export async function loadMatch(db: SupabaseClient, id: string) {
       ? `${bracketName.get(own.bracket) ?? "Playoffs"} · ${second === "yes" ? gameName(own, all).replace(" (if needed)", "") : gameName(own, all)}`
       : match.exhibition
         ? "Exhibition"
-        : null,
+        : cross
+          ? "Cross-division"
+          : null,
+    /** The label is only information: gray */
+    quiet: !own && !match.exhibition,
     date: match.day?.plays_on ?? null,
     place: venueLabel(venue, match.court?.name) || null,
     address: venue?.address ?? null,

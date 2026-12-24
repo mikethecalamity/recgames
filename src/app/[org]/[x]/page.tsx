@@ -27,20 +27,20 @@ export async function generateMetadata({ params }: PageProps<"/[org]/[x]">): Pro
   return { title: r.kind === "season" ? `${r.season.name} · ${r.org.name}` : `${r.league.name} · ${r.org.name}` };
 }
 
-export default function OrgChildPage({ params }: PageProps<"/[org]/[x]">) {
+export default function OrgChildPage({ params, searchParams }: PageProps<"/[org]/[x]">) {
   return (
     <main className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10 lg:has-[[data-wide]]:max-w-[1800px] lg:has-[[data-wide]]:px-6">
       <Suspense fallback={<p className="text-neutral-500">Loading…</p>}>
-        <Child params={params} />
+        <Child params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );
 }
 
-async function Child({ params }: { params: PageProps<"/[org]/[x]">["params"] }) {
+async function Child({ params, searchParams }: PageProps<"/[org]/[x]">) {
   const { org: orgSlug, x } = await params;
   const r = await resolve(orgSlug, x);
-  if (r.kind === "season") return <SeasonView org={r.org} league={r.league} season={r.season} />;
+  if (r.kind === "season") return <SeasonView org={r.org} league={r.league} season={r.season} picked={(await searchParams).division} />;
   const { org, league } = r;
   const sponsors = await loadSponsors(await createClient(), org, league);
   return (

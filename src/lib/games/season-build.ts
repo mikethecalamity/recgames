@@ -5,6 +5,7 @@
  * solver's slot 0 and court 0, whatever the clock says that day). Nights too different to share a shape
  * take the simpler way: round-robin pairings, then games placed into each night's own times and places.
  */
+import type { Divisions } from "./divisions";
 import { venueLabel } from "../venue-label";
 import { lexLess } from "./anneal";
 import { checkSchedule, describeIssue, type CheckMatch, type ScheduleIssue } from "./check-schedule";
@@ -54,6 +55,8 @@ export interface Team {
   name: string;
 }
 export interface Setup {
+  /** The season's divisions, when it has them on */
+  divisions?: Divisions | null;
   teams: Team[];
   nights: Night[];
   apart: [string, string][];

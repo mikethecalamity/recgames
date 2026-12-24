@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { asCounted, crossDivision, groups, type Divisions } from "./divisions";
+import { asCounted, crossDivision, divisionKeys, divisionNames, groups, type Divisions } from "./divisions";
 import { countedMatches, standingsMatches } from "./season-playoffs";
 import { standings } from "./standings";
 
@@ -68,4 +68,12 @@ it("makes one table a division, then the teams without one; one for all without 
     [undefined, 1],
   ]);
   expect(groups(null, all)).toEqual([{ division: null, teams: all }]);
+});
+
+it("names each division in the address, and both under a cross-division game", () => {
+  const keys = (...names: string[]) => divisionKeys(names.map((name) => ({ id: name, name })));
+  expect(keys("North", "Co-Ed Rec")).toEqual(["north", "co-ed-rec"]);
+  expect(keys("A+", "A", "女子", "1")).toEqual(["a", "2", "3", "4"]);
+  expect(divisionNames(divisions(true), "n1", "s1")).toEqual({ home: "North", away: "South" });
+  expect(divisionNames(divisions(true), "n1", "n2")).toBeNull();
 });

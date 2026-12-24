@@ -17,22 +17,34 @@ export function OrgMenu({
   home,
   pages,
   seasons,
+  leagues,
 }: {
   home: string;
   pages: Omit<OrgPage, "body">[];
   seasons: { href: string; name: string }[];
+  /** Several leagues: the button says so, and the seasons' row always shows, as "League · Season" */
+  leagues: boolean;
 }) {
   const segments = useSelectedLayoutSegments();
   // Addresses open in capitals too
   const path = usePathname().toLowerCase();
-  const typed = useSearchParams().get("tab");
+  const params = useSearchParams();
+  const typed = params.get("tab");
   // As on the season page: the schedule is the tab without a name, and anything there's no tab for
   const tab = typed && typed !== "schedule" && Object.hasOwn(SEASON_TABS, typed) ? typed : null;
   if (segments[0] === "admin") return null;
   const open = segments[0] === "pages" ? pages.find((p) => p.slug === segments[1]) : undefined;
   const top = open?.parent_id ?? open?.id;
   const inSeason = seasons.some((s) => s.href.toLowerCase() === path);
-  const several = seasons.length > 1;
+  const several = seasons.length > 1 || leagues;
+  // The division picked on the season page stays when the tab changes
+  const division = inSeason && params.get("division");
+  const query = (tab: string | null) => {
+    const q = new URLSearchParams({ ...(tab && { tab }), ...(division && { division }) });
+    return q.size ? `?${q}` : "";
+  };
+  // The open season, so its own Standings and Schedule are what those lead to
+  const shown = seasons.find((s) => s.href.toLowerCase() === path) ?? seasons[0];
   const link = (href: string, label: string, here: boolean, above = false, className = "") => (
     <Link
       key={label + href}
@@ -45,8 +57,8 @@ export function OrgMenu({
       {label}
     </Link>
   );
-  const season = (label: string, query: string, current: boolean, className: string) =>
-    link(seasons[0].href + query, label, current && !several, current, className);
+  const season = (label: string, search: string, current: boolean, className: string) =>
+    link(shown.href + search, label, current && !several, current, className);
   const under = inSeason
     ? several
       ? seasons.map((s) => link(s.href + (tab === "standings" ? "?tab=standings" : ""), s.name, s.href.toLowerCase() === path))
@@ -63,9 +75,9 @@ export function OrgMenu({
           {link(home, "Home", !segments.length)}
           {seasons.length > 0 && (
             <>
-              {season("Standings", "?tab=standings", inSeason && tab === "standings", "lg:hidden")}
-              {season("Schedule", "", inSeason && !tab, "lg:hidden")}
-              {season("Season", "", inSeason, "max-lg:hidden")}
+              {season("Standings", query("standings"), inSeason && tab === "standings", "lg:hidden")}
+              {season("Schedule", query(null), inSeason && !tab, "lg:hidden")}
+              {season(leagues ? "Leagues" : "Season", "", inSeason, "max-lg:hidden")}
             </>
           )}
           {pages.filter((p) => !p.parent_id).map((p) => link(`${home}/pages/${p.slug}`, p.title, p === open, p.id === top))}

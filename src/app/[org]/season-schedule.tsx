@@ -9,7 +9,7 @@ import { getSignedIn } from "@/lib/auth";
 import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
 import { setRulesFor, type ResultStatus } from "@/lib/games/scorecard";
 import { columnLabel, sportOf, standingsColumns } from "@/lib/games/sports";
-import { asCounted, groups, type Divisions } from "@/lib/games/divisions";
+import { asCounted, divisionNames, groups, type Division, type Divisions } from "@/lib/games/divisions";
 import { countedMatches, standingsMatches } from "@/lib/games/season-playoffs";
 import { columnValue, standings, type StandingsMatch, type Tiebreaker } from "@/lib/games/standings";
 import { isPast } from "@/lib/games/schedule-weeks";
@@ -180,6 +180,7 @@ export async function SeasonSchedule({
   league,
   teams,
   divisions,
+  division,
   teamBase,
   gameBase,
   roster,
@@ -194,6 +195,8 @@ export async function SeasonSchedule({
   league: League;
   teams: Team[];
   divisions: Divisions | null;
+  /** Only this one's standings and games; null for all */
+  division: Division | null;
   children?: ReactNode;
 }) {
   const supabase = await createClient();
@@ -213,19 +216,21 @@ export async function SeasonSchedule({
   const table = (matches: StandingsMatch[], won?: string[]) => (
     <section className="space-y-4">
       <h2 className="text-lg font-semibold">Standings</h2>
-      {groups(divisions, teams).map((g) => (
-        <Standings
-          key={g.division?.id ?? "all"}
-          title={divisions ? (g.division?.name ?? "No division yet") : undefined}
-          league={league}
-          teams={g.teams}
-          matches={matches}
-          tiebreakers={event?.tiebreakers ?? null}
-          columns={event?.standings_columns ?? null}
-          teamBase={teamBase}
-          won={won}
-        />
-      ))}
+      {groups(divisions, teams)
+        .filter((g) => !division || g.division?.id === division.id)
+        .map((g) => (
+          <Standings
+            key={g.division?.id ?? "all"}
+            title={divisions ? (g.division?.name ?? "No division yet") : undefined}
+            league={league}
+            teams={g.teams}
+            matches={matches}
+            tiebreakers={event?.tiebreakers ?? null}
+            columns={event?.standings_columns ?? null}
+            teamBase={teamBase}
+            won={won}
+          />
+        ))}
     </section>
   );
   const noGames = <p className="text-neutral-500">The schedule isn&apos;t out yet.</p>;
@@ -290,6 +295,7 @@ export async function SeasonSchedule({
         .map((r) => [r.bracket_key!, { winner: r.winner_team_id!, homeWon: r.winner_team_id === r.home_team_id }]),
     ),
   );
+  const cross = (r: MatchRow) => divisionNames(divisions, r.home_team_id, r.away_team_id);
   const label = (r: MatchRow) => {
     const m = asMatchOf.get(r.id);
     const name = m && gameName(m, everything);
@@ -298,7 +304,9 @@ export async function SeasonSchedule({
       ? `${bracketName.get(m.bracket) ?? "Playoffs"} · ${secondFinal(r, bracketRows) === "yes" ? name!.replace(" (if needed)", "") : name}`
       : r.exhibition
         ? "Exhibition"
-        : null;
+        : cross(r)
+          ? "Cross-division"
+          : null;
   };
   const side = (id: string | null, s: Source | null, g: MatchRow) =>
     id ? (teamName.get(id) ?? "Team") : s ? describeSource(s, everything, bracketName, g.bracket_key?.split(":")[0]) : "To be set";
@@ -317,7 +325,13 @@ export async function SeasonSchedule({
     });
 
   // A second final that wasn't needed disappears
-  const real = rows.filter((r) => secondFinal(r, bracketRows) !== "no");
+  const inDivision = (id: string | null) => !!id && !!division && divisions?.of.get(id) === division.id;
+  const real = rows.filter(
+    (r) =>
+      secondFinal(r, bracketRows) !== "no" &&
+      // A playoff game whose teams aren't known yet could be theirs
+      (!division || inDivision(r.home_team_id) || inDivision(r.away_team_id) || (!!r.bracket_id && !(r.home_team_id && r.away_team_id))),
+  );
   const nights = days ?? [];
   const today = todayIn(tz);
   const now = msNow();
@@ -342,10 +356,11 @@ export async function SeasonSchedule({
 
   const sport = sportOf(league.sport);
   const color = new Map(teams.map((t) => [t.id, t.color]));
-  const sideOf = (id: string | null, source: Source | null, g: MatchRow): ListSide => ({
+  const sideOf = (id: string | null, source: Source | null, g: MatchRow, which: "home" | "away"): ListSide => ({
     name: side(id, source, g),
     href: id ? `${teamBase}/${id}` : undefined,
     color: id ? color.get(id) : null,
+    division: cross(g)?.[which],
     captain: id ? captains?.get(id) : undefined,
   });
   const listGame = (g: MatchRow, dated: boolean): ListGame => {
@@ -367,11 +382,12 @@ export async function SeasonSchedule({
       time: dated || g.starts_at ? time(g.starts_at) : null,
       where: where(g),
       label: label(g),
+      quiet: !g.bracket_id && !g.exhibition,
       waiting: secondFinal(g, bracketRows) === "maybe",
       live: g.status === "scheduled" && g.home_team_id && g.away_team_id && from && to ? { from, to } : null,
       past: isPast({ status: g.status, ends: to }, dateOf.get(g.day_id ?? "") ?? null, today, now),
-      home: sideOf(g.home_team_id, g.home_source, g),
-      away: sideOf(g.away_team_id, g.away_source, g),
+      home: sideOf(g.home_team_id, g.home_source, g, "home"),
+      away: sideOf(g.away_team_id, g.away_source, g, "away"),
       score: played ? (points ?? [g.home_sets, g.away_sets]) : null,
       winner: !played || !g.winner_team_id ? null : g.winner_team_id === g.home_team_id ? "home" : "away",
       sets: played && !points ? sets : [],
@@ -445,7 +461,7 @@ export async function SeasonSchedule({
           nights={hasGames ? listNights : []}
           undated={undated}
           today={today}
-          teams={teams.map((t) => ({ id: t.id, name: t.name, href: `${teamBase}/${t.id}` }))}
+          teams={teams.filter((t) => !division || inDivision(t.id)).map((t) => ({ id: t.id, name: t.name, href: `${teamBase}/${t.id}` }))}
         />
       )}
     </section>

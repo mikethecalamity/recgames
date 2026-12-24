@@ -217,7 +217,8 @@ RecDraft's sister app or talk about drafting.
   them under Pages, with an **About** block for the homepage (above the seasons; on desktop, on the left half with the seasons on the right), in a pop-out with Write and Preview. Public pages
   have a menu on top: Home, the season while there's an active one (public, not archived; Mike, Dec 23), then the pages in the admin's order; the
   pages under one show in a second row when it's open. The season is **Standings** and **Schedule** on a phone, where those are tabs, and
-  one **Season** from 1024px, where its page shows both side by side (Mike, Dec 23). With several active seasons it opens the newest and
+  one **Season** from 1024px, where its page shows both side by side (Mike, Dec 23). With several leagues it says **Leagues**, and the row under it lists every active
+  season as "League · Season" (Mike, Dec 24). With several active seasons it opens the newest and
   lists them all in the second row. No menu without an active season or a page. The menu stays on top while the page scrolls; the open page
   is underlined in green, and the page it's under is only bold (Mike, Dec 23). A page's address never changes. `rich-text.ts` cleans
   the HTML each time it's shown: no scripts or forms, embeds only from YouTube and Google, and pictures
@@ -320,6 +321,10 @@ RecDraft's sister app or talk about drafting.
   - **Standings**: a table for each division. A cross-division game counts for both teams, each in its own table, or, with the switch off,
     for neither: then it's like an exhibition (no streak, no seeds, and **Fill** doesn't wait for it). "Place" on a team page is in its division.
   - Filling playoff seeds waits until every team has a division.
+  - **Season page**: buttons **All · North · South** above it. One narrows the standings, schedule and teams to it, and is in the address
+    (`?division=north`), kept when switching between Standings and Schedule. A playoff game whose teams aren't known yet stays.
+  - **A cross-division game** has a gray "Cross-division" label and each team's division under its name, on the schedule, its match page and
+    the schedule builder, not in calendars. It's worked out from the two teams, never stored. A playoff game keeps its bracket label.
 - **Captains:** a team can have any number (the star on its roster), and each gets the same links and scorecards (Mike, Dec 23).
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
 - **Link previews:** a public link in a text or chat app shows the organization's logo, the page's name and one line about

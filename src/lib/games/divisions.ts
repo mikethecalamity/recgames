@@ -1,5 +1,7 @@
 /** Divisions in a season (SPEC.md): which team is in which, and what that means for the standings. Pure. */
 
+import { slugify } from "../slug";
+
 export interface Division {
   id: string;
   name: string;
@@ -14,6 +16,19 @@ export interface Divisions {
   /** Games between two divisions count in the standings */
   counts: boolean;
 }
+
+/** What ?division= is for each, in order: its name, or its number when that's no use in an address (or is taken). */
+export function divisionKeys(list: Division[]): string[] {
+  const names = list.map((d) => slugify(d.name));
+  return names.map((n, i) => (n && names.indexOf(n) === i && !/^\d+$/.test(n) ? n : String(i + 1)));
+}
+
+/** Both teams' divisions by name when they differ: what a cross-division game says under each team. */
+export const divisionNames = (d: Divisions | null, home: string | null, away: string | null): { home: string; away: string } | null => {
+  if (!crossDivision(d, home, away)) return null;
+  const name = (team: string) => d!.list.find((x) => x.id === d!.of.get(team))?.name ?? "";
+  return { home: name(home!), away: name(away!) };
+};
 
 /** A game between teams of two different divisions. */
 export const crossDivision = (d: Divisions | null, home: string | null, away: string | null): boolean => {

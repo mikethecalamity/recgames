@@ -7,6 +7,8 @@ import { SponsorStrip } from "@/components/sponsor-strip";
 import { loadSponsors, logoPathFor, type SponsorsMode } from "@/lib/sponsors";
 import { activeSeasons, findLeague, findSeason } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
+import { divisionKeys } from "@/lib/games/divisions";
+import { DivisionButtons } from "./division-buttons";
 import { loadDivisions } from "@/lib/divisions";
 import { runsLeague, SeasonSchedule } from "@/app/[org]/season-schedule";
 import { todayIn } from "@/lib/scores";
@@ -153,7 +155,18 @@ async function publicRoster(supabase: Awaited<ReturnType<typeof createClient>>, 
   }
 }
 
-export async function SeasonView({ org, league, season }: { org: Organization; league: League; season: SeasonRow }) {
+/** `picked`: ?division= from the address, one of divisionKeys; anything else shows them all. */
+export async function SeasonView({
+  org,
+  league,
+  season,
+  picked,
+}: {
+  org: Organization;
+  league: League;
+  season: SeasonRow;
+  picked?: string | string[];
+}) {
   const supabase = await createClient();
 
   // Names only: contact details are in a table the public can't read
@@ -165,7 +178,11 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
     loadDivisions(supabase, season),
   ]);
   const logo = logoPathFor(org, league, season);
-  const all = teams ?? [];
+  const keys = divisionKeys(divisions?.list ?? []);
+  const division = divisions?.list[keys.indexOf(String(picked ?? "").toLowerCase())] ?? null;
+  const every = teams ?? [];
+  const all = division ? every.filter((t) => divisions!.of.get(t.id) === division.id) : every;
+  const seasonPath = publicSeasonPath(org.slug, league, season.slug);
   const range = dateRange(season.starts_on, season.ends_on);
   const teamBase = `${publicSeasonPath(org.slug, league, season.slug)}/teams`;
 
@@ -186,11 +203,19 @@ export async function SeasonView({ org, league, season }: { org: Organization; l
         </div>
         {range && <p className="text-sm text-neutral-500">{range}</p>}
       </header>
+      {divisions && (
+        <DivisionButtons
+          path={seasonPath}
+          options={divisions.list.map((d, i) => ({ key: keys[i], name: d.name }))}
+          current={division ? keys[divisions.list.indexOf(division)] : null}
+        />
+      )}
       <SeasonSchedule
         seasonId={season.id}
         league={league}
-        teams={all}
+        teams={every}
         divisions={divisions}
+        division={division}
         teamBase={teamBase}
         gameBase={`/${org.slug}/games`}
         roster={names ?? []}

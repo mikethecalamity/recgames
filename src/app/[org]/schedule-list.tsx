@@ -11,6 +11,8 @@ export interface ListSide {
   name: string;
   href?: string;
   color?: string | null;
+  /** On a game between two divisions */
+  division?: string;
   /** "Ashley", under the name */
   captain?: string;
 }
@@ -24,6 +26,8 @@ export interface ListGame {
   where: string | null;
   /** "Gold · Semifinal" */
   label: string | null;
+  /** The label is only information: gray, not amber */
+  quiet?: boolean;
   /** A bracket's second final until the first one decides it. The database has it as postponed */
   waiting: boolean;
   /** While it should be going on (ms), for a game with no result */
@@ -79,6 +83,7 @@ function Team({ side, result }: { side: ListSide; result: "won" | "lost" | null 
         )}
         {result === "won" && <span className="sr-only"> (won)</span>}
       </span>
+      {side.division && <span className="max-w-full break-words text-xs text-neutral-500 dark:text-neutral-400">{side.division}</span>}
       {side.captain && <span className="max-w-full break-words text-xs text-neutral-500 dark:text-neutral-400">({side.captain})</span>}
     </span>
   );
@@ -109,7 +114,11 @@ function Game({ game, span }: { game: ListGame; span: string }) {
       {(game.label || status in WORD) && (
         <p className="flex flex-wrap items-center justify-center gap-1.5 text-center">
           {game.label && (
-            <span className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">{game.label}</span>
+            <span
+              className={`text-[11px] font-bold uppercase tracking-wide ${game.quiet ? "text-neutral-500 dark:text-neutral-400" : "text-amber-700 dark:text-amber-400"}`}
+            >
+              {game.label}
+            </span>
           )}
           {status in WORD && <span className={`${pill} ${amber}`}>{WORD[status as keyof typeof WORD]}</span>}
         </p>

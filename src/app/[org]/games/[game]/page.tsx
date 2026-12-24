@@ -44,7 +44,7 @@ const WORD = { scheduled: null, final: "Final", forfeit: "Forfeit", postponed: "
 
 async function Match({ params }: { params: PageProps<"/[org]/games/[game]">["params"] }) {
   const { org: orgSlug, game } = await params;
-  const { org, league, season, match, home, away, label, date, place, address, ref, second } = await load(orgSlug, game);
+  const { org, league, season, match, home, away, label, quiet, date, place, address, ref, second } = await load(orgSlug, game);
   const [disputable, scoring] = await Promise.all([disputableSeason(season.id), canScore(await createClient(), league, season.id)]);
   const seasonPath = publicSeasonPath(org.slug, league, season.slug);
   const sport = sportOf(league.sport);
@@ -82,6 +82,8 @@ async function Match({ params }: { params: PageProps<"/[org]/games/[game]">["par
     ) : (
       <span className="text-neutral-500">{s.name}</span>
     );
+  const division = (s: (typeof sides)[number]) =>
+    s.division && <span className="block text-sm font-medium tracking-normal text-neutral-500 dark:text-neutral-400">{s.division}</span>;
   const stripe = (color: string | null, className: string) => (
     <span
       aria-hidden
@@ -101,7 +103,13 @@ async function Match({ params }: { params: PageProps<"/[org]/games/[game]">["par
         {stripe(home.color, "left-0")}
         {stripe(away.color, "right-0")}
         <div className="space-y-1">
-          {label && <p className="text-xs font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">{label}</p>}
+          {label && (
+            <p
+              className={`text-xs font-bold uppercase tracking-wide ${quiet ? "text-neutral-500 dark:text-neutral-400" : "text-amber-700 dark:text-amber-400"}`}
+            >
+              {label}
+            </p>
+          )}
           <p className="text-sm font-medium text-neutral-600 dark:text-neutral-300">{when.join(" · ")}</p>
           {place && (
             <p className="text-sm text-neutral-500">
@@ -121,7 +129,10 @@ async function Match({ params }: { params: PageProps<"/[org]/games/[game]">["par
           )}
         </div>
         <h1 className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 text-lg font-extrabold leading-tight tracking-tight sm:text-2xl">
-          <span className={`break-words ${lost(sides[0]) ? "text-neutral-500 dark:text-neutral-400" : ""}`}>{name(sides[0])}</span>
+          <span className={`break-words ${lost(sides[0]) ? "text-neutral-500 dark:text-neutral-400" : ""}`}>
+            {name(sides[0])}
+            {division(sides[0])}
+          </span>
           {score ? (
             <span className="flex items-center gap-1.5 text-4xl font-black tabular-nums leading-none sm:text-6xl">
               <span className={lost(sides[0]) ? "text-neutral-400 dark:text-neutral-500" : ""}>{score[0]}</span>
@@ -133,7 +144,10 @@ async function Match({ params }: { params: PageProps<"/[org]/games/[game]">["par
               vs
             </span>
           )}
-          <span className={`break-words ${lost(sides[1]) ? "text-neutral-500 dark:text-neutral-400" : ""}`}>{name(sides[1])}</span>
+          <span className={`break-words ${lost(sides[1]) ? "text-neutral-500 dark:text-neutral-400" : ""}`}>
+            {name(sides[1])}
+            {division(sides[1])}
+          </span>
         </h1>
         {word && <p className="text-xs font-bold uppercase tracking-wide text-neutral-500 dark:text-neutral-400">{word}</p>}
         {ref && <p className="text-sm text-neutral-500">Ref: {ref}</p>}

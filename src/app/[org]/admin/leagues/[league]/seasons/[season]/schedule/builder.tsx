@@ -33,6 +33,7 @@ import { ImportCard } from "./import-card";
 import { ScheduleChecker } from "./schedule-checker";
 import type { Job, Reply } from "./solve.worker";
 import { clock } from "@/lib/games/dates";
+import { crossDivision } from "@/lib/games/divisions";
 
 /** Why a run ended */
 const ENDED: Record<Ended, string> = {
@@ -801,6 +802,7 @@ export function ScheduleBuilder({
                             {n?.slots.some((s) => s.id === g.slot) ? clock(n.slots.find((s) => s.id === g.slot)!.time) : "No time"} ·{" "}
                             {n?.places.find((p) => p.key === g.place)?.label ?? "No venue"}
                             {g.exhibition && " · Exhibition"}
+                            {crossDivision(setup.divisions ?? null, g.home, g.away) && " · Cross-division"}
                           </p>
                           <p className="text-sm">
                             {name(g.home)} <span className="text-neutral-500">vs</span> {name(g.away)}
