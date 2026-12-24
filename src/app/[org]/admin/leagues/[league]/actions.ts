@@ -7,6 +7,7 @@ import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { parsePlayoffs } from "@/lib/games/playoffs";
 import { parsePrivacy } from "@/lib/privacy";
+import { checkFormatChange } from "@/lib/format-change";
 import { sportOf } from "@/lib/games/sports";
 import { changedKeys, parseLeagueSettings } from "@/lib/league-settings";
 import { leagueAdminPath } from "@/lib/organizations";
@@ -50,8 +51,27 @@ export async function saveLeagueSettings(leagueId: string, _: FormState, formDat
   const parsed = parseLeagueSettings(formData, sportOf(league.sport).key);
   if ("error" in parsed) return { error: parsed.error };
 
+  // The seasons that follow it: their games change with it
+  const { data: events, error: eventsError } = await supabase
+    .from("events")
+    .select("id, set_format, sets_per_match, seasons!inner(archived_at)")
+    .eq("league_id", league.id)
+    .is("seasons.archived_at", null)
+    .returns<{ id: string; set_format: "fixed" | "best_of" | null; sets_per_match: number | null }[]>();
+  if (eventsError) return { error: "Couldn't save settings." };
+  const stop = await checkFormatChange(
+    supabase,
+    events.map((e) => ({ id: e.id, from: e, to: e })),
+    { from: league, to: parsed.settings },
+    sportOf(league.sport).set.toLowerCase(),
+    formData.get("confirmed"),
+  );
+  if (stop?.error && parsed.settings.sport !== league.sport)
+    return { ...stop, error: "Games already have scores, so the sport can't change." };
+  if (stop) return stop;
   const { error } = await supabase.from("leagues").update(parsed.settings).eq("id", league.id);
   if (error?.code === "PGRST204") return { error: "Almost ready: try again in a minute." };
+  if (error?.code === "22023") return { error: error.message, undo: true };
   if (error) return { error: "Couldn't save settings." };
 
   refresh();

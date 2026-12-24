@@ -137,7 +137,7 @@ export function SeasonOverrides({
   const allowed = tiebreakersFor(sport) as string[];
   const clean = (t: string[] | null) => (t ?? []).filter((x): x is Tiebreaker => allowed.includes(x));
   const leagueTies = clean(league.tiebreakers).length ? clean(league.tiebreakers) : sport.tiebreakers;
-  const [on, setOn] = useState({
+  const saved = {
     scores: [
       season.score_entry,
       season.scorecard_lead,
@@ -150,7 +150,8 @@ export function SeasonOverrides({
     ties: season.tiebreakers !== null,
     columns: season.standings_columns !== null,
     format: season.set_format !== null || season.sets_per_match !== null,
-  });
+  };
+  const [on, setOn] = useState(saved);
   const set = (k: keyof typeof on) => (v: boolean) => setOn((o) => ({ ...o, [k]: v }));
   const leagueColumns = standingsColumns(sport, null, league.standings_columns);
   const isSets = sport.scoring === "sets";
@@ -175,14 +176,14 @@ export function SeasonOverrides({
       patch.set_format = fd.get("o_format") ? fd.get("set_format") : null;
       patch.sets_per_match = fd.get("o_format") ? Number(fd.get("sets_per_match")) : null;
     }
-    const r = await saveSeasonOverrides(seasonId, patch);
-    return r.error ? { error: r.error } : { message: "Saved." };
+    const r = await saveSeasonOverrides(seasonId, patch, fd.get("confirmed"));
+    return r.error || r.confirm ? r : { message: "Saved." };
   }
 
   const kind = season.set_format ?? league.set_format;
   const sets = season.sets_per_match ?? league.sets_per_match;
   return (
-    <AutoSaveForm action={action} className="space-y-6">
+    <AutoSaveForm action={action} className="space-y-6" onUndo={() => setOn(saved)}>
       <p className="text-sm text-neutral-500">
         Each setting follows the league until you change it here. &ldquo;Same as the league&rdquo; goes back.
       </p>

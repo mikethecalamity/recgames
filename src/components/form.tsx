@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   createContext,
   useActionState,
   useContext,
@@ -112,13 +113,25 @@ export function SubmitButton({
  * you leave that group, so half-filled pairs aren't saved. A small pill at the bottom of
  * the screen shows Saving… / Saved / what went wrong.
  */
-export function AutoSaveForm({ action, children, className = "space-y-4" }: { action: Action; children: ReactNode; className?: string }) {
+export function AutoSaveForm({
+  action,
+  children,
+  className = "space-y-4",
+  onUndo,
+}: {
+  action: Action;
+  children: ReactNode;
+  className?: string;
+  /** The boxes went back to what's saved (a refused change, or a No): put back anything kept outside them */
+  onUndo?: () => void;
+}) {
   const form = useRef<HTMLFormElement>(null);
   const dirty = useRef(false);
   const busy = useRef(false);
   const again = useRef(false);
   const [status, setStatus] = useState<{ kind: "saving" | "saved" | "error"; text: string } | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [undone, setUndone] = useState(0);
 
   async function save() {
     if (!form.current) return;
@@ -132,13 +145,26 @@ export function AutoSaveForm({ action, children, className = "space-y-4" }: { ac
     setStatus({ kind: "saving", text: "Saving…" });
     let result: FormState;
     try {
-      result = await action(undefined, new FormData(form.current));
+      const data = new FormData(form.current);
+      result = await action(undefined, data);
+      // Asked again when things changed meanwhile
+      while (result?.confirm) {
+        if (confirm(result.confirm.text)) {
+          data.set("confirmed", result.confirm.value);
+          result = await action(undefined, data);
+        } else result = { error: "Not changed.", undo: true };
+      }
     } catch (e) {
       // redirect() after a save (e.g. a season's address changed) isn't a failure
       if (e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_REDIRECT")) throw e;
       result = { error: "Couldn't save. Check your connection, then try again." };
     }
     busy.current = false;
+    if (result?.undo) {
+      again.current = false;
+      setUndone((n) => n + 1);
+      onUndo?.();
+    }
     if (result?.error) {
       setStatus({ kind: "error", text: result.error });
     } else {
@@ -183,7 +209,7 @@ export function AutoSaveForm({ action, children, className = "space-y-4" }: { ac
         void save();
       }}
     >
-      {children}
+      <Fragment key={undone}>{children}</Fragment>
       {status && (
         <div className="pointer-events-none fixed inset-x-0 bottom-4 z-40 flex justify-center px-4" role="status" aria-live="polite">
           <span

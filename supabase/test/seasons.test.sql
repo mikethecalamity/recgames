@@ -143,4 +143,29 @@ select set_season_archived((select id from seasons where slug = 'kept'), true);
 select pg_temp.check((select archived_at is not null and not keep_active from seasons where slug = 'kept'), 'an admin can archive by hand');
 reset role;
 
+-- A new match format: games without a score take it, scored ones keep theirs, and it can't go below them
+create temp table fmt on commit drop as select e.id as ev, e.league_id as lg from events e join seasons s on s.id = e.season_id where s.slug = 'fall-2026';
+grant select on fmt to authenticated;
+update leagues set set_format = 'fixed', sets_per_match = 3 where id = (select lg from fmt);
+update events set set_format = null, sets_per_match = null where id = (select ev from fmt);
+insert into brackets (event_id, key, name) select ev, 'x', 'X' from fmt;
+insert into matches (event_id, round, format, sets, result_status, status, bracket_id, bracket_key) select ev, r, 'fixed', 3, res::result_status, st::match_status, b.id, case when po then 'x:F1' end
+  from fmt cross join (values (901, 'none', 'scheduled', false), (902, 'confirmed', 'final', false), (903, 'confirmed', 'forfeit', false), (904, 'none', 'scheduled', true)) v(r, res, st, po)
+  left join brackets b on b.event_id = ev and po;
+create function pg_temp.fmts() returns text language sql as $$ select string_agg(m.format::text || m.sets, ' ' order by round) from matches m, fmt where event_id = ev and round > 900 $$;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
+update leagues set sets_per_match = 5 where id = (select lg from fmt);
+select pg_temp.check(pg_temp.fmts() = 'fixed5 fixed3 fixed3 fixed3', 'a league''s change reaches a season that follows it: ' || pg_temp.fmts());
+update events set set_format = 'best_of', sets_per_match = 3 where id = (select ev from fmt);
+select pg_temp.check(pg_temp.fmts() = 'best_of3 fixed3 fixed3 fixed3', 'so does its own');
+update leagues set sets_per_match = 7 where id = (select lg from fmt);
+select pg_temp.check(pg_temp.fmts() = 'best_of3 fixed3 fixed3 fixed3', 'then the league''s doesn''t');
+select pg_temp.check(pg_temp.fails($q$update events set sets_per_match = 1 where id = (select ev from fmt)$q$), 'not below a scored game');
+reset role;
+delete from matches where round = 902;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
+update events set sets_per_match = 1 where id = (select ev from fmt);
+select pg_temp.check(pg_temp.fmts() = 'best_of1 fixed3 fixed3', 'a forfeit''s sets don''t hold it back');
+reset role;
+
 rollback;

@@ -2,7 +2,15 @@ import type { PrivacyColumns } from "./privacy";
 import type { Socials } from "./socials";
 
 /** What a server action reports back to its form. `confirm` asks before going on: its button sends the form again with "confirmed" set to `value`. */
-export type FormState = { error?: string; message?: string; confirm?: { text: string; value: string } } | undefined;
+export type FormState =
+  | {
+      error?: string;
+      message?: string;
+      confirm?: { text: string; value: string };
+      /** With an error, in a form that saves by itself: put the boxes back to what's saved */
+      undo?: boolean;
+    }
+  | undefined;
 
 export type AdminRole = "owner" | "admin";
 

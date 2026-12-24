@@ -7,6 +7,9 @@ import { isUuid } from "@/lib/accounts";
 import { requireLeagueAdmin } from "@/lib/auth";
 import { clock, isDate, weekday as dayOfWeek } from "@/lib/games/dates";
 import { seasonNights } from "@/lib/games/season-nights";
+import { checkFormatChange } from "@/lib/format-change";
+import { sportOf } from "@/lib/games/sports";
+import type { FormState } from "@/lib/types";
 import { testScorecard } from "@/lib/scorecards";
 import { checkSeasonOverrides } from "@/lib/season-overrides";
 import { NO_SITE_URL, outboundOrigin } from "@/lib/site-url";
@@ -39,14 +42,22 @@ const fail = (e: { code?: string; message: string }, fallback: string): Result =
 const uuids = (v: unknown): v is string[] => Array.isArray(v) && v.length <= 200 && v.every(isUuid) && new Set(v).size === v.length;
 
 /** Scorecards, tiebreakers, standings columns and match format for this season. A field set to null goes back to "same as the league". */
-export async function saveSeasonOverrides(seasonId: string, overrides: unknown): Promise<Result> {
+export async function saveSeasonOverrides(seasonId: string, overrides: unknown, confirmed?: unknown): Promise<NonNullable<FormState>> {
   const { league, supabase, user, event, season } = await adminOfSeason(seasonId);
   const checked = checkSeasonOverrides(overrides, league, event);
   if ("error" in checked) return checked;
   if (!Object.keys(checked.patch).length) return {};
+  const stop = await checkFormatChange(
+    supabase,
+    [{ id: event.id, from: event, to: { ...event, ...checked.patch } }],
+    { from: league, to: league },
+    sportOf(league.sport).set.toLowerCase(),
+    confirmed,
+  );
+  if (stop) return stop;
   const { error } = await supabase.from("events").update(checked.patch).eq("id", event.id);
   if (error?.code === "PGRST204") return { error: "Almost ready: try again in a minute." };
-  if (error) return { error: "Couldn't save settings." };
+  if (error) return { ...fail(error, "Couldn't save settings."), undo: error.code === "22023" };
   refresh();
   await logAdminAction(league, user, "season_overrides_saved", { detail: { season: season.id, changed: Object.keys(checked.patch) } });
   return {};
