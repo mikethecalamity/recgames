@@ -13,6 +13,9 @@ export interface SeasonRow {
   archived_at?: string | null;
   /** A season template: only its settings, venues and playoffs are shown */
   is_template?: boolean;
+  /** Undefined until the columns land */
+  divisions_on?: boolean;
+  cross_division_counts?: boolean;
   logo_path?: string | null;
   sponsors_mode?: SponsorsMode;
 }

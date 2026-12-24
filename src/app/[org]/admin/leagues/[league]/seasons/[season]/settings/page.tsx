@@ -14,6 +14,7 @@ import { LogoCard } from "../../../../../brand/cards";
 import { SponsorModes } from "../../../../../brand/sponsor-modes";
 import { saveSeason, saveSeasonAddress } from "../../actions";
 import { loadSeason } from "../../load";
+import { DivisionsCard } from "./divisions-card";
 import { SeasonDates, TemplateDays } from "./season-dates";
 import { SeasonOverrides } from "./season-overrides";
 
@@ -62,6 +63,12 @@ async function SeasonSettings({ params }: { params: Params }) {
         .eq("is_playoffs", false)
         .returns<{ plays_on: string; is_blackout: boolean; moved?: boolean }[]>()
     : { data: [] };
+  const { data: divisions } = await supabase
+    .from("divisions")
+    .select("id, name, teams(count)")
+    .eq("season_id", season.id)
+    .order("sort_order")
+    .returns<{ id: string; name: string; teams: { count: number }[] }[]>();
   const next = event ? await nextScorecards(event.id) : "";
   const textsOff = await textsBlocked(org.contact_rule);
   const ownSponsors = await loadSponsorList(supabase, org.id, league.id, season.id);
@@ -113,6 +120,13 @@ async function SeasonSettings({ params }: { params: Params }) {
           moved={(days ?? []).filter((d) => d.moved).map((d) => d.plays_on)}
         />
       )}
+      <DivisionsCard
+        leagueId={league.id}
+        seasonId={season.id}
+        initial={{ on: !!season.divisions_on, counts: season.cross_division_counts !== false, divisions: divisions ?? [] }}
+        teams={Object.fromEntries((divisions ?? []).map((d) => [d.id, d.teams[0]?.count ?? 0]))}
+        archived={!!season.archived_at}
+      />
       {event && (
         <SeasonOverrides
           seasonId={season.id}

@@ -239,6 +239,70 @@ export async function deleteTeam(leagueId: string, teamId: string): Promise<Resu
   return {};
 }
 
+// ---------------------------------------------------------------------------------------------- divisions
+
+/** Saves the season's divisions, in order (save_divisions). `on` needs two or more. */
+export async function saveDivisions(
+  leagueId: string,
+  seasonId: string,
+  input: { on: boolean; counts: boolean; divisions: { id?: string; name: string }[] },
+): Promise<{ error: string } | { divisions: { id: string; name: string }[] }> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
+  if (!(await seasonInLeague(supabase, league.id, seasonId))) return { error: "That season isn't in this league." };
+  const list = input?.divisions;
+  if (
+    typeof input?.on !== "boolean" ||
+    typeof input.counts !== "boolean" ||
+    !Array.isArray(list) ||
+    !list.every((d) => typeof d?.name === "string" && (d.id === undefined || isUuid(d.id)))
+  )
+    return { error: "Couldn't save the divisions." };
+  const { data, error } = await supabase.rpc("save_divisions", {
+    p_season: seasonId,
+    p_on: input.on,
+    p_counts: input.counts,
+    p_divisions: list.map((d) => ({ id: d.id, name: d.name })),
+  });
+  if (error?.code === "PGRST202") return { error: "Almost ready: try again in a minute." };
+  if (error)
+    return { error: ["22023", "55000"].includes(error.code) ? `${error.message.replace(/\.$/, "")}.` : "Couldn't save the divisions." };
+  await logAdminAction(league, user, "divisions_changed", { detail: { season_id: seasonId, on: input.on, divisions: list.length } });
+  refresh();
+  return { divisions: data as { id: string; name: string }[] };
+}
+
+/**
+ * Puts a team in a division (null: none). One with results asks first (`confirm`): they count in the new division's
+ * standings. `warning`: its scheduled games were made for the old one.
+ */
+export async function setTeamDivision(
+  leagueId: string,
+  teamId: string,
+  divisionId: string | null,
+  confirmed = false,
+): Promise<{ error?: string; confirm?: string; warning?: string }> {
+  const { league, supabase, user } = await requireLeagueAdmin(leagueId);
+  const team = await teamInLeague(supabase, league.id, teamId);
+  if (!team || (divisionId !== null && !isUuid(divisionId))) return { error: "That team isn't in this league." };
+  const { data: games, error: gamesError } = await supabase
+    .from("matches")
+    .select("result_status")
+    .is("bracket_id", null)
+    .or(`home_team_id.eq.${teamId},away_team_id.eq.${teamId}`);
+  if (gamesError) return { error: "Couldn't change the division. Try again." };
+  const played = games.filter((g) => g.result_status !== "none").length;
+  if (played && confirmed !== true)
+    return {
+      confirm: `${team.name} already has ${played} ${played === 1 ? "result" : "results"}. They move with it to the new division's standings. Change it?`,
+    };
+  // The database checks the division is this season's
+  const { error } = await supabase.from("teams").update({ division_id: divisionId }).eq("id", teamId);
+  if (error) return { error: "Couldn't change the division." };
+  await logAdminAction(league, user, "team_changed", { detail: { team_id: teamId } });
+  refresh();
+  return games.length > played ? { warning: "Its games on the schedule were made for its old division." } : {};
+}
+
 // ---------------------------------------------------------------------------------------------- rosters
 
 export async function addToRoster(
