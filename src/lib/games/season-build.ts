@@ -1236,14 +1236,21 @@ export function meetingsLine(plan: Plan): string | null {
   return lines.join(" ");
 }
 
-/** The next game to add by hand: the first open time and court, from the given night on (never one that's over), with teams not yet playing. */
+/** Whether a game can still be added by hand that night: tonight too, though Generate leaves tonight alone. */
+export const nightGone = (setup: Setup, night: Night) => !!setup.underway && night.date < setup.underway.today;
+
+/**
+ * The next game to add by hand: the first open time and court, from the given night on, with teams not yet playing.
+ * Tonight only when it's the night given, or there's no room later.
+ */
 export function nextGame(setup: Setup, games: Game[], nightId?: string): Game | null {
   const from = Math.max(
     0,
     setup.nights.findIndex((n) => n.dayId === nightId),
   );
-  for (const night of [...setup.nights.slice(from), ...setup.nights.slice(0, from)]) {
-    if (nightOver(setup, night)) continue;
+  const order = [...setup.nights.slice(from), ...setup.nights.slice(0, from)].filter((n) => !nightGone(setup, n));
+  const tonight = (n: Night) => nightOver(setup, n) && n.dayId !== nightId;
+  for (const night of [...order.filter((n) => !tonight(n)), ...order.filter(tonight)]) {
     const here = games.filter((g) => g.night === night.dayId);
     const spot = night.slots
       .flatMap((s) => night.places.map((p) => ({ slot: s.id, place: p.key })))

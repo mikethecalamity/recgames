@@ -138,8 +138,8 @@ RecDraft's sister app or talk about drafting.
   most back-to-backs (times and courts together) has the fewest, then the one that shares each kind most evenly (Mike, Dec 23).
 - **Mid-season** (Mike, Dec 22): the schedule can be generated again once games are played, to finish a half-made season or to
   replace every unplayed game. A game with a result (or postponed or cancelled) is locked for good: it can't be edited, moved or
-  removed here, and `save_schedule` refuses to touch it, or to save if a result came in meanwhile. Nights up to today take no
-  new games; a game there without a score stays unless moved by hand,
+  removed here, and `save_schedule` refuses to touch it, or to save if a result came in meanwhile. Generate leaves nights up to today
+  alone; **Add game** can still use tonight (Mike, Dec 24), and says why when it can't add one; a game there without a score stays unless moved by hand,
   and a game can still be moved there by hand (a makeup nobody entered). The page and the server must agree on which games are
   played, or nothing is saved. Played games count toward matchups, byes, times, venues
   and home/away. The full search is used when the played games look like the start of one of its schedules; otherwise
@@ -304,6 +304,7 @@ RecDraft's sister app or talk about drafting.
   don't count). Checked as the date is picked and when a game is moved; the database refuses one that starts before the last regular game does.
   Regular games moved past the playoffs later show as warnings on the Playoffs page. Imports keep what the file says. Underneath, that date has a regular and a
   playoff night. A ref's scorecard link covers both.
+  A regular date and the playoffs can share a day; season settings says so in amber, and names regular dates after the playoffs start.
 - **One game at a time on a court** (Mike, Dec 23): a playoff game can't be moved onto a court that's in use then (its length is minutes per
   set × the most sets), and brackets on one night work around each other. The schedule page marks two games at one venue and time in red on
   the games, and **Save schedule** waits until every red one is fixed.

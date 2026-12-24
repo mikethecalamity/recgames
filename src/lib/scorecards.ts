@@ -14,6 +14,7 @@ import {
   scorecards,
   scorecardText,
   shortNight,
+  whoLine,
   type Channel,
   type Scorecard,
   type SendBy,
@@ -67,22 +68,35 @@ async function contactsOf(db: Db, playerIds: string[]) {
   return out;
 }
 
-/** "Tue Jan 5, 6:15 PM: 8 captains, 2 with no phone or email" for the season's settings page. */
-export async function nextScorecards(eventId: string): Promise<string> {
+/**
+ * "Tue Jan 5, 6:15 PM: 8 captains, 2 with no phone or email" for the season's settings page, and `now`: the ones due that the
+ * next run sends ("by text: 1 ref").
+ */
+export async function nextScorecards(eventId: string): Promise<{ next: string; now: string | null }> {
   const db = await createClient();
   const ctx = await seasonContext(db, eventId);
-  if (!ctx || ctx.archived) return "Nothing coming up.";
+  if (!ctx || ctx.archived) return { next: "Nothing coming up.", now: null };
   const { cards, rule, textsReady } = await upcoming(db, ctx);
   const by = ctx.settings.channel;
   const next = nextOut(cards, Date.now());
+  const due = ctx.auto ? dueNow(cards, Date.now()) : [];
   const contacts = await contactsOf(
     db,
-    next.map((c) => c.playerId),
+    [...next, ...due].map((c) => c.playerId),
   );
   const unreachable = new Set(
     next.filter((c) => !channelsFor(by, contacts.get(c.playerId), textsReady, rule).length).map((c) => c.playerId),
   );
-  return nextOutLine(next, unreachable.size, ctx.league.timezone, by, textsReady && rule !== "email");
+  const texts = textsReady && rule !== "email";
+  // Someone who can't be reached isn't waiting for one
+  const jobs = due.flatMap((card): Job[] =>
+    channelsFor(by, contacts.get(card.playerId), textsReady, rule).map((channel) => ({ card, channel })),
+  );
+  const waiting = jobs.length ? [...new Set((await unsent(db, ctx, jobs)).map((j) => j.card))] : [];
+  return {
+    next: nextOutLine(next, unreachable.size, ctx.league.timezone, by, texts),
+    now: waiting.length ? whoLine(waiting, 0, by, texts) : null,
+  };
 }
 
 /** Why nobody in this organization can be texted, or null when they can. */

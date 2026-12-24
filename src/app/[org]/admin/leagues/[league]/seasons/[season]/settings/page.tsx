@@ -56,14 +56,14 @@ async function SeasonSettings({ params }: { params: Params }) {
       set_format: "fixed" | "best_of" | null;
       sets_per_match: number | null;
     }>();
-  const { data: days } = event
+  const { data: everyDay } = event
     ? await supabase
         .from("event_days")
         .select("*")
         .eq("event_id", event.id)
-        .eq("is_playoffs", false)
-        .returns<{ plays_on: string; is_blackout: boolean; moved?: boolean }[]>()
+        .returns<{ plays_on: string; is_blackout: boolean; is_playoffs: boolean; moved?: boolean }[]>()
     : { data: [] };
+  const days = (everyDay ?? []).filter((d) => !d.is_playoffs);
   const { data: divisions } = await supabase
     .from("divisions")
     .select("id, name, teams(count)")
@@ -78,7 +78,7 @@ async function SeasonSettings({ params }: { params: Params }) {
         .not("bracket_id", "is", null)
         .not("home_team_id", "is", null)
     : { count: 0 };
-  const next = event ? await nextScorecards(event.id) : "";
+  const next = event ? await nextScorecards(event.id) : { next: "", now: null };
   const textsOff = await textsBlocked(org.contact_rule);
   const ownSponsors = await loadSponsorList(supabase, org.id, league.id, season.id);
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
@@ -115,7 +115,7 @@ async function SeasonSettings({ params }: { params: Params }) {
       ) : (
         <SeasonDates
           // Next keeps a visited page as it was: start over once Change a night has moved something
-          key={(days ?? [])
+          key={days
             .filter((d) => d.moved)
             .map((d) => d.plays_on)
             .sort()
@@ -125,8 +125,12 @@ async function SeasonSettings({ params }: { params: Params }) {
           endsOn={season.ends_on}
           weeks={event?.regular_weeks ?? null}
           weekdays={event?.weekdays ?? []}
-          blackouts={(days ?? []).filter((d) => d.is_blackout).map((d) => d.plays_on)}
-          moved={(days ?? []).filter((d) => d.moved).map((d) => d.plays_on)}
+          blackouts={days.filter((d) => d.is_blackout).map((d) => d.plays_on)}
+          moved={days.filter((d) => d.moved).map((d) => d.plays_on)}
+          playoffs={(everyDay ?? [])
+            .filter((d) => d.is_playoffs && !d.is_blackout)
+            .map((d) => d.plays_on)
+            .sort()}
         />
       )}
       {/* Teams and imports change divisions too: start from what's saved on every visit */}

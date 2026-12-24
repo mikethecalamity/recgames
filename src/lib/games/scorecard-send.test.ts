@@ -11,6 +11,7 @@ import {
   reminders,
   reminderText,
   scorecards,
+  whoLine,
   scorecardText,
   type ScorecardSettings,
   type SendGame,
@@ -277,6 +278,13 @@ describe("settings, channels and words", () => {
     expect(nextOutLine(next, 0, ZONE, "both", true)).toBe("Tue Jan 5, 6:15 PM, by text and email: 2 captains");
     expect(nextOutLine(next, 1, ZONE, "both", false)).toBe("Tue Jan 5, 6:15 PM, by email: 2 captains, 1 with no email");
     expect(nextOutLine(nextOut(cards, Date.parse("2027-02-01T00:00:00Z")), 0, ZONE, "text", true)).toBe("Nothing coming up.");
+  });
+
+  it("says who is getting one right now", () => {
+    const cards = scorecards(settings(), night, people);
+    const due = dueNow(cards, cards[0].sendAt + 60_000);
+    expect(whoLine(due, 0, "text", true)).toBe("by text: 2 captains");
+    expect(whoLine(due, 0, "text", false)).toBe("by email: 2 captains");
   });
 
   it("keeps a text to two plain segments, and a ref's to three", () => {

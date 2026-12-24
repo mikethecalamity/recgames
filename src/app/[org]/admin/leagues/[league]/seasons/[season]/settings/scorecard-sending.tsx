@@ -4,11 +4,12 @@ import { useState, useTransition } from "react";
 import { sendTestScorecard } from "./actions";
 
 /** The season's own part of the Scorecards card: what's next, and a test. */
-export function ScorecardSending({ seasonId, next }: { seasonId: string; next: string }) {
+export function ScorecardSending({ seasonId, next, now }: { seasonId: string; next: string; now: string | null }) {
   const [note, setNote] = useState<{ error?: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   return (
     <div className="space-y-3 border-t border-neutral-200 pt-4 dark:border-neutral-800">
+      {now && <p className="text-sm font-medium text-amber-700 dark:text-amber-400">Going out now, {now}</p>}
       <p className="text-sm text-neutral-500">Next: {next}</p>
       <button
         type="button"

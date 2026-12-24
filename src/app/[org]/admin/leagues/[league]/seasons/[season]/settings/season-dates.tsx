@@ -24,6 +24,7 @@ export function SeasonDates({
   weekdays,
   blackouts,
   moved,
+  playoffs,
 }: {
   seasonId: string;
   startsOn: string;
@@ -34,6 +35,8 @@ export function SeasonDates({
   blackouts: string[];
   /** Dates Change a night touched: the ones it emptied (skipped, but their week counts) and the ones it moved games to */
   moved: string[];
+  /** Playoff dates, in order */
+  playoffs: string[];
 }) {
   // A new season's end date decides the weeks, until someone types them (saving moves the end date to the last night)
   const [until, setUntil] = useState(initialWeeks === null ? endsOn : null);
@@ -87,6 +90,11 @@ export function SeasonDates({
   };
 
   const nights = preview.nights ?? [];
+  const on = nights.flatMap((n) => (n.blackout ? [] : [n.plays_on]));
+  // Allowed, as long as the regular season is over before the first playoff game
+  const shared = on.filter((n) => n === playoffs[0]);
+  const after = on.filter((n) => playoffs.length && n > playoffs[0]);
+  const list = (dates: string[]) => new Intl.ListFormat("en").format(dates.map(show));
   const last = nights.at(-1)?.plays_on;
   const skippedCount = nights.filter((n) => n.blackout).length;
   return (
@@ -179,6 +187,17 @@ export function SeasonDates({
               </li>
             ))}
           </ol>
+        )}
+        {shared.length > 0 && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            {list(shared)} has playoffs too. That works if its regular games are over before the first playoff game.
+          </p>
+        )}
+        {after.length > 0 && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            {list(after)} {after.length === 1 ? "comes" : "come"} after the playoffs start on {show(playoffs[0])}. Playoffs have to wait for
+            the last regular game, so move them, or drop {after.length === 1 ? "this date" : "these dates"}.
+          </p>
         )}
       </div>
     </Card>

@@ -230,17 +230,22 @@ export const clockTime = (at: number | string, timeZone: string) =>
 /** "Tue Jan 5, 6:15 PM, by text: 8 captains, 2 with no phone or email". `textsReady`: this organization can text. */
 export function nextOutLine(cards: Scorecard[], unreachable: number, timeZone: string, by: SendBy, textsReady: boolean): string {
   if (!cards.length) return "Nothing coming up.";
+  const at = cards[0].sendAt;
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(at));
+  return `${shortNight(day)}, ${clockTime(at, timeZone)}, ${whoLine(cards, unreachable, by, textsReady)}`;
+}
+
+/** "by text: 8 captains, 2 with no phone or email" */
+export function whoLine(cards: Scorecard[], unreachable: number, by: SendBy, textsReady: boolean): string {
   const count = (role: Scorecard["role"]) => {
     const n = new Set(cards.filter((c) => c.role === role).map((c) => c.playerId)).size;
     return n ? `${n} ${role}${n === 1 ? "" : "s"}` : null;
   };
-  const at = cards[0].sendAt;
-  const day = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(at));
   const who = [count("captain"), count("player"), count("ref")].filter(Boolean).join(", ");
   const texts = textsReady && by !== "email";
   const how = !texts ? "email" : by === "both" ? "text and email" : "text";
   const missing = unreachable ? `, ${unreachable} with no ${texts ? "phone or email" : "email"}` : "";
-  return `${shortNight(day)}, ${clockTime(at, timeZone)}, by ${how}: ${who}${missing}`;
+  return `by ${how}: ${who}${missing}`;
 }
 
 /** Plain letters only: one emoji or ł would more than double what a text costs. */

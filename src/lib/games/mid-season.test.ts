@@ -124,9 +124,18 @@ describe("a season under way", () => {
     expect(checkGames(setup, sent, [moved]).some((g) => g.id === moved.id)).toBe(false);
   });
 
-  it("adds a game by hand only on a night still to come", () => {
+  it("adds a game by hand only from tonight on", () => {
     expect(nextGame(season(8, 7, 3), [])?.night).toBe("d3");
     expect(nextGame(season(8, 7, 7), [])).toBeNull();
+    // On a game night: tonight when it's picked, or when nothing comes after it; never an earlier night
+    const tonight = (n: number) => {
+      const s = season(8, 7, n);
+      return { ...s, underway: { ...s.underway!, today: s.nights[n - 1].date } };
+    };
+    expect(nextGame(tonight(3), [])?.night).toBe("d3");
+    expect(nextGame(tonight(3), [], "d2")?.night).toBe("d2");
+    expect(nextGame(tonight(3), [], "d1")?.night).toBe("d3");
+    expect(nextGame(tonight(7), [])?.night).toBe("d6");
   });
 
   it("says so when no nights are left", () => {

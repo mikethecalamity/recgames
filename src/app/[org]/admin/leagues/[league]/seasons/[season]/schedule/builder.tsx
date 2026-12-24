@@ -15,6 +15,7 @@ import {
   multiDay,
   rulesInUse,
   nextGame,
+  nightGone,
   nightOver,
   PER_WEEK,
   planSeason,
@@ -318,6 +319,16 @@ export function ScheduleBuilder({
   };
 
   const next = nextGame(setup, games, lastNight);
+  const ahead = setup.nights.filter((n) => !nightGone(setup, n));
+  const noAdd =
+    // With no nights, times, venues or teams yet, the list of problems says what to do
+    next || !setup.nights.length || setup.teams.length < 2
+      ? null
+      : !ahead.length
+        ? "No games can be added: every game night is over. Add dates in the season's settings."
+        : ahead.some((n) => n.slots.length && n.places.length)
+          ? `No games can be added: every time and venue${underway ? " from today on" : ""} is taken.`
+          : null;
   const add = () => {
     if (!next) return;
     setLastNight(next.night);
@@ -487,8 +498,10 @@ export function ScheduleBuilder({
         <Card title={underway ? "The rest of the season" : games.length ? "Make it again" : "Make the schedule"}>
           {underway && (
             <p className="text-sm text-neutral-500">
-              Played games and nights that are over stay as they are. Generate fills the {plural(nightsLeft, "night")} left and counts what
-              was already played.
+              Played games and nights that are over stay as they are.{" "}
+              {nightsLeft
+                ? `Generate fills the ${plural(nightsLeft, "night")} left after today and counts what was already played.`
+                : "No nights are left after today for Generate to fill."}
             </p>
           )}
           {plan.problems.length > 0 && (
@@ -775,6 +788,7 @@ export function ScheduleBuilder({
               </>
             )}
           </div>
+          {noAdd && !busy && <p className={`text-sm ${amber}`}>{noAdd}</p>}
           <p className="text-xs text-neutral-500">
             {locked
               ? `Generate and Improve keep your ${lockedText} where ${locked === 1 ? "it is" : "they are"}.`
