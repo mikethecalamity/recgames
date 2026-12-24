@@ -4,9 +4,10 @@ import { arrayMove } from "@dnd-kit/sortable";
 import { SortableItem, SortableList } from "@/components/sortable";
 import { useEffect, useRef, useState } from "react";
 import { StatusText, TrashButton, type RowStatus } from "@/components/autosave";
-import { Card, Field, Select } from "@/components/ui";
+import { Card, Checkbox, Field, Select } from "@/components/ui";
 import {
   DEFAULT_SETTINGS,
+  divisionNotes,
   freeFirst,
   issuesOf,
   keepIds,
@@ -351,6 +352,8 @@ export function ScheduleBuilder({
   const nightsLeft = setup.nights.filter((n) => !nightOver(setup, n)).length;
   const swiss = underway && settings.swiss !== null;
   const fact = meetingsLine(plan);
+  const notes = divisionNotes(setup, plan);
+  const divided = !!setup.divisions;
 
   const order = (n: Night | undefined, g: Game) =>
     (n?.slots.findIndex((s) => s.id === g.slot) ?? -1) * 1000 + (n?.places.findIndex((p) => p.key === g.place) ?? -1);
@@ -508,6 +511,12 @@ export function ScheduleBuilder({
             </p>
           )}
           {!swiss && fact && <p className="text-sm text-neutral-500">{fact}</p>}
+          {!swiss &&
+            notes.map((text) => (
+              <p key={text} className={`text-sm ${amber}`}>
+                {text}
+              </p>
+            ))}
           <button
             type="button"
             aria-expanded={settingsOpen}
@@ -532,7 +541,7 @@ export function ScheduleBuilder({
                     disabled={busy}
                     onChange={(e) => changeSettings({ ...settings, swiss: e.target.value === "" ? null : Number(e.target.value) })}
                   >
-                    <option value="">Everyone plays everyone</option>
+                    <option value="">{divided && settings.cross !== "mixed" ? "By division" : "Everyone plays everyone"}</option>
                     {[1, 2, 3, 4].map((n) => (
                       <option key={n} value={n}>
                         By the standings (Swiss) · next {n === 1 ? "night" : `${n} nights`}
@@ -541,6 +550,42 @@ export function ScheduleBuilder({
                     <option value={0}>By the standings (Swiss) · every night left</option>
                   </Select>
                 </Field>
+              )}
+              {divided && swiss && (
+                <Field
+                  label="Opponents"
+                  hint={settings.swissVs === "other" ? "Matched by place in the division: 1st plays near 1st." : undefined}
+                >
+                  <Select
+                    value={settings.swissVs ?? ""}
+                    disabled={busy}
+                    onChange={(e) => changeSettings({ ...settings, swissVs: (e.target.value || undefined) as Settings["swissVs"] })}
+                  >
+                    <option value="">Own division</option>
+                    <option value="other">Other division</option>
+                    <option value="anyone">Anyone</option>
+                  </Select>
+                </Field>
+              )}
+              {divided && !swiss && (
+                <div className="space-y-2">
+                  <Checkbox
+                    label="Cross-division games"
+                    hint="Off, teams play only their own division."
+                    checked={!!settings.cross}
+                    disabled={busy}
+                    onChange={(e) => changeSettings({ ...settings, cross: e.target.checked ? "first" : undefined })}
+                  />
+                  {settings.cross && (
+                    <Checkbox
+                      label="Finish own division first"
+                      hint="Everyone plays each team in their division once, then cross-division games fill the rest. Off, they're mixed in."
+                      checked={settings.cross === "first"}
+                      disabled={busy}
+                      onChange={(e) => changeSettings({ ...settings, cross: e.target.checked ? "first" : "mixed" })}
+                    />
+                  )}
+                </div>
               )}
               <Field label="How many games">
                 <Select

@@ -170,10 +170,12 @@ export async function importSeason(
 
   // create_season checks the address against the other leagues and seasons
   const values = { p_league: league.id, p_season: importPayload(r.plan, name, slug) };
-  // The file shows one playoff for all the divisions: the season's own setup, not the league's
-  const own = r.plan.playoffs.save ? r.plan.playoffs.own : undefined;
-  const { data: id, error } = r.source
-    ? await supabase.rpc("import_season_from", { ...values, p_from: r.source.seasonId, p_playoffs: own ?? r.source.playoffs })
+  const { error } = r.source
+    ? await supabase.rpc("import_season_from", {
+        ...values,
+        p_from: r.source.seasonId,
+        p_playoffs: values.p_season.own_playoffs ?? r.source.playoffs,
+      })
     : await supabase.rpc("import_season", values);
   if (error) {
     if (error.code === "PGRST202") return { error: "Almost ready: try again in a minute." };
@@ -183,11 +185,6 @@ export async function importSeason(
         ? `${error.message} Nothing was saved.`
         : "Couldn't import the season. Nothing was saved.",
     };
-  }
-  if (own && !r.source) {
-    const { error: setupError } = await supabase.from("events").update({ playoffs: own }).eq("season_id", id);
-    // The season is in, and its games have their scores: only the Combined playoffs switch reads off
-    if (setupError) console.error("imported playoffs setup", setupError.message);
   }
   redirect(`${leagueAdminPath(org.slug, league.slug)}/seasons/${slug}`);
 }

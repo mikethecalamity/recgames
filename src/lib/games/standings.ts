@@ -185,10 +185,10 @@ export function standings(
       parts.slice(0, -1).forEach((p) => decided.set(p[p.length - 1], c));
       return parts.flat();
     }
-    // Level on everything: a true tie, listed by id so the order is stable
-    const sorted = [...group].sort();
-    for (const team of sorted) tiedWith.set(team, sorted);
-    return sorted;
+    // Level on everything (or nothing played yet): a true tie, in the order the teams were given, which is by name
+    const listed = teams.filter((t) => group.includes(t));
+    for (const team of listed) tiedWith.set(team, listed);
+    return listed;
   };
 
   const ordered = rank([...teams], 0);

@@ -11,8 +11,7 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
 2. Before January 5, Mike: import the 2027 teams, then weeks 1 and 14 with **Import schedule**; add the team conflict;
    **Generate** and save (the season must skip March 16). Add contacts, refs and who enters scores. Press **Send me a
    test**. Check the Twilio campaign covers RecGames' texts, admin dispute texts and STOP/START/HELP included
-   (docs/scores.md). **Paste the email templates into Supabase** (not done as of
-   Dec 23: until then, admin invites, password resets and login links only open the login page). A real test night with one season on.
+   (docs/scores.md). A real test night with one season on.
    Suggested next three (Dec 23): a full practice night on the live site, signed in, with **Scorecards** switched on
    (they're off for Spring 2027); day-before reminders and change notices; then registration with payment.
 3. After: coaches (item 8), reminders and change notices, reschedule requests.
@@ -210,8 +209,7 @@ Organization follow-ups:
 - [ ] Alerts on the schedule; reminders and change notices.
 - [ ] Reschedule requests between captains, approved by an admin.
 - [x] Custom pages, the menu over public pages, and an About block on the organization's homepage (Mike, Dec 23).
-- [ ] **Divisions** (Mike, Dec 24; SPEC.md): [x] settings, Teams page, imports, standings, menu, season page, labels. [x] Combined playoffs, or a set each. [ ] The generator: own division only, **Cross-division games**, **Finish own division first**, then Swiss opponents (own, other,
-      anyone), designed with the cross-league matches below.
+- [x] **Divisions** (Mike, Dec 24; SPEC.md). Cross-league matches, below, can join the Swiss **Opponents** picker as "Another league".
 - [ ] Scheduling once games have been played offers three choices (Mike, Dec 23): 1. **Schedule more matches**: today's scheduler, from here on. 2. **Schedule Swiss matches**: first confirm the seeding, the current standings or a new order, then pair by it. 3. **Schedule cross-league matches**: pick two leagues, a season of each, the date or dates, and the venues, any mix of
       both leagues' (games spread over all the ones picked). The games show in both seasons, with a label like the playoff
       games' but plain gray, not amber: "Cross-league match".

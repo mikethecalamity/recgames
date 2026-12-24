@@ -400,7 +400,10 @@ function draft(input: PlayoffInput, close: (a: string, b: string) => boolean, pl
     }));
   const tables = (split ? divisions : [undefined]).map((division) =>
     standingRows(
-      input.teams.filter((t) => !split || t.division === division).map((t) => t.name),
+      input.teams
+        .filter((t) => !split || t.division === division)
+        .map((t) => t.name)
+        .sort(),
       standingsMatches(played, sport.ties),
       input.tiebreakers,
       sport.scoring === "sets" ? "sets" : "wins",

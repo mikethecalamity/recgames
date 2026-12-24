@@ -29,6 +29,8 @@ export interface Calendar {
   nights: { week: number; day: number; times: string[]; courts: string[] }[];
   /** Games in each calendar week */
   games: number[];
+  /** With divisions: the most games a team plays in a week; none = one a night */
+  most?: number;
 }
 
 /** Season moves for every move per rule of the one-night solver's effort levels. */
@@ -75,8 +77,11 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
     return base[night] + slot * x.courts.length + court;
   };
   const weekCells = perWeek.map((_, w) => cellNight.flatMap((k, c) => (nights[k].week === w ? [c] : [])));
-  const lo = perWeek.map((g) => Math.floor((2 * g) / n));
-  const hi = perWeek.map((g) => Math.ceil((2 * g) / n));
+  const div = input.divisions;
+  const crosses = (a: number, b: number) => !!div && div.of[a] !== div.of[b];
+  // Divisions of different sizes don't share a week evenly
+  const lo = perWeek.map((g) => (div ? 0 : Math.floor((2 * g) / n)));
+  const hi = perWeek.map((g, w) => (div ? (input.calendar!.most ?? nights.filter((x) => x.week === w).length) : Math.ceil((2 * g) / n)));
 
   // A mirrored final week is week 1 with each night's times and courts turned around and home and away swapped
   const mirrorOf = new Int32Array(size).fill(-1);
@@ -273,6 +278,24 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
   const met = new Int16Array(n * n);
   const lastMet = new Int16Array(n * n);
   const gap = rematchGap((n * (n - 1)) / 2 / Math.max(...perWeek)); // from the weeks a round robin takes
+  // Per pair: a division's own round robin is shorter than everyone's
+  const sizes = new Map<number, number>();
+  for (const d of div?.of ?? []) sizes.set(d, (sizes.get(d) ?? 0) + 1);
+  const gapOf = (a: number, b: number) => {
+    if (!div || crosses(a, b)) return gap;
+    const size = sizes.get(div.of[a])!;
+    return rematchGap(size - 1 + (size % 2));
+  };
+  const gaps = new Int16Array(n * n);
+  for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) gaps[a * n + b] = gapOf(a, b);
+  const ownPairs = [...sizes.values()].reduce((x, s) => x + (s * (s - 1)) / 2, 0);
+  // Two divisions with an odd number of teams: the ones sitting out may play each other, where there's room for that
+  const spare = nights.map((x) => {
+    const full = [...sizes.values()].reduce((s, v) => s + Math.floor(v / 2), 0);
+    const odd = [...sizes.values()].filter((s) => s % 2).length;
+    return Math.max(0, Math.min(Math.floor(odd / 2), x.times.length * x.courts.length - full));
+  });
+  const crossed = new Int16Array(nights.length); // games between divisions, by night
   const atTime = new Int16Array(n); // this week's one time, or -2 for more than one
   const onCourt = new Int16Array(n);
   const onDay = new Int16Array(n);
@@ -294,6 +317,9 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
     run.fill(-1);
     night.fill(-1);
     atCount[0] = P;
+    crossed.fill(0);
+    let ownMet = 0;
+    let done = -1; // the night every division has played itself by
     let low = 0;
     let high = 0;
     let c = 0;
@@ -307,10 +333,14 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
         const k = met[key]++;
         atCount[k]--;
         atCount[k + 1]++;
+        if (div) {
+          if (crosses(h, a)) crossed[cellNight[c]]++;
+          else if (!k && ++ownMet === ownPairs) done = cellNight[c];
+        }
         while (atCount[low] === 0) low++;
         if (k + 1 > high) high = k + 1;
-        if (high - low > 1) out[2]++;
-        out[at.no_rematch_b2b] += rematchCost(gap, w - lastMet[key]);
+        if (high - low > 1 && !div) out[2]++;
+        out[at.no_rematch_b2b] += rematchCost(gaps[key], w - lastMet[key]);
         lastMet[key] = w;
         home[h]++;
         const time = timeOf[c];
@@ -348,10 +378,17 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
       }
     }
     for (let i = 0; i < n * n; i++) out[1] += met[i] * met[i];
-    out[1] -= evenest;
+    if (!div) out[1] -= evenest;
+    else {
+      // First of all, no game between divisions before its time
+      out[2] = out[1];
+      out[1] = 0;
+      for (let k = 0; k < nights.length; k++)
+        if (!div.first || done < 0 || k < done) out[0] += Math.max(0, crossed[k] - (div.first ? spare[k] : 0));
+    }
     // bye_balance is the season totals, counted first
     for (let t = 0; t < n; t++) {
-      out[0] += Math.max(0, played[t] - most, least - played[t]);
+      out[div ? 1 : 0] += Math.max(0, played[t] - most, least - played[t]);
       out[at.home_away] += Math.max(0, Math.max(home[t], played[t] - home[t]) - Math.ceil(played[t] / 2));
       for (const d of dims) {
         const len = d.share.length;
@@ -395,7 +432,35 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
   };
   const playing = (w: number, t: number) => weekCells[w].filter((c) => H[c] === t || A[c] === t);
   const trade = (c: number, x: number, y: number) => set(c, H[c] === x ? y : H[c], A[c] === x ? y : A[c]);
+  /** Moves that keep a division's round robin: two of its weeks trade, or two of its teams trade the whole season. */
+  const divisionMove = (): boolean => {
+    const d = div!.of[r.int(n)];
+    if (r.next() < 0.5) {
+      const mates = div!.of.flatMap((x, t) => (x === d ? [t] : []));
+      const [t, u] = [mates[r.int(mates.length)], mates[r.int(mates.length)]];
+      if (t === u) return false;
+      for (let c = 0; c < size; c++) {
+        const [h, a] = [H[c], A[c]];
+        if (h !== t && a !== t && h !== u && a !== u) continue;
+        if (!set(c, h === t ? u : h === u ? t : h, a === t ? u : a === u ? t : a)) return false;
+      }
+      return log.length > 0;
+    }
+    // Whole nights, or only this division's games on them
+    const [x, y] = [r.int(nights.length), r.int(nights.length)];
+    if (x === y) return false;
+    const all = r.next() < 0.5;
+    const games = (k: number) => {
+      const out: number[] = [];
+      for (let c = base[k]; c < size && cellNight[c] === k; c++)
+        if (H[c] >= 0 && (all || (div!.of[H[c]] === d && div!.of[A[c]] === d))) out.push(c);
+      return out;
+    };
+    const [p, q] = [games(x), games(y)];
+    return p.length > 0 && p.length === q.length && p.every((c, i) => swapCells(c, q[i]));
+  };
   const move = (): boolean => {
+    if (div && r.next() < 0.3) return divisionMove();
     const roll = r.next();
     const x = r.int(size);
     const wx = nights[cellNight[x]].week;

@@ -330,6 +330,13 @@ RecDraft's sister app or talk about drafting.
     changed; a first-round game inside one division is noted in amber. Off, each division plays the season's bracket setup on its own
     ("North · Finals"), so a team can't be picked by name. A seed its division has no team for is left out. Turning divisions or this on or
     off, or moving teams, makes the brackets out of date: the Playoffs page offers to update them.
+  - **Schedule page**: **Cross-division games** (off to start: teams play only their own division) and, once on, **Finish own division first**
+    (on to start: everyone plays each team in their division once, then cross-division games fill the rest; off, they're mixed in, as in a
+    season without divisions). Divisions share nights, times and venues. A smaller division plays rematches or sits out until the biggest is
+    done, and when the weeks run out the page says there's no room for cross-division games. With two odd divisions the two teams sitting out
+    play each other. The ranked rules, locked games and Improve work as usual and never give the checkboxes up; Improve replaces games they
+    no longer allow. Every team needs a division before a schedule can be made.
+  - **Swiss with divisions**: **Opponents** is own division, other division (1st plays near 1st, by place in the division) or anyone.
   - **Importing a past season**: a playoff game between two divisions means they shared the playoffs; otherwise each has its own brackets.
 - **Captains:** a team can have any number (the star on its roster), and each gets the same links and scorecards (Mike, Dec 23).
 - **Schedule page** (season → Schedule): see "Schedule page" below. Export: CSV, or LeagueLobster's format.
@@ -526,7 +533,8 @@ All pure, all tested (`npx vitest run`).
   Forfeits count as every set needed, no points.
 - **Standings** (`standings.ts`): the league's ordered tiebreakers from set %, match record, head-to-head, point %,
   point difference, sets won. Head-to-head is set % in the games among the teams still tied; when a tiebreaker splits a
-  group, each smaller group starts over from the first tiebreaker. Teams level on everything share a rank. Standings are
+  group, each smaller group starts over from the first tiebreaker. Teams level on everything share a rank and are listed by name, so a new season's
+  standings are alphabetical (Mike, Dec 24). Standings are
   worked out from results each time, never stored.
 - **Round names** (Mike, Dec 23): single elimination is Final, Semifinal, Quarterfinal, Round of 16. A short first round
   is the Play-in when under half of it is played (9 teams: 8 v 9), else the First round. Double elimination says the side:

@@ -8,7 +8,7 @@ import { todayIn } from "@/lib/scores";
 import type { Tiebreaker } from "@/lib/games/standings";
 import type { createClient } from "@/lib/supabase/server";
 import { loadDivisions, type DivisionSeason } from "@/lib/divisions";
-import { asCounted } from "@/lib/games/divisions";
+import { asCounted, groups } from "@/lib/games/divisions";
 
 type Client = Awaited<ReturnType<typeof createClient>>;
 
@@ -84,14 +84,19 @@ export async function loadSchedule(supabase: Client, league: League, season: Div
   const played = new Map(matchRows.flatMap((m) => (hasResult(m) ? [[m.id, PLAYED[m.status] ?? "Score sent in"]] : [])));
   if (played.size) {
     const sport = sportOf(league.sport);
-    const ranked = seedStandings(
-      setup.teams,
-      countedMatches(asCounted(divisions, matchRows)),
-      event.data.tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
-      sport.scoring === "sets" ? "sets" : "wins",
-      sport.ties,
-    );
-    setup.underway = { today: todayIn(league.timezone), ranked };
+    const standings = (list: { id: string }[]) =>
+      seedStandings(
+        list,
+        countedMatches(asCounted(divisions, matchRows)),
+        event.data.tiebreakers ?? (league.tiebreakers as Tiebreaker[]),
+        sport.scoring === "sets" ? "sets" : "wins",
+        sport.ties,
+      );
+    setup.underway = {
+      today: todayIn(league.timezone),
+      ranked: standings(setup.teams),
+      ...(divisions && { tables: groups(divisions, setup.teams).map((g) => standings(g.teams)) }),
+    };
   }
   const nights = new Map(setup.nights.map((n) => [n.dayId, n]));
   const games = savedGames(setup, matchRows).map((g) => {

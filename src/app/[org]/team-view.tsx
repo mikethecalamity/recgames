@@ -1,7 +1,7 @@
-import { ordinal } from "@/lib/ordinal";
 import Link from "next/link";
 import { publicSeasonPath } from "@/app/paths";
 import { Watermark } from "@/components/logo";
+import { ordinal } from "@/lib/ordinal";
 import { linkOrigin } from "@/lib/site-url";
 import { logoPathFor } from "@/lib/sponsors";
 import { createClient } from "@/lib/supabase/server";

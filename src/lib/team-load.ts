@@ -99,6 +99,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
       .from("teams")
       .select("id, name")
       .eq("season_id", season.id)
+      .order("name")
       .then(ok<{ id: string; name: string }[]>),
     db
       .from("events")

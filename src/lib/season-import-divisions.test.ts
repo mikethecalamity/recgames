@@ -62,6 +62,7 @@ it("seeds a shared playoff from the division standings, and keeps it as the seas
   const again = buildBrackets(toBracketDefs(p.playoffs.own!));
   expect(again.map((m) => m.key)).toEqual(p.playoffs.save!.matches.map((m) => m.key));
   expect(resolveBrackets(again, [], new Map()).size).toBe(3);
+  expect(importPayload(p, "Fall", "fall").own_playoffs).toEqual(p.playoffs.own);
   expect(importPayload(p, "Fall", "fall").teams.map((t) => t.division)).toContain("South");
 });
 
@@ -75,7 +76,7 @@ it("gives each division its own bracket when none of the playoff games cross", (
   const p = plan([...each(NORTH), ...each(SOUTH)]);
   expect(p.playoffs.questions).toEqual([]);
   expect(p.playoffs.leftOut).toEqual([]);
-  expect(p.playoffs.own).toBeUndefined();
+  expect(importPayload(p, "Fall", "fall")).not.toHaveProperty("own_playoffs");
   expect(p.playoffs.summary.map((b) => [b.name, b.champion, b.games.length])).toEqual([
     ["North · Finals", "Net Gains", 3],
     ["South · Finals", "Sand Crabs", 3],

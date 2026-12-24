@@ -7,6 +7,15 @@ const bo3: MatchFormat = { kind: "best_of", sets: 3 };
 const bo5: MatchFormat = { kind: "best_of", sets: 5 };
 const vb = { to: 25, lastTo: 15, winBy: 2 };
 
+it("lists teams level on everything in the order given (by name), as before any game is played", () => {
+  const rows = standings(["zeta-id", "alpha-id", "mid-id"], []);
+  expect(rows.map((r) => [r.team, r.rank])).toEqual([
+    ["zeta-id", 1],
+    ["alpha-id", 1],
+    ["mid-id", 1],
+  ]);
+});
+
 describe("summarizeSets", () => {
   it("counts every set in a fixed three-set night", () => {
     const s = summarizeSets(

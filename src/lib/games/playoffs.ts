@@ -49,10 +49,10 @@ const mapSeeds = <T extends Pick<PlayoffBracket, "seeds">>(config: T[], to: (s: 
 /** One overall list of seeds → the divisions in turn, so the first round is played across divisions. */
 export const combine = <T extends Pick<PlayoffBracket, "seeds">>(config: T[], divisions: number) =>
   mapSeeds(config, (s) => (s.division === undefined ? seedInTurn(s.seed, divisions) : s));
-/** And back. */
-export function separate<T extends Pick<PlayoffBracket, "seeds">>(config: T[]): T[] {
+/** And back. `divisions`: how many there are, if known (else as many as the seeds name). */
+export function separate<T extends Pick<PlayoffBracket, "seeds">>(config: T[], divisions = 2): T[] {
   const named = config.flatMap((b) => b.seeds.flatMap((s) => (s.kind === "seed" && s.division !== undefined ? [s.division + 1] : [])));
-  return mapSeeds(config, (s) => ({ kind: "seed", seed: turnOf(s, Math.max(2, ...named)) }));
+  return mapSeeds(config, (s) => ({ kind: "seed", seed: turnOf(s, Math.max(divisions, ...named)) }));
 }
 
 /** A setup's brackets as a season with these divisions plays them: one set for all, or one for each ("North · Finals"). */

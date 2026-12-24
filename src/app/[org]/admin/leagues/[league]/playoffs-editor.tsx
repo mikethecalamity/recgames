@@ -252,6 +252,9 @@ function BracketCard({
                 value={encode(s)}
                 onChange={(e) => patch({ seeds: d.seeds.map((x, n) => (n === i ? decode(e.target.value) : x)) })}
               >
+                {combined && s.kind === "seed" && (s.division ?? 0) >= combined.length && (
+                  <option value={encode(s)}>{ordinal(s.seed)}, a deleted division</option>
+                )}
                 {combined ? (
                   combined.map((v, k) => (
                     <optgroup key={k} label={v.name}>
@@ -561,9 +564,11 @@ export function PlayoffsEditor({
   const combined = divisions && shared ? divisions : null;
   /** Combined playoffs on or off: the same brackets, their seeds from the divisions in turn or from each one's own standings */
   async function share(on: boolean) {
-    const turn = <T extends PlayoffBracket>(l: T[]) => (on ? combine(l, divisions!.length) : separate(l));
-    setTop({ state: "saving" });
-    const config = turn(savedOf(drafts));
+    const turn = <T extends PlayoffBracket>(l: T[]) => (on ? combine(l, divisions!.length) : separate(l, divisions!.length));
+    setTop({ state: "saving" }); // nothing below can be changed meanwhile
+    // A bracket still saving would put its old seeds back
+    while (busy.current.size) await new Promise((r) => setTimeout(r, 50));
+    const config = turn(savedOf(latest.current));
     const error = config.length ? await send(config) : null;
     if (error) return setTop({ state: "error", error });
     setDrafts((l) => turn(l).map((d, i) => ({ ...d, saved: l[i].saved && turn([l[i].saved])[0] })));
@@ -646,29 +651,33 @@ export function PlayoffsEditor({
           />
         </Card>
       )}
-      {drafts.map((d) => (
-        <BracketCard
-          key={d.uid}
-          d={d}
-          others={drafts.flatMap((x) => (x.uid !== d.uid && x.saved ? [{ key: x.saved.key, name: x.saved.name }] : []))}
-          // Each division plays the brackets, so a team by name would be in all of them
-          teams={season && (!divisions || combined) ? teams : []}
-          combined={combined}
-          teamCount={teamCount}
-          sport={sport}
-          withSchedule={season && !template}
-          status={status[d.uid] ?? { state: "idle" }}
-          onChange={(b, now) => {
-            setDrafts((l) => l.map((x) => (x.uid === b.uid ? b : x)));
-            if (status[b.uid]?.state !== "idle") mark(b.uid, { state: "idle" });
-            if (now) soon(b.uid);
-          }}
-          end={end}
-          onAdd={() => soon(d.uid, true)}
-          onBlurSave={() => soon(d.uid)}
-          onDelete={() => remove(d)}
-        />
-      ))}
+      <div inert={top.state === "saving"} className="space-y-6">
+        {drafts.map((d) => (
+          <BracketCard
+            key={d.uid}
+            d={d}
+            others={drafts.flatMap((x) => (x.uid !== d.uid && x.saved ? [{ key: x.saved.key, name: x.saved.name }] : []))}
+            // Each division plays the brackets, so a team by name would be in all of them
+            teams={
+              !season ? [] : !divisions || combined ? teams : teams.filter((t) => d.seeds.some((s) => s.kind === "team" && s.team === t.id))
+            }
+            combined={combined}
+            teamCount={teamCount}
+            sport={sport}
+            withSchedule={season && !template}
+            status={status[d.uid] ?? { state: "idle" }}
+            onChange={(b, now) => {
+              setDrafts((l) => l.map((x) => (x.uid === b.uid ? b : x)));
+              if (status[b.uid]?.state !== "idle") mark(b.uid, { state: "idle" });
+              if (now) soon(b.uid);
+            }}
+            end={end}
+            onAdd={() => soon(d.uid, true)}
+            onBlurSave={() => soon(d.uid)}
+            onDelete={() => remove(d)}
+          />
+        ))}
+      </div>
       {drafts.length === 0 && <p className="text-sm text-neutral-500">No brackets yet.</p>}
       <AddButton onClick={() => setDrafts((l) => [...l, blank(l.length + 1, combined?.length ?? 0)])}>Add bracket</AddButton>
     </div>

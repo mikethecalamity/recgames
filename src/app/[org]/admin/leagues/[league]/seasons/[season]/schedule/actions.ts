@@ -94,9 +94,11 @@ export async function saveScheduleSettings(seasonId: string, settings: unknown):
     .eq("season_id", season.id)
     .single<{ id: string; schedule_rules: Record<string, unknown> | null; schedule_version: number }>();
   if (!event.data) return failed;
+  // One that's off isn't in the settings: null takes the saved one's place
+  const rules = { cross: null, swissVs: null, ...readSettings(settings) };
   const { data, error } = await supabase
     .from("events")
-    .update({ schedule_rules: { ...event.data.schedule_rules, ...readSettings(settings) } })
+    .update({ schedule_rules: { ...event.data.schedule_rules, ...rules } })
     .eq("id", event.data.id)
     // Only if no schedule (and its locks, kept here too) was saved since it was read
     .eq("schedule_version", event.data.schedule_version)

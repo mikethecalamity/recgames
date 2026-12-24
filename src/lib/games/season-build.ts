@@ -5,13 +5,13 @@
  * solver's slot 0 and court 0, whatever the clock says that day). Nights too different to share a shape
  * take the simpler way: round-robin pairings, then games placed into each night's own times and places.
  */
-import type { Divisions } from "./divisions";
+import { groups, type Divisions } from "./divisions";
 import { venueLabel } from "../venue-label";
 import { lexLess } from "./anneal";
 import { checkSchedule, describeIssue, type CheckMatch, type ScheduleIssue } from "./check-schedule";
 import { mondayOf, weekday } from "./dates";
 import { zonedInstant } from "./links";
-import { matchupsLeft, type Meeting } from "./mid-season";
+import { matchupsLeft, type Meeting, type Pairing } from "./mid-season";
 import type { Calendar } from "./multi-day";
 import { roundRobin } from "./round-robin";
 import {
@@ -62,7 +62,12 @@ export interface Setup {
   apart: [string, string][];
   requests: { team: string; kind: "bye" | "early" | "late"; date: string | null; priority: number }[];
   /** Set once any game has a result: nights up to today take no new games. `ranked`: team ids, best first */
-  underway?: { today: string; ranked: string[] };
+  underway?: {
+    today: string;
+    ranked: string[];
+    /** With divisions: each one's own standings, best first */
+    tables?: string[][];
+  };
 }
 export interface Settings {
   /** Times each pair plays; null = fill every night */
@@ -72,6 +77,13 @@ export interface Settings {
   perWeek: number | null;
   /** Once the season is under way: match teams by the standings for this many nights (0 = all left); null = everyone plays everyone */
   swiss: number | null;
+  /**
+   * With divisions on, games between them: none, once each division has played itself ("first"), or whenever ("mixed": the
+   * season is scheduled as if there were no divisions)
+   */
+  cross?: "first" | "mixed";
+  /** Who Swiss matches a team with, with divisions on: its own division unless this says otherwise */
+  swissVs?: "other" | "anyone";
 }
 /** A game by id: night = event_days, slot = event_slots, place = Place.key ("" = not set) */
 export interface Game {
@@ -113,6 +125,8 @@ export function readSettings(json: unknown): Settings {
     rules,
     perWeek: PER_WEEK.includes(o.perWeek as number) ? (o.perWeek as number) : null,
     swiss: Number.isInteger(o.swiss) && (o.swiss as number) >= 0 && (o.swiss as number) <= 100 ? (o.swiss as number) : null,
+    ...((o.cross === "first" || o.cross === "mixed") && { cross: o.cross }),
+    ...((o.swissVs === "other" || o.swissVs === "anyone") && { swissVs: o.swissVs }),
   };
 }
 
@@ -268,7 +282,17 @@ export interface Plan {
   games: Loose[] | null;
   /** More than one game night in a week: the nights and each week's games, for multi-day.ts */
   calendar: Calendar | null;
+  /** Set when divisions keep some teams from meeting: the teams of each, and the nights each takes to play itself once */
+  divided?: { teams: string[][]; first: boolean; nights: number };
 }
+
+/** The divisions as groups of teams, when the settings keep them from meeting (at first, or at all). */
+const divided = (setup: Setup, settings: Settings) =>
+  setup.divisions && settings.cross !== "mixed"
+    ? groups(setup.divisions, setup.teams)
+        .map((g) => g.teams.map((t) => t.id))
+        .filter((g) => g.length)
+    : null;
 
 /** More than one game night in some calendar week. */
 export const multiDay = (nights: Night[]) => new Set(nights.map((n) => mondayOf(n.date))).size < nights.length;
@@ -325,6 +349,65 @@ function spread(teams: string[], room: number[], cycles: number | null, locked: 
   return { games, left: cycles === null ? 0 : pool.length };
 }
 
+/** A season where the divisions don't meet, or not until each has played itself. */
+function planDivided(setup: Setup, settings: Settings, divisions: string[][]): Plan {
+  const { nights } = setup;
+  const first = settings.cross === "first";
+  const teams = setup.teams.map((t) => t.id);
+  const cap = (n: Night) => n.slots.length * n.places.length;
+  const pairs = (n: number) => (n * (n - 1)) / 2;
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0);
+  const own = sum(divisions.map((d) => Math.floor(d.length / 2)));
+  const all = Math.floor(teams.length / 2);
+  /** Nights until every pair of a division has met `times` times: by the room there is, and at least its own rounds */
+  const until = (times: number) => {
+    const games = times * sum(divisions.map((d) => pairs(d.length)));
+    let have = 0;
+    const byRoom = nights.findIndex((n) => (have += Math.min(own, cap(n))) >= games) + 1;
+    const rounds = times * Math.max(...divisions.map((d) => (d.length > 1 ? roundsOf(d.length) : 0)));
+    // Past the season's end, as if every night were its fullest
+    const beyond = nights.length + Math.ceil((games - have) / Math.max(1, Math.min(own, Math.max(...nights.map(cap)))));
+    return Math.max(rounds, byRoom || beyond);
+  };
+  const problems: Problem[] = [];
+  if (!first && divisions.some((d) => d.length < 2))
+    problems.push({ text: "A division with one team has nobody to play. Move the team, or turn on Cross-division games.", page: "teams" });
+  const perDay = nights.map((n) => Math.min(cap(n), first ? all : own));
+  const weekOf = [...new Set(nights.map((n) => mondayOf(n.date)))];
+  const days = weekOf.map((w) => nights.flatMap((n, i) => (mondayOf(n.date) === w ? [i] : [])));
+  const most = settings.perWeek ?? undefined;
+  const games = days.map((d) => Math.min(sum(d.map((i) => perDay[i])), most ? Math.floor((teams.length * most) / 2) : Infinity));
+  const room = sum(games);
+  const needed =
+    settings.meetings === null ? room : settings.meetings * (first ? pairs(teams.length) : sum(divisions.map((d) => pairs(d.length))));
+  if (settings.meetings !== null && (needed > room || (!first && until(settings.meetings) > nights.length)))
+    problems.push({
+      text: `That takes more nights than the season's ${nights.length} have room for. Add nights, times or venues, or have pairs play fewer times.`,
+      page: "settings",
+    });
+  return {
+    problems,
+    teams,
+    perNight: Math.max(0, ...perDay),
+    weeks: nights.length,
+    needed,
+    room,
+    shape: { slots: Math.max(...nights.map((n) => n.slots.length)), courts: Math.max(...nights.map((n) => n.places.length)) },
+    games: null,
+    calendar: {
+      nights: nights.map((x) => ({
+        week: weekOf.indexOf(mondayOf(x.date)),
+        day: weekday(x.date),
+        times: x.slots.map((s) => s.time),
+        courts: x.places.map((p) => p.key),
+      })),
+      games,
+      most,
+    },
+    divided: { teams: divisions, first, nights: until(1) },
+  };
+}
+
 export function planSeason(setup: Setup, settings: Settings): Plan {
   const problems: Problem[] = [];
   const teams = setup.teams.map((t) => t.id);
@@ -334,7 +417,12 @@ export function planSeason(setup: Setup, settings: Settings): Plan {
   if (!nights.length) problems.push({ text: "No game nights yet: set the season's dates.", page: "settings" });
   if (nights.some((n) => !n.slots.length)) problems.push({ text: "Add time slots.", page: "venues" });
   if (nights.some((n) => !n.places.length)) problems.push({ text: "Pick a venue and its places to play.", page: "venues" });
+  if (setup.divisions && setup.teams.some((t) => !setup.divisions!.of.get(t.id)))
+    problems.push({ text: "Put every team in a division first.", page: "teams" });
   const ready = !problems.length;
+
+  const split = divided(setup, settings);
+  if (ready && split) return planDivided(setup, settings, split);
 
   const cap = (n: Night) => n.slots.length * n.places.length;
   const full = Math.floor(teams.length / 2);
@@ -438,7 +526,7 @@ export function rulesInUse(setup: Setup, settings: Settings, plan: Plan): Ranked
     : n % 2 === 1 || nights.slice(0, plan.weeks).some((x) => 2 * x.slots.length * x.places.length < n);
   const asked = (kinds: string[], dated: boolean) => requests.some((r) => kinds.includes(r.kind) && !!r.date === dated);
   const matters: Record<RankedRule, boolean> = {
-    no_rematch_b2b: settings.swiss !== null || plan.needed > (n * (n - 1)) / 2,
+    no_rematch_b2b: settings.swiss !== null || !!plan.divided || plan.needed > (n * (n - 1)) / 2,
     bye_balance: byes,
     bye_requests: byes && asked(["bye"], true),
     bye_b2b: byes,
@@ -501,6 +589,9 @@ function solverInput(setup: Setup, settings: Settings, plan: Plan): SolverInput 
     slots: plan.shape!.slots,
     courts: plan.shape!.courts,
     ...(plan.calendar && { calendar: plan.calendar }),
+    ...(plan.divided && {
+      divisions: { of: teams.map((t) => plan.divided!.teams.findIndex((d) => d.includes(t))), first: plan.divided.first },
+    }),
     keepApart: setup.apart.filter(([a, b]) => a !== b && teams.includes(a) && teams.includes(b)),
     rules: withSoft(rulesInUse(setup, settings, plan)),
     requests: setup.requests.flatMap((r) => {
@@ -747,8 +838,9 @@ export function generate(setup: Setup, settings: Settings, locked: Game[], effor
   const end = time && time.now() + time.ms;
   const plan = planSeason(setup, settings);
   if (plan.problems.length) throw new Error(plan.problems[0].text);
-  if (setup.underway && (settings.swiss !== null || !solverTakes(setup, plan, locked)))
-    return fillRest(setup, settings, locked, effort, onBest);
+  if (setup.underway && settings.swiss !== null) return fillRest(setup, settings, locked, effort, onBest);
+  if (plan.divided) return divide(setup, settings, plan, locked, effort, onBest, time);
+  if (setup.underway && !solverTakes(setup, plan, locked)) return fillRest(setup, settings, locked, effort, onBest);
   const stuck = lockProblem(setup, plan, locked);
   if (stuck) throw new Error(stuck);
   const apart = apartSet(setup);
@@ -801,6 +893,164 @@ export function generate(setup: Setup, settings: Settings, locked: Game[], effor
   return time ? keepGoing(time, end!, input, effort, best, took, (games) => show(games, steps)) : "time";
 }
 
+/** Matchups for a season with divisions, night by night: each one's round robins, then (`first`) games between them. */
+function divisionGames(setup: Setup, settings: Settings, plan: Plan, locked: Game[], seed: number): Meeting[] {
+  const { teams: divisions, first } = plan.divided!;
+  const { nights } = setup;
+  const r = rng(seed);
+  const at = new Map(nights.map((n, i) => [n.dayId, i]));
+  const week = (i: number) => (nights[i] ? mondayOf(nights[i].date) : "");
+  const cap = (i: number) => nights[i].slots.length * nights[i].places.length;
+  const kept = locked
+    .filter((g) => g.played !== "Cancelled" && plan.teams.includes(g.home) && plan.teams.includes(g.away))
+    .map((g) => ({ night: at.get(g.night) ?? -9, home: g.home, away: g.away, week: week(at.get(g.night) ?? -1) }))
+    .sort((a, b) => a.night - b.night);
+  const own = divisions.reduce((n, d) => n + Math.floor(d.length / 2), 0);
+  const busy = Math.max(...[...Map.groupBy(nights, (n) => mondayOf(n.date)).values()].map((l) => l.length));
+  const made: (Meeting & { week: string })[] = [];
+  let from = 0;
+  if (!kept.length && (settings.perWeek === null || settings.perWeek >= busy) && nights.every((_, i) => cap(i) >= own)) {
+    // Room for every division's whole round each night
+    const until = first ? Math.min(plan.divided!.nights, nights.length) : nights.length;
+    const rounds = divisions.map((d) => {
+      const order = d.map((t) => ({ t, k: r.next() })).sort((a, b) => a.k - b.k);
+      return d.length < 2
+        ? []
+        : roundRobin(
+            order.map((x) => x.t),
+            { cycles: Math.ceil(until / roundsOf(d.length)) },
+          ).map((x) => x.games);
+    });
+    for (; from < until; from++) {
+      const out: string[] = [];
+      divisions.forEach((d, k) => {
+        const over = settings.meetings !== null && from >= settings.meetings * roundsOf(d.length);
+        const games = over ? [] : (rounds[k][from] ?? []);
+        for (const g of games) made.push({ night: from, week: week(from), home: g.home, away: g.away });
+        if (!over && d.length % 2) out.push(d.find((t) => !games.some((g) => g.home === t || g.away === t))!);
+      });
+      // The teams left over in two divisions play each other
+      for (let k = 0; first && k + 1 < out.length && own + k / 2 < cap(from); k += 2)
+        made.push({ night: from, week: week(from), home: out[k], away: out[k + 1] });
+    }
+  }
+  const here = (i: number) => kept.filter((g) => g.night === i).length;
+  const left = nights.flatMap((n, i) =>
+    i >= from && !nightOver(setup, n) && cap(i) > here(i) ? [{ night: i, room: cap(i) - here(i), week: week(i) }] : [],
+  );
+  const rest = matchupsLeft({
+    ...{ teams: plan.teams, nights: left, meetings: settings.meetings, ranks: null, rng: r },
+    kept: [...kept, ...made],
+    perWeek: multiDay(nights) ? settings.perWeek : null,
+    pairing: { of: setup.divisions!.of, only: first ? "first" : "own" },
+  });
+  return [...made, ...rest.games];
+}
+
+/** Drafts a season with divisions gets before the search: the matchups that keep the most of what was asked. */
+const DRAFTS = 12;
+
+/** The search for a season with divisions: matchups that keep them apart as asked, then the rules, giving none of that up. */
+function divide(setup: Setup, settings: Settings, plan: Plan, locked: Game[], effort: Effort, onBest: OnBest, time?: Time): Ended {
+  const end = time && time.now() + time.ms;
+  const clash = issuesOf(setup, locked).find((i) => i.level === "error");
+  if (clash) throw new Error(`Locked games: ${clash.text}`);
+  const { spots, elsewhere } = split(setup, locked);
+  const draft = (seed: number): Game[] => {
+    const loose = [...spots, ...divisionGames(setup, settings, plan, locked, seed).map((g): Loose => ({ ...g, cell: -1, locked: false }))];
+    const placed = fromLoose(setup, place(setup.nights, loose, apartSet(setup), QUICK_MOVES));
+    const stay = locked.filter((g) => !elsewhere.includes(g));
+    return sortGames(setup, [...withLocked(stay, placed), ...elsewhere]);
+  };
+  const judge = (games: Game[]) => search(setup, settings, plan, games, locked, { movesPerRule: 0 });
+  const drafts = Array.from({ length: DRAFTS }, (_, i) => draft(i + 1));
+  // Games off the season's nights, times or venues, or cancelled: the search can't hold those, so the draft stands
+  const holds = !elsewhere.length && !locked.some((g) => g.played === "Cancelled") && !(setup.underway && multiDay(setup.nights));
+  const plain = (): Ended => {
+    if (drafts[0].length <= locked.length) throw new Error("There are no games left to add: every pair has met as often as you asked.");
+    onBest(drafts[0], 1, 1);
+    return "time";
+  };
+  if (!holds) return plain();
+  let start: { games: Game[]; v: number[] };
+  try {
+    [start] = drafts.map((games) => ({ games, v: values(judge(games)) })).sort((a, b) => (lexLess(a.v, b.v) ? -1 : 1));
+  } catch {
+    // Played games it can't start from: a team twice in one night, say
+    return plain();
+  }
+  if (settings.meetings !== null && start.games.filter((g) => !g.exhibition).length < plan.needed)
+    throw new Error(
+      "The games don't all fit around the nights the season has. Add nights, times or venues, or have pairs play fewer times.",
+    );
+  if (start.games.length <= locked.length) throw new Error("There are no games left to add.");
+  onBest(start.games, 0, EFFORTS.indexOf(effort) + 1);
+  return refine(setup, settings, plan, start.games, locked, effort, onBest, 1, time, end);
+}
+
+/** One run of the search from a schedule, each week keeping the number of games it has there. */
+function search(setup: Setup, settings: Settings, plan: Plan, games: Game[], locked: Game[], run: Partial<SolverInput>): SolverResult {
+  const current = games.map((g) => toSolved(setup, plan, g));
+  if (current.some((g) => !g)) throw new Error("A game isn't on one of the season's nights, times and venues.");
+  return solveSeason(searchInput(setup, settings, plan, current as SolvedGame[], locked, run));
+}
+function searchInput(
+  setup: Setup,
+  settings: Settings,
+  plan: Plan,
+  current: SolvedGame[],
+  locked: Game[],
+  run: Partial<SolverInput>,
+): SolverInput {
+  const calendar = plan.calendar!;
+  const count = calendar.games.map((_, w) => current.filter((g) => calendar.nights[g.week].week === w).length);
+  return {
+    ...solverInput(setup, settings, plan),
+    calendar: { ...calendar, games: count },
+    locked: locked.flatMap((g) => toSolved(setup, plan, g) ?? []),
+    current,
+    ...run,
+  };
+}
+
+function refine(
+  setup: Setup,
+  settings: Settings,
+  plan: Plan,
+  start: Game[],
+  locked: Game[],
+  effort: Effort,
+  onBest: OnBest,
+  seed: number,
+  time?: Time,
+  end?: number,
+): Ended {
+  const levels = EFFORTS.slice(0, EFFORTS.indexOf(effort) + 1);
+  const show = (games: SolvedGame[], step: number) => onBest(withLocked(locked, fromSolved(setup, games, locked)), step, levels.length);
+  let best = bestOf(search(setup, settings, plan, start, locked, { movesPerRule: 0 }));
+  let took = 0;
+  levels.forEach((level, i) => {
+    if (i && time && time.now() + 2 * took > end! + time.ms / 10) return;
+    const t = time?.now() ?? 0;
+    const r = search(setup, settings, plan, start, locked, { effort: level, seed: seed + i });
+    took = (time?.now() ?? 0) - t;
+    if (lexLess(values(r), best.values)) {
+      best = bestOf(r);
+      show(r.games, i + 1);
+    } else onBest(null, i + 1, levels.length);
+  });
+  if (!time) return "time";
+  const input = searchInput(
+    setup,
+    settings,
+    plan,
+    start.map((g) => toSolved(setup, plan, g)!),
+    locked,
+    {},
+  );
+  return keepGoing(time, end!, input, effort, best, took, (games) => show(games, levels.length));
+}
+
 /** Whether the full search can work around the games already played: only when they look like the start of one of its schedules. */
 function solverTakes(setup: Setup, plan: Plan, locked: Game[]): boolean {
   if (!plan.shape) return false;
@@ -834,12 +1084,16 @@ function fillRest(setup: Setup, settings: Settings, locked: Game[], effort: Effo
     .map((g) => ({ night: at.get(g.night) ?? -9, home: g.home, away: g.away, week: week(at.get(g.night) ?? -1) }))
     .filter((g) => teams.includes(g.home) && teams.includes(g.away))
     .sort((a, b) => a.night - b.night);
-  const ranks = settings.swiss === null ? null : new Map(setup.underway!.ranked.map((t, i) => [t, i]));
+  // Against its own division or another, a team is matched by its place in its division
+  const vs = setup.divisions && settings.swiss !== null ? (settings.swissVs ?? "own") : "anyone";
+  const tables = vs === "anyone" ? [setup.underway!.ranked] : setup.underway!.tables!;
+  const ranks = settings.swiss === null ? null : new Map(tables.flatMap((table) => table.map((t, i) => [t, i] as const)));
+  const pairing = vs === "anyone" ? undefined : { of: setup.divisions!.of, only: vs as Pairing["only"] };
   const top = EFFORTS.indexOf(effort);
   let best: { games: Meeting[]; cost: number } | null = null;
   for (let seed = 1; seed <= 10 * 2 ** top; seed++) {
     const made = matchupsLeft({
-      ...{ teams, ranks, kept, rng: rng(seed), meetings: settings.meetings, perWeek: multiDay(nights) ? settings.perWeek : null },
+      ...{ teams, ranks, kept, pairing, rng: rng(seed), meetings: settings.meetings, perWeek: multiDay(nights) ? settings.perWeek : null },
       nights: left.map((n) => ({ ...n })),
     });
     if (!best || made.cost < best.cost) best = made;
@@ -894,11 +1148,45 @@ function fill(setup: Setup, settings: Settings, plan: Plan, locked: Game[]): Loo
 /** Games in the season */
 const gamesIn = (plan: Plan) => (plan.calendar ? plan.needed : plan.games ? plan.games.length : plan.weeks * plan.perNight);
 
+function dividedLine({ divided, weeks, calendar }: Plan): string {
+  const { first, nights } = divided!;
+  const unit = calendar!.games.length < weeks ? "night" : "week";
+  const some = (n: number) => `${n} ${unit}${n === 1 ? "" : "s"}`;
+  if (!first) return `${some(weeks)}: every team plays only its own division.`;
+  return weeks > nights
+    ? `${some(weeks)}: ${nights} for each division to play itself once, then ${weeks - nights} with cross-division games.`
+    : `${some(weeks)}: every team plays its own division.`;
+}
+
+/** What to know about a season with divisions before making its schedule: no room for the games asked for, or one done early. */
+export function divisionNotes(setup: Setup, plan: Plan): string[] {
+  const d = plan.divided;
+  if (!d || !setup.divisions || plan.problems.length) return [];
+  const unit = plan.calendar!.games.length < plan.weeks ? "nights" : "weeks";
+  const out: string[] = [];
+  if (d.first && plan.weeks <= d.nights)
+    out.push(
+      plan.weeks === d.nights
+        ? `No room for cross-division games: finishing each division takes all ${d.nights} ${unit}.`
+        : `No room for cross-division games: finishing each division takes ${d.nights} ${unit}, and the season has ${plan.weeks}.`,
+    );
+  const rounds = groups(setup.divisions, setup.teams).map((g) => ({
+    name: g.division?.name,
+    n: g.teams.length < 2 ? 0 : roundsOf(g.teams.length),
+  }));
+  const most = Math.max(...rounds.map((r) => r.n));
+  const early = rounds.filter((r) => r.n && r.n < most).map((r) => r.name);
+  if (early.length && plan.weeks > Math.min(...rounds.map((r) => r.n)))
+    out.push(`${early.join(" and ")} has fewer teams, so it plays rematches (or sits out) while the biggest division finishes.`);
+  return out;
+}
+
 /** How often teams meet, as a fact (a short season means some pairs meet once less than others). */
 export function meetingsLine(plan: Plan): string | null {
   if (plan.problems.length) return null;
   const times = (n: number) => (n === 1 ? "once" : n === 2 ? "twice" : `${n} times`);
   const teams = (n: number) => `${n} team${n === 1 ? "" : "s"}`;
+  if (plan.divided) return dividedLine(plan);
   const n = plan.teams.length;
   const total = gamesIn(plan);
   const each = (2 * total) / n;
@@ -978,7 +1266,24 @@ export function improve(setup: Setup, settings: Settings, games: Game[], effort:
   const solved = games.map((g) => toSolved(setup, plan, g));
   // Matched by the standings: the full search would change who plays whom
   const swiss = setup.underway && settings.swiss !== null;
-  if (!swiss && plan.shape && solved.every((s) => s)) {
+  if (plan.divided && !swiss && !plan.problems.length && !(setup.underway && multiDay(setup.nights)) && solved.every((s) => s)) {
+    try {
+      // Games between divisions the settings don't allow (any more): a new draft with fewer replaces them
+      const broken = (list: Game[]) => values(search(setup, settings, plan, list, locked, { movesPerRule: 0 }))[0];
+      let from = games;
+      if (broken(games)) {
+        const fresh = Array.from({ length: DRAFTS }, (_, i) => {
+          const loose = divisionGames(setup, settings, plan, locked, seed + i).map((g): Loose => ({ ...g, cell: -1, locked: false }));
+          return fromLoose(setup, place(setup.nights, [...split(setup, locked).spots, ...loose], apartSet(setup), QUICK_MOVES));
+        }).sort((a, b) => broken(a) - broken(b))[0];
+        if (broken(fresh) < broken(games)) report((from = withLocked(locked, fresh)), 0, 1);
+      }
+      return refine(setup, settings, plan, from, locked, effort, report, seed, time, end);
+    } catch {
+      // An edit left a team twice in a night, say: move times and courts only
+    }
+  }
+  if (!swiss && !plan.divided && plan.shape && solved.every((s) => s)) {
     let current = solved as SolvedGame[];
     const locks = games.flatMap((g, i) => (g.locked ? [current[i]] : []));
     const input = solverInput(setup, settings, plan);

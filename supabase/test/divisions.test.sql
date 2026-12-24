@@ -56,6 +56,11 @@ select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
 select save_divisions(pg_temp.sid(), true, true, jsonb_build_array(jsonb_build_object('id', pg_temp.did('North'), 'name', 'South'), jsonb_build_object('id', pg_temp.did('South'), 'name', 'West')));
 select pg_temp.check((select string_agg(name, ',' order by key) from brackets) = 'South · Finals,West · Finals,Gold', 'brackets follow the names');
 select save_divisions(pg_temp.sid(), true, true, jsonb_build_array(jsonb_build_object('id', pg_temp.did('South'), 'name', 'North'), jsonb_build_object('id', pg_temp.did('West'), 'name', 'South')));
+-- A playoff score holds the divisions where they are
+reset role;
+insert into matches (event_id, bracket_id, bracket_key, result_status) select event_id, id, 'gold:W1-1', 'confirmed' from brackets where key = 'gold';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');
+select pg_temp.err($q$select save_divisions(pg_temp.sid(), true, true, jsonb_build_array(jsonb_build_object('id', pg_temp.did('North'), 'name', 'North'), '{"name":"Q"}'::jsonb), array[pg_temp.did('South')])$q$, 'The playoffs have scores%');
 reset role;
 delete from brackets;
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a');

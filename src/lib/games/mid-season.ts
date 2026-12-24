@@ -20,6 +20,18 @@ const MET = 1e4;
 const SOON = 2;
 const RESTARTS = 8;
 
+/** Not until every division has played itself, unless nobody else is left to play */
+const EARLY = 50 * MET;
+/** A pair the settings don't allow at all: both sit out instead */
+const NEVER = 1e8;
+
+/** Which teams may meet, in a season with divisions. */
+export interface Pairing {
+  of: Map<string, string | null>;
+  /** Own division only, the other divisions only, or its own division first */
+  only: "own" | "other" | "first";
+}
+
 export function matchupsLeft(p: {
   teams: string[];
   /** Nights to fill, in order: how many more games each takes, and its calendar week */
@@ -32,9 +44,14 @@ export function matchupsLeft(p: {
   perWeek: number | null;
   /** Each team's place in the standings, for Swiss */
   ranks: Map<string, number> | null;
+  pairing?: Pairing;
   rng: Rng;
 }): { games: Meeting[]; cost: number } {
-  const { teams, rng, ranks } = p;
+  const { teams, rng, ranks, pairing } = p;
+  const cross = (a: string, b: string) => pairing!.of.get(a) !== pairing!.of.get(b);
+  const banned = (a: string, b: string) => !!pairing && pairing.only !== "first" && cross(a, b) === (pairing.only === "own");
+  const own =
+    pairing?.only === "first" ? teams.flatMap((a, i) => teams.slice(i + 1).flatMap((b) => (cross(a, b) ? [] : [pairKey(a, b)]))) : [];
   const all = [...p.kept];
   const out: Meeting[] = [];
   let total = 0;
@@ -47,13 +64,19 @@ export function matchupsLeft(p: {
     if (k < 1) continue;
     const met = new Map<string, number[]>();
     for (const g of all) met.set(pairKey(g.home, g.away), [...(met.get(pairKey(g.home, g.away)) ?? []), g.night]);
+    const early = own.some((k) => !met.has(k));
     const pair = (a: string, b: string) => {
       const before = met.get(pairKey(a, b)) ?? [];
       const spent = p.meetings !== null && before.length >= p.meetings;
       const soon = before.some((n) => Math.abs(n - night) <= SOON);
-      return (spent ? 1e8 : 0) + (soon ? 5 * MET : 0) + before.length * MET + (ranks ? 10 * (ranks.get(a)! - ranks.get(b)!) ** 2 : 0);
+      return (
+        (spent ? NEVER : 0) +
+        (soon ? 5 * MET : 0) +
+        before.length * MET +
+        (ranks ? 10 * (ranks.get(a)! - ranks.get(b)!) ** 2 : 0) +
+        (early && cross(a, b) ? EARLY : 0)
+      );
     };
-    const costs = new Map(open.map((a) => [a, new Map(open.map((b) => [b, a === b ? 0 : pair(a, b)]))]));
     // Teams with fewer games than others are the last to sit out
     const games = new Map(open.map((t) => [t, count(t, all)]));
     const most = Math.max(...games.values());
@@ -63,6 +86,9 @@ export function matchupsLeft(p: {
         20 * MET * (most - games.get(t)!) +
           (all.some((g) => g.night === night - 1) && !all.some((g) => g.night === night - 1 && (g.home === t || g.away === t)) ? MET : 0),
       ]),
+    );
+    const costs = new Map(
+      open.map((a) => [a, new Map(open.map((b) => [b, a === b ? 0 : banned(a, b) ? NEVER + sit.get(a)! + sit.get(b)! : pair(a, b)]))]),
     );
     const cost = (list: string[]) => {
       let c = 0;
@@ -99,6 +125,7 @@ export function matchupsLeft(p: {
     }
     for (let i = 0; i < 2 * k; i += 2) {
       const [a, b] = [best[i], best[i + 1]];
+      if (banned(a, b)) continue;
       if (p.meetings !== null && (met.get(pairKey(a, b))?.length ?? 0) >= p.meetings) continue;
       total += costs.get(a)!.get(b)!;
       // Home goes to the team with fewer home games, then to the one that was away when they last met

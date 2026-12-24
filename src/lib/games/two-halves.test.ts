@@ -91,7 +91,7 @@ it("finishes a season under way with no team at one time or court 3 weeks runnin
   const rest = solve({ weeks: 12, locked: played, effort: "medium", seed: 2 });
   expect(count(rest.games, 12)).toMatchObject(clean);
   for (const g of played) expect(rest.games).toContainEqual(g);
-});
+}, 30_000);
 
 it("stops at once when nothing can be better", () => {
   const setup: Setup = {

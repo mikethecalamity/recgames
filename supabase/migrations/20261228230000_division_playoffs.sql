@@ -63,10 +63,53 @@ begin
   update brackets b set name = new.name || substr(b.name, strpos(b.name, ' · '))
     from events e
     where e.id = b.event_id and e.season_id = new.season_id and b.key ~ ('-d' || new.sort_order || '$') and strpos(b.name, ' · ') > 0
-      and b.name not like new.name || ' · %';
+      and left(b.name, length(new.name) + 3) <> new.name || ' · ';
   return new;
 end;
 $$;
+revoke all on function private.division_renamed() from public, anon, authenticated;
 -- save_divisions first sets every name aside as its id, so two can trade
 create trigger division_renamed after update of name on divisions
   for each row when (new.name <> new.id::text) execute function private.division_renamed();
+
+-- Seeds name a division by its position, so once a playoff game has a score none can go
+create function private.keep_played_divisions() returns trigger
+language plpgsql security definer set search_path = public, private as $$
+begin
+  if exists (select 1 from seasons where id = old.season_id) and exists (
+    select 1 from matches m join events e on e.id = m.event_id
+    where e.season_id = old.season_id and m.bracket_id is not null and m.result_status <> 'none'
+  ) then
+    raise exception 'The playoffs have scores, so a division can''t be deleted.' using errcode = '55000';
+  end if;
+  return old;
+end;
+$$;
+revoke all on function private.keep_played_divisions() from public, anon, authenticated;
+create trigger keep_played_divisions before delete on divisions for each row execute function private.keep_played_divisions();
+
+-- As before, and a playoffs setup of the season's own comes along
+create or replace function public.import_season(p_league uuid, p_season jsonb) returns uuid
+language plpgsql security definer set search_path = public, private as $$
+declare
+  sid uuid := private.import_season_places(p_league, p_season); -- checks who is asking
+  marked int;
+begin
+  update matches m set exhibition = true
+  from jsonb_array_elements(p_season -> 'games') g, events e, leagues l
+  left join pg_timezone_names z on z.name = l.timezone
+  where (g ->> 'exhibition')::boolean and e.season_id = sid and l.id = p_league
+    and m.event_id = e.id and m.bracket_id is null
+    and m.starts_at = ((g ->> 'date')::date + (g ->> 'time')::time) at time zone coalesce(z.name, 'UTC')
+    and m.home_team_id = (select t.id from teams t where t.season_id = sid and lower(t.name) = lower(g ->> 'home'));
+  get diagnostics marked = row_count;
+  if marked <> (select count(*) from jsonb_array_elements(p_season -> 'games') g where (g ->> 'exhibition')::boolean) then
+    raise exception 'An exhibition in the file couldn''t be marked, so nothing was imported' using errcode = '22023';
+  end if;
+  -- The divisions shared one playoff in the file: that's the season's own setup, not the league's
+  if jsonb_typeof(p_season -> 'own_playoffs') = 'array' then
+    update events set playoffs = p_season -> 'own_playoffs' where season_id = sid;
+  end if;
+  return sid;
+end;
+$$;

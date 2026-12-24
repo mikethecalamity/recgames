@@ -711,5 +711,7 @@ export function importPayload(plan: Plan, name: string, slug: string) {
       ...(g.format && { sets_played: g.format.sets }),
     })),
     playoffs: plan.playoffs.save,
+    // The file shows the divisions shared one playoff: the season's own setup, not the league's
+    ...(plan.playoffs.save && plan.playoffs.own && { own_playoffs: plan.playoffs.own }),
   };
 }

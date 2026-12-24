@@ -319,7 +319,7 @@ export async function fillPlayoffSeeds(seasonId: string, bracketId: string): Pro
       .not("bracket_id", "is", null)
       .limit(2000)
       .returns<{ home: Source; away: Source; result_status: string }[]>(),
-    supabase.from("teams").select("id").eq("season_id", season.id).limit(1000),
+    supabase.from("teams").select("id").eq("season_id", season.id).order("name").limit(1000),
     currentSetup(supabase, event.id, league.id),
   ]);
   if (!slots?.length || !teams?.length) return { error: "Set up the playoffs first." };

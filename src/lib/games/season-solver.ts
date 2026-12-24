@@ -144,6 +144,11 @@ export interface SolverInput {
    * night, and `slots` and `courts` aren't used.
    */
   calendar?: Calendar;
+  /**
+   * A season with divisions (with `calendar` and `current`): each team's, by index. `first`: every division plays itself
+   * once before games between divisions; else there are none.
+   */
+  divisions?: { of: number[]; first: boolean };
 }
 
 export interface SolvedGame {
