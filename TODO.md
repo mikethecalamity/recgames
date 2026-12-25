@@ -73,6 +73,15 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 - [ ] A park with no courts can't have its own usual ref.
 - [ ] Not yet clicked through on the live site while signed in: most admin screens, the ref screens above all.
 
+## Build list (Mike, Dec 25) — before everything below
+
+1. [ ] Scorecard, best-of games: no scores in the games that aren't needed. Once a team has won enough (2 in a best of 3), the boxes after
+       that are locked and empty; they open again if an earlier score changes the result. "Play every set" formats keep all their boxes. The
+       server refuses the extra ones too.
+2. [ ] Scorecard: a link to the season's public schedule, for captains and players as well as refs (a ref's own **View schedule** stays).
+       Not shown for a private season, where the page would be a 404.
+3. [ ] Scorecard: remove "from 5 minutes before it starts" (`src/app/s/[token]/link-games.tsx`). Scores still open 5 minutes early.
+
 ## Friday Dec 25 list (Mike, Dec 22) — do these first, then items 7–16 below
 
 1. [x] Season Venues: remove "A park can have just one" from the time slots text.
