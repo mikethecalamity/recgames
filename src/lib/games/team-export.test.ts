@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { foldLine, toCalendar, type CalendarEvent } from "./calendar";
+import { eventText, foldLine, toCalendar, type CalendarEvent } from "./calendar";
 import { leagueLobsterCsv, scheduleCsv, type ExportGame } from "./schedule-export";
 import { parseScheduleCsv } from "./schedule-import";
 import { sportOf } from "./sports";
@@ -120,5 +120,25 @@ describe("matchMinutes", () => {
     expect(matchMinutes(slots, [{ key: "finals", schedule: { minutesPerSet: 25 } }], "finals", 5)).toBe(125);
     expect(matchMinutes(slots, null, null, 3)).toBe(90);
     expect(matchMinutes([], null, null, 3)).toBe(60);
+  });
+});
+
+it("titles a calendar event with the organization and what it is, and puts the teams in the notes", () => {
+  const game = { id: "g", opponent: "Spike Lee", status: "scheduled", label: null, result: null, score: null, sets: "" };
+  const text = (over: Partial<Parameters<typeof eventText>[3]>) => eventText("RPVL", "Tuesday", "Net Gains", { ...game, ...over });
+  expect(text({})).toEqual({ summary: "RPVL Match", description: "Net Gains vs Spike Lee\nTuesday" });
+  expect(text({ status: "cancelled" }).summary).toBe("Cancelled: RPVL Match");
+  expect(text({ label: "Exhibition" }).summary).toBe("RPVL Exhibition");
+  expect(
+    text({ label: "Toilet Bowl · Semifinal 1", bracket: "Toilet Bowl", status: "final", result: "W", score: "2–1", sets: "25–20" }),
+  ).toEqual({
+    summary: "RPVL Toilet Bowl",
+    description: "Net Gains vs Spike Lee\nTuesday\nToilet Bowl · Semifinal 1\nW 2–1 (25–20)",
+  });
+  // A night held for the team
+  expect(text({ id: null, label: "Finals" }).summary).toBe("RPVL Finals");
+  expect(text({ id: null, label: "Playoffs" })).toMatchObject({
+    summary: "RPVL Playoffs",
+    description: expect.stringContaining("Net Gains may play"),
   });
 });

@@ -1,5 +1,5 @@
 import { publicSeasonPath } from "@/app/paths";
-import { toCalendar, type CalendarEvent } from "@/lib/games/calendar";
+import { eventText, toCalendar, type CalendarEvent } from "@/lib/games/calendar";
 import { outboundOrigin } from "@/lib/site-url";
 import { createPublicClient } from "@/lib/supabase/server";
 import { loadTeam } from "@/lib/team-load";
@@ -23,22 +23,14 @@ export async function GET(_request: Request, { params }: { params: Promise<{ fil
   const events = data.games.flatMap((g): CalendarEvent[] => {
     const start = g.startsAt ?? g.date;
     if (!start) return [];
-    const off = g.status === "cancelled" ? "Cancelled: " : g.status === "postponed" ? "Postponed: " : "";
     return [
       {
         // A night's placeholder goes from the feed once their game that night is known
         uid: `${g.id ?? `${g.night}-${team.id}`}@recgames.app`,
         start: g.startsAt ? new Date(start).toISOString() : start,
         minutes: g.minutes,
-        summary: g.id ? `${off}${team.name} vs ${g.opponent}` : `${g.label} (${team.name})`,
+        ...eventText(org.name, league.name, team.name, g),
         location: [g.venue, g.court, g.address].filter(Boolean).join(", "),
-        description: [
-          league.name,
-          g.id ? g.label : "Held for the whole night: your team may play. The game's own time replaces this once it's known.",
-          g.result && `${g.status === "forfeit" ? "Forfeit: " : ""}${g.result} ${g.score}${g.sets ? ` (${g.sets})` : ""}`,
-        ]
-          .filter(Boolean)
-          .join("\n"),
         url,
         status: g.status === "cancelled" ? "CANCELLED" : g.status === "postponed" || !g.id ? "TENTATIVE" : "CONFIRMED",
       },

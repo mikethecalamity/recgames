@@ -349,7 +349,9 @@ RecDraft's sister app or talk about drafting.
   in a window under 1280px) (Mike, Dec 23). Team pages are as public as their season: an Add to calendar
   button (it asks first, then Apple or Outlook, Google, or copy the link), the roster, then the schedule (Mike, Dec 23).
   Each playoff night the team may still play on holds one tentative entry, from the night's first game to the end of its
-  last (minutes per set × the most sets): named for its bracket, or "Playoffs" when several share the night. The team's own
+  last (minutes per set × the most sets): named for its bracket, or "Playoffs" when several share the night. Calendar titles are
+  the organization and what it is: "BVLA Match", "BVLA Finals", "BVLA Exhibition", or "BVLA Playoffs" for such a shared night; the
+  teams come first in the notes (Mike, Dec 24). The team's own
   game replaces it once known (calendar apps show that as one entry removed and another added), and a night they can't
   reach any more goes (`playoffNights`, Mike, Dec 23). A season setting, off to start, shows captains under team names on the schedule: "(Ashley)", with a last initial only when
   two captains in the season share a first name (`captain-names.ts`). Under the team name: record, place, and a win or loss

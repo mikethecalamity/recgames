@@ -13,6 +13,43 @@ export interface CalendarEvent {
   status: "CONFIRMED" | "TENTATIVE" | "CANCELLED";
 }
 
+/**
+ * An event's title and notes: "BVLA Match", "BVLA Finals", with the teams first in the notes (Mike, Dec 24). `game.id` null
+ * is a playoff night held for the team, whose label is its bracket, or "Playoffs" when several share the night.
+ */
+export function eventText(
+  org: string,
+  league: string,
+  team: string,
+  game: {
+    id: string | null;
+    opponent: string;
+    status: string;
+    label: string | null;
+    bracket?: string;
+    result: string | null;
+    score: string | null;
+    sets: string;
+  },
+): { summary: string; description: string } {
+  const off = game.status === "cancelled" ? "Cancelled: " : game.status === "postponed" ? "Postponed: " : "";
+  // A regular game's only label is "Exhibition"
+  const what = game.bracket ?? game.label ?? "Match";
+  return {
+    summary: `${off}${org} ${what}`,
+    description: [
+      game.id
+        ? `${team} vs ${game.opponent}`
+        : `Held for the whole night: ${team} may play. The game's own time replaces this once it's known.`,
+      league,
+      game.id && game.label,
+      game.result && `${game.status === "forfeit" ? "Forfeit: " : ""}${game.result} ${game.score}${game.sets ? ` (${game.sets})` : ""}`,
+    ]
+      .filter(Boolean)
+      .join("\n"),
+  };
+}
+
 const escapeText = (s: string) =>
   s
     .replace(/\\/g, "\\\\")

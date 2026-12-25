@@ -28,6 +28,8 @@ export interface TeamGame {
   status: "scheduled" | "final" | "forfeit" | "cancelled" | "postponed";
   /** "Finals · Semifinal", or "Exhibition" */
   label: string | null;
+  /** "Finals": the bracket alone, or "Playoffs" for a night several share. Unset for a game outside the playoffs */
+  bracket?: string;
   /** Doesn't count in the standings or the streak */
   exhibition?: boolean;
   result: "W" | "L" | "T" | null;
@@ -176,9 +178,11 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
     const [h, a] = points ? [points.home_points, points.away_points] : [m.home_sets, m.away_sets];
     const [us, them] = home ? [h, a] : [a, h];
     let label = m.exhibition ? "Exhibition" : null;
+    let bracket: string | undefined;
     if (m.bracket_key && m.part) {
       const b = bracketMatch(m);
-      label = `${bracketName.get(b.bracket) ?? "Playoffs"} · ${gameName(b, everything).replace(" (if needed)", "")}`;
+      bracket = bracketName.get(b.bracket) ?? "Playoffs";
+      label = `${bracket} · ${gameName(b, everything).replace(" (if needed)", "")}`;
     }
     return {
       id: m.id,
@@ -193,6 +197,7 @@ export async function loadTeam(db: SupabaseClient, teamId: string) {
       address: venue?.address ?? null,
       status: m.status,
       label,
+      bracket,
       exhibition:
         m.exhibition || (!!divisions && !divisions.counts && crossDivision(divisions, m.home_team_id, m.away_team_id) && !m.bracket_id),
       result: played ? (m.winner_team_id === team.id ? "W" : m.winner_team_id ? "L" : "T") : null,
