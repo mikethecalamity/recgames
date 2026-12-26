@@ -165,7 +165,7 @@ Organization follow-ups:
 - [ ] Last-owner checks (org and league admins) count then write: two owners demoting each other at once can leave
       none. Move the check into one database statement.
 - [x] Officials rows (ids only) are readable for any public organization, even for a private league's refs.
-- [ ] Organization versions of the console actions (owners, add or remove) in `/system`.
+- [x] Organization versions of the console actions (owners, add or remove) in `/system`.
 - [ ] Sign-in activity log: `signIn` logs one `admin_login` per league-admin row only, not for org admins.
 - [x] Refs show on public pages by first name (a last initial when two share one).
 

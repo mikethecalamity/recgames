@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { Card } from "@/components/ui";
 import { requireSiteAdmin, settingsSiteAdmins } from "@/lib/site-admin";
 import { createAdminClient } from "@/lib/supabase/server";
-import { LeaguesTable, type LeagueRow } from "./leagues-table";
+import { OrganizationsTable, type OrgRow } from "./organizations-table";
 import { SiteAdmins } from "./site-admins";
 import { orgAddressProblem } from "@/lib/web-address";
 import { AddressRequests, type AddressRequest } from "./address-requests";
@@ -33,14 +33,15 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-US", { month: "sh
 async function Dashboard() {
   const me = await requireSiteAdmin();
   const db = createAdminClient();
-  const [leagues, admins, users, siteAdmins, open, log, ownerInvites] = await Promise.all([
+  const [orgs, orgAdmins, leagues, leagueAdmins, users, siteAdmins, open, log] = await Promise.all([
     db
-      .from("leagues")
-      .select("id, name, slug, is_main, is_private, created_at, org:organizations(slug)")
+      .from("organizations")
+      .select("id, name, slug, is_private, created_at")
       .order("name")
-      .returns<
-        { id: string; name: string; slug: string; is_main: boolean; is_private: boolean; created_at: string; org: { slug: string } }[]
-      >(),
+      .returns<{ id: string; name: string; slug: string; is_private: boolean; created_at: string }[]>(),
+    db.from("org_admins").select("org_id, user_id, role").returns<{ org_id: string; user_id: string; role: string }[]>(),
+    // Not shown as leagues: who runs one, for the accounts below
+    db.from("leagues").select("id, name, org_id").returns<{ id: string; name: string; org_id: string }[]>(),
     db.from("league_admins").select("league_id, user_id, role").returns<{ league_id: string; user_id: string; role: string }[]>(),
     // shortcut: first 1000 accounts only; page through (as accountByEmail does) once the site passes that
     db.auth.admin.listUsers({ perPage: 1000 }),
@@ -62,33 +63,39 @@ async function Dashboard() {
       .order("at", { ascending: false })
       .limit(20)
       .returns<{ at: string; email: string; league_name: string | null; action: string; path: string | null }[]>(),
-    db.from("league_invites").select("league_id, email").eq("role", "owner").returns<{ league_id: string; email: string }[]>(),
   ]);
 
   const emailOf = new Map((users.data?.users ?? []).map((u) => [u.id, u.email ?? ""]));
   // "Jamie Rivera" for the site admin log and list, by login email (email if they haven't given a name)
   const nameByEmail = new Map((users.data?.users ?? []).map((u) => [u.email?.toLowerCase() ?? "", accountFullName(u)]));
   const personOf = (email: string) => nameByEmail.get(email.toLowerCase()) ?? email;
-  const rows: LeagueRow[] = (leagues.data ?? []).map((l) => {
-    const owners = (admins.data ?? [])
-      .filter((a) => a.league_id === l.id && a.role === "owner")
-      .map((a) => ({ userId: a.user_id, email: emailOf.get(a.user_id) ?? "?" }));
-    return {
-      id: l.id,
-      name: l.name,
-      slug: l.slug,
-      orgSlug: l.org.slug,
-      isMain: l.is_main,
-      created: l.created_at,
-      owners,
-      ownerInvites: (ownerInvites.data ?? []).filter((i) => i.league_id === l.id).map((i) => i.email),
-      admins: (admins.data ?? []).filter((a) => a.league_id === l.id).length,
-      isPrivate: l.is_private,
-    };
-  });
+  const rows: OrgRow[] = (orgs.data ?? []).map((o) => ({
+    id: o.id,
+    name: o.name,
+    slug: o.slug,
+    created: o.created_at,
+    owners: (orgAdmins.data ?? []).filter((a) => a.org_id === o.id && a.role === "owner").map((a) => emailOf.get(a.user_id) ?? "?"),
+    isPrivate: o.is_private,
+  }));
+  // Organizations count like leagues: an account can't be deleted while it's the only owner of one (deleteAccount)
   const owners = new Map<string, string[]>();
-  for (const a of admins.data ?? []) if (a.role === "owner") owners.set(a.league_id, [...(owners.get(a.league_id) ?? []), a.user_id]);
-  const leagueNames = new Map((leagues.data ?? []).map((l) => [l.id, l.name]));
+  for (const [id, a] of [
+    ...(leagueAdmins.data ?? []).map((a) => [a.league_id, a] as const),
+    ...(orgAdmins.data ?? []).map((a) => [a.org_id, a] as const),
+  ])
+    if (a.role === "owner") owners.set(id, [...(owners.get(id) ?? []), a.user_id]);
+  const orgNames = new Map((orgs.data ?? []).map((o) => [o.id, o.name]));
+  const leagueNames = new Map([...(leagues.data ?? []), ...(orgs.data ?? [])].map((l) => [l.id, l.name]));
+  const orgOfLeague = new Map((leagues.data ?? []).map((l) => [l.id, l.org_id]));
+  /** "BVLA (owner)", or "BVLA (league admin)" for someone who only runs leagues there */
+  const runs = (user: string) => {
+    const mine = new Map((orgAdmins.data ?? []).filter((a) => a.user_id === user).map((a) => [a.org_id, a.role]));
+    for (const a of leagueAdmins.data ?? []) {
+      const org = orgOfLeague.get(a.league_id);
+      if (a.user_id === user && org && !mine.has(org)) mine.set(org, "league admin");
+    }
+    return [...mine].map(([org, role]) => `${orgNames.get(org) ?? "?"} (${role})`);
+  };
   const siteAdminEmails = new Set([...(siteAdmins.data ?? []).map((a) => a.email.toLowerCase()), ...settingsSiteAdmins()]);
   const accounts: AccountRow[] = (users.data?.users ?? [])
     .map((u) => ({
@@ -96,7 +103,7 @@ async function Dashboard() {
       email: u.email ?? "",
       created: u.created_at,
       lastSignIn: u.last_sign_in_at ?? null,
-      leagues: (admins.data ?? []).filter((a) => a.user_id === u.id).map((a) => `${leagueNames.get(a.league_id) ?? "?"} (${a.role})`),
+      runs: runs(u.id),
       blocker: deleteBlocker({ id: u.id, email: u.email ?? "" }, { me: me.id, siteAdminEmails, owners, leagueNames }),
     }))
     .sort((a, b) => a.email.localeCompare(b.email));
@@ -131,12 +138,12 @@ async function Dashboard() {
           </h1>
         </div>
         <Link href="/admin" className="text-sm text-neutral-500 hover:underline">
-          ← Your leagues
+          ← Your organizations
         </Link>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Stat label="Leagues" value={rows.length} />
+        <Stat label="Organizations" value={rows.length} />
         <Stat label="Accounts" value={users.data?.users.length ?? 0} />
       </div>
 
@@ -201,14 +208,8 @@ async function Dashboard() {
         </Card>
       )}
 
-      <Card title="Leagues">
-        <LeaguesTable
-          rows={rows}
-          accounts={(users.data?.users ?? [])
-            .filter((u) => u.email)
-            .map((u) => ({ id: u.id, email: u.email! }))
-            .sort((a, b) => a.email.localeCompare(b.email))}
-        />
+      <Card title="Organizations">
+        <OrganizationsTable rows={rows} />
       </Card>
 
       <Card title={`Accounts (${accounts.length})`}>
@@ -227,7 +228,7 @@ async function Dashboard() {
       </Card>
 
       <Card title="Site admin activity">
-        <p className="-mt-2 text-sm text-neutral-500">Site admins opening or changing leagues they aren&apos;t admins of.</p>
+        <p className="-mt-2 text-sm text-neutral-500">Site admins opening or changing organizations they aren&apos;t admins of.</p>
         {log.data?.length ? (
           <ul className="space-y-1 text-sm">
             {log.data.map((l, i) => (

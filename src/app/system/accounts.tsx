@@ -9,22 +9,22 @@ export interface AccountRow {
   email: string;
   created: string;
   lastSignIn: string | null;
-  /** "BVLA (owner)", "Test (admin)" */
-  leagues: string[];
+  /** "BVLA (owner)", "Test (league admin)" */
+  runs: string[];
   /** Why it can't be deleted, if it can't */
   blocker: string | null;
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
-/** Every account, with Delete (blocked for yourself, site admins and a league's only owner). */
+/** Every account, with Delete (blocked for yourself, site admins, and the only owner of an organization or league). */
 export function Accounts({ rows }: { rows: AccountRow[] }) {
   const [query, setQuery] = useState("");
   const [error, setError] = useState<{ id: string; text: string } | null>(null);
   const [note, setNote] = useState<{ id: string; text: string } | null>(null);
   const [pending, start] = useTransition();
   const q = query.trim().toLowerCase();
-  const matches = rows.filter((r) => !q || r.email.toLowerCase().includes(q) || r.leagues.some((l) => l.toLowerCase().includes(q)));
+  const matches = rows.filter((r) => !q || r.email.toLowerCase().includes(q) || r.runs.some((o) => o.toLowerCase().includes(q)));
   const { shown, controls, resetPage } = usePager(matches, rows.length);
 
   return (
@@ -36,7 +36,7 @@ export function Accounts({ rows }: { rows: AccountRow[] }) {
           setQuery(e.target.value);
           resetPage();
         }}
-        placeholder="Search by email or league"
+        placeholder="Search by email or organization"
         className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm dark:border-neutral-700 dark:bg-neutral-900"
       />
       <ul className="divide-y divide-neutral-200 text-sm dark:divide-neutral-800">
@@ -46,7 +46,7 @@ export function Accounts({ rows }: { rows: AccountRow[] }) {
               <span className="block truncate font-medium">{r.email || "(no email)"}</span>
               <span className="block text-xs text-neutral-500">
                 Joined {day(r.created)} · {r.lastSignIn ? `last login ${day(r.lastSignIn)}` : "never logged in"}
-                {r.leagues.length > 0 && ` · ${r.leagues.join(", ")}`}
+                {r.runs.length > 0 && ` · ${r.runs.join(", ")}`}
               </span>
               {error?.id === r.id && <span className="block text-xs text-red-600 dark:text-red-400">{error.text}</span>}
               {note?.id === r.id && <span className="block text-xs text-emerald-700 dark:text-emerald-400">{note.text}</span>}
