@@ -48,7 +48,7 @@ What it has to do is in `docs/spec/registration.md`, with mockups at `/help/regi
 
 - [ ] A cut of paid sign-ups. 2% of what the team pays is suggested, taken as Stripe's application fee, with nothing on free sign-ups.
       The organization picks whether it or the team pays the fees. A refund gives the cut back in proportion.
-- [ ] A fee per team per season for organizations that don't take payment through RecGames. Decide the amount, whether small or free
+- [ ] **$8 per team per season** (Mike, Dec 26) for organizations that don't take payment through RecGames. Decide whether small or free
       leagues pay it, when it's billed (once the schedule is published is suggested), and what happens if it isn't paid: never hide a running
       season from its players.
 - [ ] Before either one: the Terms, a page with the prices, and notice to organizations already here.
