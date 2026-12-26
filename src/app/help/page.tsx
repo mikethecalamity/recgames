@@ -18,6 +18,18 @@ export default function HelpPage() {
           Add rules, past champions and more to your site, with your own design, Google Sheets and Google Docs.
         </span>
       </Link>
+      <Link
+        href="/help/registration"
+        className="block rounded-xl border border-dashed border-neutral-300 p-4 hover:border-emerald-500 dark:border-neutral-700"
+      >
+        <span className="flex flex-wrap items-center gap-2 font-semibold">
+          Registration forms
+          <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-black">Coming soon</span>
+        </span>
+        <span className="block text-sm text-neutral-500">
+          Teams and players will sign up and pay on your site. See what&apos;s planned, with examples to try.
+        </span>
+      </Link>
     </Page>
   );
 }
