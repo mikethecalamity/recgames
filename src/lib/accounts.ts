@@ -1,20 +1,30 @@
+/** Why an account can't be deleted. `fix`: the Admins pages where someone else can be made an owner */
+export type DeleteBlocker = { text: string; fix: { name: string; href: string }[] };
+
+/** An organization or league as a blocker names it, with its Admins page. */
+export const orgPlace = (o: { name: string; slug: string }) => ({ name: o.name, href: `/${o.slug}/admin/admins` });
+export const leaguePlace = (l: { name: string; slug: string; org: { slug: string } }) => ({
+  name: `${l.name} (league)`,
+  href: `/${l.org.slug}/admin/leagues/${l.slug}/admins`,
+});
+
 /** Why an account can't be deleted, or null when it can. */
 export function deleteBlocker(
   account: { id: string; email: string },
   opts: {
     me: string;
     siteAdminEmails: Set<string>;
-    /** league id → owner user ids */
+    /** Organization or league id → owner user ids */
     owners: Map<string, string[]>;
-    leagueNames: Map<string, string>;
+    places: Map<string, { name: string; href: string }>;
   },
-): string | null {
-  if (account.id === opts.me) return "This is your own account.";
-  if (opts.siteAdminEmails.has(account.email.toLowerCase())) return "Remove them as a site admin first.";
+): DeleteBlocker | null {
+  if (account.id === opts.me) return { text: "This is your own account.", fix: [] };
+  if (opts.siteAdminEmails.has(account.email.toLowerCase())) return { text: "Remove them as a site admin first.", fix: [] };
   const only = [...opts.owners]
     .filter(([, ids]) => ids.length === 1 && ids[0] === account.id)
-    .map(([l]) => opts.leagueNames.get(l) ?? "a league");
-  if (only.length) return `Only owner of ${only.join(", ")}. Make someone else an owner (or delete the league) first.`;
+    .flatMap(([id]) => opts.places.get(id) ?? { name: "something that just changed (reload)", href: "/system" });
+  if (only.length) return { text: `Only owner of ${only.map((p) => p.name).join(", ")}. Make someone else an owner first.`, fix: only };
   return null;
 }
 

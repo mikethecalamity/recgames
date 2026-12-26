@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
+import type { DeleteBlocker } from "@/lib/accounts";
 import { usePager } from "@/components/pager";
 import { deleteAccount, sendAccountPasswordReset } from "./actions";
 
@@ -12,7 +14,7 @@ export interface AccountRow {
   /** "BVLA (owner)", "Test (league admin)" */
   runs: string[];
   /** Why it can't be deleted, if it can't */
-  blocker: string | null;
+  blocker: DeleteBlocker | null;
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -72,9 +74,9 @@ export function Accounts({ rows }: { rows: AccountRow[] }) {
               <button
                 type="button"
                 disabled={pending || !!r.blocker}
-                title={r.blocker ?? undefined}
+                title={r.blocker?.text}
                 onClick={() =>
-                  confirm(`Delete the account ${r.email}? They lose access to every league, and this can't be undone.`) &&
+                  confirm(`Delete the account ${r.email}? They lose access to everything they run, and this can't be undone.`) &&
                   start(async () => {
                     setError(null);
                     setNote(null);
@@ -87,7 +89,16 @@ export function Accounts({ rows }: { rows: AccountRow[] }) {
                 Delete
               </button>
             </span>
-            {r.blocker && <span className="basis-full text-xs text-neutral-500">Can&apos;t delete: {r.blocker}</span>}
+            {r.blocker && (
+              <span className="basis-full text-xs text-neutral-500">
+                Can&apos;t delete: {r.blocker.text}
+                {r.blocker.fix.map((f) => (
+                  <Link key={f.href} prefetch={false} href={f.href} className="ml-2 text-violet-700 hover:underline dark:text-violet-400">
+                    {f.name} admins
+                  </Link>
+                ))}
+              </span>
+            )}
           </li>
         ))}
         {shown.length === 0 && <li className="py-2 text-neutral-500">No accounts match.</li>}

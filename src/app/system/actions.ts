@@ -5,7 +5,7 @@ import { emailWayIn } from "@/lib/admin-invites";
 import { createClient as createStatelessClient } from "@supabase/supabase-js";
 import { refresh } from "next/cache";
 import { NO_SITE_URL, outboundOrigin } from "@/lib/site-url";
-import { cleanEmail, deleteBlocker, isUuid } from "@/lib/accounts";
+import { cleanEmail, deleteBlocker, isUuid, leaguePlace, orgPlace } from "@/lib/accounts";
 import { requireSiteAdmin, settingsSiteAdmins } from "@/lib/site-admin";
 import { supabasePublishableKey, supabaseUrl } from "@/lib/supabase/env";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -71,7 +71,7 @@ export async function setMessageStatus(id: string, resolved: boolean): Promise<{
   return {};
 }
 
-/** Deletes an account, unless it's yours, a site admin's, or the only owner of a league. */
+/** Deletes an account, unless it's yours, a site admin's, or the only owner of an organization or league. */
 export async function deleteAccount(userId: string): Promise<{ error?: string }> {
   const me = await requireSiteAdmin();
   if (!isUuid(userId)) return { error: "That account doesn't exist anymore." };
@@ -80,10 +80,13 @@ export async function deleteAccount(userId: string): Promise<{ error?: string }>
     await Promise.all([
       db.auth.admin.getUserById(userId),
       db.from("league_admins").select("league_id, user_id").eq("role", "owner").returns<{ league_id: string; user_id: string }[]>(),
-      db.from("leagues").select("id, name").returns<{ id: string; name: string }[]>(),
+      db
+        .from("leagues")
+        .select("id, name, slug, org:organizations(slug)")
+        .returns<{ id: string; name: string; slug: string; org: { slug: string } }[]>(),
       db.from("site_admins").select("email").returns<{ email: string }[]>(),
       db.from("org_admins").select("org_id, user_id").eq("role", "owner").returns<{ org_id: string; user_id: string }[]>(),
-      db.from("organizations").select("id, name").returns<{ id: string; name: string }[]>(),
+      db.from("organizations").select("id, name, slug").returns<{ id: string; name: string; slug: string }[]>(),
     ]);
   const user = target?.user;
   if (!user) return { error: "That account doesn't exist anymore." };
@@ -97,10 +100,13 @@ export async function deleteAccount(userId: string): Promise<{ error?: string }>
       me: me.id,
       siteAdminEmails: new Set([...(siteAdmins ?? []).map((s) => s.email.toLowerCase()), ...settingsSiteAdmins()]),
       owners: ownerMap,
-      leagueNames: new Map([...(leagues ?? []), ...(orgs ?? [])].map((l) => [l.id, l.name])),
+      places: new Map([
+        ...(leagues ?? []).map((l) => [l.id, leaguePlace(l)] as const),
+        ...(orgs ?? []).map((o) => [o.id, orgPlace(o)] as const),
+      ]),
     },
   );
-  if (blocked) return { error: blocked };
+  if (blocked) return { error: blocked.text };
 
   const { error } = await db.auth.admin.deleteUser(user.id);
   if (error) return { error: `Couldn't delete it: ${error.message}` };

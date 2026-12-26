@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanEmail, deleteBlocker, isUuid, soleOwnerOf, typedNameMatches } from "./accounts";
+import { cleanEmail, deleteBlocker, isUuid, leaguePlace, orgPlace, soleOwnerOf, typedNameMatches } from "./accounts";
 
 const opts = {
   me: "me",
@@ -8,23 +8,26 @@ const opts = {
     ["L1", ["a"]],
     ["L2", ["a", "b"]],
   ]),
-  leagueNames: new Map([
-    ["L1", "Sandbar"],
-    ["L2", "Test"],
+  places: new Map([
+    ["L1", leaguePlace({ name: "Tuesday", slug: "tuesday", org: { slug: "sandbar" } })],
+    ["L2", orgPlace({ name: "Test", slug: "test" })],
   ]),
 };
 
 describe("deleting accounts", () => {
-  it("blocks the only owner of a league", () => {
-    expect(deleteBlocker({ id: "a", email: "a@x.com" }, opts)).toMatch(/Only owner of Sandbar/);
+  it("blocks the only owner, and links the page that fixes it", () => {
+    const blocked = deleteBlocker({ id: "a", email: "a@x.com" }, opts);
+    expect(blocked?.text).toMatch(/Only owner of Tuesday \(league\)\./);
+    expect(blocked?.fix.map((f) => f.href)).toEqual(["/sandbar/admin/leagues/tuesday/admins"]);
+    expect(orgPlace({ name: "Test", slug: "test" }).href).toBe("/test/admin/admins");
   });
   it("allows a co-owner or a non-owner", () => {
     expect(deleteBlocker({ id: "b", email: "b@x.com" }, opts)).toBeNull();
     expect(deleteBlocker({ id: "c", email: "c@x.com" }, opts)).toBeNull();
   });
   it("blocks yourself and site admins", () => {
-    expect(deleteBlocker({ id: "me", email: "me@x.com" }, opts)).toMatch(/your own/);
-    expect(deleteBlocker({ id: "z", email: "Boss@x.com" }, opts)).toMatch(/site admin/);
+    expect(deleteBlocker({ id: "me", email: "me@x.com" }, opts)?.text).toMatch(/your own/);
+    expect(deleteBlocker({ id: "z", email: "Boss@x.com" }, opts)?.text).toMatch(/site admin/);
   });
 });
 

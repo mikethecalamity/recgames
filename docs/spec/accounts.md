@@ -14,7 +14,7 @@ Signing in, the site console, organization and league admin, privacy, web addres
   enter an emailed code after each login (good for 24 hours). Site admins act as owners of every league, and opening
   a league that isn't theirs is logged.
 - **Site admin console** (`/system`): organization and account counts, email and texting status, the contact inbox, organizations
-  (their owners, and links to their admin pages, where a site admin counts as an owner; not their leagues, Mike, Dec 26), accounts, site admins and their log. Who may create organizations: site admins
+  (their owners, and links to their admin pages, where a site admin counts as an owner; not their leagues, Mike, Dec 26. An account that can't be deleted links the Admins page to fix first), accounts, site admins and their log. Who may create organizations: site admins
   and anyone approved from a request; each approval is good for one organization.
 - **Your organizations** (`/admin`): the organizations and leagues you run, creating an organization (approved
   creators, with the texting acknowledgement) at `/admin/new`, or requesting access. The home page searches public

@@ -12,7 +12,7 @@ import { orgAddressProblem } from "@/lib/web-address";
 import { AddressRequests, type AddressRequest } from "./address-requests";
 import { TOPICS } from "@/lib/contact";
 import { Accounts, type AccountRow } from "./accounts";
-import { deleteBlocker } from "@/lib/accounts";
+import { deleteBlocker, leaguePlace, orgPlace } from "@/lib/accounts";
 import { Beta } from "@/components/beta";
 import { accountFullName } from "@/lib/account-name";
 
@@ -41,7 +41,10 @@ async function Dashboard() {
       .returns<{ id: string; name: string; slug: string; is_private: boolean; created_at: string }[]>(),
     db.from("org_admins").select("org_id, user_id, role").returns<{ org_id: string; user_id: string; role: string }[]>(),
     // Not shown as leagues: who runs one, for the accounts below
-    db.from("leagues").select("id, name, org_id").returns<{ id: string; name: string; org_id: string }[]>(),
+    db
+      .from("leagues")
+      .select("id, name, slug, org_id, org:organizations(slug)")
+      .returns<{ id: string; name: string; slug: string; org_id: string; org: { slug: string } }[]>(),
     db.from("league_admins").select("league_id, user_id, role").returns<{ league_id: string; user_id: string; role: string }[]>(),
     // shortcut: first 1000 accounts only; page through (as accountByEmail does) once the site passes that
     db.auth.admin.listUsers({ perPage: 1000 }),
@@ -85,7 +88,10 @@ async function Dashboard() {
   ])
     if (a.role === "owner") owners.set(id, [...(owners.get(id) ?? []), a.user_id]);
   const orgNames = new Map((orgs.data ?? []).map((o) => [o.id, o.name]));
-  const leagueNames = new Map([...(leagues.data ?? []), ...(orgs.data ?? [])].map((l) => [l.id, l.name]));
+  const places = new Map([
+    ...(leagues.data ?? []).map((l) => [l.id, leaguePlace(l)] as const),
+    ...(orgs.data ?? []).map((o) => [o.id, orgPlace(o)] as const),
+  ]);
   const orgOfLeague = new Map((leagues.data ?? []).map((l) => [l.id, l.org_id]));
   /** "BVLA (owner)", or "BVLA (league admin)" for someone who only runs leagues there */
   const runs = (user: string) => {
@@ -104,7 +110,7 @@ async function Dashboard() {
       created: u.created_at,
       lastSignIn: u.last_sign_in_at ?? null,
       runs: runs(u.id),
-      blocker: deleteBlocker({ id: u.id, email: u.email ?? "" }, { me: me.id, siteAdminEmails, owners, leagueNames }),
+      blocker: deleteBlocker({ id: u.id, email: u.email ?? "" }, { me: me.id, siteAdminEmails, owners, places }),
     }))
     .sort((a, b) => a.email.localeCompare(b.email));
   const openCount = open.count ?? 0;
