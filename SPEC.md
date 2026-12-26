@@ -21,6 +21,7 @@ This page has the main rules. Everything else is by topic, one file each. Read t
 | `docs/spec/playoffs.md`     | Brackets, seeds, dates and moving games.                                                                    |
 | `docs/spec/scorecards.md`   | Who enters scores and how, refs, texts and emails. The design in detail is `docs/scores.md`.                |
 | `docs/spec/public-pages.md` | What visitors see: organization, season, team and match pages, standings, calendars, custom pages and help. |
+| `docs/spec/registration.md` | Team sign-ups and payment: planned, not built.                                                              |
 | `docs/spec/imports.md`      | Bringing in seasons and teams. The file formats are in `docs/season-import.md`.                             |
 | `docs/spec/database.md`     | How things relate, who may read what, and the database functions.                                           |
 

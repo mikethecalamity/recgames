@@ -1,28 +1,25 @@
 import type { Block } from "./custom-pages-guide";
-import { QUESTION_TYPES } from "./form-text";
+import { QUESTION_TYPES, type OpenLeague } from "./form-text";
 
 // The registration forms guide, once: /help/registration shows it, and "Copy Markdown for AI" gives it to an agent with more detail.
 // Coming soon: nothing here works yet, so it's what we plan (Mike, Dec 26). Every example is made up, and its form is made from its text.
 
 export type RegistrationBlock =
   | Exclude<Block, { code: string }>
-  /** A form's text, and the form it makes */
-  | { form: string }
-  /** A picture of a screen, drawn by the page */
-  | { mock: "states" | "signups" | "receipt" };
+  /** A form's text, and the form it makes. `leagues`: what a [league] question would offer */
+  | { form: string; leagues?: OpenLeague[] }
+  /** A picture of a screen, drawn by the page; `says` is for the AI's copy, which can't show it */
+  | { mock: "states" | "signups" | "receipt" | "approve" | "request" | "early" | "account" | "countdown" | "templates"; says: string };
 export type RegistrationSection = { id: string; title: string; blocks: RegistrationBlock[] };
 
 export const INTRO =
-  "Teams and players will sign up and pay on your own RecGames site. You write the form as plain text, or have an AI write it, and RecGames turns it into a real form. Paid teams go straight into your season.";
+  "Teams will sign up and pay on your own RecGames site. You'll write the form as plain text, or have an AI write it, and RecGames will turn it into a real form. Teams that get in will go straight into your season.";
 
 const TEAM = `# Fall volleyball: team sign-up
 Tuesday nights at Riverside Park, September 7 to November 23.
 
-For: a team
-Season: Fall 2027
-Opens: August 1, 2027
+Opens: August 1, 2027 at noon
 Closes: August 27, 2027
-Limit: 16 teams
 Price: $350 until August 15, then $400
 
 ## Your team
@@ -38,31 +35,58 @@ Price: $350 until August 15, then $400
 Only if: Team shirts is 10 shirts
 
 ## Captain
-? Who's the captain?* [captain]
+? Captain* [captain]
 
 ## Rules
 ? My team has read the house rules* [checkbox]`;
 
-const PLAYER = `# Winter hoops: join as a player
-No team? We'll find you one.
+const LEAGUES = `# Sandbar Sports: sign up a team
+One form for all of our leagues.
 
-For: a player
-Season: Winter 2028
+Opens: August 1, 2027
+Closes: August 27, 2027
+
+## Your league
+? Which league?* [league]
+
+## Your team
+? Team name* [team name]
+? Captain* [captain]`;
+
+const BY_HAND = `# Winter hoops: ask for a spot
+We have more teams than courts, so we pick once everyone has signed up. You only pay if you get in.
+
 Closes: December 10, 2027
-Price: $60
+Approve: by hand
+Price: $400
+Pay within: 3 days
 
-## About you
-? Your info* [player]
-? How long have you played?* [pick one]
-- New to it
-- A few years
-- Since school
-? Nights you can play* [pick any]
-- Monday
-- Wednesday
-- Sunday
-? Anyone you'd like to play with? [text]
-> We'll try, but can't promise`;
+## Your team
+? Team name* [team name]
+? Did you play last winter?* [yes or no]
+? Your team's name last winter [text]
+Only if: Did you play last winter? is Yes
+? Captain* [captain]
+? Anything we should know? [long text]`;
+
+const ROSTER = `# Spring softball: your team
+
+Price: $45 per player
+Deposit: $100
+
+## Your roster
+? Players* [roster 8 to 14]
+> Just names for now. You can change them until the season starts
+? How good is your team?* [pick one]
+- Here for fun
+- Somewhere in the middle
+- Here to win
+? Returning team? [pick one]
+- No
+- Yes -$50
+? Extras [pick any]
+- Rent a bat bag +$30
+- Extra practice night +$75`;
 
 const EVERYTHING = `# Every kind of question
 
@@ -90,39 +114,16 @@ const EVERYTHING = `# Every kind of question
 
 ## Papers
 ? Proof of insurance [file]
-? Sign here [signature]`;
+? Sign here [signature]
 
-const PRICES = `# Spring softball: team sign-up
-
-For: a team
-Price: $45 per player
-Deposit: $100
-
-## Your roster
-? Players* [players 8 to 14]
-? Returning team? [pick one]
-- No
-- Yes -$50
-? Extras [pick any]
-- Rent a bat bag +$30
-- Extra practice night +$75`;
-
-const WHEN = `# Shirts
-
-## Your order
-? Do you want shirts?* [yes or no]
-? Size* [pick one]
-- Small
-- Medium
-- Large
-Only if: Do you want shirts? is Yes
-? Name on the back [text]
-Only if: Do you want shirts? is Yes`;
+## Players, with contact info
+? Players [players 6 to 12]`;
 
 const WAIVER = `# Waiver
 
 ## Before you play
-I know that sports can cause injuries, and I'm playing at my own risk.
+Sports can cause injuries. By signing, I agree to the waiver below for my team.
+YOUR WAIVER'S WORDS GO HERE
 ? I'm 18 or older* [yes or no]
 ? Parent or guardian* [text]
 Only if: I'm 18 or older is No
@@ -135,19 +136,153 @@ export const SECTIONS: RegistrationSection[] = [
     blocks: [
       {
         steps: [
-          "On your season's dashboard, open **Registration** and choose **Add a form**.",
-          "Paste your form's text. A preview beside it shows the real form as you type.",
-          "Connect your league's own Stripe account, if you charge.",
-          "Choose **Open sign-ups**. A **Sign up** button appears on your public page, and you get a link to share.",
-          "Teams sign up and pay. Each one lands in your season with its captain, ready for the schedule.",
+          "On your organization's dashboard, open **Registration** and start from a template, or from a blank form.",
+          "Write or paste your form's text. A preview beside it shows the real form as you type.",
+          "Pick the leagues it's for. One form can cover all of them.",
+          "Connect your organization's own Stripe account, if you charge.",
+          "Choose **Open sign-ups**. A **Sign up a team** button appears on your public pages, and you get a link to share.",
+          "Captains make an account and sign up their team. Each team that gets in lands in its season, ready for the schedule.",
         ],
       },
+      "A sign-up is always for a team. The captain fills it in, and adds players if you ask for them.",
     ],
   },
   {
     id: "example",
     title: "A whole form, start to finish",
     blocks: ["First, all you'd write. Then the form it makes. **Try it:** choose the shirts and watch the total.", { form: TEAM }],
+  },
+  {
+    id: "leagues",
+    title: "One form for every league",
+    blocks: [
+      "Make one form for your organization, and tick the leagues that are open for registration. A `[league]` question lists them, each with its price and how many spots are left. **Try it:** pick a league with spots, then the full one.",
+      {
+        form: LEAGUES,
+        leagues: [
+          { name: "Tuesday volleyball", left: 9, price: 350 },
+          { name: "Thursday volleyball", left: 2, price: 350 },
+          { name: "Sunday hoops", left: 0, price: 400 },
+        ],
+      },
+      "Leagues that need different questions can have a form of their own.",
+    ],
+  },
+  {
+    id: "templates",
+    title: "Templates",
+    blocks: [
+      "Your organization will keep its forms as templates, so next season starts from the last one. Pick a template, change the dates and the leagues, and open it.",
+      {
+        mock: "templates",
+        says: "The organization's registration templates, each with its leagues and price, a Use button, and an Add a template button.",
+      },
+      {
+        list: [
+          "**Save as template** keeps any form: its questions, choices, prices, waiver, and how teams get in.",
+          "Dates, early sign-up emails and sign-ups never go into a template.",
+          "Changing a template doesn't change forms you already opened.",
+          "A few ready-made ones come with it: a simple team sign-up, one with rosters, and one where you approve teams.",
+          "All of your organization's admins can use them, in any of its leagues.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "opening",
+    title: "Open at an exact time",
+    blocks: [
+      "Write the day and the time, like `Opens: August 1, 2027 at noon`. You can share the link weeks before. Until then it'll show a countdown, and at noon the form will open by itself, for everyone at once.",
+      {
+        mock: "countdown",
+        says: "The form's page before it opens: the league, the day and time it opens, a countdown, and a button to log in and be ready.",
+      },
+      {
+        list: [
+          "Times are in your league's time zone, and the page says which.",
+          "Captains can make their account and get their answers ready early, so opening time isn't a typing race.",
+          "Spots go in the order teams finish signing up. A spot is held for a few minutes while a captain pays.",
+          "`Early sign-up` and `Closes` can have a time too. Without one, it's the start of the day, or the end of it for `Closes`.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "full",
+    title: "When a league fills up",
+    blocks: [
+      "Each league stops at its **Max number of teams**, from League settings. Teams after that go on the waitlist, in order. They don't pay, and they'll see their place in line.",
+      {
+        mock: "states",
+        says: "The button on the season's page changes by itself: before it opens, early sign-up, open with spots left, full with a waitlist, closed.",
+      },
+      {
+        list: [
+          "When a team drops out, you'll choose who gets the spot. The next in line is at the top.",
+          "They get a payment request, and a few days to pay before you offer it to someone else.",
+          "`Limit: 16 teams` uses a different number for this form. `Waitlist: no` closes sign-ups when it's full.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "approve",
+    title: "Approve teams yourself (optional)",
+    blocks: [
+      "You don't have to approve anyone: without this, teams get in and pay as they sign up, until the league is full. If you'd rather see everyone first and then decide, write `Approve: by hand`. **Every team then starts on the waitlist**, and nobody pays when they sign up.",
+      { form: BY_HAND },
+      "When you're ready, tick the teams you want and approve them together.",
+      {
+        mock: "approve",
+        says: "A list of the teams waiting, with a tick box for each, how many spots are left, and one Approve button for the ticked teams.",
+      },
+      "Approving sends each captain a payment request, by text or email. The team lands in your season once it's paid. If they don't pay in time, you'll get a note and can offer the spot to someone else.",
+      { mock: "request", says: "The message a captain gets: you're in, the amount, the day it's due, and a button to pay." },
+    ],
+  },
+  {
+    id: "early",
+    title: "Let some teams in early",
+    blocks: [
+      "Give returning teams, or anyone you choose, a head start. Add `Early sign-up: July 25, 2027` to the form, then paste their emails on its **Early sign-up** page. Each one gets a personal link that works before everyone else's.",
+      { mock: "early", says: "A list of invited emails with their team, and whether each link was sent, opened or used." },
+      {
+        list: [
+          "**Add last season's captains** fills in the list for you.",
+          "A link works for one team, so passing it around doesn't let others in.",
+          "You can hold spots for them. Spots nobody took open up to everyone on opening day.",
+          "The emails stay on that page. Never put them in the form's text.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "accounts",
+    title: "Captains have an account",
+    blocks: [
+      "To sign up a team, a captain makes a RecGames account with their email. It's a new kind of account, **Player**, next to **Owner** and **Admin**: it opens only their own teams, never your admin pages.",
+      {
+        mock: "account",
+        says: "The captain's page: each of their teams with where it stands (in and paid, or its place on the waitlist), their roster, and a button to pay or edit.",
+      },
+      {
+        list: [
+          "They see where each team stands, pay what they owe, and change their roster until you lock it.",
+          "Next season, their name and contact info are already filled in, and they can bring the same team back.",
+          "Signing up with the email you already have for a player connects the two, once they've confirmed it's theirs.",
+          "Players on a roster don't need an account.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "team-info",
+    title: "Rosters and anything else you want to know",
+    blocks: [
+      "Ask for whatever helps you plan. `[roster 8 to 14]` takes just the players' names, and `[players 8 to 14]` asks for an email or phone for each one too. **Try it:** add a player and pick some extras.",
+      { form: ROSTER },
+      "You pick which answers show as columns in your list of teams, so you can compare them side by side.",
+    ],
   },
   {
     id: "rules",
@@ -158,7 +293,7 @@ export const SECTIONS: RegistrationSection[] = [
         head: ["Type", "What you get"],
         rows: [
           ["`# Fall sign-up`", "The form's title, once, at the top"],
-          ["`Price: $400`", "A setting. They go under the title, before the first section"],
+          ["`Price: $400`", "A setting. They go under the title and its text, before the first section"],
           ["`## Your team`", "A new section"],
           ["`? Team name`", "A question"],
           ["`? Team name*`", "A question they have to answer"],
@@ -169,15 +304,21 @@ export const SECTIONS: RegistrationSection[] = [
           ["`Only if: Shirts is Yes`", "Asks the question above it only after that answer"],
         ],
       },
-      "If a line doesn't make sense, the preview says which one and how to fix it. Nothing opens until it's right.",
+      "If a line doesn't make sense, the preview will say which one and how to fix it. Nothing opens until it's right.",
     ],
   },
   {
     id: "types",
     title: "Every kind of question",
     blocks: [
-      { head: ["Write", "What it asks"], rows: Object.entries(QUESTION_TYPES).map(([type, what]) => [`\`[${type}]\``, what]) },
-      "`[players 6 to 12]` asks for a roster: a name and an email or phone for each player, at least 6 and at most 12. They're added to the team.",
+      {
+        head: ["Write", "What it asks"],
+        rows: [
+          ...Object.entries(QUESTION_TYPES).map(([type, what]) => [`\`[${type}]\``, what]),
+          ["`[roster 6 to 12]`", "The players' names, at least 6 and at most 12"],
+          ["`[players 6 to 12]`", "The same, with an email or phone for each. They're added to the team"],
+        ],
+      },
       { form: EVERYTHING },
     ],
   },
@@ -188,35 +329,24 @@ export const SECTIONS: RegistrationSection[] = [
       {
         head: ["Write", "What it does"],
         rows: [
-          ["`For: a team`", "Who's signing up: `a team` or `a player`"],
-          ["`Season: Fall 2027`", "The season they go into"],
-          ["`Opens: August 1, 2027`", "The day it opens, at midnight in your league's time zone. Without it, it opens when you say so"],
+          [
+            "`Opens: August 1, 2027 at noon`",
+            "When it opens, in your league's time zone. Times look like `noon` or `7:30 PM`. Without this line, it opens when you say so",
+          ],
+          ["`Early sign-up: July 25, 2027 at 9 AM`", "When early links start to work"],
           ["`Closes: August 27, 2027`", "The last day to sign up"],
-          ["`Limit: 16 teams`", "Closes by itself when it's full"],
-          ["`Waitlist: yes`", "When it's full, people can join a waitlist. Nobody on it pays until you let them in"],
-          ["`Price: $400`", "What a sign-up costs. Leave it out if it's free"],
+          ["`Approve: by hand`", "Everyone starts on the waitlist, and you choose. Without it, teams get in right away until it's full"],
+          ["`Limit: 16 teams`", "Instead of the league's **Max number of teams**"],
+          ["`Waitlist: no`", "Closes sign-ups when it's full, with no waitlist"],
+          ["`Price: $400`", "What a team pays. Leave it out if it's free, or if each league has its own price"],
           ["`Price: $60 per player`", "The price for each player on the roster"],
           ["`Price: $350 until August 15, then $400`", "An early price"],
           ["`Deposit: $100`", "Pay this much now, and the rest by the closing day"],
+          ["`Pay within: 3 days`", "How long an approved team has to pay"],
           ["`Code: RETURNING $25 off`", "A discount code people can type in. The code itself never shows on the form"],
         ],
       },
     ],
-  },
-  {
-    id: "players",
-    title: "Players without a team",
-    blocks: ["A second form can take players one at a time. You put them on teams, or make a team of them.", { form: PLAYER }],
-  },
-  {
-    id: "prices",
-    title: "Prices that add up",
-    blocks: ["The total follows the answers. **Try it:** change the number of players and pick some extras.", { form: PRICES }],
-  },
-  {
-    id: "only-if",
-    title: "Questions that depend on an answer",
-    blocks: ["Keep a form short by asking only what matters. **Try it:** say yes to shirts.", { form: WHEN }],
   },
   {
     id: "waivers",
@@ -228,28 +358,23 @@ export const SECTIONS: RegistrationSection[] = [
     ],
   },
   {
-    id: "visitors",
-    title: "What people see on your site",
-    blocks: [
-      "The button on your season's page changes by itself.",
-      { mock: "states" },
-      "After paying, they see this and get it by email.",
-      { mock: "receipt" },
-    ],
-  },
-  {
     id: "you",
-    title: "What you see",
+    title: "What you'll see",
     blocks: [
-      { mock: "signups" },
+      {
+        mock: "signups",
+        says: "Every team in one list: team, captain, division and payment, with totals for teams in, paid and still owed.",
+      },
       {
         list: [
-          "Every sign-up in one list, with who has paid and what they still owe.",
-          "**Let in** someone from the waitlist, and they get a link to pay.",
-          "Change an answer, move a team to another division, or refund a payment.",
+          "Every sign-up in one list, by league, with who has paid and what they still owe.",
+          "Change an answer, move a team to another division or league, or refund a payment.",
+          "Send a payment request again, or mark a team paid in cash.",
           "Download everything as a spreadsheet.",
         ],
       },
+      "A captain who gets in and pays will see this, and get it by email:",
+      { mock: "receipt", says: "The team is in, its season and start date, and what was paid for." },
     ],
   },
   {
@@ -258,7 +383,7 @@ export const SECTIONS: RegistrationSection[] = [
     blocks: [
       {
         list: [
-          "The plan is to take payments with Stripe, into your league's own account. RecGames never holds your money.",
+          "The plan is to take payments with Stripe, into your organization's own account. RecGames never holds your money.",
           "Card numbers are typed on Stripe's page and never reach RecGames.",
           "Phone numbers, emails, signatures and files are only for your admins. They never show on your public pages.",
         ],
@@ -269,14 +394,15 @@ export const SECTIONS: RegistrationSection[] = [
     id: "tally",
     title: "Already use Tally?",
     blocks: [
-      "We're looking at letting you connect a form you made on Tally (tally.so) instead of writing one here. People would fill it in on your RecGames page, and their team would land in your season the same way.",
+      "We're looking at letting you connect a form you made on Tally (tally.so) instead of writing one here. Teams would fill it in on your RecGames page.",
       {
         head: ["", "Written here", "Made on Tally"],
         rows: [
           ["Who makes it", "You or an AI, as text", "You, on Tally's site"],
           ["The look", "Matches your site, light and dark", "Tally's design"],
           ["Teams and captains in your season", "By itself", "After you match its questions once"],
-          ["Limits, waitlist and divisions", "Follow your season", "Set in Tally"],
+          ["Max teams, waitlist and approving", "Built in", "In RecGames, after the form is sent"],
+          ["Payment after you approve a team", "Built in", "RecGames would send the request, not Tally"],
         ],
       },
     ],
@@ -291,25 +417,32 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 
 ## How to answer
 
-- Ask first for anything that matters and is missing: a team or a player signing up, the season's name, the days it opens and closes, the price and any early price, how many can sign up, divisions, roster size, extras, and the words of any waiver. Ask everything at once, and briefly.
+- Ask first for anything that matters and is missing: which leagues it's for, the days it opens and closes, whether teams get in right away or are approved by hand, whether some teams sign up early, the price and any early price, divisions, whether they want rosters (names only, or contact info too), extras, and the words of any waiver. Ask everything at once, and briefly.
 - Never invent prices, dates, rules or legal text. Use an obvious placeholder such as \`$PRICE\`, and list every placeholder after the form.
 - Don't write a waiver. Leave a placeholder for their own text, and say a lawyer should check it.
 - Give the whole form as one plain text block, ready to paste. When you change it, give all of it again.
 - Keep it short. Ask only what the organizer will use, and put the easy questions first.
 - Don't ask for card numbers, passwords, ID numbers, or health details beyond what the organizer says they need.
-- Use the special types where they fit, so the answers land in the season: \`[team name]\`, \`[team color]\`, \`[captain]\`, \`[player]\` and \`[players 6 to 12]\`. Don't ask for a captain's name, email and phone as three questions.
+- Use the special types where they fit, so the answers land in the season: \`[league]\`, \`[team name]\`, \`[team color]\`, \`[captain]\`, \`[roster 6 to 12]\` and \`[players 6 to 12]\`. Don't ask for a captain's name, email and phone as three questions.
+- A sign-up is for a team, never one player. Every form needs \`[team name]\` and \`[captain]\`. Use \`[league]\` when one form covers several leagues, and leave out \`Price\` then, since each league has its own.
+- Captains sign in first, so \`[captain]\` fills itself in from their account.
+- \`Approve: by hand\` is optional. Leave it out unless they want to choose teams.
+- Ask for names only (\`[roster …]\`) unless the organizer needs contact info. Never put anyone's email or phone in the form's text: early sign-up emails are typed in on RecGames.
+- With \`Approve: by hand\`, say on the form that they only pay if they get in.
 
 ## Exact rules
 
 - One thing to a line. Spaces at the start of a line and empty lines don't matter.
-- The first line is \`# Title\`. Then any text, then settings, then sections. Settings only count before the first \`##\`.
+- The first line is \`# Title\`. Then any text, then settings, then sections. A setting after the first section is a mistake, and so is text between the settings and the first section.
+- Dates are written \`August 1, 2027\`, and with a time \`August 1, 2027 at noon\` or \`August 1, 2027 at 7:30 PM\`. Ask what time it opens.
 - A question is \`? Words\`, then \`*\` if they must answer it, then its type in square brackets: \`? Email* [email]\`. No type means one line of text.
 - Under a question, in any order: its choices (\`- Choice\`), one note (\`> Note\`) and one \`Only if: Question is Answer\`.
 - \`[pick one]\`, \`[pick any]\` and \`[dropdown]\` need at least two choices.
 - \`Only if\` names a question above it, word for word without the \`*\`, and one of its answers. For \`[yes or no]\`, the answer is \`Yes\` or \`No\`.
 - Two questions can't have the same words.
-- A choice's price goes last on its line: \`+$120\` or \`-$50\`. Whole dollars, or dollars and cents.
-- \`Price: $60 per player\` needs a \`[players … to …]\` question.
+- No square brackets in a question's words.
+- A choice's price goes last on its line: \`+$120\` or \`-$50\`. Whole dollars, or dollars and cents. No other \`$\` in a choice.
+- \`Price: $60 per player\` needs a \`[roster … to …]\` or \`[players … to …]\` question.
 - No HTML and no Markdown beyond the marks here.
 
 ## Check before you answer
@@ -319,10 +452,10 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 3. No made-up facts, and every placeholder listed.
 4. You said it's coming soon.`;
 
-function blockMarkdown(b: RegistrationBlock): string | null {
+function blockMarkdown(b: RegistrationBlock): string {
   if (typeof b === "string")
     return b.replace(/ ?\*\*Try it:\*\*.*$/, "").replace("First, all you'd write. Then the form it makes.", "All you'd write:");
-  if ("mock" in b) return null;
+  if ("mock" in b) return `(A screen: ${b.says})`;
   if ("form" in b) return `\`\`\`text\n${b.form}\n\`\`\``;
   if ("list" in b) return b.list.map((t) => `- ${t}`).join("\n");
   if ("steps" in b) return b.steps.map((t, i) => `${i + 1}. ${t}`).join("\n");
@@ -331,6 +464,6 @@ function blockMarkdown(b: RegistrationBlock): string | null {
 
 /** Everything an agent needs to write a form: its instructions, then the guide people read. */
 export function agentMarkdown(): string {
-  const guide = SECTIONS.map((s) => `## ${s.title}\n\n${s.blocks.flatMap((b) => blockMarkdown(b) ?? []).join("\n\n")}`).join("\n\n");
+  const guide = SECTIONS.map((s) => `## ${s.title}\n\n${s.blocks.map(blockMarkdown).join("\n\n")}`).join("\n\n");
   return `${FOR_AGENTS}\n\n# The guide the organizer sees\n\n${INTRO}\n\n${guide}\n`;
 }

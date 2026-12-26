@@ -3,20 +3,36 @@
 import { useState } from "react";
 import { Checkbox, Field, Input, Select } from "@/components/ui";
 import { chipClass } from "@/components/chip-class";
-import { isAsked, priceLines, readPrice, type Answers, type Question, type RegistrationForm } from "@/lib/form-text";
+import {
+  isAsked,
+  paysLater,
+  pickedLeague,
+  priceLines,
+  readPrice,
+  type Answers,
+  type OpenLeague,
+  type Question,
+  type RegistrationForm,
+} from "@/lib/form-text";
+import { OptionCard } from "@/components/option-card";
 
 const dollars = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0 })}`;
 
 /** The form a guide example makes, to try out: it follows the answers and adds up the price, and sends nothing. */
-export function FormPreview({ form }: { form: RegistrationForm }) {
+export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; leagues?: OpenLeague[] }) {
   const [answers, setAnswers] = useState<Answers>({});
   const [tried, setTried] = useState(false);
   const set = (label: string, value: Answers[string]) => setAnswers((a) => ({ ...a, [label]: value }));
   const { settings } = form;
   const price = readPrice(settings.price);
-  const lines = priceLines(form, answers);
-  const total = lines.reduce((n, l) => n + l.amount, 0);
-  const deposit = readPrice(settings.deposit)?.now;
+  const league = pickedLeague(form, answers, leagues);
+  const later = paysLater(form, league);
+  const lines = priceLines(form, answers, leagues);
+  const total = Math.max(
+    0,
+    lines.reduce((n, l) => n + l.amount, 0),
+  );
+  const today = later ? 0 : Math.min(readPrice(settings.deposit)?.now ?? total, total);
   return (
     <div className="space-y-6 rounded-xl border border-neutral-200 p-4 sm:p-6 dark:border-neutral-800">
       <header className="space-y-1">
@@ -41,35 +57,42 @@ export function FormPreview({ form }: { form: RegistrationForm }) {
                 {x.text}
               </p>
             ) : (
-              isAsked(form, x, answers) && <Ask key={x.label} q={x} value={answers[x.label]} onChange={(v) => set(x.label, v)} />
+              isAsked(form, x, answers) && (
+                <Ask key={x.label} q={x} leagues={leagues} value={answers[x.label]} onChange={(v) => set(x.label, v)} />
+              )
             ),
           )}
         </section>
       ))}
       {lines.length > 0 && (
-        <dl className="space-y-1 border-t border-neutral-200 pt-4 text-sm tabular-nums dark:border-neutral-800" aria-live="polite">
-          {lines.map((l) => (
-            <div key={l.label} className="flex justify-between gap-4">
-              <dt>{l.label}</dt>
-              <dd>{dollars(l.amount)}</dd>
+        <div className="space-y-1 border-t border-neutral-200 pt-4 text-sm tabular-nums dark:border-neutral-800" aria-live="polite">
+          <dl className="space-y-1">
+            {lines.map((l) => (
+              <div key={l.label} className="flex justify-between gap-4">
+                <dt>{l.label}</dt>
+                <dd>{dollars(l.amount)}</dd>
+              </div>
+            ))}
+            <div className="flex justify-between gap-4 text-base font-semibold">
+              <dt>{later ? "If you get in" : "Total"}</dt>
+              <dd>{dollars(total)}</dd>
             </div>
-          ))}
-          <div className="flex justify-between gap-4 text-base font-semibold">
-            <dt>Total</dt>
-            <dd>{dollars(total)}</dd>
-          </div>
-          {deposit && (
-            <div className="flex justify-between gap-4 font-medium text-emerald-700 dark:text-emerald-400">
-              <dt>Due today</dt>
-              <dd>{dollars(Math.min(deposit, total))}</dd>
-            </div>
-          )}
+            {today !== total && (
+              <div className="flex justify-between gap-4 font-medium text-emerald-700 dark:text-emerald-400">
+                <dt>Due today</dt>
+                <dd>{dollars(today)}</dd>
+              </div>
+            )}
+          </dl>
           {price?.until && (
             <p className="text-neutral-500">
               Early price until {price.until}, then {dollars(price.later!)}
             </p>
           )}
-        </dl>
+          {later && settings["pay within"] && (
+            <p className="text-neutral-500">We&apos;ll send your captain a payment request, due in {settings["pay within"]}</p>
+          )}
+        </div>
       )}
       <div className="space-y-2">
         <button
@@ -77,7 +100,7 @@ export function FormPreview({ form }: { form: RegistrationForm }) {
           onClick={() => setTried(true)}
           className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 font-medium text-white hover:bg-emerald-700"
         >
-          {lines.length ? `Pay ${dollars(deposit ? Math.min(deposit, total) : total)}` : "Send"}
+          {later ? "Join the waitlist" : today > 0 ? `Pay ${dollars(today)}` : "Sign up"}
         </button>
         <p role="status" className="text-center text-sm text-amber-700 dark:text-amber-400">
           {tried && "This is an example, so nothing was sent."}
@@ -87,11 +110,42 @@ export function FormPreview({ form }: { form: RegistrationForm }) {
   );
 }
 
-function Ask({ q, value, onChange }: { q: Question; value: Answers[string] | undefined; onChange: (v: Answers[string]) => void }) {
+function Ask({
+  q,
+  leagues,
+  value,
+  onChange,
+}: {
+  q: Question;
+  leagues: OpenLeague[];
+  value: Answers[string] | undefined;
+  onChange: (v: Answers[string]) => void;
+}) {
+  const required = q.required || undefined;
   const label = q.required ? `${q.label} *` : q.label;
-  const text = { value: String(value ?? ""), onChange: (e: { target: { value: string } }) => onChange(e.target.value) };
+  const text = { required, value: String(value ?? ""), onChange: (e: { target: { value: string } }) => onChange(e.target.value) };
   const hint = q.hint ?? undefined;
   switch (q.type) {
+    case "league":
+      return (
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm font-medium">{label}</legend>
+          <div className="grid gap-2 pt-1">
+            {leagues.map((l) => (
+              <OptionCard
+                key={l.name}
+                type="radio"
+                name="example-league"
+                value={l.name}
+                label={l.name}
+                hint={`${dollars(l.price)} · ${l.left ? `${l.left} spots left` : "Full, join the waitlist"}`}
+                on={value === l.name}
+                onChange={() => onChange(l.name)}
+              />
+            ))}
+          </div>
+        </fieldset>
+      );
     case "pick one":
     case "pick any":
     case "yes or no": {
@@ -134,7 +188,15 @@ function Ask({ q, value, onChange }: { q: Question; value: Answers[string] | und
         </Field>
       );
     case "checkbox":
-      return <Checkbox label={label} hint={hint} checked={value === "Yes"} onChange={(e) => onChange(e.target.checked ? "Yes" : "")} />;
+      return (
+        <Checkbox
+          label={label}
+          hint={hint}
+          required={required}
+          checked={value === "Yes"}
+          onChange={(e) => onChange(e.target.checked ? "Yes" : "")}
+        />
+      );
     case "long text":
       return (
         <Field label={label} hint={hint}>
@@ -146,10 +208,28 @@ function Ask({ q, value, onChange }: { q: Question; value: Answers[string] | und
         </Field>
       );
     case "captain":
-    case "player":
-      return <Person legend={label} hint={hint} />;
+      return (
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium">{label}</p>
+          <div className="rounded-lg border border-neutral-200 px-3 py-2 dark:border-neutral-800">
+            <p className="font-medium">Robin Vale</p>
+            <p className="text-sm text-neutral-500">robin@example.com · 555-0100</p>
+          </div>
+          <p className="text-xs text-neutral-500">{hint ?? "From your account"}</p>
+        </div>
+      );
+    case "roster":
     case "players":
-      return <Roster legend={label} hint={hint} {...q.players!} count={Number(value ?? q.players!.min)} onCount={onChange} />;
+      return (
+        <Roster
+          legend={label}
+          hint={hint}
+          contacts={q.type === "players"}
+          {...q.count!}
+          count={Number(value ?? q.count!.min)}
+          onCount={onChange}
+        />
+      );
     case "file":
       return (
         <div className="space-y-1.5">
@@ -183,24 +263,10 @@ function Ask({ q, value, onChange }: { q: Question; value: Answers[string] | und
   }
 }
 
-function Person({ legend, hint }: { legend: string; hint?: string }) {
-  return (
-    <fieldset className="space-y-3">
-      <legend className="mb-1 text-sm font-medium">{legend}</legend>
-      <div className="grid grid-cols-2 gap-3">
-        <Input placeholder="First name" aria-label="First name" autoComplete="off" />
-        <Input placeholder="Last name" aria-label="Last name" autoComplete="off" />
-        <Input placeholder="Email" aria-label="Email" autoComplete="off" />
-        <Input placeholder="Phone" aria-label="Phone" autoComplete="off" />
-      </div>
-      {hint && <p className="text-xs text-neutral-500">{hint}</p>}
-    </fieldset>
-  );
-}
-
 function Roster({
   legend,
   hint,
+  contacts,
   min,
   max,
   count,
@@ -208,6 +274,8 @@ function Roster({
 }: {
   legend: string;
   hint?: string;
+  /** An email or phone for each too */
+  contacts: boolean;
   min: number;
   max: number;
   count: number;
@@ -218,14 +286,14 @@ function Roster({
     <fieldset className="space-y-2">
       <legend className="mb-1 text-sm font-medium">{legend}</legend>
       <p className="text-xs text-neutral-500">
-        {count} players. {min} to {max} can sign up. {hint}
+        {count} players. {min} to {max} can be on a team.
       </p>
       {/* The first few: enough to show what a row is */}
       {Array.from({ length: Math.min(count, 3) }, (_, i) => (
-        <div key={i} className="grid grid-cols-[1.5rem_1fr_1fr] items-center gap-2">
+        <div key={i} className={`grid items-center gap-2 ${contacts ? "grid-cols-[1.5rem_1fr_1fr]" : "grid-cols-[1.5rem_1fr]"}`}>
           <span className="text-sm text-neutral-500 tabular-nums">{i + 1}</span>
           <Input placeholder="Name" aria-label={`Player ${i + 1}'s name`} autoComplete="off" />
-          <Input placeholder="Email or phone" aria-label={`Player ${i + 1}'s email or phone`} autoComplete="off" />
+          {contacts && <Input placeholder="Email or phone" aria-label={`Player ${i + 1}'s email or phone`} autoComplete="off" />}
         </div>
       ))}
       {count > 3 && <p className="pl-8 text-sm text-neutral-500">and {count - 3} more</p>}
@@ -237,6 +305,7 @@ function Roster({
           Remove one
         </button>
       </div>
+      {hint && <p className="text-xs text-neutral-500">{hint}</p>}
     </fieldset>
   );
 }

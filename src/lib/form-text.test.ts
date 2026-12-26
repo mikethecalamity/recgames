@@ -1,20 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { isAsked, priceLines, QUESTION_TYPES, readForm, readPrice, type Question } from "./form-text";
+import {
+  isAsked,
+  paysLater,
+  priceLines,
+  QUESTION_TYPES,
+  readForm,
+  readPrice,
+  SETTING_NAMES,
+  type Answers,
+  type Question,
+} from "./form-text";
 import { agentMarkdown, SECTIONS } from "./registration-guide";
 
 const examples = SECTIONS.flatMap((s) =>
   s.blocks.flatMap((b) => (typeof b === "object" && "form" in b ? [{ title: s.title, form: b.form }] : [])),
 );
 const questions = (source: string) => readForm(source).sections.flatMap((s) => s.items.filter((x): x is Question => x.kind === "question"));
+const problems = (body: string) => readForm(`# F\n${body}`).problems.join("\n");
+const rows = (id: string) => SECTIONS.find((s) => s.id === id)!.blocks.flatMap((b) => (typeof b === "object" && "rows" in b ? b.rows : []));
 
 describe("the registration guide", () => {
   it.each(examples)("$title: its form has no problems", ({ form }) => {
     expect(readForm(form).problems).toEqual([]);
     expect(questions(form).length).toBeGreaterThan(1);
   });
+  it("lists every setting, and each one it shows is right", () => {
+    const shown = rows("settings").map(([code]) => code.slice(1, -1));
+    expect(new Set(shown.map((s) => s.split(":")[0].toLowerCase()))).toEqual(new Set(SETTING_NAMES));
+    for (const s of shown) expect(problems(`${s}\n## A\n? P [roster 1 to 2]`)).toBe("");
+  });
   it("shows every kind of question, and tells an agent everything, starting with that it isn't live", () => {
     const used = new Set(examples.flatMap((e) => questions(e.form).map((q) => q.type)));
-    expect([...Object.keys(QUESTION_TYPES), "players"].filter((t) => !used.has(t as Question["type"]) && t !== "team color")).toEqual([]);
+    expect([...Object.keys(QUESTION_TYPES), "roster", "players"].filter((t) => !used.has(t as Question["type"]))).toEqual(["team color"]);
     const md = agentMarkdown();
     expect(md.slice(0, 200)).toContain("coming soon");
     for (const s of SECTIONS) expect(md).toContain(`## ${s.title}`);
@@ -25,9 +42,9 @@ describe("the registration guide", () => {
 describe("a form's text", () => {
   it("reads settings, sections, choices, notes and conditions", () => {
     const f = readForm(
-      "# Fall\nHello\nPrice: $400\n## Team\nNote: read this\n? Shirts* [pick one]\n- No\n- Yes +$120\n? Size\n> Small runs big\nOnly if: Shirts is Yes",
+      "# Fall\nHello\nPrice: $1,200\n## Team\nNote: read this\n? Shirts * [pick one]\n- No\n- Yes +$1,000.50\n? Size\n> Small runs big\nOnly if: Shirts is Yes",
     );
-    expect(f).toMatchObject({ title: "Fall", intro: ["Hello"], settings: { price: "$400" }, problems: [] });
+    expect(f).toMatchObject({ title: "Fall", intro: ["Hello"], settings: { price: "$1,200" }, problems: [] });
     expect(f.sections[0].items).toMatchObject([
       { kind: "text", text: "Note: read this" },
       {
@@ -35,29 +52,59 @@ describe("a form's text", () => {
         required: true,
         choices: [
           { label: "No", adds: 0 },
-          { label: "Yes", adds: 120 },
+          { label: "Yes", adds: 1000.5 },
         ],
       },
       { label: "Size", type: "text", required: false, hint: "Small runs big", when: { question: "Shirts", answer: "Yes" } },
     ]);
   });
-  it("says what's wrong, and on which line", () => {
-    const p = readForm("## A\n? Color [colour]\n? Pick [pick one]\n- One\n? Twice\n? Twice\n? Why\nOnly if: Nothing is Yes").problems;
-    expect(p.join("\n")).toMatch(
-      /Line 2: .*\[colour\][^]*Line 6: "Twice" is asked twice[^]*Line 8: Only if[^]*title[^]*"Pick" needs at least two/,
+  it.each([
+    ["## A\n? Color [colour]", /Line 3: .*\[colour\]/],
+    ["## A\n? C [constructor]", /no question type/],
+    ["## A\n? Team name [team name]*", /a question goes/],
+    ["## A\n? [email]", /a question goes/],
+    ["## A\n? P [roster 9 to 2]", /9 is more than 2/],
+    ["## A\n? Pick [pick one]\n- One", /at least two choices/],
+    ["## A\n? Twice\n? Twice", /asked twice/],
+    ["## A\n? Why\nOnly if: Nothing is Yes", /name a question above/],
+    ["## A\n? Me [yes or no]\nOnly if: Me is Yes", /name a question above/],
+    ["## A\n? B [yes or no]\n? C\nOnly if: B is yes", /answers to "B" are Yes, No/],
+    ["## A\n? B [pick one]\n- X +$7.5\n- Y", /price goes last/],
+    ["Price: 400 bucks", /Price should look like/],
+    ["Opens: August 1, 2027 at lunch", /Opens should look like/],
+    ["Deposit: 100", /Deposit should look like/],
+    ["Approve: maybe", /right away or by hand/],
+    ["Price: $5 per player\n## A\n? B", /needs a roster/],
+    ["Price: $5\nPrize: $4", /isn't a setting/],
+    ["## A\nCode: X $25 off", /goes above the first section/],
+  ])("says what's wrong with %j", (body, what) => expect(problems(body)).toMatch(what));
+  it("matches a question with 'is' in it, and asks only when its answer fits", () => {
+    const f = readForm(
+      "# F\n## A\n? Is this what is wanted? [yes or no]\n? Then [yes or no]\nOnly if: Is this what is wanted? is Yes\n? Last\nOnly if: Then is No",
     );
-    expect(readForm("# F\nPrice: 400 bucks\n## A\n? Q [pick one]\n- A\n- B\n? R\nOnly if: Q is C").problems).toHaveLength(2);
+    expect(f.problems).toEqual([]);
+    const [, , last] = f.sections[0].items as Question[];
+    expect(isAsked(f, last, { "Is this what is wanted?": "Yes", Then: "No" })).toBe(true);
+    // Its question was hidden again, so its old answer doesn't count
+    expect(isAsked(f, last, { "Is this what is wanted?": "No", Then: "No" })).toBe(false);
   });
   it("adds up the price, and leaves out choices nobody is asked about", () => {
     const f = readForm(
-      "# F\nPrice: $45 per player\n## A\n? Players [players 8 to 14]\n? Shirts [yes or no]\n? Kind [pick one]\n- Plain +$10\n- Nice +$20\nOnly if: Shirts is Yes\n? Back [pick one]\n- No\n- Yes -$50",
+      "# F\nPrice: $45 per player\n## A\n? Players [roster 8 to 14]\n? Shirts [yes or no]\n? Kind [pick one]\n- Plain +$10\n- Nice +$20\nOnly if: Shirts is Yes\n? Back [pick one]\n- No\n- Yes -$50",
     );
-    const total = (a: Parameters<typeof priceLines>[1]) => priceLines(f, a).reduce((n, l) => n + l.amount, 0);
+    const total = (a: Answers) => priceLines(f, a).reduce((n, l) => n + l.amount, 0);
     expect(total({})).toBe(360);
     expect(total({ Players: 10, Back: "Yes" })).toBe(400);
     expect(total({ Shirts: "Yes", Kind: "Nice" })).toBe(380);
     expect(total({ Shirts: "No", Kind: "Nice" })).toBe(360);
-    expect(isAsked(f, f.sections[0].items[2] as Question, { Shirts: "Yes" })).toBe(true);
     expect(readPrice("$350 until August 15, then $400")).toMatchObject({ now: 350, until: "August 15", later: 400 });
+  });
+  it("uses the picked league's price, and asks for no money from a team that waits", () => {
+    const f = readForm("# F\n## A\n? Which? [league]");
+    const open = { name: "Tuesday", left: 2, price: 350 };
+    const full = { name: "Sunday", left: 0, price: 400 };
+    expect(priceLines(f, {}, [open, full])).toEqual([]);
+    expect(priceLines(f, { "Which?": "Sunday" }, [open, full])).toEqual([{ label: "Sunday", amount: 400 }]);
+    expect([paysLater(f, open), paysLater(f, full), paysLater(readForm("# F\nApprove: by hand"), open)]).toEqual([false, true, true]);
   });
 });

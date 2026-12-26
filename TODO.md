@@ -29,6 +29,8 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
 
 ## Registration (Mike, Dec 23; high, ready by about March 2027)
 
+What it has to do is in `docs/spec/registration.md`, with mockups at `/help/registration`.
+
 - [ ] Someone registers a team for a season and pays online: a public sign-up page per season, opening and closing dates,
       a price, a team limit, and the team landing in the season once it's paid.
 - [ ] Forms written as plain text, by hand or by AI, as `/help/registration` shows (the reader, `form-text.ts`, is built and tested).

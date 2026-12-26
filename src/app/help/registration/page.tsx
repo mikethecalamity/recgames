@@ -5,16 +5,26 @@ import { agentMarkdown, INTRO, SECTIONS } from "@/lib/registration-guide";
 import { pageMeta } from "@/lib/seo";
 import { CodeBox, GuideSections, guideLabel } from "../guide";
 import { FormPreview } from "./form-preview";
-import { Receipt, Signups, States } from "./mocks";
+import { Account, Approve, Countdown, Early, Receipt, Request, Signups, States, Templates } from "./mocks";
 
 export const metadata = {
   title: "Registration forms (coming soon)",
-  ...pageMeta("/help/registration", "Coming soon: team and player sign-ups, with payment, on your RecGames site."),
+  ...pageMeta("/help/registration", "Coming soon: team sign-ups with payment, a waitlist and early links, on your RecGames site."),
   // Not for search results until it's real
   robots: { index: false },
 };
 
-const MOCKS = { states: States, signups: Signups, receipt: Receipt };
+const MOCKS = {
+  states: States,
+  signups: Signups,
+  receipt: Receipt,
+  approve: Approve,
+  request: Request,
+  early: Early,
+  account: Account,
+  countdown: Countdown,
+  templates: Templates,
+};
 
 /** What registration forms will be, with examples to try. Nothing here works yet (Mike, Dec 26). */
 export default function RegistrationHelp() {
@@ -41,13 +51,18 @@ export default function RegistrationHelp() {
         block={(b) => {
           if ("mock" in b) {
             const Mock = MOCKS[b.mock];
-            return <Mock />;
+            return (
+              <figure className="space-y-2">
+                <figcaption className={guideLabel}>Mockup</figcaption>
+                <Mock />
+              </figure>
+            );
           }
           return (
             <div className="space-y-3">
               <CodeBox kind="What you write" code={b.form} wrap />
               <p className={guideLabel}>The form it makes (example)</p>
-              <FormPreview form={readForm(b.form)} />
+              <FormPreview form={readForm(b.form)} leagues={b.leagues} />
             </div>
           );
         }}
