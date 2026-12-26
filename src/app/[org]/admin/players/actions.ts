@@ -707,12 +707,18 @@ export async function setPlayersActive(
 
   let blocked: { id: string; name: string; season: string }[] = [];
   if (!active) {
-    type OnTeam = { player_id: string; players: { first_name: string; last_name: string }; teams: { seasons: { name: string } } };
+    type OnTeam = {
+      player_id: string;
+      players: { first_name: string; last_name: string };
+      teams: { seasons: { id: string; name: string } };
+    };
+    // Every league's seasons count, even private ones this admin can't see: those aren't named
+    const db = createAdminClient();
     const found = await Promise.all(
       chunks(ids).map((some) =>
-        supabase
+        db
           .from("team_players")
-          .select("player_id, players!inner(org_id, first_name, last_name), teams!inner(seasons!inner(name, archived_at))")
+          .select("player_id, players!inner(org_id, first_name, last_name), teams!inner(seasons!inner(id, name, archived_at))")
           .in("player_id", some)
           .eq("players.org_id", org.id)
           .is("teams.seasons.archived_at", null)
@@ -721,12 +727,19 @@ export async function setPlayersActive(
     );
     if (found.some((f) => f.error)) return { error: "Couldn't update them." };
     const onTeams = found.flatMap((f) => f.data ?? []);
+    const { data: seen, error: seenError } = await supabase
+      .from("seasons")
+      .select("id")
+      .in("id", [...new Set(onTeams.map((r) => r.teams.seasons.id))])
+      .returns<{ id: string }[]>();
+    if (seenError) return { error: "Couldn't update them." };
+    const visible = new Set(seen.map((s) => s.id));
     const busy = new Map<string, { id: string; name: string; season: string }>();
     for (const r of onTeams)
       busy.set(r.player_id, {
         id: r.player_id,
         name: fullName(r.players.first_name, r.players.last_name) || "A player",
-        season: r.teams.seasons.name,
+        season: visible.has(r.teams.seasons.id) ? r.teams.seasons.name : "a private season",
       });
     blocked = [...busy.values()];
   }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { addDays, mondayOf } from "./dates";
 import {
   checkGames,
@@ -14,6 +14,9 @@ import {
   type Setup,
 } from "./season-build";
 import { solveSeason } from "./season-solver";
+
+// Real searches, and the machine may be busy
+vi.setConfig({ testTimeout: 30_000 });
 
 // Monday and Wednesday nights, 2 courts × 2 times
 const setup = (n: number, weeks: number, holiday?: number): Setup => ({

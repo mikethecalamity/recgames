@@ -15,6 +15,7 @@ Brackets, seeds, dates and moving games. With divisions, also read `docs/spec/di
 - **Playoff games** (Mike, Dec 23): under the brackets, by night, looking like the schedule builder. **Edit** changes a game's date,
   time or venue. A game moved that way says "Moved" and stays put when the brackets are saved again, unless its bracket's games change;
   **Reset** (or **Reset all**) puts it back where the settings place it. Scored games are locked.
+- The final gets the first venue when the third-place game is beside it, if both are the same length (Dec 26).
 - **Playoff order is kept** (Mike, Dec 23; `outOfOrder`): a game can't start before the games its teams come from are over, in its own
   bracket or another (the Toilet Bowl before the Finals its winner goes on to), and a bracket's earlier rounds don't start after later
   ones. Neither the settings nor Edit saves otherwise, and Change a night can't move a playoff night past another.

@@ -385,14 +385,10 @@ export function solveCalendar(input: SolverInput, movesPerRule: number): SolverR
       out[1] = 0;
       for (let k = 0; k < nights.length; k++)
         if (!div.first || done < 0 || k < done) out[0] += Math.max(0, crossed[k] - (div.first ? spare[k] : 0));
-      // Then each pair as often as asked
-      if (div.meetings)
-        for (let a = 0; a < n; a++)
-          for (let b = a + 1; b < n; b++) if (div.first || !crosses(a, b)) out[0] += Math.abs(met[b * n + a] - div.meetings);
     }
     // bye_balance is the season totals, counted first
     for (let t = 0; t < n; t++) {
-      // Pairs meeting as often as asked settle it: a bigger division plays more
+      // With a number of meetings asked for, pairs come first (out[2]): a bigger division plays more games
       if (!div?.meetings) out[div ? 1 : 0] += Math.max(0, played[t] - most, least - played[t]);
       out[at.home_away] += Math.max(0, Math.max(home[t], played[t] - home[t]) - Math.ceil(played[t] / 2));
       for (const d of dims) {

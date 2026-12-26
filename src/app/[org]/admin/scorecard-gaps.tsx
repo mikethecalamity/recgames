@@ -149,7 +149,7 @@ async function Gaps(props: Props) {
     return (
       <details className={amber}>
         <summary className="cursor-pointer font-medium">
-          <Icon name="warning" label="Warning" /> {gaps.length} people have contact info missing for scorecards
+          <Icon name="warning" label="Warning" /> {new Set(gaps.map((g) => g.id)).size} people have contact info missing for scorecards
         </summary>
         <GapList {...{ gaps, props }} />
       </details>

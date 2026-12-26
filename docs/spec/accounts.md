@@ -41,7 +41,7 @@ Signing in, the site console, organization and league admin, privacy, web addres
   Lists of organizations show their logos. Season tiles: Settings, Venues, Teams, Referees,
   Schedule (Referees above it: Mike, Dec 23), Scores and Playoffs; **View schedule** opens the public page.
 - **League admin** (`/<org>/admin/leagues/<league>`): settings (name, homepage, private, sport, time zone, who enters scores,
-  tiebreaker order, match format, volleyball scoring), and admins: owners and admins, email invites, at least one owner
+  ranking order, match format, volleyball scoring), and admins: owners and admins, email invites, at least one owner
   always. Owners manage admins. Changes go to the activity log.
 - **New league** is only the form; the leagues themselves are listed on the organization's dashboard (Mike, Dec 23).
 - **League settings with one league** (Mike, Dec 23) leave out the league's name, web address and homepage: they're the

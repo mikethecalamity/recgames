@@ -251,4 +251,20 @@ describe("nights that can't hold a full round", () => {
       ["n1,n2", "n1,n3", "n1,n4", "n2,n3", "n2,n4", "n3,n4", "s1,s2", "s1,s3", "s2,s3"].map((k) => `${k} ${meetings}`),
     );
   });
+  it("Improve puts back a pair count that's off", () => {
+    const setup = lopsided(6);
+    const settings = { ...own, meetings: 2 };
+    const games = make(setup, settings);
+    // A South pair takes a North pair's game, on a night when neither South team plays
+    const at = games.findIndex((g) => {
+      const on = games.filter((x) => x.night === g.night).flatMap((x) => [x.home, x.away]);
+      return g.home[0] === "n" && ["s1", "s2", "s3"].filter((t) => !on.includes(t)).length >= 2;
+    });
+    const busy = games.filter((x) => x.night === games[at].night).flatMap((x) => [x.home, x.away]);
+    const [home, away] = ["s1", "s2", "s3"].filter((t) => !busy.includes(t));
+    let out = games.map((g, i) => (i === at ? { ...g, home, away } : g));
+    expect(new Set([...pairs(out).values()].map((l) => l.length))).not.toEqual(new Set([2]));
+    improve(setup, settings, out, "low", (g) => g && (out = g));
+    expect(new Set([...pairs(out).values()].map((l) => l.length))).toEqual(new Set([2]));
+  });
 });
