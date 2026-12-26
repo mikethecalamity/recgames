@@ -13,7 +13,7 @@ export const metadata = {
 function Shot({ name, about }: { name: ShotName; about: string }) {
   const frame = "w-full rounded-xl border border-neutral-300 dark:border-neutral-700";
   return (
-    <figure className="w-full max-w-80 space-y-2">
+    <figure className="w-full max-w-72 space-y-2">
       {(["light", "dark"] as const).map((theme) => (
         <Image
           key={theme}

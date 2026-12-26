@@ -51,6 +51,8 @@ What visitors see: organization, season, team and match pages, standings, calend
   (`/help/custom-pages`, linked from Pages and its editor), with examples shown as a real page would. **Copy Markdown for AI**
   at its top right copies the same guide plus exact rules, light and dark colors and design advice, to paste into an AI that
   then builds the page. Both come from `custom-pages-guide.ts`: change it whenever pages can do something new.
+- **Running your league** (`/help/admin`, Mike, Dec 26) explains every admin screen, with pictures in light and dark. Its words are in
+  `admin-guide.ts`: a change to an admin screen updates them too, and `tools/help-shots` retakes the pictures.
 - **Registration forms** (`/help/registration`, Mike, Dec 26) is a **Coming soon** guide: what registration will do, with mockups and
   examples to try. Nothing on it is real yet, so it's left out of search engines and the sitemap. A form is plain text, by hand or by AI;
   `form-text.ts` reads it, and the examples run through it. The words are in `registration-guide.ts`.

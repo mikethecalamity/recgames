@@ -12,7 +12,7 @@ export type AdminSection = { id: string; title: string; blocks: AdminBlock[] };
 
 /** Each picture's height, at 390 wide */
 export const SHOTS = {
-  activity: 460,
+  activity: 320,
   admins: 770,
   "change-night": 900,
   checker: 760,
