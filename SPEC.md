@@ -94,5 +94,5 @@ RecDraft's sister app or talk about drafting.
   migration is applied and there are no new runtime errors.
 - Run one test file with `npx vitest run --dir src <file>`; without `--dir src`, copies in agent worktrees run too.
 - Mike does these in dashboards: Vercel and Supabase settings, email templates (`supabase/email-templates`), Twilio.
-- Scheduled scorecards: Supabase calls the site every minute (`docs/scores.md`, Scheduler). Secrets live only in Vercel and
-  Supabase Vault, never in the repository.
+- Scheduled scorecards: Supabase checks every minute and calls the site only when one could be due (`docs/scores.md`,
+  Scheduler). Secrets live only in Vercel and Supabase Vault, never in the repository.
