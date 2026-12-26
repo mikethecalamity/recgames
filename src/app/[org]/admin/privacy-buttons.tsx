@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/icon";
 import { useState, useTransition } from "react";
 import { setLeaguePrivate } from "@/app/[org]/admin/leagues/[league]/actions";
 import { setSeasonArchived, setSeasonPrivate } from "@/app/[org]/admin/leagues/[league]/seasons/actions";
@@ -42,7 +43,17 @@ function LockButton({
         className={lockClass}
         onClick={() => confirm(isPrivate ? makePublic : makePrivate) && run(() => save(!isPrivate))}
       >
-        {pending ? "Saving…" : isPrivate ? "🌐 Make public" : "🔒 Make private"}
+        {pending ? (
+          "Saving…"
+        ) : isPrivate ? (
+          <>
+            <Icon name="public" /> Make public
+          </>
+        ) : (
+          <>
+            <Icon name="lock" /> Make private
+          </>
+        )}
       </button>
     </span>
   );

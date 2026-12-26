@@ -7,7 +7,7 @@ export async function SeasonRefsTile({ href, supabase, eventId }: { href: string
   // A failed read isn't "no refs"
   const data = await seasonRefs(supabase, eventId).catch(() => null);
   return (
-    <Tile href={href} title="Referees" icon="🧑‍⚖️">
+    <Tile href={href} title="Referees" icon="ref">
       {!data
         ? "Couldn't load refs"
         : data.ids.length

@@ -63,7 +63,7 @@ export async function PlayersTile({
     )
   ).length;
   return (
-    <Tile href={`/${orgSlug}/admin/players`} title="Players" icon="👥">
+    <Tile href={`/${orgSlug}/admin/players`} title="Players" icon="people">
       {players.length ? `${players.length} player${players.length === 1 ? "" : "s"}` : "Add your players and their info"}
       {duplicates > 0 && (
         <span className="text-amber-600 dark:text-amber-400">

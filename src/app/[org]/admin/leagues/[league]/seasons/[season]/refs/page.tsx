@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icon";
 import { byTimeThenVenue, venueLabel } from "@/lib/venue-label";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -181,7 +182,7 @@ async function Refs({ params }: { params: Params }) {
       </details>
       {warnings.get(g.id)?.map((w) => (
         <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
-          ⚠ {w}
+          <Icon name="warning" /> {w}
         </p>
       ))}
     </li>
@@ -300,7 +301,11 @@ async function Refs({ params }: { params: Params }) {
                   {dayLabel(d.plays_on)}
                   {d.is_playoffs && " · playoffs"}
                   {gaps > 0 && <span className="ml-2 text-sm font-normal text-amber-700 dark:text-amber-400">{gaps} without a ref</span>}
-                  {warned > 0 && <span className="ml-2 text-sm font-normal text-amber-700 dark:text-amber-400">⚠ {warned}</span>}
+                  {warned > 0 && (
+                    <span className="ml-2 text-sm font-normal text-amber-700 dark:text-amber-400">
+                      <Icon name="warning" /> {warned}
+                    </span>
+                  )}
                 </summary>
                 <div className="space-y-3 pt-3">
                   {mine.length > 0 && swap("Swap for the whole night", { dayId: d.id })}

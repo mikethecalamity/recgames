@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/icon";
 import { type CSSProperties, useState, useTransition, type ReactNode } from "react";
 import { inputClass } from "@/components/autosave";
 import { Checkbox } from "@/components/ui";
@@ -163,7 +164,7 @@ export function GameCard({
       {open < rows.length && <p className="text-xs text-neutral-500">{NOT_NEEDED}</p>}
       {warnings.map((w) => (
         <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
-          ⚠ {w}
+          <Icon name="warning" /> {w}
         </p>
       ))}
       {error && (

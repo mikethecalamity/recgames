@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/icon";
 import { useState, useTransition } from "react";
 import { inputClass } from "@/components/autosave";
 import { Card, Checkbox, Field, Input, Radio, Select } from "@/components/ui";
@@ -185,7 +186,11 @@ export function NightForm({
           <Playoffs {...{ nights, night, change, today, playoffs, setPlayoffs, pending }} />
         )}
         {!ok
-          ? (kind !== "move" || to) && <p className="text-sm text-amber-700 dark:text-amber-400">⚠ {plan.error}</p>
+          ? (kind !== "move" || to) && (
+              <p className="text-sm text-amber-700 dark:text-amber-400">
+                <Icon name="warning" /> {plan.error}
+              </p>
+            )
           : plan.moves.length > 0 && (
               <div className="space-y-1 text-sm">
                 <p className="font-medium">What moves</p>

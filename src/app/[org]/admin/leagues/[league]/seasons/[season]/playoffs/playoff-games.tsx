@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/icon";
 import { useState } from "react";
 import { focusLeft, StatusText, type RowStatus } from "@/components/autosave";
 import { Card, Field, Input, Select } from "@/components/ui";
@@ -147,12 +148,14 @@ export function PlayoffGames({
                       {g.ref && <p className="text-xs text-neutral-500">Ref: {g.ref}</p>}
                       {g.warnings.map((w) => (
                         <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
-                          ⚠ {w}
+                          <Icon name="warning" /> {w}
                         </p>
                       ))}
                     </div>
                     {g.done ? (
-                      <span className="shrink-0 text-xs text-neutral-500">🔒 {g.done}</span>
+                      <span className="shrink-0 text-xs text-neutral-500">
+                        <Icon name="lock" /> {g.done}
+                      </span>
                     ) : (
                       canEdit && (
                         <div className="flex shrink-0 items-center gap-1">

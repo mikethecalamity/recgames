@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/icon";
 import Link from "next/link";
 import { useState, useTransition, type ReactNode } from "react";
 import { inputClass } from "@/components/autosave";
@@ -319,7 +320,7 @@ function Card({
       )}
       {warnings.map((w) => (
         <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
-          ⚠ {w}
+          <Icon name="warning" /> {w}
         </p>
       ))}
       {message && (

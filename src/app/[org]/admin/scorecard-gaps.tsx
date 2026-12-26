@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icon";
 import Link from "next/link";
 import { Suspense } from "react";
 import { contactGap } from "@/lib/games/refs";
@@ -146,7 +147,13 @@ async function Gaps(props: Props) {
       {!gaps && <li>Couldn&apos;t check who&apos;s missing scorecard contact info</li>}
       {gaps?.map((g) => (
         <li key={g.key} className={g.soft ? "text-neutral-500 dark:text-neutral-400" : undefined}>
-          {g.soft ? "" : "⚠ "}
+          {g.soft ? (
+            ""
+          ) : (
+            <>
+              <Icon name="warning" />{" "}
+            </>
+          )}
           {g.role}: {g.text}.{" "}
           <Link href={`/${props.org.slug}/admin/players/${g.id}`} className="underline">
             Add it

@@ -124,7 +124,7 @@ async function Leagues() {
           </Link>
         </p>
       )}
-      <Tile title="New tournament" icon="🏆" soon>
+      <Tile title="New tournament" icon="trophy" soon>
         A one-off event with its own bracket
       </Tile>
 

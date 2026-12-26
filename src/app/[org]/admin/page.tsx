@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -57,32 +58,36 @@ async function OrgDashboard({ params }: { params: PageProps<"/[org]/admin">["par
         <Link href={`/${org.slug}`} className="text-emerald-700 hover:underline dark:text-emerald-400">
           Public page
         </Link>
-        {org.is_private && <span className="text-amber-700 dark:text-amber-400">🔒 Private: only admins can see this organization</span>}
+        {org.is_private && (
+          <span className="text-amber-700 dark:text-amber-400">
+            <Icon name="lock" /> Private: only admins can see this organization
+          </span>
+        )}
       </div>
       <ScorecardGaps supabase={supabase} org={org} onlyUserId={orgAdmin ? undefined : user.id} />
       <div className="grid gap-3 sm:grid-cols-2">
         {/* Settings and the organization's admin list are for organization admins */}
         {orgAdmin && (
           <>
-            <Tile href={`${base}/admins`} title="Admins" icon="🔑">
+            <Tile href={`${base}/admins`} title="Admins" icon="admins">
               You&apos;re {role === "owner" ? "an owner" : "an admin"}
             </Tile>
-            <Tile href={`${base}/settings`} title="Organization settings" icon="⚙️">
+            <Tile href={`${base}/settings`} title="Organization settings" icon="settings">
               {org.multiple_leagues ? "Multiple leagues · " : ""}
               {contactSummary(org.contact_rule)}
             </Tile>
-            <Tile href={`${base}/pages`} title="Pages" icon="📄">
+            <Tile href={`${base}/pages`} title="Pages" icon="page">
               About your organization, rules, past champions
             </Tile>
           </>
         )}
         {/* One league: this dashboard is its home too. With more, each league's own dashboard has these. */}
         {!org.multiple_leagues && main && (
-          <Tile href={`${leagueAdminPath(org.slug, main.slug)}/settings`} title="League settings" icon="🛠️">
+          <Tile href={`${leagueAdminPath(org.slug, main.slug)}/settings`} title="League settings" icon="league">
             {settingsSummary(main)}
           </Tile>
         )}
-        <Tile href={`${base}/venues`} title="Venues" icon="📍">
+        <Tile href={`${base}/venues`} title="Venues" icon="venue">
           {venues.length
             ? `${plural(venues.length, "venue")} · ${plural(courtCount, "place")} to play`
             : "Parks and gyms, their addresses and places to play"}
@@ -93,22 +98,22 @@ async function OrgDashboard({ params }: { params: PageProps<"/[org]/admin">["par
         <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
         {/* One league: this dashboard is its home, so its playoffs are here too */}
         {!org.multiple_leagues && main && (
-          <Tile href={`${leagueAdminPath(org.slug, main.slug)}/playoffs`} title="Playoffs" icon="🏆">
+          <Tile href={`${leagueAdminPath(org.slug, main.slug)}/playoffs`} title="Playoffs" icon="trophy">
             Brackets each season starts with
           </Tile>
         )}
         {!org.multiple_leagues && main && (
-          <Tile href={`${leagueAdminPath(org.slug, main.slug)}/templates`} title="Season templates" icon="📋">
+          <Tile href={`${leagueAdminPath(org.slug, main.slug)}/templates`} title="Season templates" icon="template">
             Settings new seasons can start from
           </Tile>
         )}
         {org.multiple_leagues && orgAdmin && (
-          <Tile href={`${base}/league-templates`} title="League templates" icon="📋">
+          <Tile href={`${base}/league-templates`} title="League templates" icon="template">
             Settings new leagues can start from
           </Tile>
         )}
         {!org.multiple_leagues && (
-          <Tile href={`${base}/activity`} title="Activity" icon="📈">
+          <Tile href={`${base}/activity`} title="Activity" icon="activity">
             What admins changed, and when
           </Tile>
         )}

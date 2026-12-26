@@ -1,3 +1,4 @@
+import { Icon, type IconName } from "@/components/icon";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { PagedList } from "@/components/pager";
@@ -98,7 +99,7 @@ export function Tile({
 }: {
   href?: string;
   title: string;
-  icon: string;
+  icon: IconName;
   soon?: boolean;
   children: ReactNode;
 }) {
@@ -106,9 +107,7 @@ export function Tile({
     <>
       <span className="flex items-center justify-between">
         <span className="text-lg font-semibold">
-          <span aria-hidden className="mr-2">
-            {icon}
-          </span>
+          <Icon name={icon} className="mr-2.5 text-neutral-500" />
           {title}
         </span>
         {soon && <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-500 dark:bg-neutral-800">Coming soon</span>}

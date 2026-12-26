@@ -204,7 +204,7 @@ async function Dashboard() {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-neutral-500">Nothing to deal with. 🎉</p>
+          <p className="text-sm text-neutral-500">Nothing to deal with.</p>
         )}
       </Card>
 

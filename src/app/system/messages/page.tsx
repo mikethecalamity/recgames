@@ -116,7 +116,7 @@ async function Messages({ searchParams }: { searchParams: PageProps<"/system/mes
           ))}
         </ul>
       ) : (
-        <p className="text-neutral-500">{resolved ? "No resolved messages yet." : "No open messages. 🎉"}</p>
+        <p className="text-neutral-500">{resolved ? "No resolved messages yet." : "No open messages."}</p>
       )}
     </>
   );

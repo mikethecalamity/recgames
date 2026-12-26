@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { inputClass } from "@/components/autosave";
+import { WithIcons } from "./trophy";
 
 export type SheetOption = { id: string; name: string; hint?: string; disabled?: boolean };
 
@@ -50,7 +51,11 @@ export function PickerSheet({
       >
         <span className={`truncate ${picked ? "" : "text-neutral-500"}`}>
           {picked ? picked.name : placeholder}
-          {picked?.hint && <span className="ml-1.5 text-sm text-neutral-500">{picked.hint}</span>}
+          {picked?.hint && (
+            <span className="ml-1.5 text-sm text-neutral-500">
+              <WithIcons text={picked.hint} />
+            </span>
+          )}
         </span>
         <svg
           viewBox="0 0 20 20"
@@ -171,7 +176,7 @@ function Sheet({
               >
                 <span className="truncate">{o.name}</span>
                 <span className="flex shrink-0 items-center gap-2 text-sm text-neutral-500">
-                  {o.hint}
+                  {o.hint && <WithIcons text={o.hint} />}
                   {o.id === value && (
                     <svg
                       viewBox="0 0 20 20"

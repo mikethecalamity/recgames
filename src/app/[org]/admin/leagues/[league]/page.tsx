@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -55,28 +56,32 @@ async function LeagueDashboard({ params }: { params: PageProps<"/[org]/admin/lea
             Save as template
           </Link>
         )}
-        {league.is_private && <span className="text-amber-700 dark:text-amber-400">🔒 Private: only admins can see this league</span>}
+        {league.is_private && (
+          <span className="text-amber-700 dark:text-amber-400">
+            <Icon name="lock" /> Private: only admins can see this league
+          </span>
+        )}
       </div>
       <ScorecardGaps supabase={supabase} org={org} leagueId={league.id} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <Tile href={`${base}/admins`} title="Admins" icon="🔑">
+        <Tile href={`${base}/admins`} title="Admins" icon="admins">
           {adminCount ?? 1} admin{adminCount === 1 ? "" : "s"} · you&apos;re {role === "owner" ? "an owner" : "an admin"}
         </Tile>
-        <Tile href={`${base}/settings`} title="League settings" icon="⚙️">
+        <Tile href={`${base}/settings`} title="League settings" icon="settings">
           {settingsSummary(league)}
         </Tile>
-        <Tile href={`${base}/venues`} title="Venues" icon="📍">
+        <Tile href={`${base}/venues`} title="Venues" icon="venue">
           Where new seasons play
         </Tile>
         {league.has_refs !== false && <LeagueRefsTile href={`${base}/refs`} supabase={supabase} leagueId={league.id} />}
         <PlayersTile orgId={org.id} orgSlug={org.slug} supabase={supabase} />
-        <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
+        <Tile href={`${base}/playoffs`} title="Playoffs" icon="trophy">
           Brackets each season starts with
         </Tile>
-        <Tile href={`${base}/templates`} title="Season templates" icon="📋">
+        <Tile href={`${base}/templates`} title="Season templates" icon="template">
           Settings new seasons can start from
         </Tile>
-        <Tile href={`/${org.slug}/admin/activity${org.multiple_leagues ? `?league=${league.slug}` : ""}`} title="Activity" icon="📈">
+        <Tile href={`/${org.slug}/admin/activity${org.multiple_leagues ? `?league=${league.slug}` : ""}`} title="Activity" icon="activity">
           What admins changed, and when
         </Tile>
       </div>

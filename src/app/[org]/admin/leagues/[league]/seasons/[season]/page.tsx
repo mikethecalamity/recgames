@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icon";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -54,13 +55,13 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
           A template: new seasons that start from it copy what&apos;s here. Only admins see it.
         </p>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
+          <Tile href={`${base}/settings`} title="Settings" icon="settings">
             Name, game days, scorecards, standings and match format
           </Tile>
-          <Tile href={`${base}/venues`} title="Venues" icon="📍">
+          <Tile href={`${base}/venues`} title="Venues" icon="venue">
             Where and when it plays
           </Tile>
-          <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
+          <Tile href={`${base}/playoffs`} title="Playoffs" icon="trophy">
             Brackets and seeds
           </Tile>
         </div>
@@ -157,24 +158,24 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
       <ScorecardGaps supabase={supabase} org={org} seasonId={season.id} />
 
       <div className="grid gap-3 sm:grid-cols-2">
-        <Tile href={`${base}/settings`} title="Settings" icon="⚙️">
+        <Tile href={`${base}/settings`} title="Settings" icon="settings">
           {nights ? `${plural(nights, "night")}${off ? `, ${off} off` : ""} · ` : ""}dates, match format, scores and tiebreakers
         </Tile>
-        <Tile href={`${base}/venues`} title="Venues" icon="📍">
+        <Tile href={`${base}/venues`} title="Venues" icon="venue">
           {venueCount
             ? `${plural(venueCount, "venue")} · ${plural(courtCount ?? 0, "place")} to play · ${plural(slotCount ?? 0, "time slot")}`
             : "Where and when you play"}
         </Tile>
-        <Tile href={`${base}/teams`} title="Teams" icon="👥">
+        <Tile href={`${base}/teams`} title="Teams" icon="people">
           {teamsSummary}
           {missing.length > 0 && (
             <span className="mt-1 block text-amber-700 dark:text-amber-400">
-              ⚠ {missing.length === 1 ? "1 player needs" : `${missing.length} players need`} contact info
+              <Icon name="warning" /> {missing.length === 1 ? "1 player needs" : `${missing.length} players need`} contact info
             </span>
           )}
         </Tile>
         {league.has_refs !== false && <SeasonRefsTile href={`${base}/refs`} supabase={supabase} eventId={eid} />}
-        <Tile href={`${base}/schedule`} title="Schedule" icon="📅">
+        <Tile href={`${base}/schedule`} title="Schedule" icon="schedule">
           {gamesError
             ? "Couldn't load the schedule"
             : games?.length
@@ -182,17 +183,17 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
               : "Not made yet"}
         </Tile>
         {!!games?.length && !season.archived_at && (
-          <Tile href={`${base}/change-night`} title="Change a night" icon="🌧️">
+          <Tile href={`${base}/change-night`} title="Change a night" icon="rain">
             Move or cancel a night and tell the players
           </Tile>
         )}
         {!!teamCount && !season.archived_at && (
-          <Tile href={`${base}/message`} title="Send a message" icon="✉️">
+          <Tile href={`${base}/message`} title="Send a message" icon="mail">
             Email or text a team, or everyone
           </Tile>
         )}
         <ScoresTile href={`${base}/scores`} supabase={supabase} eventId={eid} />
-        <Tile href={`${base}/playoffs`} title="Playoffs" icon="🏆">
+        <Tile href={`${base}/playoffs`} title="Playoffs" icon="trophy">
           {playoffSummary}
         </Tile>
       </div>

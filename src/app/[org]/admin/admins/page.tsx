@@ -67,7 +67,7 @@ async function Admins({ params }: { params: PageProps<"/[org]/admin/admins">["pa
                 </span>
                 {a.name && <span className="block truncate text-sm text-neutral-500">{a.email}</span>}
                 <span
-                  className={`text-xs font-semibold uppercase tracking-wide ${a.role === "owner" ? "text-amber-600 dark:text-amber-400" : "text-neutral-500"}`}
+                  className={`text-xs font-semibold capitalize ${a.role === "owner" ? "text-amber-600 dark:text-amber-400" : "text-neutral-500"}`}
                 >
                   {a.role}
                 </span>

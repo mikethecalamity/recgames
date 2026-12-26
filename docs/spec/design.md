@@ -16,8 +16,8 @@ Read before building or changing any screen. Part of the spec: start at `SPEC.md
 - **Undo rather than "Are you sure?"** where a delete can wait (RecDraft's trash can with Undo).
 - **Chips** for a few short choices, dropdowns for many, side by side when they fit. Weekdays are two letters, in one row.
 - **Inherit until changed:** organization → league → season. A season shows the league's value and a way back to it.
-- **Buttons in a list stay in the same place on every row**; long names wrap instead. A game's lock is just an icon: green 🔒 or
-  outlined 🔓.
+- **Buttons in a list stay in the same place on every row**; long names wrap instead. A game's lock is just an icon: a green button with a
+  closed lock, or an outlined one with an open lock.
 - **Two things to compare sit side by side** on desktop and become tabs on a phone: games and checker, schedule and
   standings.
 - **Teams are listed alphabetically** everywhere; standings go by rank.
@@ -47,7 +47,8 @@ Read before building or changing any screen. Part of the spec: start at `SPEC.md
 
 - Find RecDraft's version first and copy it ("RecDraft is the model" in `SPEC.md`), then two or three pages here like it.
 - Use what's in `src/components` before writing your own.
-- Outline icons, never filled. Dark mode on every element.
+- Outline icons, never filled and never emoji: `icon.tsx`, the same file as RecDraft's (Mike, Dec 26). A new one comes from Lucide, added to
+  both. ★ ✓ ✕ ✎ are fine as text. Labels are in sentence case, not capitals, except score tags like FINAL and LIVE. Dark mode on every element.
 - Show work in progress at once ("Saving…"), and say so when the connection drops.
 - Short labels in sentence case. No "please", no "successfully".
 - Server Components by default; `"use client"` only where state or events need it.

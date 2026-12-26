@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/icon";
 import { arrayMove } from "@dnd-kit/sortable";
 import { SortableItem, SortableList } from "@/components/sortable";
 import { useEffect, useRef, useState } from "react";
@@ -473,7 +474,7 @@ export function ScheduleBuilder({
             setStatus({ state: "idle" });
           }}
         >
-          {all ? "🔒" : "🔓"}
+          {all ? <Icon name="lock" /> : <Icon name="unlock" />}
         </button>
         <TrashButton
           label={`Remove every game ${when}`}
@@ -508,7 +509,7 @@ export function ScheduleBuilder({
             <ul className={`space-y-1 text-sm ${amber}`}>
               {plan.problems.map((p) => (
                 <li key={p.text}>
-                  ⚠ {p.text}{" "}
+                  <Icon name="warning" /> {p.text}{" "}
                   {p.page && (
                     <a href={links[p.page]} className="font-medium underline">
                       {p.page === "teams" ? "Teams" : p.page === "venues" ? "Venues" : "Season settings"}
@@ -810,7 +811,7 @@ export function ScheduleBuilder({
                   {i.text}
                   {i.stuck && i.level === "warning" && (
                     <span className="block text-xs">
-                      🔒 These games are locked, so Improve can’t fix it. Unlock one, then press Improve.
+                      <Icon name="lock" /> These games are locked, so Improve can’t fix it. Unlock one, then press Improve.
                     </span>
                   )}
                 </li>
@@ -868,7 +869,9 @@ export function ScheduleBuilder({
                           </p>
                         </div>
                         {g.played ? (
-                          <span className="shrink-0 text-xs text-neutral-500">🔒 {g.played}</span>
+                          <span className="shrink-0 text-xs text-neutral-500">
+                            <Icon name="lock" /> {g.played}
+                          </span>
                         ) : (
                           <div className="flex shrink-0 items-center gap-1">
                             <button
@@ -888,7 +891,7 @@ export function ScheduleBuilder({
                               }
                               onClick={() => change(i, { locked: !g.locked })}
                             >
-                              {g.locked ? "🔒" : "🔓"}
+                              {g.locked ? <Icon name="lock" /> : <Icon name="unlock" />}
                             </button>
                             <button
                               type="button"

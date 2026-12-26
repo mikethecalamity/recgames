@@ -114,7 +114,7 @@ function GuideBlock({ block: b }: { block: Block }) {
   );
 }
 
-const label = "text-xs font-semibold tracking-wide text-neutral-500 uppercase";
+const label = "text-xs font-semibold text-neutral-500";
 
 /** Code to copy, then what it looks like, made by the same code as a real page */
 async function Example({ code, show, sheet, doc }: Extract<Block, { code: string }>) {

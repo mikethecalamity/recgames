@@ -28,7 +28,7 @@ export function SponsorStrip({ sponsors }: { sponsors: Sponsor[] }) {
 
   return (
     <section aria-label="Sponsors" className="space-y-3 pt-4 full:space-y-1 full:pt-2">
-      <h2 className="text-center text-xs font-semibold uppercase tracking-wide text-neutral-500">Sponsors</h2>
+      <h2 className="text-center text-xs font-semibold text-neutral-500">Sponsors</h2>
       <ul ref={list} className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-center">
         {sponsors.map((s) => {
           const logo = (

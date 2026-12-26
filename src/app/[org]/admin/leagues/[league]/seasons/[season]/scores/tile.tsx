@@ -32,7 +32,7 @@ export async function ScoresTile({
   const failed = all.error || scored.error;
   const open = disputes.error ? 0 : (disputes.count ?? 0);
   return (
-    <Tile href={href} title="Scores" icon="📝">
+    <Tile href={href} title="Scores" icon="scores">
       {failed
         ? "Enter and check scores"
         : all.count
