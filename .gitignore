@@ -43,3 +43,6 @@ next-env.d.ts
 
 # Agent worktrees (temporary copies of the repo)
 /.claude/worktrees/
+
+# CodeGraph index
+.codegraph/

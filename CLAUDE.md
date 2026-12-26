@@ -14,6 +14,10 @@ about. The agents are reviewers: fresh eyes on a finished change.
 | `supabase/CLAUDE.md`      | Database changes                                                       |
 | `PERFORMANCE.md`          | Anything that keeps an open page fresh                                 |
 
+If `codegraph` is installed (`.codegraph/` is there), use it before changing shared code: `codegraph impact <name>` shows what a change
+reaches, `codegraph affected <file>` which tests to run. It doesn't know the SQL in `supabase/`, and for "how does this work" plain search
+finds more.
+
 ## The reviewers
 
 None of them edits files.
