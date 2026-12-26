@@ -2,8 +2,6 @@
 
 Everything about splitting a season: settings, standings, schedule, playoffs and imports. Part of the spec: start at `SPEC.md`.
 
-## Divisions
-
 - **Divisions** (Mike, Dec 24; this replaces "no divisions anywhere"): a season can be split into two or more, off by default. A group that
   never shares a playoff with the others is still its own league. They follow the season's match format, tiebreakers and venues.
   - **Season settings → Divisions**: a switch, their names, and **Cross-division games count in the standings** (on to start). They stay off

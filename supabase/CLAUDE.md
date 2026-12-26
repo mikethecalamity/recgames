@@ -6,6 +6,6 @@
 - Row-level security on every table; an index on every foreign key used in joins or filters. Contact info is never readable by the public.
 - A new function is revoked from `public` and `anon` unless visitors need it. A `security definer` one checks who is asking itself.
 - A change to several rows goes through one function: one transaction, one "changed" message.
-- **The site goes live about a minute before the migration.** Code has to cope with a missing column or function (`PGRST204`, `PGRST202`).
+- **The site goes live about a minute before the migration.** Code has to cope with a missing column, function or table (`PGRST204`, `PGRST202`, `PGRST205`).
 - Run `npm run db:test`. New behavior gets a test in `supabase/test/`.
 - How the data fits together: `docs/spec/database.md`.

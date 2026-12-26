@@ -47,6 +47,11 @@ Signing in, the site console, organization and league admin, privacy, web addres
 - **League settings with one league** (Mike, Dec 23) leave out the league's name, web address and homepage: they're the
   organization's, and the league takes the organization's name (a database trigger). With several leagues the web address sits
   right under the league's name. The number of teams is a maximum.
+- **Privacy settings** (organization; a league may follow or override each, nothing per season): captains see phone,
+  email or both (default both); captains see all players, or their own team plus the other captains (default); public
+  pages show last names or last initials (default: initials, for anyone who isn't a league admin or captain). Captains
+  see contacts on their personal link as soon as people are on a roster; player and ref links never do. The public and
+  signed-in strangers can't read player rows at all: names come from `public_roster`.
 - **League privacy** (several leagues) follows the organization in one line until **Change for this league** opens its own
   settings; "Same as the organization" goes back (Mike, Dec 23).
 - **League templates** (Mike, Dec 23): with several leagues, organization admins keep copies of a league's settings, contact rules,

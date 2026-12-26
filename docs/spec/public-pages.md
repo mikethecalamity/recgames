@@ -100,4 +100,4 @@ What visitors see: organization, season, team and match pages, standings, calend
   point difference, sets won. Head-to-head is set % in the games among the teams still tied; when a tiebreaker splits a
   group, each smaller group starts over from the first tiebreaker. Teams level on everything share a rank and are listed by name, so a new season's
   standings are alphabetical (Mike, Dec 24). Standings are
-  worked out from results each time, never stored.
+  worked out from results each time, never stored, so a corrected score fixes everything.

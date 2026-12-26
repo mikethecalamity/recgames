@@ -4,8 +4,7 @@ The schedule page, the generator and its rules, Swiss, and moving a night. With 
 
 ## Schedule page
 
-- **Schedule page** (season → Schedule): see the rest of this page. Export: CSV, or LeagueLobster's format.
-
+- **Where:** season → Schedule. Export: CSV, or LeagueLobster's format.
 - **Games by hand:** add, move, swap, remove or lock any game. A trash can on each game, and one in the corner of
   each day for all its games (Mike, Dec 23), ask first; games with a result stay, and nothing is saved until **Save schedule**.
   **Edit** has an Exhibition checkbox (Mike, Dec 23): an exhibition is always locked. **Import schedule** loads a CSV into the season (Date, Time,
@@ -89,8 +88,6 @@ For a night that can't be played, like snow. The season's **Change a night** pag
 - The settings fold away when a run starts, so the schedule is what's on the screen; one press opens them again.
 - **Quality is measured, not assumed.** Any change to rules or weights is compared before and after over several seeds, for 7,
   8 and 10 teams and for two days a week. Tests keep firm limits for what must hold and print targets for the rest.
-- **Standings are never stored**; they're worked out from results, so a corrected score fixes everything.
-- **Scores go through one database function**, which also moves teams on in brackets, all or nothing.
 - **AI isn't used.** If tuning falls short, Mike's idea is to let Claude improve our schedule, checked by the same rules.
 
 ## Schedule engine (`src/lib/games`)
