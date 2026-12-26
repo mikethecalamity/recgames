@@ -60,6 +60,18 @@ const grid = (setup: Setup, games: Game[], title: string) => scheduleGrids(setup
 const off = (setup: Setup, games: Game[]) => Object.fromEntries(scheduleGrids(setup, games).map((g) => [g.title, g.off]));
 
 describe("scheduleGrids", () => {
+  it("compares pairs inside their own division", () => {
+    const teams = teamsOf(7);
+    const of = new Map(teams.map((t, i) => [t.id, i < 4 ? "a" : "b"]));
+    const setup = { ...setupOf(teams, 12), divisions: { list: [], of, counts: true } };
+    const own = teams.flatMap((x, i) => teams.slice(i + 1).flatMap((y) => (of.get(x.id) === of.get(y.id) ? [[x.id, y.id]] : [])));
+    const games = [...own, ...own].map(
+      ([home, away], i): Game => ({ night: setup.nights[i % 12].dayId, slot: "early", place: "c1", home, away }),
+    );
+    expect(grid(setup, games, "Opponents").off).toBe(0);
+    // One pair twice as often as the rest of its division
+    expect(grid(setup, [...games, games[0], games[0]], "Opponents").off).toBe(1);
+  });
   const eight = setupOf(teamsOf(8), 14);
   const games = gamesOf(eight);
 

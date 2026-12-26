@@ -69,16 +69,30 @@ export function scheduleGrids(setup: Setup, games: Game[]): Grid[] {
 
   const opponents = (title: string, teams: Team[]): Grid => {
     const met = (a: string, b: string) => mine.get(a)!.filter((g) => g.home === b || g.away === b).length;
-    const counts = teams.flatMap((a, i) => teams.slice(i + 1).map((b) => met(a.id, b.id))).sort((a, b) => a - b);
-    const min = counts[0];
-    const max = counts[counts.length - 1];
-    const median = (counts[Math.floor((counts.length - 1) / 2)] + counts[Math.floor(counts.length / 2)]) / 2;
+    // With divisions, a pair is compared with the others in its division, or with the others between divisions
+    const kind = (a: Team, b: Team) => {
+      const [x, y] = [setup.divisions?.of.get(a.id), setup.divisions?.of.get(b.id)];
+      return x === y ? (x ?? "") : "cross";
+    };
+    const usual = new Map(
+      [
+        ...Map.groupBy(
+          teams.flatMap((a, i) => teams.slice(i + 1).map((b) => [kind(a, b), met(a.id, b.id)] as const)),
+          ([k]) => k,
+        ),
+      ].map(([k, list]) => {
+        const counts = list.map(([, n]) => n).sort((a, b) => a - b);
+        const median = (counts[Math.floor((counts.length - 1) / 2)] + counts[Math.floor(counts.length / 2)]) / 2;
+        return [k, { min: counts[0], max: counts[counts.length - 1], median }];
+      }),
+    );
     const rows = teams.map((a) =>
       row(
         a,
         teams.map((b): Cell => {
           if (a === b) return { n: mine.get(a.id)!.length, self: true };
           const n = met(a.id, b.id);
+          const { min, max, median } = usual.get(kind(a, b))!;
           if (n > median && n - min >= 2) return { n, flag: "more" };
           if (n < median && max - n >= 2) return { n, flag: "fewer" };
           return { n };

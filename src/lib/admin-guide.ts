@@ -154,14 +154,14 @@ export const SECTIONS: AdminSection[] = [
       {
         shots: [
           ["league-scorecards", "Who gets a scorecard, and when"],
-          ["league-standings", "Tiebreakers and standings columns"],
+          ["league-standings", "How teams are ranked, and the standings columns"],
         ],
       },
       {
         list: [
           "**Who gets a scorecard** is also who enters scores. A ref's score is final. A captain's or player's goes to the other team to check.",
           "**When it goes out** and **Remind them** are sliders. Reminders never go out between 9 PM and 8 AM.",
-          "**Tiebreaker order:** drag the rules, or use the arrows. The first one that splits two tied teams wins.",
+          "**Ranking order:** the first rule ranks the teams, and the next ones split teams that are tied. Drag them, or use the arrows.",
           "**Standings columns:** what the public table shows, left to right.",
           "**Regular season match format:** play every set, or best of 3, 5 and so on.",
         ],

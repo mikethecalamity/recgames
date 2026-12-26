@@ -30,3 +30,5 @@ Everything about splitting a season: settings, standings, schedule, playoffs and
     no longer allow. Every team needs a division before a schedule can be made.
   - **Swiss with divisions**: **Opponents** is own division, other division (1st plays near 1st, by place in the division) or anyone.
   - **Importing a past season**: a playoff game between two divisions means they shared the playoffs; otherwise each has its own brackets.
+- **Each pair plays N times** is exact, and comes before even game counts: with divisions of 4 and 3, the bigger one plays more games (Dec 26).
+  The checker compares a pair with the others in its division, or with the other cross-division pairs.

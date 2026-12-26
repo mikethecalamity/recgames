@@ -69,7 +69,7 @@ export function SeasonVenues({
         )}
       </Card>
       <Card title="Time slots">
-        <p className="-mt-2 text-sm text-neutral-500">When games start each night, like 18:30 and 19:30.</p>
+        <p className="-mt-2 text-sm text-neutral-500">When games start each night, like 6:30 and 7:30 PM.</p>
         <SlotEditor seasonId={seasonId} weekday={null} initial={slots} />
       </Card>
       {days.length > 0 && (

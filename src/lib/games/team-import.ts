@@ -110,7 +110,10 @@ export function parseTeamCsv(text: string, placed?: string[]): TeamImport {
 
     const who = `${first} ${last}`.trim().toLowerCase();
     if (seenPlayer.has(who)) {
-      out.warnings.push({ line, message: `${first} ${last} is also on line ${seenPlayer.get(who)}. Same person?`.replace("  ", " ") });
+      out.warnings.push({
+        line,
+        message: `${first} ${last} is also on line ${seenPlayer.get(who)}. They'll be two players with the same name.`.replace("  ", " "),
+      });
     } else seenPlayer.set(who, line);
     team.players.push({
       firstName: first,

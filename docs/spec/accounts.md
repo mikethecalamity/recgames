@@ -61,6 +61,8 @@ Signing in, the site console, organization and league admin, privacy, web addres
 - **Deleting a league** deletes its links too, old ones included, so other leagues can use those addresses (Mike, Dec 23).
 - **Players** belong to the organization: contacts, photos, extra fields, history, merge duplicates, CSV in and out.
   Adding someone to a roster (by hand or CSV) links them by name and asks when unsure. Seasons flag missing contacts.
+- **A player's page** has a badge for each season, newest first (a star when they were a captain), and **Season history** (Mike, Dec 26): the
+  season, team, a trophy if it won, and its captains, as RecDraft's does.
 - **Hidden venues** (Mike, Dec 23): the eye on a venue stops new leagues, seasons and templates from picking it. It stays where it's already
   picked ("hidden" beside it), and imports still match it.
 - **Logos and sponsors:** organization → league → season, each able to use its own. A league's sponsors work like a season's

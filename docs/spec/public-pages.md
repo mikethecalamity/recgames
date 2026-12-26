@@ -101,6 +101,8 @@ What visitors see: organization, season, team and match pages, standings, calend
 ## Standings
 
 - **Standings columns** start without set win %; it's there to add (Mike, Dec 23). Tiebreakers are unchanged.
+- **Ranking order** in settings: the first rule ranks the teams (set win % to start), and the next ones split teams tied on it. Wins only count
+  if a rule uses them.
 - **Standings** (`standings.ts`): the league's ordered tiebreakers from set %, match record, head-to-head, point %,
   point difference, sets won. Head-to-head is set % in the games among the teams still tied; when a tiebreaker splits a
   group, each smaller group starts over from the first tiebreaker. Teams level on everything share a rank and are listed by name, so a new season's

@@ -599,7 +599,11 @@ function solverInput(setup: Setup, settings: Settings, plan: Plan): SolverInput 
     courts: plan.shape!.courts,
     ...(plan.calendar && { calendar: plan.calendar }),
     ...(plan.divided && {
-      divisions: { of: teams.map((t) => plan.divided!.teams.findIndex((d) => d.includes(t))), first: plan.divided.first },
+      divisions: {
+        of: teams.map((t) => plan.divided!.teams.findIndex((d) => d.includes(t))),
+        first: plan.divided.first,
+        meetings: plan.divided.meetings,
+      },
     }),
     keepApart: setup.apart.filter(([a, b]) => a !== b && teams.includes(a) && teams.includes(b)),
     rules: withSoft(rulesInUse(setup, settings, plan)),

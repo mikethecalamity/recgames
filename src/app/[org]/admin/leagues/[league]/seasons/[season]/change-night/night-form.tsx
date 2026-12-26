@@ -259,7 +259,7 @@ export function NightForm({
             kind === "cancel" ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"
           }`}
         >
-          {pending ? "Working…" : `${kind === "cancel" ? "Cancel the night" : "Move it"}${tell ? " and send" : ""}`}
+          {pending ? "Working…" : `${kind === "cancel" ? "Cancel the night" : "Move it"}${tell && told.length ? " and send" : ""}`}
         </button>
       </div>
     </>

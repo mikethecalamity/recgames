@@ -524,7 +524,9 @@ export const bracketMatch = (r: BracketRow): BracketMatch => ({
 });
 
 /** The same, from a season's saved bracket games. */
-export const championsOf = (rows: (BracketRow & { status: string; home_team_id: string | null; winner_team_id: string | null })[]): string[] =>
+export const championsOf = (
+  rows: (BracketRow & { status: string; home_team_id: string | null; winner_team_id: string | null })[],
+): string[] =>
   champions(
     rows.map(bracketMatch),
     new Map(

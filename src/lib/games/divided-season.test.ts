@@ -225,3 +225,30 @@ it("reads the division settings, and nothing odd", () => {
   expect(readSettings({ cross: "first", swissVs: "other" })).toMatchObject({ cross: "first", swissVs: "other" });
   expect(Object.keys(readSettings({ cross: "x", swissVs: 1 }))).toEqual(Object.keys(DEFAULT_SETTINGS));
 });
+
+describe("nights that can't hold a full round", () => {
+  // Tuesdays have 2 times at 2 venues, Thursdays one game (demo finding 11, Dec 26)
+  const lopsided = (weeks: number) => {
+    const setup = season([4, 3], weeks, 4);
+    const nights = setup.nights.flatMap((n, i) => [
+      n,
+      {
+        ...n,
+        dayId: `d${i}.5`,
+        date: new Date(Date.UTC(2027, 0, 7 + 7 * i)).toISOString().slice(0, 10),
+        slots: n.slots.slice(0, 1),
+        places: n.places.slice(0, 1),
+      },
+    ]);
+    return { ...setup, nights };
+  };
+  it.each([1, 2])("plays each pair exactly %d times, however long it looks for better", (meetings) => {
+    const setup = lopsided(6);
+    let games: Game[] = [];
+    generate(setup, { ...own, meetings }, [], "low", (g) => g && (games = g), { now: () => performance.now(), ms: 4000 });
+    noClash(setup, games);
+    expect([...pairs(games)].map(([k, l]) => `${k} ${l.length}`).sort()).toEqual(
+      ["n1,n2", "n1,n3", "n1,n4", "n2,n3", "n2,n4", "n3,n4", "s1,s2", "s1,s3", "s2,s3"].map((k) => `${k} ${meetings}`),
+    );
+  });
+});

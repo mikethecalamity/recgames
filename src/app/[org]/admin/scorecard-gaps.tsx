@@ -55,11 +55,13 @@ async function load({ supabase, org, leagueId, seasonId, onlyUserId }: Props) {
       "season_id",
       seasons.data.map((s) => s.id),
     )
-    .returns<{ id: string; season_id: string }[]>();
+    .returns<{ id: string; season_id: string; scorecards_auto: boolean }[]>();
   if (events.error) throw new Error(events.error.message);
-  const rows = events.data.map((e) => {
+  const rows = events.data.flatMap((e) => {
+    // Nothing is sent, so nothing is missing
+    if (!e.scorecards_auto) return [];
     const league = seasons.data.find((s) => s.id === e.season_id)!.leagues;
-    return { ...e, leagueId: league.id, settings: effectiveScorecards(league, e) };
+    return [{ ...e, leagueId: league.id, settings: effectiveScorecards(league, e) }];
   });
   const refEvents = rows.filter((e) => e.settings.entry.includes("refs"));
   const captainSeasons = rows.filter((e) => e.settings.entry.some((r) => r === "captains" || r === "players"));
@@ -142,6 +144,20 @@ async function Gaps(props: Props) {
     return null;
   });
   if (gaps && !gaps.length) return null;
+  const amber = "text-sm text-amber-700 dark:text-amber-400";
+  if (gaps && gaps.length > 2)
+    return (
+      <details className={amber}>
+        <summary className="cursor-pointer font-medium">
+          <Icon name="warning" label="Warning" /> {gaps.length} people have contact info missing for scorecards
+        </summary>
+        <GapList {...{ gaps, props }} />
+      </details>
+    );
+  return <GapList {...{ gaps, props }} />;
+}
+
+function GapList({ gaps, props }: { gaps: Awaited<ReturnType<typeof load>> | null; props: Props }) {
   return (
     <ul className="space-y-1 text-sm text-amber-700 dark:text-amber-400">
       {!gaps && <li>Couldn&apos;t check who&apos;s missing scorecard contact info</li>}

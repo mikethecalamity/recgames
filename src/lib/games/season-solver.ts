@@ -148,7 +148,7 @@ export interface SolverInput {
    * A season with divisions (with `calendar` and `current`): each team's, by index. `first`: every division plays itself
    * once before games between divisions; else there are none.
    */
-  divisions?: { of: number[]; first: boolean };
+  divisions?: { of: number[]; first: boolean; /** How often each pair meets, when that was asked for */ meetings?: number | null };
 }
 
 export interface SolvedGame {

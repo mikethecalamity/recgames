@@ -445,6 +445,19 @@ export function placePlayoffGames(
     end.set(m.key, finish);
     out.set(m.key, { date: dates[d], startsAt: hhmm(at), court });
   }
+  // Side by side with the third-place game, the final gets the first venue (demo finding 18, Dec 26)
+  for (const m of sorted.filter((x) => x.key.endsWith(":3RD"))) {
+    const third = out.get(m.key)!;
+    const final = sorted.find(
+      (x) =>
+        x.bracket === m.bracket &&
+        x.part === "winners" &&
+        !sorted.some((y) => feeders.get(y.key)!.includes(x.key) && !y.key.endsWith(":3RD")),
+    );
+    const at = final && out.get(final.key)!;
+    if (at && at.date === third.date && at.startsAt === third.startsAt && at.court > third.court && final.format.sets === m.format.sets)
+      [at.court, third.court] = [third.court, at.court];
+  }
   return out;
 }
 

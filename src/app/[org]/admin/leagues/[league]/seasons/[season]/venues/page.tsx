@@ -44,7 +44,6 @@ async function Venues({ params }: { params: Params }) {
       .from("event_slots")
       .select("starts_at, label, weekday")
       .eq("event_id", event?.id ?? "")
-      .order("sort_order")
       .order("starts_at")
       .returns<{ starts_at: string; label: string | null; weekday: number | null }[]>(),
     supabase.from("league_venues").select("venue_id").eq("league_id", league.id).order("sort_order").returns<{ venue_id: string }[]>(),

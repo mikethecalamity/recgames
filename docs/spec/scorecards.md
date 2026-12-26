@@ -20,6 +20,7 @@ Who enters scores and how, refs, texts and emails. The design in detail is `docs
     and the right score, sent to admins. Limited per visitor and per game.
 - **Scorecards on or off** (Mike, Dec 23): a switch by the block's title, on the league and the season. On opens the settings; off
   folds them away (kept) and sends nothing. New seasons start with the league's switch, or with that of the season they start from.
+- **Missing contact info** shows on the dashboards only for seasons with scorecards on, folded into one line past two people (Dec 26).
 - **Missing-score reminder** (Mike, Dec 23): one text or email a night to whoever still has scores to enter, 18 hours after their last
   game unless the league or season picks another time (`docs/scores.md`).
 - **Playoff scorecards** (Mike, Dec 23): when refs get scorecards, those for playoff nights go to **All refs** of the season, in case they switch

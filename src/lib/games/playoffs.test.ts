@@ -171,6 +171,13 @@ describe("toBracketDefs and fillSeeds", () => {
 });
 
 describe("placePlayoffGames", () => {
+  it("puts the final on the first venue when the third-place game is beside it", () => {
+    const seeds = [1, 2, 3, 4].map((seed) => ({ kind: "seed" as const, seed }));
+    const ms = buildBrackets([{ key: "g", name: "Gold", kind: "single", entrants: seeds, bestOf: 1, thirdPlace: true }]);
+    const at = placePlayoffGames(ms, { ...sched(["2026-04-20"]), courts: 2 });
+    expect([at.get("g:W2-1"), at.get("g:3RD")].map((x) => x!.court)).toEqual([0, 1]);
+    expect(at.get("g:W2-1")!.startsAt).toBe(at.get("g:3RD")!.startsAt);
+  });
   const ms = buildBrackets(toBracketDefs(bvla));
   const tb = ms.filter((m) => m.bracket === "toilet-bowl");
   const fin = ms.filter((m) => m.bracket === "finals");

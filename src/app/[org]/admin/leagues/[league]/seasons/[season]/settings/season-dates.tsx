@@ -183,7 +183,8 @@ export function SeasonDates({
                     : "border-neutral-200 dark:border-neutral-800"
                 }`}
               >
-                <span className="text-neutral-500">{i + 1}</span> {show(n.plays_on)}
+                {!n.blackout && <span className="text-neutral-500">{nights.slice(0, i + 1).filter((x) => !x.blackout).length} </span>}
+                {show(n.plays_on)}
               </li>
             ))}
           </ol>

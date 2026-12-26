@@ -130,8 +130,8 @@ export function TiebreakerEditor({ defaultValue, sport: key }: { defaultValue: T
   return (
     <OrderEditor
       name="tiebreakers"
-      title="Tiebreaker order"
-      hint="Teams level on wins are split by the first rule, then the next, and so on."
+      title="Ranking order"
+      hint="The first rule ranks the teams. Teams tied on it are split by the next, and so on."
       defaultValue={defaultValue}
       all={tiebreakersFor(sport)}
       label={(t) => tiebreakerLabel(t, sport)}
