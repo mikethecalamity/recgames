@@ -35,3 +35,6 @@ standings on TVs, refs saving scores from phones. Read RecDraft's `PERFORMANCE.m
 7. Standings are worked out from results in `src/lib` when the shared view is built, not per screen.
 8. Don't run real events on the Free plan: Pro with Micro (1 GB) at rest, Small (2 GB) for busy nights.
 9. Load-test a game night before real use; never push during an event.
+10. Remove every subscription, timer and listener on unmount and on reconnect; never add one per render.
+11. Reconnect with a growing, random wait (1 s, 2 s, 4 s… up to 30 s), then catch up with one version check.
+12. Collapse a burst of "changed" messages with one stamp into one check; throttle anything that fires often.

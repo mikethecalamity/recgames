@@ -3,7 +3,7 @@
 Schedules, standings and brackets for rec leagues: organizations, leagues, seasons, teams, scores and playoffs.
 
 See [SPEC.md](SPEC.md) for what's built, [TODO.md](TODO.md) for what's next, [docs/handoff.md](docs/handoff.md) for
-the plan and decisions, and [CLAUDE.md](CLAUDE.md) for how the agent team works on it.
+the plan and decisions, and [CLAUDE.md](CLAUDE.md) for how AI works on it.
 
 ## Project layout
 

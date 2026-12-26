@@ -1,4 +1,4 @@
-/** Divisions in a season (SPEC.md): which team is in which, and what that means for the standings. Pure. */
+/** Divisions in a season (docs/spec/divisions.md): which team is in which, and what that means for the standings. Pure. */
 
 import { slugify } from "../slug";
 

@@ -38,7 +38,7 @@ saved on its own:
   Toilet Bowl: one set every game).
 - **Dates and times:** one or more dates for each bracket, each with its own start time, and the time per set. Matches are
   placed in round order: a game that depends on another starts at least one game length after it. Times are
-  approximate ("done when they're done"); admins can move games by hand and reset them (SPEC.md, "Playoff games").
+  approximate ("done when they're done"); admins can move games by hand and reset them (`docs/spec/playoffs.md`, "Playoff games").
 - **Fill** and **Clear** for each bracket, on the season's dashboard: once the regular season is complete, Fill puts the teams
   in the bracket's seed slots. Until then it shows placeholders ("Seed 1", "Winner of Semifinal 2").
 

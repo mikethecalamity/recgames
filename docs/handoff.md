@@ -2,7 +2,7 @@
 
 The plan RecGames started from (consolidated Dec 20, 2026 from the RecDraft sister-app handoff and three planning
 chats), with the decisions made since at the top. Where a decision below differs from the plan, the decision wins.
-`SPEC.md` describes the product as built; `TODO.md` holds open work.
+`SPEC.md` and `docs/spec/` describe the product as built; `TODO.md` holds open work.
 
 ## Decisions since the handoff (Dec 20, 2026)
 
@@ -25,7 +25,7 @@ chats), with the decisions made since at the top. Where a decision below differs
 | Scores                                     | Who can enter scores is a multi-select: Refs, Coaches, Captains, All players. A score counts right away; the same role on the other team gets a text to review and correct it; a ref's score needs no review. Anyone, the public included, can dispute a score: a pop-up takes their name and the corrected scores, admins get an email and a text, and approve or deny it. Admins see the disputer's contact info when the name matches a roster.                                                                                                                   |
 | Texting consent                            | Copy RecDraft's privacy, terms and texting pages. Creating an organization needs a checkbox acknowledging RecGames will text its players, refs and coaches. Player opt-in comes with registration later.                                                                                                                                                                                                                                                                                                                                                             |
 | RecGames vs RecDraft                       | **RecGames is the main site** (Mike, Dec 20): its pages never describe it as RecDraft's sister app or mention drafting. Drafting may move in later, under organizations.                                                                                                                                                                                                                                                                                                                                                                                             |
-| Agent team                                 | `CLAUDE.md`: RecDraft's kit plus frontend-dev, backend-dev and realtime-dev.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Agent team                                 | `CLAUDE.md`: RecDraft's kit, cut to four reviewers on Dec 26, 2026.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ## 1. What RecGames is
 
@@ -124,7 +124,7 @@ us-east-1), Vercel (iad1), Resend, Twilio, Vitest.
 - Supabase clients: session (RLS), public (anonymous, cache-safe), admin (secret key, server only); 10 s timeouts.
 - Read Next.js 16's docs in `node_modules/next/dist/docs/` before using an API.
 - Code tolerates a missing column or function until its migration lands (`PGRST204` / `PGRST202`).
-- `TODO.md` = open work; `SPEC.md` = product as it is; `PERFORMANCE.md` = live-load rules.
+- `TODO.md` = open work; `SPEC.md` and `docs/spec/` = product as it is; `PERFORMANCE.md` = live-load rules.
 - Checks before every push: prettier (`--print-width 140`), typecheck, lint, vitest, `npm run db:test` for migrations,
   and a full `next build` for larger changes.
 

@@ -1,6 +1,6 @@
 # RecGames to-do
 
-Open work, roughly in order. The plan is `docs/handoff.md`; the product as built is `SPEC.md`.
+Open work, roughly in order. The plan is `docs/handoff.md`; the product as built is `SPEC.md` and `docs/spec/`.
 
 ## Order from here (Mike, Dec 21)
 
@@ -153,7 +153,7 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
     - [ ] Two brackets on the same night are placed separately and can overlap on courts.
     - [x] When the schedule builder is wired up, take dates from the season's saved nights (event_days: chosen weekdays,
           weeks and skipped dates), not `playDates`' start + every N days in `src/lib/games/schedule.ts`.
-    - [x] Season, league and organization addresses can change, and old ones keep working (SPEC.md, "Web addresses").
+    - [x] Season, league and organization addresses can change, and old ones keep working (`docs/spec/accounts.md`, "Web addresses").
     - [ ] `saveVenue` doesn't return new court ids (the page reloads).
     - [ ] A playoff config saved straight through the database isn't shape-checked there; read it leniently.
 
@@ -218,7 +218,7 @@ Organization follow-ups:
 - [ ] Alerts on the schedule; reminders and change notices.
 - [ ] Reschedule requests between captains, approved by an admin.
 - [x] Custom pages, the menu over public pages, and an About block on the organization's homepage (Mike, Dec 23).
-- [x] **Divisions** (Mike, Dec 24; SPEC.md). Cross-league matches, below, can join the Swiss **Opponents** picker as "Another league".
+- [x] **Divisions** (Mike, Dec 24; `docs/spec/divisions.md`). Cross-league matches, below, can join the Swiss **Opponents** picker as "Another league".
 - [ ] Scheduling once games have been played offers three choices (Mike, Dec 23): 1. **Schedule more matches**: today's scheduler, from here on. 2. **Schedule Swiss matches**: first confirm the seeding, the current standings or a new order, then pair by it. 3. **Schedule cross-league matches**: pick two leagues, a season of each, the date or dates, and the venues, any mix of
       both leagues' (games spread over all the ones picked). The games show in both seasons, with a label like the playoff
       games' but plain gray, not amber: "Cross-league match".

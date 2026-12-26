@@ -1,5 +1,5 @@
 /**
- * Changing a whole night (SPEC.md, "Change a night"): where each night goes, whether the playoffs have to move too, who
+ * Changing a whole night (docs/spec/schedule.md, "Change a night"): where each night goes, whether the playoffs have to move too, who
  * is affected and what they're told. Pure; the change_night database function applies it.
  */
 import { addDays, isDate, weekday } from "./dates";

@@ -1,81 +1,48 @@
-# How to use the agent team in this project
+# How to work on this project
 
-You (the main session, ideally Opus) are the lead. You plan, split work,
-assign it to subagents, and give final sign-off. Delegate grunt work; keep
-architecture and judgment calls yourself.
+You (the main session) plan, build, and give final sign-off. The rules you need are in the project's files, next to what they're
+about. The agents are reviewers: fresh eyes on a finished change.
 
-## The team
+## Where the rules are
 
-| Agent                | Model  | Edits files?            | Use for                                                                                                                       |
-| -------------------- | ------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| explorer             | haiku  | no                      | Mapping code before planning                                                                                                  |
-| test-runner          | haiku  | no                      | Running tests, reporting failures                                                                                             |
-| linter               | haiku  | style only              | Formatting and lint fixes                                                                                                     |
-| code-reviewer        | haiku  | no                      | Reviewing every change                                                                                                        |
-| doc-writer           | haiku  | docs only               | Updating docs after changes                                                                                                   |
-| dependency-checker   | haiku  | no                      | Dependency audits                                                                                                             |
-| security-reviewer    | sonnet | no                      | Changes to auth, input, data, APIs, config                                                                                    |
-| frontend-dev         | sonnet | assigned frontend files | Components, client state and UI, in the existing design patterns                                                              |
-| backend-dev          | sonnet | assigned files          | API routes, server actions, queries, migrations, business logic, permission checks, input validation                          |
-| realtime-dev         | sonnet | assigned files          | Live updates (broadcast, WebSocket, SSE, subscriptions) with cleanup, backoff and throttling; checked by performance-reviewer |
-| refactorer           | sonnet | assigned files          | Cleanup work                                                                                                                  |
-| test-writer          | sonnet | tests only              | Missing tests                                                                                                                 |
-| debugger             | sonnet | no                      | Root-causing bugs                                                                                                             |
-| performance-reviewer | sonnet | no                      | Speed of live/real-time features, pages, APIs, queries                                                                        |
+| File                      | What's in it                                                           |
+| ------------------------- | ---------------------------------------------------------------------- |
+| `SPEC.md`                 | The main rules, and which `docs/spec/` file covers the topic you're on |
+| `docs/spec/design.md`     | Read before building or changing a screen                              |
+| `docs/spec/database.md`   | How the data fits together, and rules for server actions and routes    |
+| `src/lib/games/CLAUDE.md` | Schedules, standings, brackets, scorecards                             |
+| `supabase/CLAUDE.md`      | Database changes                                                       |
+| `PERFORMANCE.md`          | Anything that keeps an open page fresh                                 |
 
-## How many to run
+## The reviewers
 
-- explorer: 1–3 in parallel (one per area of the codebase)
-- refactorer: up to 3 in parallel, each assigned different files
-- frontend-dev, backend-dev, realtime-dev: 1 each per feature, on separate files (up to 2 of a kind if the files don't overlap)
-- code-reviewer: 1 per changed module
-- security-reviewer, test-runner, linter, doc-writer, performance-reviewer: 1 each
-- Never more than 6 agents at once.
+None of them edits files.
 
-## Standard pipelines
+| Agent                | Model  | Use for                                                             |
+| -------------------- | ------ | ------------------------------------------------------------------- |
+| code-reviewer        | haiku  | Every change                                                        |
+| security-reviewer    | sonnet | Changes to auth, input, data, APIs, config                          |
+| performance-reviewer | sonnet | Live updates, data fetching, rendering, slow pages, APIs or queries |
+| test-runner          | haiku  | Running tests and reporting failures                                |
 
-**Cleanup / refactor:**
+Run the ones a change needs side by side, one code-reviewer for each changed module, never more than 6 agents at once.
 
-1. explorer maps the area
-2. You split the work by file and assign refactorers in parallel
-3. linter → test-runner
-4. code-reviewer (+ security-reviewer if relevant) in parallel
-5. You review all reports, fix or reassign, then sign off
+## How work goes
 
-**New feature:**
+**Feature or cleanup:** read the topic's spec → build it with its tests → checks → reviewers → fix what they found → update the spec
+in the same commit.
 
-1. explorer → you plan, and split the files between the builders
-2. backend-dev (data, actions, rules) first when the UI needs its API;
-   then frontend-dev (UI) and realtime-dev (live updates) in parallel
-3. test-writer → test-runner
-4. code-reviewer + security-reviewer in parallel
-   (+ performance-reviewer on anything realtime-dev wrote, and on changes
-   to data fetching or rendering)
-5. doc-writer
+**Bug:** reproduce it and find the root cause, look for the same mistake elsewhere, fix it, and add a test that would have caught it.
 
-**Performance check (before releases, or when something feels slow):**
-
-1. Start the app locally (or use the staging URL) and give that URL to
-   performance-reviewer. Never give it a production URL.
-2. performance-reviewer measures and reports
-3. You pick the fixes; assign refactorers (one per file set)
-4. performance-reviewer runs again to confirm the numbers improved
-5. test-runner → code-reviewer
-
-**Bug:**
-
-1. debugger finds root cause and proposes a fix
-2. You apply the fix
-3. test-writer adds a regression test → test-runner
+**Performance check** (before releases, or when something feels slow): start the app locally (or use the staging URL) and give that
+URL to performance-reviewer, never a production one. Fix what matters, then have it measure again to confirm the numbers improved.
 
 ## Rules
 
-- Never assign two agents to edit the same file.
-- Give each agent the specific files and goal in its prompt; they don't see
-  this conversation.
-- Verify reports before acting on them — Haiku agents can be wrong.
-- Work isn't done until test-runner passes and code-reviewer has no
-  "Must fix" items. Fix the "Should fix" items and nitpicks too; for one
+- Never let two agents edit the same file.
+- Give each agent the specific files and goal in its prompt; they don't see this conversation.
+- Verify reports before acting on them. Haiku agents can be wrong.
+- Work isn't done until the tests pass and code-reviewer has no "Must fix" items. Fix the "Should fix" items and nitpicks too; for one
   that's wrong or would make things worse, tell Mike why it was left.
 
 ## RecGames specifics (pass these to agents in their prompts)
@@ -83,9 +50,10 @@ architecture and judgment calls yourself.
 - Read `AGENTS.md` first: this is Next.js 16, and its docs are in `node_modules/next/dist/docs/`.
 - Checks: `npx prettier --print-width 140 --write <files>`, `npm run -s typecheck`, `npm run -s lint`, `npx vitest run`,
   and `npm run db:test` after changing anything in `supabase/migrations/`.
-- Keep `SPEC.md` current: every change to what the app does, and every decision Mike makes, goes in with the same commit.
+- Keep the spec current: every change to what the app does, and every decision Mike makes, goes in its topic's file under `docs/spec/`
+  (or `SPEC.md`, if it applies everywhere) with the same commit.
 - Before building a screen or component, look for RecDraft's and copy it (SPEC.md, "RecDraft is the model").
-- Product rules are in `SPEC.md`, live-load rules in `PERFORMANCE.md`, open work in `TODO.md`. The original plan is
+- Product rules are in `SPEC.md` and `docs/spec/`, live-load rules in `PERFORMANCE.md`, open work in `TODO.md`. The original plan is
   `docs/handoff.md`.
 - RecGames has its own Supabase project (not RecDraft's). Teams come in by hand or CSV; a RecDraft import is TODO.
 - Schedules, balance rules, standings, tiebreakers, brackets and scorecard rules are pure functions in `src/lib/games/`
