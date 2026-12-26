@@ -12,6 +12,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page("", 1, "weekly"),
     page("/request-access", 0.6),
     page("/help", 0.6),
+    page("/help/admin", 0.6),
     page("/help/custom-pages", 0.6),
     page("/contact", 0.5),
     page("/sms", 0.3, "yearly"),

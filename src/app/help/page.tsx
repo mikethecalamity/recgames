@@ -9,6 +9,12 @@ export default function HelpPage() {
   return (
     <Page title="Help">
       <p className="text-neutral-600 dark:text-neutral-400">Guides to running your league on RecGames.</p>
+      <Link href="/help/admin" className="block rounded-xl border border-neutral-200 p-4 hover:border-emerald-500 dark:border-neutral-800">
+        <span className="block font-semibold">Running your league</span>
+        <span className="block text-sm text-neutral-500">
+          Every admin screen, with pictures: seasons, teams, schedules, refs, scores and playoffs.
+        </span>
+      </Link>
       <Link
         href="/help/custom-pages"
         className="block rounded-xl border border-neutral-200 p-4 hover:border-emerald-500 dark:border-neutral-800"
