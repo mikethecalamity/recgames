@@ -45,31 +45,6 @@ export async function signIn(_: FormState, formData: FormData): Promise<FormStat
   redirect(formData.get("next") === "system" ? "/system" : "/");
 }
 
-export async function signUp(_: FormState, formData: FormData): Promise<FormState> {
-  const email = String(formData.get("email") ?? "").trim();
-  const password = String(formData.get("password") ?? "");
-  if (!email) return { error: "Enter your email." };
-  if (password.length < 8) return { error: "Use a password with at least 8 characters." };
-
-  const origin = await outboundOrigin();
-  if (!origin) return { error: NO_SITE_URL };
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: { emailRedirectTo: `${origin}/admin` },
-  });
-  if (error) return { error: error.message };
-
-  // If email confirmation is turned off in Supabase, we're already signed in.
-  if (data.session) {
-    await claimInvites(data.user);
-    redirect("/admin");
-  }
-  // Back to login, which shows "Almost done: check your email…"
-  redirect(`/admin/login?signup=1&email=${encodeURIComponent(email)}`);
-}
-
 /** Passwordless login for existing accounts (e.g. invited admins). */
 export async function sendLoginLink(_: FormState, formData: FormData): Promise<FormState> {
   const email = String(formData.get("email") ?? "").trim();

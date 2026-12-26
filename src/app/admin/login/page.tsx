@@ -52,9 +52,6 @@ export default function LoginPage({ searchParams }: PageProps<"/admin/login">) {
           Request access
         </Link>
       </p>
-      <Suspense>
-        <SignedUp searchParams={searchParams} />
-      </Suspense>
     </Page>
   );
 }
@@ -96,20 +93,10 @@ async function LinkError({ searchParams }: { searchParams: PageProps<"/admin/log
   );
 }
 
-/** Just created an account: their email filled in. */
+/** Just changed their password: their email filled in. */
 async function EmailInput({ searchParams }: { searchParams: PageProps<"/admin/login">["searchParams"] }) {
   const { email } = await searchParams;
   return <Input name="email" type="email" autoComplete="email" required defaultValue={typeof email === "string" ? email : undefined} />;
-}
-
-async function SignedUp({ searchParams }: { searchParams: PageProps<"/admin/login">["searchParams"] }) {
-  const { signup } = await searchParams;
-  if (signup !== "1") return null;
-  return (
-    <p role="status" className="text-sm text-emerald-700 dark:text-emerald-400">
-      Almost done: check your email and click the confirmation link.
-    </p>
-  );
 }
 
 /** Where to go after logging in (only Site admin can be asked for) */
