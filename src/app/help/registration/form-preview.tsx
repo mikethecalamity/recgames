@@ -6,7 +6,6 @@ import { chipClass } from "@/components/chip-class";
 import {
   isAsked,
   paysLater,
-  pickedLeague,
   priceLines,
   readPrice,
   type Answers,
@@ -22,19 +21,55 @@ const dollars = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString
 export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; leagues?: OpenLeague[] }) {
   const [answers, setAnswers] = useState<Answers>({});
   const [tried, setTried] = useState(false);
+  // Several leagues open: the first page asks which one
+  const [league, setLeague] = useState<OpenLeague | null>(null);
   const set = (label: string, value: Answers[string]) => setAnswers((a) => ({ ...a, [label]: value }));
   const { settings } = form;
   const price = readPrice(settings.price);
-  const league = pickedLeague(form, answers, leagues);
-  const later = paysLater(form, league);
-  const lines = priceLines(form, answers, leagues);
+  const later = paysLater(form, league ?? undefined);
+  const lines = priceLines(form, answers, league ?? undefined);
   const total = Math.max(
     0,
     lines.reduce((n, l) => n + l.amount, 0),
   );
   const today = later ? 0 : Math.min(readPrice(settings.deposit)?.now ?? total, total);
+  const box = "space-y-6 rounded-xl border border-neutral-200 p-4 sm:p-6 dark:border-neutral-800";
+  if (leagues.length > 1 && !league)
+    return (
+      <div className={box}>
+        <fieldset className="space-y-3">
+          <legend className="text-xl font-bold">Which league are you signing up for?</legend>
+          <div className="grid gap-2 pt-2">
+            {leagues.map((l) => (
+              <OptionCard
+                key={l.name}
+                type="radio"
+                name="example-league"
+                value={l.name}
+                label={l.name}
+                hint={`${dollars(l.price)} · ${l.left ? `${l.left} spots left` : "Full, join the waitlist"}`}
+                on={false}
+                onChange={() => setLeague(l)}
+              />
+            ))}
+          </div>
+        </fieldset>
+      </div>
+    );
   return (
-    <div className="space-y-6 rounded-xl border border-neutral-200 p-4 sm:p-6 dark:border-neutral-800">
+    <div className={box}>
+      {league && (
+        <div className="flex items-center justify-between gap-4 rounded-lg bg-neutral-100 px-3 py-2 text-sm dark:bg-neutral-900">
+          <span className="font-medium">{league.name}</span>
+          <button
+            type="button"
+            onClick={() => setLeague(null)}
+            className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
+          >
+            Change
+          </button>
+        </div>
+      )}
       <header className="space-y-1">
         <p className="text-xl font-bold">{form.title}</p>
         {form.intro.map((t) => (
@@ -57,9 +92,7 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
                 {x.text}
               </p>
             ) : (
-              isAsked(form, x, answers) && (
-                <Ask key={x.label} q={x} leagues={leagues} value={answers[x.label]} onChange={(v) => set(x.label, v)} />
-              )
+              isAsked(form, x, answers) && <Ask key={x.label} q={x} value={answers[x.label]} onChange={(v) => set(x.label, v)} />
             ),
           )}
         </section>
@@ -110,42 +143,12 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
   );
 }
 
-function Ask({
-  q,
-  leagues,
-  value,
-  onChange,
-}: {
-  q: Question;
-  leagues: OpenLeague[];
-  value: Answers[string] | undefined;
-  onChange: (v: Answers[string]) => void;
-}) {
+function Ask({ q, value, onChange }: { q: Question; value: Answers[string] | undefined; onChange: (v: Answers[string]) => void }) {
   const required = q.required || undefined;
   const label = q.required ? `${q.label} *` : q.label;
   const text = { required, value: String(value ?? ""), onChange: (e: { target: { value: string } }) => onChange(e.target.value) };
   const hint = q.hint ?? undefined;
   switch (q.type) {
-    case "league":
-      return (
-        <fieldset className="space-y-1.5">
-          <legend className="text-sm font-medium">{label}</legend>
-          <div className="grid gap-2 pt-1">
-            {leagues.map((l) => (
-              <OptionCard
-                key={l.name}
-                type="radio"
-                name="example-league"
-                value={l.name}
-                label={l.name}
-                hint={`${dollars(l.price)} · ${l.left ? `${l.left} spots left` : "Full, join the waitlist"}`}
-                on={value === l.name}
-                onChange={() => onChange(l.name)}
-              />
-            ))}
-          </div>
-        </fieldset>
-      );
     case "pick one":
     case "pick any":
     case "yes or no": {

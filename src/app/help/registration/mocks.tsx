@@ -49,7 +49,7 @@ const Mark = ({ on }: { on: boolean }) => (
 /** The organization's saved forms */
 export function Templates() {
   const saved = [
-    ["Fall and spring teams", "Volleyball leagues · $350, early price · 16 questions"],
+    ["Fall and spring teams", "$350, early price · 7 questions"],
     ["Winter hoops", "Approved by hand · $400 · rosters"],
     ["Simple team sign-up", "Ready-made · name, captain and rules"],
   ];

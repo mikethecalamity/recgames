@@ -6,10 +6,11 @@ What Mike wants, for when it's built. `/help/registration` shows all of it with 
 ## Decided (Mike, Dec 26)
 
 - **A sign-up is for a team**, never one player.
-- **Forms belong to the organization.** Admins tick the leagues open for registration, and one form can cover several. A team picks its
-  league from those.
-- **Registration templates**, kept by the organization, to start next season's form from.
-- **The league's Max number of teams is the limit.** Teams after that go on the waitlist.
+- **When more than one league is open, the first page asks which league.** With one open, or from an early sign-up link, it goes straight
+  to that form.
+- **Registration templates** belong to the organization, to start a form from.
+- **The league's Max number of teams is the limit.** Teams after that go on the waitlist. A captain sees their own
+  place in line, never who's ahead.
 - **Approving teams by hand is optional.** With it on, every team starts on the waitlist, admins approve them later, and only then is the
   payment request sent. Without it, teams get in as they sign up.
 - **Extra info about a team**, whatever the organization wants to see, such as a roster ahead of time with just names.
@@ -19,6 +20,9 @@ What Mike wants, for when it's built. `/help/registration` shows all of it with 
 
 ## Suggested, for Mike to confirm
 
+- **Where it lives** (Mike wasn't sure, Dec 26): a **Registration** tile on the season's dashboard has that season's form, dates, price,
+  sign-ups, waitlist and early links, since a team signs up for a season. Templates are on the organization's dashboard. The public link is
+  one per organization (`/<org>/register`, a word to reserve) and shows whatever is open.
 - Forms are plain text, written by hand or by AI. Tally (tally.so) stays a maybe: it takes payment inside its form, which doesn't fit
   approving first.
 - Stripe, paid into the organization's own account. A spot is held for a few minutes while a captain pays.

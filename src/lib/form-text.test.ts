@@ -99,12 +99,12 @@ describe("a form's text", () => {
     expect(total({ Shirts: "No", Kind: "Nice" })).toBe(360);
     expect(readPrice("$350 until August 15, then $400")).toMatchObject({ now: 350, until: "August 15", later: 400 });
   });
-  it("uses the picked league's price, and asks for no money from a team that waits", () => {
-    const f = readForm("# F\n## A\n? Which? [league]");
+  it("uses the league's own price, and asks for no money from a team that waits", () => {
+    const f = readForm("# F\nPrice: $100\n## A\n? Name");
     const open = { name: "Tuesday", left: 2, price: 350 };
     const full = { name: "Sunday", left: 0, price: 400 };
-    expect(priceLines(f, {}, [open, full])).toEqual([]);
-    expect(priceLines(f, { "Which?": "Sunday" }, [open, full])).toEqual([{ label: "Sunday", amount: 400 }]);
+    expect(priceLines(f, {})).toEqual([{ label: "Sign-up", amount: 100 }]);
+    expect(priceLines(f, {}, full)).toEqual([{ label: "Sunday", amount: 400 }]);
     expect([paysLater(f, open), paysLater(f, full), paysLater(readForm("# F\nApprove: by hand"), open)]).toEqual([false, true, true]);
   });
 });

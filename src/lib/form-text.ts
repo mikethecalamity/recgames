@@ -16,7 +16,6 @@ export const QUESTION_TYPES = {
   checkbox: "One box to tick, such as agreeing to your rules",
   file: "A picture or PDF",
   signature: "Their typed name and the date, for a waiver",
-  league: "Which league they want, from the ones you've opened, with the spots left and price of each",
   "team name": "Becomes the team's name in the season",
   "team color": "Becomes the team's color",
   captain: "The captain's name, email and phone, from their account. They get the payment request",
@@ -181,17 +180,12 @@ export function isAsked(form: RegistrationForm, q: Question, answers: Answers): 
   return [answers[about.label]].flat().includes(q.when.answer);
 }
 
-/** The league picked in a [league] question, if there is one. */
-export const pickedLeague = (form: RegistrationForm, answers: Answers, leagues: OpenLeague[]) =>
-  leagues.find((l) => questionsOf(form).some((q) => q.type === "league" && answers[q.label] === l.name));
-
-/** Whether a team pays only once it's let in: teams are approved by hand, or the league they picked is full. */
-export const paysLater = (form: RegistrationForm, league: OpenLeague | undefined) =>
+/** Whether a team pays only once it's let in: teams are approved by hand, or its league is full. */
+export const paysLater = (form: RegistrationForm, league?: OpenLeague) =>
   form.settings.approve?.toLowerCase() === "by hand" || league?.left === 0;
 
-/** The price, then each choice that changes it. */
-export function priceLines(form: RegistrationForm, answers: Answers, leagues: OpenLeague[] = []): { label: string; amount: number }[] {
-  const league = pickedLeague(form, answers, leagues);
+/** The price (the league's own, when it has one), then each choice that changes it. */
+export function priceLines(form: RegistrationForm, answers: Answers, league?: OpenLeague): { label: string; amount: number }[] {
   const price = readPrice(form.settings.price);
   const asked = questionsOf(form).filter((q) => isAsked(form, q, answers));
   const roster = asked.find((q) => q.count);

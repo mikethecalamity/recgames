@@ -6,7 +6,7 @@ import { QUESTION_TYPES, type OpenLeague } from "./form-text";
 
 export type RegistrationBlock =
   | Exclude<Block, { code: string }>
-  /** A form's text, and the form it makes. `leagues`: what a [league] question would offer */
+  /** A form's text, and the form it makes. `leagues`: the ones open, for its first page */
   | { form: string; leagues?: OpenLeague[] }
   /** A picture of a screen, drawn by the page; `says` is for the AI's copy, which can't show it */
   | { mock: "states" | "signups" | "receipt" | "approve" | "request" | "early" | "account" | "countdown" | "templates"; says: string };
@@ -41,13 +41,10 @@ Only if: Team shirts is 10 shirts
 ? My team has read the house rules* [checkbox]`;
 
 const LEAGUES = `# Sandbar Sports: sign up a team
-One form for all of our leagues.
+Bring your friends.
 
 Opens: August 1, 2027
 Closes: August 27, 2027
-
-## Your league
-? Which league?* [league]
 
 ## Your team
 ? Team name* [team name]
@@ -136,15 +133,36 @@ export const SECTIONS: RegistrationSection[] = [
     blocks: [
       {
         steps: [
-          "On your organization's dashboard, open **Registration** and start from a template, or from a blank form.",
+          "On your season's dashboard, open **Registration** and start from one of your organization's templates, or from a blank form.",
           "Write or paste your form's text. A preview beside it shows the real form as you type.",
-          "Pick the leagues it's for. One form can cover all of them.",
-          "Connect your organization's own Stripe account, if you charge.",
-          "Choose **Open sign-ups**. A **Sign up a team** button appears on your public pages, and you get a link to share.",
-          "Captains make an account and sign up their team. Each team that gets in lands in its season, ready for the schedule.",
+          "Set when it opens and the price. The most teams comes from your league's settings.",
+          "Connect your organization's own Stripe account, if you charge. You do this once.",
+          "Share your organization's sign-up link. The season shows up there by itself when it opens.",
+          "Captains make an account and sign up their team. Each team that gets in lands in the season, ready for the schedule.",
         ],
       },
       "A sign-up is always for a team. The captain fills it in, and adds players if you ask for them.",
+    ],
+  },
+  {
+    id: "where",
+    title: "Where everything lives",
+    blocks: [
+      {
+        head: ["Place", "What's there"],
+        rows: [
+          [
+            "**Registration**, on a season's dashboard",
+            "That season's form, when it opens, its price, who signed up, the waitlist and early sign-up links",
+          ],
+          ["**Registration templates**, on your organization's dashboard", "Forms to start from, for any league and season"],
+          [
+            "Your sign-up link, like `recgames.app/sandbar/register`",
+            "One link for your whole organization. It shows whatever is open right now",
+          ],
+          ["**Your teams**, in a captain's account", "Where each of their teams stands, what they owe, and their rosters"],
+        ],
+      },
     ],
   },
   {
@@ -154,9 +172,9 @@ export const SECTIONS: RegistrationSection[] = [
   },
   {
     id: "leagues",
-    title: "One form for every league",
+    title: "One link for every league",
     blocks: [
-      "Make one form for your organization, and tick the leagues that are open for registration. A `[league]` question lists them, each with its price and how many spots are left. **Try it:** pick a league with spots, then the full one.",
+      "Your organization has one sign-up link, and it never changes. When more than one league is open, the first page asks which one, with each one's price and spots left. Then it opens that season's form. You don't write that page: it makes itself. **Try it:** pick a league with spots, then change to the full one.",
       {
         form: LEAGUES,
         leagues: [
@@ -165,17 +183,17 @@ export const SECTIONS: RegistrationSection[] = [
           { name: "Sunday hoops", left: 0, price: 400 },
         ],
       },
-      "Leagues that need different questions can have a form of their own.",
+      "With only one league open, teams go straight to the form. An early sign-up link does too, right at the league it's for. Each season also has a link of its own, if you want to share just that one.",
     ],
   },
   {
     id: "templates",
     title: "Templates",
     blocks: [
-      "Your organization will keep its forms as templates, so next season starts from the last one. Pick a template, change the dates and the leagues, and open it.",
+      "Your organization will keep its forms as templates, so next season starts from the last one. On a season's dashboard, pick a template, set the dates, and open it.",
       {
         mock: "templates",
-        says: "The organization's registration templates, each with its leagues and price, a Use button, and an Add a template button.",
+        says: "The organization's registration templates, each with what's in it, a Use button, and an Add a template button.",
       },
       {
         list: [
@@ -211,7 +229,7 @@ export const SECTIONS: RegistrationSection[] = [
     id: "full",
     title: "When a league fills up",
     blocks: [
-      "Each league stops at its **Max number of teams**, from League settings. Teams after that go on the waitlist, in order. They don't pay, and they'll see their place in line.",
+      "Each league stops at its **Max number of teams**, from League settings. Teams after that go on the waitlist, in order. They don't pay. A captain sees only their own place, like **3rd in line**, never which teams are ahead.",
       {
         mock: "states",
         says: "The button on the season's page changes by itself: before it opens, early sign-up, open with spots left, full with a waitlist, closed.",
@@ -244,7 +262,7 @@ export const SECTIONS: RegistrationSection[] = [
     id: "early",
     title: "Let some teams in early",
     blocks: [
-      "Give returning teams, or anyone you choose, a head start. Add `Early sign-up: July 25, 2027` to the form, then paste their emails on its **Early sign-up** page. Each one gets a personal link that works before everyone else's.",
+      "Give returning teams, or anyone you choose, a head start. Add `Early sign-up: July 25, 2027` to the form, then paste their emails under **Early sign-up** in the season's Registration. Each one gets a personal link that works before everyone else's, and opens right at that league's form.",
       { mock: "early", says: "A list of invited emails with their team, and whether each link was sent, opened or used." },
       {
         list: [
@@ -338,7 +356,7 @@ export const SECTIONS: RegistrationSection[] = [
           ["`Approve: by hand`", "Everyone starts on the waitlist, and you choose. Without it, teams get in right away until it's full"],
           ["`Limit: 16 teams`", "Instead of the league's **Max number of teams**"],
           ["`Waitlist: no`", "Closes sign-ups when it's full, with no waitlist"],
-          ["`Price: $400`", "What a team pays. Leave it out if it's free, or if each league has its own price"],
+          ["`Price: $400`", "What a team pays. Leave it out if it's free"],
           ["`Price: $60 per player`", "The price for each player on the roster"],
           ["`Price: $350 until August 15, then $400`", "An early price"],
           ["`Deposit: $100`", "Pay this much now, and the rest by the closing day"],
@@ -417,14 +435,14 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 
 ## How to answer
 
-- Ask first for anything that matters and is missing: which leagues it's for, the days it opens and closes, whether teams get in right away or are approved by hand, whether some teams sign up early, the price and any early price, divisions, whether they want rosters (names only, or contact info too), extras, and the words of any waiver. Ask everything at once, and briefly.
+- Ask first for anything that matters and is missing: which league and season it's for, the days it opens and closes, whether teams get in right away or are approved by hand, whether some teams sign up early, the price and any early price, divisions, whether they want rosters (names only, or contact info too), extras, and the words of any waiver. Ask everything at once, and briefly.
 - Never invent prices, dates, rules or legal text. Use an obvious placeholder such as \`$PRICE\`, and list every placeholder after the form.
 - Don't write a waiver. Leave a placeholder for their own text, and say a lawyer should check it.
 - Give the whole form as one plain text block, ready to paste. When you change it, give all of it again.
 - Keep it short. Ask only what the organizer will use, and put the easy questions first.
 - Don't ask for card numbers, passwords, ID numbers, or health details beyond what the organizer says they need.
-- Use the special types where they fit, so the answers land in the season: \`[league]\`, \`[team name]\`, \`[team color]\`, \`[captain]\`, \`[roster 6 to 12]\` and \`[players 6 to 12]\`. Don't ask for a captain's name, email and phone as three questions.
-- A sign-up is for a team, never one player. Every form needs \`[team name]\` and \`[captain]\`. Use \`[league]\` when one form covers several leagues, and leave out \`Price\` then, since each league has its own.
+- Use the special types where they fit, so the answers land in the season: \`[team name]\`, \`[team color]\`, \`[captain]\`, \`[roster 6 to 12]\` and \`[players 6 to 12]\`. Don't ask for a captain's name, email and phone as three questions.
+- A sign-up is for a team, never one player. Every form needs \`[team name]\` and \`[captain]\`. Never ask which league: RecGames asks that first by itself.
 - Captains sign in first, so \`[captain]\` fills itself in from their account.
 - \`Approve: by hand\` is optional. Leave it out unless they want to choose teams.
 - Ask for names only (\`[roster …]\`) unless the organizer needs contact info. Never put anyone's email or phone in the form's text: early sign-up emails are typed in on RecGames.
