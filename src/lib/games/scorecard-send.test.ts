@@ -302,7 +302,7 @@ describe("settings, channels and words", () => {
     const body = scorecardText(p);
     const refs = scorecardText({ ...p, schedule: `${url}/schedule` });
     expect(refs.length).toBeLessThanOrEqual(459);
-    expect(refs).toContain(`View schedule: ${url}/schedule Reply STOP`);
+    expect(refs).toContain(`Score any game: ${url}/schedule Reply STOP`);
     expect(body.length).toBeLessThanOrEqual(306);
     expect([...body].every((c) => c.charCodeAt(0) < 128)).toBe(true);
     expect(body).toContain("Reply STOP");

@@ -5,7 +5,7 @@ import { linkGames } from "@/lib/scores";
 import { Follow } from "../follow";
 import { LinkFooter, SeasonGames } from "../link-games";
 
-export const metadata: Metadata = { title: "Schedule", robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Score any game", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 export default function LinkSchedulePage({ params }: PageProps<"/s/[token]/schedule">) {
   return (

@@ -80,7 +80,7 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
   );
 }
 
-/** The season's schedule from a ref's link: every night, the latest one played open, each game with its score to enter or change. */
+/** "Score any game", from a ref's link: every night, the latest one played open, each game with its score to enter or change. */
 export function SeasonGames({ token, data }: { token: string; data: LinkPageData | null }) {
   if (!data) return <LinkGames token="" data={null} />;
   const { cards, today, person } = data;
@@ -93,9 +93,9 @@ export function SeasonGames({ token, data }: { token: string; data: LinkPageData
         <Link href={`/s/${token}`} className="text-sm text-neutral-500 hover:underline">
           ← Your games
         </Link>
-        <h1 className="text-2xl font-bold">{person.season} schedule</h1>
+        <h1 className="text-2xl font-bold">Score any game</h1>
         <p className="text-sm break-words text-neutral-500">
-          {person.league} · Ref: {person.name}
+          {person.league} · {person.season} · Ref: {person.name}
         </p>
         <p className="mt-2 text-xs text-neutral-500">Tap a game to enter or change its score.</p>
       </header>

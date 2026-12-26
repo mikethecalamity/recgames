@@ -129,7 +129,7 @@ const cardEmail = (m: { subject: string; lines: string[]; url: string; schedule?
     lines: m.lines,
     link: m.url,
     linkText: "Open your games",
-    ...(m.schedule && { more: { link: m.schedule, linkText: "View schedule" } }),
+    ...(m.schedule && { more: { link: m.schedule, linkText: "Score any game" } }),
   });
 
 /** What a scorecard says, as a text and as an email. `all`: the season's games. */

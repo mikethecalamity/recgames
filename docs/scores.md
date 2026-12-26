@@ -49,7 +49,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 
 - One link per person per **night** (a ref sent one per game: per game), `/s/<token>`, for captains, players and refs
   who may enter scores. It shows and saves that night's games only (checked in the database too). A **ref's** link also
-  has **View schedule** (`/s/<token>/schedule`, at the end of their text and email too): every game of the season, any of
+  has **Score any game** (`/s/<token>/schedule`, at the end of their text and email too): every game of the season, any of
   whose scores they can enter or change, so a ref can cover for a sub who doesn't want the text (Mike, Dec 23). It works for the
   league's number of days after the night (1 to 30, default 7; a season can change it), to the end of that day in the
   league's time zone. One made after its night (a late score, an admin's copy) counts from the day it was made.
@@ -78,7 +78,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - A game's score opens 5 minutes before it starts (`OPENS_EARLY`; Mike, Dec 23). Before that the link page says when, and a page
   that's already open unlocks by itself.
 - Every text starts with who it's from: "BVLA via RecGames:" (`textFrom`; Mike, Dec 23), as RecDraft's do.
-- **View schedule** on a ref's link lists the whole season, a line for each game (playoffs too, with placeholders until teams are known).
+- **Score any game** on a ref's link (it was "View schedule", which sounded like the public one; Mike, Dec 26) lists the whole season, a line for each game (playoffs too, with placeholders until teams are known).
   Tapping a game opens its score boxes.
 - **Send scorecards now** (Mike, Dec 23), on a season's dashboard, is the backup: a pop-up lists the season's refs with a Text and an Email
   checkbox each, for tonight or the next night with games. It works with the Scorecards switch off, a ref with no games that night gets

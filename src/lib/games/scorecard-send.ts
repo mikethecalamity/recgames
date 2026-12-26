@@ -286,7 +286,7 @@ export function scorecardText(p: {
     : `${p.playoffs ? "the games" : p.ref ? "you're reffing" : "your games"} ${shortNight(p.night)}, ${p.games === 1 ? "at" : `${p.games} games from`} ${p.first}.`;
   const name = clip(p.name, 15);
   const line = name ? `${name}, ${what}` : what[0].toUpperCase() + what.slice(1);
-  return `${textFrom(p.league)} ${p.test ? "TEST. " : ""}${line} Scores: ${p.url} ${p.schedule ? `View schedule: ${p.schedule} ` : ""}Reply STOP to opt out.`;
+  return `${textFrom(p.league)} ${p.test ? "TEST. " : ""}${line} Scores: ${p.url} ${p.schedule ? `Score any game: ${p.schedule} ` : ""}Reply STOP to opt out.`;
 }
 
 /** What the reminder says, in one or two SMS segments. */

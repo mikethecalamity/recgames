@@ -33,12 +33,12 @@ async function Games({ params }: { params: PageProps<"/s/[token]">["params"] }) 
       <LinkGames token={data ? token : ""} data={data} />
       {data?.person.role === "ref" && (
         <Link prefetch={false} href={`/s/${token}/schedule`} className={button}>
-          View schedule
+          Score any game
         </Link>
       )}
       {data?.publicPage && (
         <Link prefetch={false} href={data.publicPage} className={button}>
-          Public schedule
+          View schedule
         </Link>
       )}
       {data?.person.role === "captain" && <Contacts token={token} />}

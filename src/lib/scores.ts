@@ -902,7 +902,7 @@ export async function emailLink(leagueId: string, seasonId: string, who: LinkFor
       ],
       link: `${origin}${linkPath(r.token)}`,
       linkText: "Open your games",
-      ...("officialId" in who && { more: { link: `${origin}${linkPath(r.token)}/schedule`, linkText: "View schedule" } }),
+      ...("officialId" in who && { more: { link: `${origin}${linkPath(r.token)}/schedule`, linkText: "Score any game" } }),
     }),
   });
   if (sent.error) return { error: sent.error };
