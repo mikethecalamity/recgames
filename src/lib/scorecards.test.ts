@@ -45,7 +45,7 @@ function query(table: string) {
 }
 
 /** What the database says could have something to send */
-const due: { data: string[] | null; error: { message: string } | null } = { data: ["e1"], error: null };
+let due: { data: string[] | null; error: { message: string } | null } = { data: ["e1"], error: null };
 const db = {
   from: query,
   rpc: async (name: string, args: { p_channel: string | null; p_kind: string }) => {
@@ -147,6 +147,18 @@ describe("a text is never sent twice", () => {
     await runScorecards("https://example.com", Date.now() + 10_000);
     expect(texts).toBe(3);
     expect(sends[0]).toMatchObject({ status: "failed", attempts: 3 });
+  });
+
+  it("looks through every season when the database can't say which are due, and none when it says none", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    answer = async () => Response.json({ sid: "SM1" });
+    due = { data: [], error: null };
+    await runScorecards("https://example.com", Date.now() + 10_000);
+    expect(texts).toBe(0);
+    due = { data: null, error: { message: "no such function" } };
+    await runScorecards("https://example.com", Date.now() + 10_000);
+    expect(texts).toBe(1);
+    due = { data: ["e1"], error: null };
   });
 
   it("starts nothing when the run is out of time", async () => {

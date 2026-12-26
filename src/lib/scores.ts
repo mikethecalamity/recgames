@@ -1,5 +1,5 @@
 import "server-only";
-import { publicSeasonPath } from "@/app/paths";
+import { publicSeasonPath } from "../app/paths";
 import { byTimeThenVenue, venueLabel } from "./venue-label";
 import { effectivePrivacy, shortName, type PrivacyColumns } from "./privacy";
 import { createHash } from "node:crypto";
