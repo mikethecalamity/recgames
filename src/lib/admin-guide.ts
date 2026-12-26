@@ -115,7 +115,7 @@ export const SECTIONS: AdminSection[] = [
           "**Privacy:** what captains see, and whether public pages show last names. Phone numbers and emails never show on a public page.",
           "**Player info fields:** your own extra questions, like shirt size. They show on a player's card and work as filters.",
           "**Sponsors:** logos at the bottom of your public pages. A league or a season can have its own.",
-          "**Web address:** it's set when you start. type another one and press **Request to change** if you need to; old links keep working.",
+          "**Web address:** it's set when you start. Type another one and press **Request to change** if you need to; old links keep working.",
         ],
       },
     ],

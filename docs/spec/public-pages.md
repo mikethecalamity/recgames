@@ -74,6 +74,7 @@ What visitors see: organization, season, team and match pages, standings, calend
   streak of two or more until the season's last game is in. Playoff games never count in the standings; once
   the season has a champion (the winner of the top seed's bracket, so never the Toilet Bowl's), a small gold trophy sits
   by their name there (`champions`, Mike, Dec 23). The schedule (Mike, Dec 22):
+  - Weeks are numbered once regular games are on the schedule; before that, playoff nights are headed "Playoffs" (Dec 26).
   - A block per week (Monday to Sunday) under a heading that stays on screen, below the menu: week number, a big date, and badges for
     this week (or up next), playoffs and no games.
   - A card per game: time and court on top, "vs" in the middle, one team on the left and the other on the right. A

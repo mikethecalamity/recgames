@@ -134,7 +134,15 @@ reset role;
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
 select pg_temp.check(pg_temp.fails($q$update seasons set archived_at = now()$q$), 'not even an admin updates archived_at directly');
 select set_season_archived((select id from seasons where slug = 'kept'), true);
+reset role;
+insert into teams (id, season_id, name) select 'c0000000-0000-0000-0000-0000000000c1', id, 'Otters' from seasons where slug = 'kept';
+insert into players (id, org_id, slug, first_name, active) select 'c0000000-0000-0000-0000-0000000000c2', org_id, 'kit', 'Kit', false
+  from leagues where id = '10000000-0000-0000-0000-000000000001';
+insert into team_players (team_id, season_id, player_id) select 'c0000000-0000-0000-0000-0000000000c1', id, 'c0000000-0000-0000-0000-0000000000c2'
+  from seasons where slug = 'kept';
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
 select set_season_archived((select id from seasons where slug = 'kept'), false);
+select pg_temp.check((select active from players where id = 'c0000000-0000-0000-0000-0000000000c2'), 'unarchiving makes its players active');
 select pg_temp.check(auto_archive_seasons('10000000-0000-0000-0000-000000000001') = 1, 'one season archived');
 select pg_temp.check(auto_archive_seasons('10000000-0000-0000-0000-000000000001') = 0, 'running it again changes nothing');
 select pg_temp.check((select archived_at is not null from seasons where slug = 'old'), 'the old season is archived');

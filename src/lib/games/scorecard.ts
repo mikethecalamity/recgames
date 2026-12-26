@@ -109,6 +109,13 @@ export interface EntryMatch {
   refCanChange: boolean;
 }
 
+/** Whether someone in this role enters scores here. A captain is also one of the players. */
+export const roleEnters = (role: "ref" | "coach" | "captain" | "player", entry: ScoreRole[]): boolean => {
+  const as: ScoreRole[] =
+    role === "ref" ? ["refs"] : role === "coach" ? ["coaches"] : role === "captain" ? ["captains", "players"] : ["players"];
+  return as.some((r) => entry.includes(r));
+};
+
 /** "confirm" and "dispute" are the answers to "Check this score". */
 export type EntryAction = "save" | "confirm" | "dispute";
 
@@ -153,9 +160,7 @@ export function decideEntry(entry: ScoreRole[], actor: Actor, m: EntryMatch, act
     if (!m.asked) return no("Someone else on your team checks this one.");
     return { ok: true, status: "confirmed", enteredByTeam: m.enteredByTeam };
   }
-  // A captain is also one of the players
-  const as: ScoreRole[] = actor.kind === "coach" ? ["coaches"] : actor.kind === "captain" ? ["captains", "players"] : ["players"];
-  if (!as.some((r) => entry.includes(r))) return no("Someone else enters scores here.");
+  if (!roleEnters(actor.kind, entry)) return no("Someone else enters scores here.");
   if (theirs) return no("Check their score first: confirm it, or say it's not right.");
   return { ok: true, status: "entered", enteredByTeam: actor.teamId };
 }

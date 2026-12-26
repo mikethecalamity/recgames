@@ -52,11 +52,11 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
     <>
       <header>
         <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400">RecGames</p>
-        <h1 className="text-2xl font-bold">{pageTitle(night, today)}</h1>
+        <h1 className="text-2xl font-bold">{pageTitle(night, today, cards)}</h1>
         <p className="text-sm break-words text-neutral-500">
           {dayLabel(night)} · {person.league} · {who}
         </p>
-        {hint && <p className="mt-2 text-xs text-neutral-500">{hint}</p>}
+        {(person.note ?? hint) && <p className="mt-2 text-xs text-neutral-500">{person.note ?? hint}</p>}
       </header>
       <OpenOnTime at={cards.map((c) => (c.off || c.pending ? null : c.opensAt))} />
       {items.length === 0 && <p className="text-neutral-500">No games on this night.</p>}
@@ -101,7 +101,7 @@ export function SeasonGames({ token, data }: { token: string; data: LinkPageData
         <p className="text-sm break-words text-neutral-500">
           {person.league} · {person.season} · Ref: {person.name}
         </p>
-        <p className="mt-2 text-xs text-neutral-500">Tap a game to enter or change its score. It saves by itself.</p>
+        <p className="mt-2 text-xs text-neutral-500">{person.note ?? "Tap a game to enter or change its score. It saves by itself."}</p>
       </header>
       <OpenOnTime at={cards.map((c) => (c.off || c.pending ? null : c.opensAt))} />
       {nights.length === 0 && <p className="text-neutral-500">No games yet.</p>}

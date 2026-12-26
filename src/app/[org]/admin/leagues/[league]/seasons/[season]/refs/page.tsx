@@ -7,7 +7,7 @@ import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { dayLabel } from "@/lib/games/link-page";
 import { gameMinutes, refWarnings } from "@/lib/games/refs";
-import { refFor } from "@/lib/games/scorecard";
+import { effectiveEntry, entryLabel, refFor } from "@/lib/games/scorecard";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { todayIn } from "@/lib/scores";
@@ -45,10 +45,14 @@ async function Refs({ params }: { params: Params }) {
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
   if (league.has_refs === false) notFound();
   const back = { href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`, label: season.name };
-  const event = must<{ id: string } | null>(await supabase.from("events").select("id").eq("season_id", season.id).maybeSingle());
+  const event = must<{ id: string; score_entry: unknown } | null>(
+    await supabase.from("events").select("id, score_entry").eq("season_id", season.id).maybeSingle(),
+  );
   if (!event) throw new Error("Couldn't load refs: the season has no event");
   const eid = event.id;
+  const entry = effectiveEntry(league.score_entry, event.score_entry);
   const zone = league.timezone;
+  const now = new Date().toISOString();
 
   const [data, all, days, teams, spots, links, others, slots, venues] = await Promise.all([
     seasonRefs(supabase, eid),
@@ -196,6 +200,15 @@ async function Refs({ params }: { params: Params }) {
 
       <Card title={`This season's refs (${mine.length})`}>
         {mine.length === 0 && <p className="text-sm text-neutral-500">No refs yet.</p>}
+        {!entry.includes("refs") && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            {entryLabel(entry)} enter scores this season, so a ref&apos;s link has no score boxes. Change{" "}
+            <Link href={`${back.href}/settings`} className="underline">
+              who gets a scorecard
+            </Link>{" "}
+            to include refs.
+          </p>
+        )}
         <ul className="divide-y divide-neutral-200 dark:divide-neutral-800">
           {mine.map((r) => (
             <li key={r.id} className="py-1">
@@ -279,6 +292,9 @@ async function Refs({ params }: { params: Params }) {
 
       {!season.archived_at && (
         <Card title="Upcoming nights">
+          {reffed.some((g) => g.ref && g.starts_at && g.starts_at <= now) && (
+            <p className="text-sm text-neutral-500">Games that already started keep their ref. Open one to swap it.</p>
+          )}
           {reffed.some((g) => !g.day_id) && (
             <details open={days.length === 0}>
               <summary className="cursor-pointer font-medium">Games without a night</summary>

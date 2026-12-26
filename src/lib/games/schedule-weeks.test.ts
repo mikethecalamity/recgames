@@ -18,6 +18,13 @@ describe("schedule weeks", () => {
     ]);
   });
 
+  it("doesn't number the playoffs before the schedule is made", () => {
+    const only = scheduleWeeks([{ ...night("2027-04-08"), playoffs: true }]);
+    expect(only[0].number).toBeNull();
+    expect(currentWeek(only, "2027-04-01")).toBe(0);
+    expect(scheduleWeeks([night("2027-04-01"), { ...night("2027-04-08"), playoffs: true }]).map((w) => w.number)).toEqual([1, 2]);
+  });
+
   it("finds this week, else the next with games", () => {
     expect(currentWeek(weeks, "2026-12-22")).toBe(0);
     expect(currentWeek(weeks, "2027-01-10")).toBe(0); // Sunday still belongs to its week

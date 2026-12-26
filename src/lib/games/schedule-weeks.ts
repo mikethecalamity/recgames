@@ -4,12 +4,13 @@ import { mondayOf } from "./dates";
 export interface WeekNight {
   date: string;
   blackout: boolean;
+  playoffs?: boolean;
   games: { status: string }[];
 }
 
 export interface Week<N> {
   monday: string;
-  /** Counts weeks with games; null for a week off */
+  /** Counts weeks with games; null for a week off, or while only the playoffs are on the schedule */
   number: number | null;
   nights: N[];
 }
@@ -17,9 +18,10 @@ export interface Week<N> {
 /** Calendar weeks (Monday to Sunday) from nights in date order. */
 export function scheduleWeeks<N extends WeekNight>(nights: N[]): Week<N>[] {
   let number = 0;
+  const made = nights.some((n) => !n.playoffs && n.games.length);
   return [...Map.groupBy(nights, (n) => mondayOf(n.date))].map(([monday, list]) => ({
     monday,
-    number: list.some((n) => !n.blackout && n.games.length) ? ++number : null,
+    number: made && list.some((n) => !n.blackout && n.games.length) ? ++number : null,
     nights: list,
   }));
 }
@@ -32,9 +34,9 @@ export function byesOf<T extends { id: string }>(nights: (WeekNight & { playoffs
 }
 
 /** The week with today in it, else the next one with games; -1 once the season is over. */
-export function currentWeek(weeks: Week<unknown>[], today: string): number {
+export function currentWeek(weeks: Week<WeekNight>[], today: string): number {
   const monday = mondayOf(today);
-  return weeks.findIndex((w) => w.monday >= monday && w.number !== null);
+  return weeks.findIndex((w) => w.monday >= monday && w.nights.some((n) => !n.blackout && n.games.length));
 }
 
 /** Over with: it has a result, its night has passed, or it's past when it should have ended (`ends`, ms). */

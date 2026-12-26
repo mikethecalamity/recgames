@@ -22,6 +22,7 @@ const dollars = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString
 export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; leagues?: OpenLeague[] }) {
   const [answers, setAnswers] = useState<Answers>({});
   const [tried, setTried] = useState(false);
+  const [missing, setMissing] = useState<string | null>(null);
   // Several leagues open: the first page asks which one
   const [league, setLeague] = useState<OpenLeague | null>(null);
   const top = useRef<HTMLDivElement>(null);
@@ -34,9 +35,13 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
   const turn = (to: number) => {
     setStep(to);
     setTried(false);
+    setMissing(null);
     requestAnimationFrame(() => top.current?.focus({ preventScroll: true }));
   };
-  const set = (label: string, value: Answers[string]) => setAnswers((a) => ({ ...a, [label]: value }));
+  const set = (label: string, value: Answers[string]) => {
+    setAnswers((a) => ({ ...a, [label]: value }));
+    setMissing(null);
+  };
   const { settings } = form;
   const price = readPrice(settings.price);
   const later = paysLater(form, league ?? undefined);
@@ -51,6 +56,19 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
   const shown = form.sections.filter((s) => isShown(form, s.when, answers));
   const paged = !!settings.pages;
   const last = !paged || step >= shown.length - 1;
+  /** On to the next page, once this one's required questions are answered (the ones this example keeps an answer for) */
+  const next = () => {
+    const open = shown[step].items.find(
+      (x) =>
+        x.kind === "question" &&
+        x.required &&
+        !["captain", "roster", "players", "file"].includes(x.type) &&
+        isAsked(form, x, answers) &&
+        ![answers[x.label] ?? ""].flat().join("").trim(),
+    );
+    if (open?.kind === "question") setMissing(open.label);
+    else turn(step + 1);
+  };
   const box = "space-y-6 rounded-xl border border-neutral-200 p-4 sm:p-6 dark:border-neutral-800";
   if (leagues.length > 1 && !league)
     return (
@@ -154,10 +172,15 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
           <span className="text-neutral-500">
             Page {step + 1} of {shown.length}
           </span>
-          <button type="button" disabled={last} onClick={() => turn(step + 1)} className={`${quiet} disabled:invisible`}>
+          <button type="button" disabled={last} onClick={next} className={`${quiet} disabled:invisible`}>
             Next
           </button>
         </div>
+      )}
+      {missing && !last && (
+        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+          Answer this first: {missing}
+        </p>
       )}
       <div className={last ? "space-y-2" : "hidden"}>
         <button

@@ -78,8 +78,8 @@ const minutes = (time: string | null) => {
   const h = m[3] ? (Number(m[1]) % 12) + (m[3].toUpperCase() === "P" ? 12 : 0) : Number(m[1]);
   return h * 60 + Number(m[2]);
 };
-const byTime = (a: LinkCard, b: LinkCard) =>
-  (a.date ?? "9999").localeCompare(b.date ?? "9999") || minutes(a.time) - minutes(b.time) || a.id.localeCompare(b.id);
+/** Games at the same time stay as they came: by venue */
+const byTime = (a: LinkCard, b: LinkCard) => (a.date ?? "9999").localeCompare(b.date ?? "9999") || minutes(a.time) - minutes(b.time);
 
 export type LinkItem = { heading: string } | { card: LinkCard };
 
@@ -151,7 +151,11 @@ export const scoreText = (s: Score, home: string, away: string) =>
 // ---------------------------------------------------------------------------
 // The page's words
 // ---------------------------------------------------------------------------
-export const pageTitle = (night: string, today: string) => `Scorecards for ${night === today ? "tonight" : dayLabel(night)}`;
+export const pageTitle = (night: string, today: string, cards: { time: string | null }[] = []) => {
+  // Every game before 5 PM
+  const day = cards.length > 0 && cards.every((c) => c.time && minutes(c.time) < 17 * 60);
+  return `Scorecards for ${night !== today ? dayLabel(night) : day ? "today" : "tonight"}`;
+};
 
 /** A score typed but not saved yet, kept on the phone. `base`: the saved score it was typed over, as JSON. */
 export const draftText = (rows: [string, string][], base: string) => JSON.stringify({ rows, base });

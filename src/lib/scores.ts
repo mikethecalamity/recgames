@@ -37,6 +37,8 @@ import {
   type ResultStatus,
   type Score,
   type ScoreRole,
+  entryLabel,
+  roleEnters,
 } from "./games/scorecard";
 import type { MatchFormat, SetScore } from "./games/sets";
 import { sportOf } from "./games/sports";
@@ -373,7 +375,14 @@ function entryMatch(person: LinkPerson, m: MatchRow, x: Extras): EntryMatch {
 }
 
 export interface LinkPageData {
-  person: { name: string; role: LinkPerson["role"]; team: string | null; league: string; season: string };
+  person: {
+    name: string;
+    role: LinkPerson["role"];
+    team: string | null;
+    league: string;
+    season: string;
+    /** Why there are no boxes */ note: string | null;
+  };
   today: string;
   night: string;
   /** The last day the link works, where the league plays */
@@ -497,6 +506,10 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
       team: person.teamId ? (teamName.get(person.teamId) ?? "Team") : null,
       league: person.league.name,
       season: person.seasonName,
+      // Sent a link anyway, or the setting changed since
+      note: roleEnters(person.role, person.entry)
+        ? null
+        : `${entryLabel(person.entry)} enter scores this season, so there's nothing to fill in here.`,
     },
     publicPage,
     today: todayIn(zone),

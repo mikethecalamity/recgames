@@ -115,6 +115,8 @@ describe("score boxes", () => {
 describe("page words", () => {
   it("says tonight or the night", () => {
     expect(pageTitle("2027-01-05", "2027-01-05")).toBe("Scorecards for tonight");
+    expect(pageTitle("2027-01-05", "2027-01-05", [{ time: "9:00 AM" }, { time: "12:00 PM" }])).toBe("Scorecards for today");
+    expect(pageTitle("2027-01-05", "2027-01-05", [{ time: "4:00 PM" }, { time: "6:30 PM" }])).toBe("Scorecards for tonight");
     expect(pageTitle("2027-01-05", "2027-01-08")).toBe("Scorecards for Tue, Jan 5");
   });
   it("hints only at what applies", () => {

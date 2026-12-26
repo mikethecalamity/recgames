@@ -34,6 +34,9 @@ Who enters scores and how, refs, texts and emails. The design in detail is `docs
 
 - A season's **Referees** page has a row of bubbles for each venue: its refs and **No ref** (Mike, Dec 23). No "every game" choice;
   nights and single games can be swapped below.
+- **Setting a ref on the night** (Dec 26): tonight's games that started with no ref and no score get the ref set now. A game that had one keeps
+  them, and the page says to swap those one at a time. A game with a score, or on an earlier night, never changes.
+- **When refs don't enter scores**, the season's Referees page says a ref's link has no score boxes, and so does the link (Dec 26).
 - A league's **Referees** list has a trash can for each ref (Mike, Dec 23), with Undo: they come off the league and all its
   seasons, their upcoming games open up and their score links stop. Played games keep them, and they stay a player.
   **Mark inactive** only pauses them.

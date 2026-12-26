@@ -257,7 +257,7 @@ export function ScheduleList({
                   <span className="text-xl font-black tabular-nums">{format(first.date, { day: "numeric" })}</span>
                 </>
               }
-              title={w.number ? `Week ${w.number}` : "Week off"}
+              title={w.number ? `Week ${w.number}` : off ? "Week off" : "Playoffs"}
               sub={first === last ? long(first.date) : `${short(first.date)} – ${short(last.date)}`}
               badges={
                 <>

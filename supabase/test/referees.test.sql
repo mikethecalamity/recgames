@@ -166,6 +166,24 @@ select pg_temp.check((select count(*) from ref_assignments, refs where match_id 
 select pg_temp.check((select count(*) from ref_assignments where match_id = '70000000-0000-0000-0000-000000000005') = 0,
   'the unplayed game is not pinned');
 
+-- Tonight's games that started with no ref and no score get the one set now; one that has a score stays without
+reset role;
+insert into event_days (id, event_id, plays_on) select '30000000-0000-0000-0000-000000000006'::uuid, fall, (now() at time zone l.timezone)::date
+  from ids join leagues l on l.id = ids.lg;
+insert into matches (id, event_id, day_id, court_id, starts_at, format, sets, result_status, status)
+  select ('70000000-0000-0000-0000-00000000000' || n)::uuid, fall, '30000000-0000-0000-0000-000000000006'::uuid, c2, now() - interval '1 minute',
+    'fixed'::set_format, 1, (case n when 7 then 'confirmed' else 'none' end)::result_status, (case n when 7 then 'final' else 'scheduled' end)::match_status
+  from ids, generate_series(6, 7) n;
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000a1');
+select set_ref(fall, refs.bo, p_day => '30000000-0000-0000-0000-000000000006') from ids, refs;
+select pg_temp.check((select count(*) from ref_assignments where match_id = '70000000-0000-0000-0000-000000000006') = 0,
+  'a started game with no ref and no score follows the night');
+select pg_temp.check((select count(*) from ref_assignments where match_id = '70000000-0000-0000-0000-000000000007' and official_id is null) = 1,
+  'one with a score stays without a ref');
+reset role;
+delete from ref_assignments where day_id = '30000000-0000-0000-0000-000000000006';
+delete from matches where day_id = '30000000-0000-0000-0000-000000000006';
+
 -- Removing: future games open up, links stop
 select pg_temp.act('service_role');
 insert into access_links (token, kind, event_id, official_id, plays_on)
