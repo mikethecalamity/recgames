@@ -52,7 +52,7 @@ const BY_HAND = `# Winter hoops: ask for a spot
 We have more teams than courts, so we pick once everyone has signed up. You only pay if you get in.
 
 Closes: December 10, 2027
-Approve: by hand
+Approve: manual
 Price: $400
 Pay within: 3 days
 
@@ -234,7 +234,7 @@ export const SECTIONS: RegistrationSection[] = [
       "Each league stops at its **Max number of teams**, from League settings. Teams after that go on the waitlist, in order. They don't pay. A captain sees only their own place, like **3rd in line**, never which teams are ahead.",
       {
         mock: "states",
-        says: "The button on the season's page changes by itself: before it opens, open with spots left, full with a waitlist, asking for a spot when teams are approved by hand, and closed.",
+        says: "The button on the season's page changes by itself: before it opens, open with spots left, full with a waitlist, asking for a spot when teams are approved manually, and closed.",
       },
       {
         list: [
@@ -249,7 +249,7 @@ export const SECTIONS: RegistrationSection[] = [
     id: "approve",
     title: "Approve teams yourself (optional)",
     blocks: [
-      "You don't have to approve anyone: without this, teams get in and pay as they sign up, until the league is full. If you'd rather see everyone first and then decide, write `Approve: by hand`. **Every team then starts on the waitlist**, and nobody pays when they sign up.",
+      "You don't have to approve anyone: without this, teams get in and pay as they sign up, until the league is full. If you'd rather see everyone first and then decide, write `Approve: manual`. **Every team then starts on the waitlist**, and nobody pays when they sign up.",
       "**Try it:** answer Yes to last winter, and it asks for the old team name.",
       { form: BY_HAND },
       "When you're ready, tick the teams you want and approve them together.",
@@ -356,7 +356,7 @@ export const SECTIONS: RegistrationSection[] = [
           ],
           ["`Early sign-up: July 25, 2027 at 9 AM`", "When early links start to work"],
           ["`Closes: August 27, 2027`", "The last day to sign up"],
-          ["`Approve: by hand`", "Everyone starts on the waitlist, and you choose. Without it, teams get in right away until it's full"],
+          ["`Approve: manual`", "Everyone starts on the waitlist, and you choose. Without it, teams get in right away until it's full"],
           ["`Limit: 16 teams`", "Instead of the league's **Max number of teams**"],
           ["`Waitlist: no`", "Closes sign-ups when it's full, with no waitlist"],
           ["`Price: $400`", "What a team pays. Leave it out if it's free"],
@@ -485,7 +485,7 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 
 ## How to answer
 
-- Ask first for anything that matters and is missing: which league and season it's for, the days it opens and closes, whether teams get in right away or are approved by hand, whether some teams sign up early, the price and any early price, divisions, whether they want rosters (names only, or contact info too), extras, and whether players sign a waiver. Ask everything at once, and briefly.
+- Ask first for anything that matters and is missing: which league and season it's for, the days it opens and closes, whether teams get in right away or are approved manually, whether some teams sign up early, the price and any early price, divisions, whether they want rosters (names only, or contact info too), extras, and whether players sign a waiver. Ask everything at once, and briefly.
 - Never invent prices, dates, rules or legal text. Use an obvious placeholder such as \`$PRICE\`, and list every placeholder after the form.
 - For a waiver, use the setting \`Waiver: every player\`. Never put a waiver's words in the form or write one: the organization keeps its own, and a lawyer should check it. A captain can't sign for other players.
 - Give the whole form as one plain text block, ready to paste. When you change it, give all of it again.
@@ -494,9 +494,9 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 - Use the special types where they fit, so the answers land in the season: \`[team name]\`, \`[team color]\`, \`[captain]\`, \`[roster 6 to 12]\` and \`[players 6 to 12]\`. Don't ask for a captain's name, email and phone as three questions.
 - A sign-up is for a team, never one player. A form for teams should have \`[team name]\` and \`[captain]\`. Never ask which league: RecGames asks that first by itself.
 - Captains sign in first, so \`[captain]\` fills itself in from their account.
-- \`Approve: by hand\` is optional. Leave it out unless they want to choose teams.
+- \`Approve: manual\` is optional. Leave it out unless they want to choose teams.
 - Ask for names only (\`[roster …]\`) unless the organizer needs contact info. Never put anyone's email or phone in the form's text: early sign-up emails are typed in on RecGames.
-- With \`Approve: by hand\`, say on the form that they only pay if they get in.
+- With \`Approve: manual\`, say on the form that they only pay if they get in.
 
 ## Exact rules
 

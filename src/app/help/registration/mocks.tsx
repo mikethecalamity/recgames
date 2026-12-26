@@ -51,7 +51,7 @@ const Mark = ({ on }: { on: boolean }) => (
 export function Templates() {
   const saved = [
     ["Fall and spring teams", "$350, early price · 7 questions"],
-    ["Winter hoops", "Approved by hand · $400 · 5 questions"],
+    ["Winter hoops", "Approved manually · $400 · 5 questions"],
     ["Simple team sign-up", "Ready-made · name, captain and rules"],
   ];
   return (

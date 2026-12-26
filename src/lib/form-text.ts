@@ -35,7 +35,7 @@ const SETTINGS = {
   closes: [DATE, "August 27, 2027"],
   limit: [/^[1-9]\d* teams$/, "16 teams"],
   waitlist: [/^(yes|no)$/i, "yes or no"],
-  approve: [/^(right away|by hand)$/i, "right away or by hand"],
+  approve: [/^(automatic|manual)$/i, "automatic or manual"],
   price: [PRICE, "$400, $60 per player, or $350 until August 15, then $400"],
   deposit: [new RegExp(`^${DOLLARS}$`), "$100"],
   "pay within": [/^[1-9]\d* days$/, "3 days"],
@@ -172,8 +172,8 @@ export function readForm(source: string): RegistrationForm {
   }
   if (readPrice(form.settings.price)?.perPlayer && !all.some((q) => q.count && !q.when))
     form.problems.push("A price per player needs a roster question that's always asked, like: ? Players* [roster 6 to 12]");
-  if (/^by hand$/i.test(form.settings.approve ?? "") && /^no$/i.test(form.settings.waitlist ?? ""))
-    form.problems.push("With Approve: by hand, every team starts on the waitlist, so take out Waitlist: no");
+  if (/^manual$/i.test(form.settings.approve ?? "") && /^no$/i.test(form.settings.waitlist ?? ""))
+    form.problems.push("With Approve: manual, every team starts on the waitlist, so take out Waitlist: no");
   return form;
 }
 
@@ -196,9 +196,9 @@ export function isAsked(form: RegistrationForm, q: Question, answers: Answers): 
   return [answers[about.label]].flat().includes(q.when.answer);
 }
 
-/** Whether a team pays only once it's let in: teams are approved by hand, or its league is full. */
+/** Whether a team pays only once it's let in: teams are approved manually, or its league is full. */
 export const paysLater = (form: RegistrationForm, league?: OpenLeague) =>
-  form.settings.approve?.toLowerCase() === "by hand" || league?.left === 0;
+  form.settings.approve?.toLowerCase() === "manual" || league?.left === 0;
 
 /** The price (the league's own, when it has one), then each choice that changes it. */
 export function priceLines(form: RegistrationForm, answers: Answers, league?: OpenLeague): { label: string; amount: number }[] {

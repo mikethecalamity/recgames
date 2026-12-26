@@ -85,13 +85,13 @@ describe("a form's text", () => {
     ["Limit: 0 teams", /Limit should look like/],
     ["Opens: Blah 99, 2027 at 99 PM", /Opens should look like/],
     ["Price: $5 until whenever, then $6", /Price should look like/],
-    ["Approve: by hand\nWaitlist: no", /take out Waitlist: no/],
+    ["Approve: manual\nWaitlist: no", /take out Waitlist: no/],
     ["Price: $5 per player\n## A\n? Y [yes or no]\n? P [roster 1 to 2]\nOnly if: Y is Yes", /always asked/],
     ["Price: $40 until August 1, then $50 per player", /needs a roster/],
     ["Price: 400 bucks", /Price should look like/],
     ["Opens: August 1, 2027 at lunch", /Opens should look like/],
     ["Deposit: 100", /Deposit should look like/],
-    ["Approve: maybe", /right away or by hand/],
+    ["Approve: maybe", /automatic or manual/],
     ["Price: $5 per player\n## A\n? B", /needs a roster/],
     ["Price: $5\nPrize: $4", /isn't a setting/],
     ["## A\nCode: X $25 off", /goes above the first section/],
@@ -123,6 +123,6 @@ describe("a form's text", () => {
     const full = { name: "Sunday", left: 0, price: 400 };
     expect(priceLines(f, {})).toEqual([{ label: "Sign-up", amount: 100 }]);
     expect(priceLines(f, {}, full)).toEqual([{ label: "Sunday", amount: 400 }]);
-    expect([paysLater(f, open), paysLater(f, full), paysLater(readForm("# F\nApprove: by hand"), open)]).toEqual([false, true, true]);
+    expect([paysLater(f, open), paysLater(f, full), paysLater(readForm("# F\nApprove: manual"), open)]).toEqual([false, true, true]);
   });
 });

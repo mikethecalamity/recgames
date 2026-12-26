@@ -11,7 +11,7 @@ What Mike wants, for when it's built. `/help/registration` shows all of it with 
 - **Registration templates** belong to the organization, to start a form from.
 - **The league's Max number of teams is the limit.** Teams after that go on the waitlist. A captain sees their own
   place in line, never who's ahead.
-- **Approving teams by hand is optional.** With it on, every team starts on the waitlist, admins approve them later, and only then is the
+- **Approving teams manually is optional** (`Approve: manual`). With it on, every team starts on the waitlist, admins approve them later, and only then is the
   payment request sent. Without it, teams get in as they sign up.
 - **Extra info about a team**, whatever the organization wants to see, such as a roster ahead of time with just names.
 - **Early sign-up links** for certain teams or emails, before everyone else.
