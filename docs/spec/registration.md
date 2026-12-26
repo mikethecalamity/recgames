@@ -15,7 +15,7 @@ What Mike wants, for when it's built. `/help/registration` shows all of it with 
   payment request sent. Without it, teams get in as they sign up.
 - **Pages that depend on an answer:** a returning captain goes to one page, a new one to another. `Only if` under a section's title does it, and
   `Pages: one per section` makes each section a page.
-- **Answers can go to a Google Sheet**, besides showing under the season's Registration.
+- **Answers can go to a Google Sheet**, besides showing in RecGames.
 - **Extra info about a team**, whatever the organization wants to see, such as a roster ahead of time with just names.
 - **Early sign-up links** for certain teams or emails, before everyone else.
 - **Timed opening:** a day and a time, such as noon. The link is out before then, and the form goes live at that moment.

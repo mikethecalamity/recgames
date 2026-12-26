@@ -20,12 +20,15 @@ python3 "$here/seed.py" | "${sql[@]}" >/dev/null
 team="$("${sql[@]}" -Atc "select id from teams where name = 'Net Gains'")"
 
 mkdir "$tmp/work" && cd "$tmp/work"
-curl -sSL https://github.com/PostgREST/postgrest/releases/download/v13.0.7/postgrest-v13.0.7-linux-static-x86-64.tar.xz | tar xJ
+curl -sSL -o pgrst.tar.xz https://github.com/PostgREST/postgrest/releases/download/v13.0.7/postgrest-v13.0.7-linux-static-x86-64.tar.xz
+echo "4153f81ccc40e7b735edc89cd84b49da25ba27eb37d57c7f6a82c9005a0b762b  pgrst.tar.xz" | sha256sum -c --quiet
+tar xf pgrst.tar.xz
 PGRST_DB_URI="postgres://authenticator@127.0.0.1:54401/postgres" PGRST_DB_SCHEMAS=public PGRST_DB_ANON_ROLE=anon PGRST_SERVER_HOST=127.0.0.1 \
   PGRST_SERVER_PORT=9987 PGRST_JWT_SECRET=local-only-secret-local-only-secret-1234 ./postgrest >pgrst.log 2>&1 & pids+=($!)
 node "$here/gate.mjs" >gate.log 2>&1 & pids+=($!)
 cd "$root"
-NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SUPABASE_URL=http://localhost:9986 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=dummy SUPABASE_SECRET_KEY=secret \
+# Empty, so a real .env.local can't send anything
+RESEND_API_KEY= TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_MESSAGING_SERVICE_SID= SITE_URL= SITE_ADMIN_EMAILS= SCORECARDS_SECRET= NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SUPABASE_URL=http://localhost:9986 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=dummy SUPABASE_SECRET_KEY=secret \
   node node_modules/next/dist/bin/next dev -p 3112 >"$tmp/work/dev.log" 2>&1 & pids+=($!)
 sleep 5
 mkdir "$tmp/work/shots"

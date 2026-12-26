@@ -47,7 +47,7 @@ What visitors see: organization, season, team and match pages, standings, calend
   **Refresh now**, at the top right of the admin Pages screen only (Mike, Dec 23), replaces every page's copies (and About's) with
   Google's latest and shows when they were last updated. At most every 30 seconds for each sheet or Doc; the old copy stays if
   Google doesn't answer. Visitors can't refresh.
-- **Help** (`/help`, in the footer; Mike, Dec 23) lists guides, as RecDraft does. The first is **Custom pages**
+- **Help** (`/help`, in the footer; Mike, Dec 23) lists guides, as RecDraft does. One is **Custom pages**
   (`/help/custom-pages`, linked from Pages and its editor), with examples shown as a real page would. **Copy Markdown for AI**
   at its top right copies the same guide plus exact rules, light and dark colors and design advice, to paste into an AI that
   then builds the page. Both come from `custom-pages-guide.ts`: change it whenever pages can do something new.

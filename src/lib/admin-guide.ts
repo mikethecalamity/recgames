@@ -53,12 +53,12 @@ export const SECTIONS: AdminSection[] = [
       {
         steps: [
           "Add the parks or gyms you play at under **Venues**.",
-          "Open **League settings**: your sport, time zone, who enters scores, and how ties are broken.",
+          "Open **League settings**: your sport, your time zone, and how ties are broken. Turn on **Scorecards** there and pick who enters scores.",
           "Add your refs under **Referees**. No refs? Turn off **This league has refs** in League settings.",
           "Choose **+ New season**. It starts private, so nobody sees it until you're ready.",
-          "On the season's page, go through **Settings** (game days), **Venues** (courts and times), **Teams** and **Referees**.",
+          "On the season's page, go through **Settings** (game days), **Venues** (places and times), **Teams** and **Referees**.",
           "Open **Schedule**, press **Generate**, look it over, then **Save schedule**.",
-          "Turn on **Scorecards** in the season's settings, so refs or captains get a link to enter scores.",
+          "Check that **Scorecards** is on in the season's settings, so refs or captains get a link to enter scores.",
           "Press **Make public** and share the **View schedule** link.",
         ],
       },
@@ -115,7 +115,7 @@ export const SECTIONS: AdminSection[] = [
           "**Privacy:** what captains see, and whether public pages show last names. Phone numbers and emails never show on a public page.",
           "**Player info fields:** your own extra questions, like shirt size. They show on a player's card and work as filters.",
           "**Sponsors:** logos at the bottom of your public pages. A league or a season can have its own.",
-          "**Web address:** it's set when you start. **Request a change** if you need another one; old links keep working.",
+          "**Web address:** it's set when you start. type another one and press **Request to change** if you need to; old links keep working.",
         ],
       },
     ],
@@ -126,14 +126,14 @@ export const SECTIONS: AdminSection[] = [
     blocks: [
       "Every park or gym you play at, with its courts or fields under **Places to play**. A short nickname, like RP, keeps schedules easy to read.",
       { shots: [["venues", "A venue, with its nickname and address"]] },
-      "The eye hides a venue you've stopped using from new seasons. Seasons that already use it keep it.",
+      "The eye hides a venue, so it can't be picked for anything new. It stays where it's already picked.",
     ],
   },
   {
     id: "players",
     title: "Players",
     blocks: [
-      "Everyone who plays, across all your seasons. Tap a name for their contact info, photo and teams.",
+      "Everyone who plays, across all your seasons. Tap a picture, or the initials, for their contact info, photo and teams.",
       { shots: [["players", "The Players page"]] },
       {
         list: [
@@ -172,7 +172,7 @@ export const SECTIONS: AdminSection[] = [
     id: "refs",
     title: "Referees",
     blocks: [
-      "The league's list of refs. Pick from your players or add someone new, with a phone number or email so scorecards reach them.",
+      "The league's list of refs. Pick from your players or add someone new, with a phone number, and an email if you have one, so scorecards reach them.",
       {
         shots: [
           ["refs", "The league's refs"],
@@ -181,8 +181,8 @@ export const SECTIONS: AdminSection[] = [
       },
       {
         list: [
-          "In a season, set the ref for each court once. They stay there every night.",
-          "Someone's away? Swap them for one night, one court or one game under **Upcoming nights**.",
+          "In a season, set the ref for each venue once. They stay there every night.",
+          "Someone's away? Swap them for one night, one venue or one game under **Upcoming nights**.",
           "**Mark inactive** pauses a ref. The trash can takes them off the league; games they already reffed keep their name.",
         ],
       },
@@ -207,7 +207,7 @@ export const SECTIONS: AdminSection[] = [
     id: "season",
     title: "A season's page",
     blocks: [
-      "Everything for one season. A tile turns amber when something needs you, like a player with no contact info or a disputed score.",
+      "Everything for one season. Something that needs you shows in amber on its tile, like a player with no contact info or a disputed score.",
       { shots: [["season", "A season's page"]] },
       {
         head: ["Button", "What it does"],
@@ -222,20 +222,20 @@ export const SECTIONS: AdminSection[] = [
   },
   {
     id: "season-setup",
-    title: "Dates, courts and times",
+    title: "Dates, venues and times",
     blocks: [
       {
         shots: [
           ["season-dates", "Season settings: dates"],
-          ["season-venues", "Season venues: courts and times"],
+          ["season-venues", "Season venues: places and times"],
         ],
       },
       {
         list: [
           "**Settings:** the first day, how many weeks, and which days you play. **Skipped dates** are holidays; they don't use up a week.",
-          "**Venues:** pick the courts for this season and when games start.",
+          "**Venues:** pick where this season plays and when games start.",
           "**Divisions**, in Settings, split a season into groups, each with its own standings.",
-          "Anything from League settings can be changed here for one season.",
+          "Scorecards, standings and the match format follow League settings, and can be changed here for one season.",
         ],
       },
     ],
@@ -258,7 +258,7 @@ export const SECTIONS: AdminSection[] = [
     id: "schedule",
     title: "The schedule",
     blocks: [
-      "**Generate** builds the whole schedule: fair times, courts and opponents, with no team in two places at once. **Improve** keeps working on the one you have.",
+      "**Generate** builds the whole schedule: fair times, venues and opponents, with no team in two places at once. **Improve** keeps working on the one you have.",
       {
         shots: [
           ["generate", "How the schedule gets made"],
@@ -267,15 +267,15 @@ export const SECTIONS: AdminSection[] = [
       },
       {
         list: [
-          "**Rule order** says what matters most to you, like even times over even courts.",
+          "**Rule order** says what matters most to you, like even times over even venues.",
           "**Team conflicts** keeps two teams from playing at the same time, for someone who's on both.",
           "The **lock** keeps a game where it is when you generate again. Games with a score never move.",
-          "**Edit** changes a game's time, court or teams. **Swap** trades places between two games.",
+          "**Edit** changes a game's time, venue or teams. **Swap** trades places between two games.",
           "Nothing changes for your teams until you press **Save schedule**.",
         ],
       },
       { shots: [["checker", "The Schedule checker: amber means uneven"]] },
-      "The **Schedule checker** counts how often each team plays each opponent, time and court. Here, one team always plays on Court 1.",
+      "The **Schedule checker** counts how often each team plays each opponent, time and venue. Here, one team always plays on Court 1.",
     ],
   },
   {
@@ -323,7 +323,7 @@ export const SECTIONS: AdminSection[] = [
           "Anyone can press **Not right?** on a finished game and say what the score should be. You get an email, and it shows here.",
           "**Approve** changes the score. **Deny** keeps it. Until you choose, the score stays as it is.",
           "**Exhibition** games show up everywhere but don't count in the standings.",
-          "You can also copy or email anyone's link from here.",
+          "When captains or players enter scores, you can copy or email their links from here. Refs' links are on the season's **Referees** page.",
         ],
       },
     ],
@@ -338,15 +338,15 @@ export const SECTIONS: AdminSection[] = [
           ["message", "Send a message"],
         ],
       },
-      "**Change a night** moves or cancels everything on one night: to another date, back a week, or to the end of the season. It writes a message to the players for you, and you can change it before it goes.",
-      "**Send a message** reaches one team, or everyone in the season, and the refs if you tick the box. Replies don't come back to you, so say how to reach you.",
+      "**Change a night** moves or cancels everything on one night: to another date, back a week (every later week moves too), or to the end of the regular season. Playoff nights can move, but not be cancelled. It writes a message to the players for you, and you can change it before it goes.",
+      "**Send a message** reaches one team, or everyone in the season, and the refs too if you tick the box. Replies don't come back to you, so say how to reach you.",
     ],
   },
   {
     id: "public",
     title: "What everyone else sees",
     blocks: [
-      "The public page has the schedule, standings, teams and brackets, and keeps itself up to date. Nobody needs an account.",
+      "The public page has the schedule, standings, teams and brackets. Reload it for the latest scores. Nobody needs an account.",
       {
         shots: [
           ["public", "A season's public page"],
@@ -356,7 +356,7 @@ export const SECTIONS: AdminSection[] = [
       {
         list: [
           "Players can add their team's games to their phone's calendar from its team page.",
-          "When you're logged in, you also see **Edit score** on each game. Visitors don't.",
+          "Admins also see **Add score** or **Edit score** on each game. Visitors don't.",
           "**Pages** adds anything else, like rules or past champions. The **Custom pages** guide shows how.",
         ],
       },
@@ -366,7 +366,7 @@ export const SECTIONS: AdminSection[] = [
     id: "after",
     title: "When a season ends",
     blocks: [
-      "A season moves to **Past seasons** a month after it ends, or when you archive it yourself. Its standings and scores stay on your public page, and its score links stop working.",
+      "A season moves to **Past seasons** a month after it ends, or when you archive it yourself. A public season's standings and scores stay up, and its score links stop working.",
       { shots: [["activity", "Activity: who changed what"]] },
       "**Activity** lists what admins changed and when, and the scores refs and captains entered.",
     ],
@@ -378,7 +378,7 @@ export const SECTIONS: AdminSection[] = [
       "Turn on **Multiple leagues** in Organization settings. Each league then gets its own dashboard, web address, settings and seasons, and they share your players and venues.",
       {
         list: [
-          "A league can have its own admins, who can only run that league.",
+          "A league can have its own admins, who run only that league, along with the players you share.",
           "**League templates** start a new league from one you already set up.",
         ],
       },

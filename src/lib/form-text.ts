@@ -180,10 +180,7 @@ export function readForm(source: string): RegistrationForm {
     if (known && !known.includes(when.answer))
       form.problems.push(`"${name}" waits for "${when.answer}", but the answers to "${about.label}" are ${known.join(", ")}`);
   }
-  if (
-    readPrice(form.settings.price)?.perPlayer &&
-    !form.sections.some((s) => !s.when && s.items.some((q) => q.kind === "question" && q.count && !q.when))
-  )
+  if (readPrice(form.settings.price)?.perPlayer && !rosterOf(form))
     form.problems.push("A price per player needs a roster question that's always asked, like: ? Players* [roster 6 to 12]");
   if (/^manual$/i.test(form.settings.approve ?? "") && /^no$/i.test(form.settings.waitlist ?? ""))
     form.problems.push("With Approve: manual, every team starts on the waitlist, so take out Waitlist: no");
@@ -214,11 +211,15 @@ export const isAsked = (form: RegistrationForm, q: Question, answers: Answers): 
 export const paysLater = (form: RegistrationForm, league?: OpenLeague) =>
   form.settings.approve?.toLowerCase() === "manual" || league?.left === 0;
 
+/** The roster a price per player counts: the first one that's always asked. */
+const rosterOf = (form: RegistrationForm) =>
+  questionsOf({ ...form, sections: form.sections.filter((s) => !s.when) }).find((q) => q.count && !q.when);
+
 /** The price (the league's own, when it has one), then each choice that changes it. */
 export function priceLines(form: RegistrationForm, answers: Answers, league?: OpenLeague): { label: string; amount: number }[] {
   const price = readPrice(form.settings.price);
   const asked = questionsOf(form).filter((q) => isAsked(form, q, answers));
-  const roster = asked.find((q) => q.count);
+  const roster = rosterOf(form);
   const count = Number((roster && answers[roster.label]) ?? roster?.count!.min ?? 1);
   const base = league
     ? { label: league.name, amount: league.price }

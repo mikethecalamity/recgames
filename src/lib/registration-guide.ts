@@ -524,7 +524,7 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 - Two questions can't have the same words.
 - No square brackets in a question's words.
 - A choice's price goes last on its line: \`+$120\` or \`-$50\`. Whole dollars, or dollars and cents. No other \`$\` in a choice.
-- \`Price: $60 per player\` needs a \`[roster … to …]\` or \`[players … to …]\` question that has no \`Only if\`.
+- \`Price: $60 per player\` needs a \`[roster … to …]\` or \`[players … to …]\` question that's always asked: no \`Only if\` on it or on its section.
 - No HTML and no Markdown beyond the marks here.
 
 ## Check before you answer

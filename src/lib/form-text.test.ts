@@ -129,6 +129,10 @@ describe("a form's text", () => {
     expect(total({ Players: 10, Back: "Yes" })).toBe(400);
     expect(total({ Shirts: "Yes", Kind: "Nice" })).toBe(380);
     expect(total({ Shirts: "No", Kind: "Nice" })).toBe(360);
+    const two = readForm(
+      "# F\nPrice: $5 per player\n## A\n? Subs? [yes or no]\n? Subs [roster 2 to 4]\nOnly if: Subs? is Yes\n? Players [roster 6 to 12]",
+    );
+    expect(priceLines(two, { "Subs?": "Yes", Subs: 2, Players: 10 })[0].amount).toBe(50);
     expect(readPrice("$350 until August 15, then $400")).toMatchObject({ now: 350, until: "August 15", later: 400 });
   });
   it("uses the league's own price, and asks for no money from a team that waits", () => {

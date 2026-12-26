@@ -97,8 +97,9 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
           </p>
         )}
       </header>
-      {(paged ? shown.slice(step, step + 1) : shown).map((s) => (
-        <section key={s.title} className="space-y-4">
+      {shown.map((s, i) => (
+        // Every page stays, so what's typed is there after Back
+        <section key={form.sections.indexOf(s)} hidden={paged && i !== step} className="space-y-4">
           {s.title && <p className="font-semibold">{s.title}</p>}
           {s.items.map((x, i) =>
             x.kind === "text" ? (

@@ -71,7 +71,7 @@ Signing in, the site console, organization and league admin, privacy, web addres
 ## Web addresses (Mike, Dec 23)
 
 - **An organization picks its address when it's created**, and the page says while typing if it's already in use. After that
-  the box in Organization settings is greyed out: **Request a change** (address, optional reason) goes to the site admins by
+  the box in Organization settings is greyed out: **Request to change** (address, optional reason) goes to the site admins by
   email and to **Address requests** in the console, to approve or decline. Whoever asked gets an email. One request at a time.
 - **Leagues and seasons change theirs freely** (box under the season's name; League settings, under the name, except the main league, which
   lives at the organization's address). It only can't clash with the organization's other leagues and seasons. For a new one

@@ -45,7 +45,7 @@ update leagues set score_entry='{{refs}}';
 insert into player_contacts (player_id,org_id,email,phone) select p.id,p.org_id,lower(p.first_name)||row_number() over (order by p.slug)||'@example.com','412555'||lpad((100+row_number() over (order by p.slug))::text,4,'0') from players p on conflict (player_id) do update set email=excluded.email, phone=excluded.phone;
 with r as (insert into players (org_id,slug,first_name,last_name) values ('{O}','maya-okafor-ref','Maya','Okafor'),('{O}','theo-quill-ref','Theo','Quill') returning id)
 insert into officials (org_id,player_id) select '{O}',id from r;
-insert into player_contacts (player_id,org_id,email,phone) select o.player_id,o.org_id,'ref'||row_number() over ()||'@example.com','412555020'||row_number() over () from officials o;
+insert into player_contacts (player_id,org_id,email,phone) select o.player_id,o.org_id,'ref'||row_number() over ()||'@example.com','412555019'||row_number() over () from officials o;
 insert into league_officials (league_id,official_id) select '{L}',id from officials;
 insert into event_officials (event_id,official_id) select e.id,o.id from events e, officials o;
 insert into ref_assignments (event_id,official_id,court_id) select e.id,o.id,c.id from events e join (select id,row_number() over () n from officials) o on true join (select id,row_number() over (order by name) n from courts) c on c.n=o.n;
