@@ -31,6 +31,8 @@ The season starts January 5, 2027, and its schedule is already made (Mike has it
 
 - [ ] Someone registers a team for a season and pays online: a public sign-up page per season, opening and closing dates,
       a price, a team limit, and the team landing in the season once it's paid.
+- [ ] Look into Tally (tally.so) for the registration forms, before building our own (Mike, Dec 26): whether it takes payments the way we
+      need, and how a sign-up gets from there into RecGames.
 - [ ] Payments: Stripe is the suggestion (Shopify and Shop are for stores). Stripe Connect would pay each league into its
       own account, so RecGames never holds their money. Card details stay on Stripe's page. Check fees and rules when building.
 - [ ] Mike to decide: pay per team or per player, deposits, refunds, waivers, free agents, waitlist, early prices, and
