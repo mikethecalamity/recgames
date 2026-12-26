@@ -31,6 +31,11 @@ cd "$root"
 RESEND_API_KEY= TWILIO_ACCOUNT_SID= TWILIO_AUTH_TOKEN= TWILIO_MESSAGING_SERVICE_SID= SITE_URL= SITE_ADMIN_EMAILS= SCORECARDS_SECRET= NEXT_TELEMETRY_DISABLED=1 NEXT_PUBLIC_SUPABASE_URL=http://localhost:9986 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=dummy SUPABASE_SECRET_KEY=secret \
   node node_modules/next/dist/bin/next dev -p 3112 >"$tmp/work/dev.log" 2>&1 & pids+=($!)
 sleep 5
+# `run.sh serve`: leave it running to look around, or to test against a real database. Ctrl+C stops it.
+if [ "${1:-}" = serve ]; then
+  echo "http://localhost:3112/auth/confirm?token_hash=x&type=email&next=http://localhost:3112/sandbar/admin  (database: port 54401, errors: $tmp/work/gate.log)"
+  wait
+fi
 mkdir "$tmp/work/shots"
 node "$here/shoot.mjs" "$tmp/work/shots" "$team"
 python3 - "$tmp/work/shots" "$root" <<'PY'

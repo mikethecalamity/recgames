@@ -522,3 +522,14 @@ export const bracketMatch = (r: BracketRow): BracketMatch => ({
   format: { kind: r.format, sets: r.sets },
   ...(r.if_necessary && { ifNecessary: true }),
 });
+
+/** The same, from a season's saved bracket games. */
+export const championsOf = (rows: (BracketRow & { status: string; home_team_id: string | null; winner_team_id: string | null })[]): string[] =>
+  champions(
+    rows.map(bracketMatch),
+    new Map(
+      rows
+        .filter((r) => (r.status === "final" || r.status === "forfeit") && r.winner_team_id)
+        .map((r) => [r.bracket_key!, { winner: r.winner_team_id!, homeWon: r.winner_team_id === r.home_team_id }]),
+    ),
+  );

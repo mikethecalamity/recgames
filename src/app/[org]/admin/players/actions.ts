@@ -707,19 +707,26 @@ export async function setPlayersActive(
 
   let blocked: { id: string; name: string; season: string }[] = [];
   if (!active) {
-    const { data: onTeams } = await supabase
-      .from("team_players")
-      .select("player_id, players!inner(org_id, first_name, last_name), seasons!inner(name, archived_at)")
-      .in("player_id", ids)
-      .eq("players.org_id", org.id)
-      .is("seasons.archived_at", null)
-      .returns<{ player_id: string; players: { first_name: string; last_name: string }; seasons: { name: string } }[]>();
+    type OnTeam = { player_id: string; players: { first_name: string; last_name: string }; teams: { seasons: { name: string } } };
+    const found = await Promise.all(
+      chunks(ids).map((some) =>
+        supabase
+          .from("team_players")
+          .select("player_id, players!inner(org_id, first_name, last_name), teams!inner(seasons!inner(name, archived_at))")
+          .in("player_id", some)
+          .eq("players.org_id", org.id)
+          .is("teams.seasons.archived_at", null)
+          .returns<OnTeam[]>(),
+      ),
+    );
+    if (found.some((f) => f.error)) return { error: "Couldn't update them." };
+    const onTeams = found.flatMap((f) => f.data ?? []);
     const busy = new Map<string, { id: string; name: string; season: string }>();
-    for (const r of onTeams ?? [])
+    for (const r of onTeams)
       busy.set(r.player_id, {
         id: r.player_id,
         name: fullName(r.players.first_name, r.players.last_name) || "A player",
-        season: r.seasons.name,
+        season: r.teams.seasons.name,
       });
     blocked = [...busy.values()];
   }

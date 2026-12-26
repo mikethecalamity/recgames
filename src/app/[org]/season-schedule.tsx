@@ -3,7 +3,16 @@ import { byTimeThenVenue, venueLabel } from "@/lib/venue-label";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { diagramGames } from "@/lib/games/diagram";
-import { bracketMatch, champions, describeSource, gameName, openTo, secondFinal, type BracketRow, type Source } from "@/lib/games/brackets";
+import {
+  bracketMatch,
+  championsOf,
+  describeSource,
+  gameName,
+  openTo,
+  secondFinal,
+  type BracketRow,
+  type Source,
+} from "@/lib/games/brackets";
 import { publicRefs } from "@/lib/public-refs";
 import { getSignedIn } from "@/lib/auth";
 import { formatOf, scoreOf, todayIn, type MatchRow as ScoredMatch } from "@/lib/scores";
@@ -297,14 +306,7 @@ export async function SeasonSchedule({
   const bracketRows = rows.filter((r) => r.bracket_key && r.part && r.bracket_round && r.position);
   const everything = bracketRows.map(bracketMatch);
   const asMatchOf = new Map(bracketRows.map((r) => [r.id, bracketMatch(r)]));
-  const won = champions(
-    everything,
-    new Map(
-      bracketRows
-        .filter((r) => (r.status === "final" || r.status === "forfeit") && r.winner_team_id)
-        .map((r) => [r.bracket_key!, { winner: r.winner_team_id!, homeWon: r.winner_team_id === r.home_team_id }]),
-    ),
-  );
+  const won = championsOf(bracketRows);
   const divisionList = divisions?.list.map((d) => d.name);
   const at = division ? divisions!.list.indexOf(division) : -1;
   const cross = (r: MatchRow) => divisionNames(divisions, r.home_team_id, r.away_team_id);

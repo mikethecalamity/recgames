@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Card } from "@/components/ui";
+import { Trophy } from "@/components/trophy";
 import { requireOrgStaff } from "@/lib/auth";
+import { championsOf } from "@/lib/games/brackets";
 import { loadOrg } from "@/lib/org-load";
 import { findNameMatches, type NamedPlayer } from "@/lib/name-match";
 import { fieldValuesOf, type CustomField, type PlayerWithContact } from "@/lib/types";
@@ -24,8 +26,18 @@ export default function PlayerPage({ params }: PageProps<"/[org]/admin/players/[
 
 type TeamRow = {
   is_captain: boolean;
-  teams: { name: string };
-  seasons: { slug: string; name: string; leagues: { slug: string } };
+  teams: {
+    id: string;
+    name: string;
+    team_players: { players: { first_name: string; last_name: string } }[];
+    seasons: {
+      slug: string;
+      name: string;
+      starts_on: string | null;
+      leagues: { slug: string; name: string };
+      events: { matches: Parameters<typeof championsOf>[0] } | null;
+    };
+  };
 };
 
 async function PlayerDetails({ params }: { params: PageProps<"/[org]/admin/players/[player]">["params"] }) {
@@ -44,7 +56,7 @@ async function PlayerDetails({ params }: { params: PageProps<"/[org]/admin/playe
   if (!player) notFound();
   if (!byId) redirect(`/${org.slug}/admin/players/${player.id}`);
 
-  const [{ data: fields }, others, { data: teams }] = await Promise.all([
+  const [{ data: fields }, others, { data: teams, error: teamsError }] = await Promise.all([
     supabase.from("custom_fields").select("*").eq("org_id", org.id).order("sort_order").returns<CustomField[]>(),
     everyRow<NamedPlayer & { id: string }>((from, to) =>
       supabase
@@ -59,12 +71,23 @@ async function PlayerDetails({ params }: { params: PageProps<"/[org]/admin/playe
     ),
     supabase
       .from("team_players")
-      .select("is_captain, teams(name), seasons(slug, name, leagues(slug))")
+      .select(
+        `is_captain, teams!inner(id, name, team_players(players(first_name, last_name)), seasons!inner(slug, name, starts_on, leagues!inner(slug, name),
+          events(matches(status, winner_team_id, home_team_id, bracket_key, part, bracket_round, position, home_source, away_source, if_necessary, format, sets))))`,
+      )
       .eq("player_id", player.id)
+      .eq("teams.team_players.is_captain", true)
+      .not("teams.seasons.events.matches.bracket_id", "is", null)
       .returns<TeamRow[]>(),
   ]);
   const suggestions = findNameMatches(player.first_name, player.last_name, others);
-  const memberOf = teams ?? [];
+  if (teamsError) throw new Error(`Couldn't load their seasons: ${teamsError.message}`);
+  // Newest first
+  const memberOf = teams
+    .map((t) => ({ captain: t.is_captain, team: t.teams, season: t.teams.seasons }))
+    .sort(
+      (a, b) => (b.season.starts_on ?? "9999").localeCompare(a.season.starts_on ?? "9999") || a.season.name.localeCompare(b.season.name),
+    );
 
   return (
     <>
@@ -82,15 +105,15 @@ async function PlayerDetails({ params }: { params: PageProps<"/[org]/admin/playe
             <dd>
               {memberOf.length ? (
                 <ul className="flex flex-wrap gap-1.5">
-                  {memberOf.map((m) => (
-                    <li key={`${m.seasons.slug}:${m.teams.name}`}>
+                  {memberOf.map(({ captain, team, season }) => (
+                    <li key={team.id}>
                       <a
-                        href={`/${org.slug}/admin/leagues/${m.seasons.leagues.slug}/seasons/${m.seasons.slug}`}
-                        title={[m.teams.name, m.is_captain && "Captain"].filter(Boolean).join(" · ")}
-                        className="inline-flex items-center gap-1 rounded-full border border-neutral-200 px-2.5 py-0.5 text-xs font-medium hover:bg-neutral-100 dark:border-neutral-700 dark:hover:bg-neutral-800"
+                        href={`/${org.slug}/admin/leagues/${season.leagues.slug}/seasons/${season.slug}`}
+                        title={[team.name, captain && "Captain"].filter(Boolean).join(" · ")}
+                        className="inline-flex items-center gap-1 rounded-full border border-blue-300 bg-blue-50 px-2.5 py-0.5 text-xs font-medium hover:bg-blue-100 dark:border-blue-700 dark:bg-blue-950/50 dark:hover:bg-blue-900/50"
                       >
-                        {m.seasons.name}
-                        {m.is_captain && <span className="text-amber-500">★</span>}
+                        {season.name}
+                        {captain && <span className="text-amber-500">★</span>}
                       </a>
                     </li>
                   ))}
@@ -105,6 +128,27 @@ async function PlayerDetails({ params }: { params: PageProps<"/[org]/admin/playe
           </dl>
         </Card>
       </PlayerEditor>
+
+      {memberOf.length > 0 && (
+        <Card title="Season history">
+          <ul className="space-y-1.5 text-sm">
+            {memberOf.map(({ team, season }) => (
+              <li key={team.id} className="border-l-4 border-blue-600 pl-2 break-words">
+                <span className="font-semibold">{season.name}</span>
+                {org.multiple_leagues && ` · ${season.leagues.name}`} · {team.name}
+                {championsOf(season.events?.matches ?? []).includes(team.id) && (
+                  <>
+                    {" "}
+                    <Trophy />
+                  </>
+                )}
+                {team.team_players.length > 0 &&
+                  ` · ${team.team_players.map(({ players: p }) => `${p.first_name} ${p.last_name}`.trim()).join(", ")}`}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {others.length > 0 && (
         <Card title="Merge a duplicate">
