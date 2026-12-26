@@ -1,7 +1,7 @@
 # How to work on this project
 
 You (the main session) plan, build, and give final sign-off. The rules you need are in the project's files, next to what they're
-about. The agents are reviewers: fresh eyes on a finished change.
+about. The agents are fresh eyes on a finished change.
 
 ## Where the rules are
 
@@ -15,12 +15,13 @@ about. The agents are reviewers: fresh eyes on a finished change.
 | `PERFORMANCE.md`          | Anything that keeps an open page fresh                                 |
 
 If `codegraph` is installed (`.codegraph/` is there), use it before changing shared code: `codegraph impact <name>` shows what a change
-reaches, `codegraph affected <file>` which tests to run. It doesn't know the SQL in `supabase/`, and for "how does this work" plain search
+reaches, `codegraph affected <file>` which tests to run. It updates itself at the end of every turn (`.claude/settings.json`); after
+changing code in the same turn, run `codegraph sync -q` first. It doesn't know the SQL in `supabase/`, and for "how does this work" plain search
 finds more.
 
 ## The reviewers
 
-None of them edits files.
+None of them edits files, except docs-keeper, which edits only docs.
 
 | Agent                | Model  | Use for                                                             |
 | -------------------- | ------ | ------------------------------------------------------------------- |
@@ -28,13 +29,14 @@ None of them edits files.
 | security-reviewer    | sonnet | Changes to auth, input, data, APIs, config                          |
 | performance-reviewer | sonnet | Live updates, data fetching, rendering, slow pages, APIs or queries |
 | test-runner          | haiku  | Running tests and reporting failures                                |
+| docs-keeper          | sonnet | Every change, last: fixes the docs it made wrong                    |
 
 Run the ones a change needs side by side, one code-reviewer for each changed module, never more than 6 agents at once.
 
 ## How work goes
 
-**Feature or cleanup:** read the topic's spec → build it with its tests → checks → reviewers → fix what they found → update the spec
-in the same commit.
+**Feature or cleanup:** read the topic's spec → build it with its tests → checks → reviewers → fix what they found → docs-keeper → commit it
+all together.
 
 **Bug:** reproduce it and find the root cause, look for the same mistake elsewhere, fix it, and add a test that would have caught it.
 

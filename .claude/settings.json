@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && [ -d .codegraph ] && command -v codegraph >/dev/null && codegraph sync -q; exit 0",
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}
