@@ -38,7 +38,7 @@ Who enters scores and how, refs, texts and emails. The design in detail is `docs
   them, and the page says to swap those one at a time. A game with a score, or on an earlier night, never changes.
 - **When refs don't enter scores**, the season's Referees page says a ref's link has no score boxes, and so does the link (Dec 26).
 - **A ref added mid-evening** (Mike, Dec 26): setting someone on tonight's games after their scorecard's time opens **Send scorecards now**
-  with them picked, and a line with **Send it now** stays until they've been sent one. With scorecards on, it also goes out by itself before
+  with them picked, and a line with **Send it now** stays until they've been sent one. It never sends one twice. With scorecards on, it also goes out by itself before
   their next game, or right away if a game without a score started in the last two hours.
 - A league's **Referees** list has a trash can for each ref (Mike, Dec 23), with Undo: they come off the league and all its
   seasons, their upcoming games open up and their score links stop. Played games keep them, and they stay a player.

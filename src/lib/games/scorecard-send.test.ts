@@ -168,15 +168,13 @@ describe("scorecards", () => {
     expect(scorecards(settings(), bad, people)).toEqual([]);
   });
 
-  it("is due from its time until two hours after the last game's", () => {
+  it("is due from its time until two hours later", () => {
     const cards = scorecards(settings({ lead: 0 }), night, people);
     const t = Date.parse(at("2027-01-05", "18:30"));
     expect(dueNow(cards, t - 1)).toEqual([]);
     expect(dueNow(cards, t)).toHaveLength(2);
     expect(dueNow(cards, t + 2 * 3600_000)).toHaveLength(2);
-    // The second game is an hour after the first
-    expect(dueNow(cards, t + 3 * 3600_000)).toHaveLength(2);
-    expect(dueNow(cards, t + 3 * 3600_000 + 1)).toEqual([]);
+    expect(dueNow(cards, t + 2 * 3600_000 + 1)).toEqual([]);
   });
 
   it("keeps the wall-clock time across daylight saving", () => {

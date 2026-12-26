@@ -114,7 +114,7 @@ export interface Scorecard {
   gameIds: string[];
   /** When it goes out (ms) */
   sendAt: number;
-  /** When it would go out for each of its later games: someone put on a night under way still gets it before the next one */
+  /** A ref's: when it would go out for each of its later games, so one put on a night under way still gets it before the next */
   laterAt?: number[];
 }
 
@@ -131,7 +131,7 @@ export function scorecards(settings: ScorecardSettings, games: SendGame[], peopl
     const at = Date.parse(g.startsAt) - settings.lead * 60_000;
     if (have) {
       have.gameIds.push(g.id);
-      (have.laterAt ??= []).push(at);
+      if (card.kind === "ref") (have.laterAt ??= []).push(at);
       have.playoffs ||= card.playoffs;
     } else cards.set(key, { ...card, gameIds: [g.id], sendAt: at });
   };

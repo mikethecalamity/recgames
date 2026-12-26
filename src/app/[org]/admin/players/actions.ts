@@ -291,6 +291,13 @@ export async function deletePlayer(orgId: string, id: string): Promise<{ error?:
     supabase.from("player_field_values").delete().eq("player_id", id),
   ]);
   if (contactsError || valuesError) return { error: "Couldn't remove their info." };
+  // On its own: the column is a minute behind the code when this ships, and the rest is done without it
+  const { error: markError } = await supabase
+    .from("players")
+    .update({ removed_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("org_id", org.id);
+  if (markError) console.error("Couldn't mark a player removed", markError.message);
   await removePhoto();
   await logOrgAction(org.id, user, "player_removed", { detail: { name, kept: true } });
   refresh();

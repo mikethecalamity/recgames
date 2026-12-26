@@ -455,6 +455,8 @@ export interface RefChoice {
   games: number;
   phone: boolean;
   email: boolean;
+  /** The ways the season would send theirs */
+  usual: Channel[];
 }
 
 /** Who could be sent a scorecard now, for the admin to pick from: names and which ways each can be reached, never contacts. */
@@ -485,17 +487,19 @@ export async function refsToSend(eventId: string): Promise<{ error: string } | {
         games: r.own,
         phone: !!contacts.get(r.playerId)?.phone,
         email: !!contacts.get(r.playerId)?.email,
+        usual: channelsFor(ctx.settings.channel, contacts.get(r.playerId), textsReady, ""),
       }))
       .sort((a, b) => Number(!a.games) - Number(!b.games) || a.name.localeCompare(b.name)),
   };
 }
 
-/** Sends the picked refs their link for `night` now. The caller has checked the league admin. */
+/** Sends the picked refs their link for `night` now. `once`: not to one who was sent theirs already. The caller has checked the league admin. */
 export async function sendRefsNow(
   eventId: string,
   origin: string,
   night: string,
   picks: { officialId: string; text: boolean; email: boolean }[],
+  once = false,
 ): Promise<{ error: string } | { sent: number; failed: string[] }> {
   const db = await createClient();
   const ctx = await seasonContext(db, eventId);
@@ -547,13 +551,18 @@ export async function sendRefsNow(
     }
   }
   // Claimed before anything goes, so the scheduler or another admin can't send the same one meanwhile
-  const claims = await claimByHand(ctx.eventId, night, [
-    ...texts.map((t) => ({ playerId: t.playerId, channel: "text" as const })),
-    ...emails.map((e) => ({ playerId: e.playerId, channel: "email" as const })),
-  ]);
+  const claims = await claimByHand(
+    ctx.eventId,
+    night,
+    [
+      ...texts.map((t) => ({ playerId: t.playerId, channel: "text" as const })),
+      ...emails.map((e) => ({ playerId: e.playerId, channel: "email" as const })),
+    ],
+    once,
+  );
   const mine = (channel: Channel) => (x: { playerId: string }) => {
     const ok = claims.has(`${channel}:${x.playerId}`);
-    if (!ok) failed.push(`${who(x.playerId)} (${channel}): it's being sent already`);
+    if (!ok) failed.push(`${who(x.playerId)} (${channel}): already sent, or on its way`);
     return ok;
   };
   const textsOut = texts.filter(mine("text"));
@@ -587,7 +596,7 @@ export async function sendRefsNow(
 }
 
 /** The scorecard_sends row of each ref's card for the night, made if needed. One being sent this minute is left out. */
-async function claimByHand(eventId: string, night: string, wanted: { playerId: string; channel: Channel }[]) {
+async function claimByHand(eventId: string, night: string, asked: { playerId: string; channel: Channel }[], once: boolean) {
   const db = createAdminClient();
   type Row = { id: string; player_id: string; channel: Channel; status: string; claimed_at: string };
   const columns = "id, player_id, channel, status, claimed_at";
@@ -595,6 +604,19 @@ async function claimByHand(eventId: string, night: string, wanted: { playerId: s
   const before = must<Row[]>(
     await db.from("scorecard_sends").select(columns).eq("event_id", eventId).eq("kind", "ref").eq("plays_on", night).eq("game", ""),
   );
+  // Per-game ones count too
+  const had = once
+    ? must<{ player_id: string }[]>(
+        await db
+          .from("scorecard_sends")
+          .select("player_id")
+          .eq("event_id", eventId)
+          .eq("kind", "ref")
+          .eq("plays_on", night)
+          .neq("status", "failed"),
+      )
+    : [];
+  const wanted = asked.filter((w) => !had.some((h) => h.player_id === w.playerId));
   const at = (list: Row[], w: (typeof wanted)[number]) => list.find((x) => x.player_id === w.playerId && x.channel === w.channel);
   const missing = wanted.filter((w) => !at(before, w));
   const made = missing.length

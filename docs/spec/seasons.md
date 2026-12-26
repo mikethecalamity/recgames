@@ -25,7 +25,8 @@ Creating, copying, archiving and deleting seasons; teams; the match format. Part
   games were already scored another way it asks first. It can't go below the number of sets a game was scored with. A league's change
   reaches the seasons that follow it, not archived ones.
 - **A season's end date** is its last night, playoffs included, kept by the database as nights are added, moved or removed (Mike, Dec 23).
-- **Unarchiving a season** makes its players active again (Dec 26): players on a current team are never inactive.
+- **Unarchiving a season** makes its players active again (Dec 26): players on a current team are never inactive. Ones an
+  admin removed (`players.removed_at`) stay out.
 - **Past seasons** show 5 a page with a menu for more, like RecDraft. On the public homepage beside an About (desktop), they start with as
   many as reach the bottom of it (Mike, Dec 23).
 - **Deleting a season** (Mike, Dec 23): the trash can on a past season asks for its name, then erases its scores too, after the Undo bar.

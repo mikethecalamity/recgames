@@ -31,6 +31,7 @@ export async function sendScorecardsNow(
   seasonId: string,
   night: string,
   picks: { officialId: string; text: boolean; email: boolean }[],
+  once = false,
 ) {
   const { league, user, eventId } = await eventOf(leagueId, seasonId);
   if (typeof night !== "string" || !Array.isArray(picks) || picks.length > 200 || !picks.every((p) => isUuid(p?.officialId)))
@@ -42,6 +43,7 @@ export async function sendScorecardsNow(
     origin,
     night,
     picks.map((p) => ({ officialId: p.officialId, text: p.text === true, email: p.email === true })),
+    once === true,
   );
   if ("sent" in r) {
     refresh();

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { CHOSE } from "./chose";
 
 type Run = () => Promise<{ error?: string; message?: string }>;
 
@@ -67,7 +68,11 @@ export function Chips({
           role="radio"
           aria-checked={o.value === value}
           disabled={pending}
-          onClick={() => o.value !== value && run(() => save(o.value))}
+          onClick={() => {
+            if (o.value === value) return;
+            window.dispatchEvent(new CustomEvent(CHOSE, { detail: o.value }));
+            run(() => save(o.value));
+          }}
           className={`rounded-full border px-3 py-1.5 text-sm font-medium transition-colors disabled:opacity-50 ${
             o.value === value
               ? "border-emerald-600 bg-emerald-600 text-white"

@@ -26,6 +26,14 @@ language sql security definer set search_path = public, private as $$
   where x.ref is not null or x.result_status <> 'none' or x.night < x.today;
 $$;
 
+/** When an admin removed someone who's on old rosters: only their name stays, and nothing makes them active again but an admin. */
+alter table players add column removed_at timestamptz;
+update players p set removed_at = a.at
+from activity_log a join leagues l on l.id = a.league_id
+where a.action = 'player_removed' and a.detail ->> 'kept' = 'true' and not p.active and p.org_id = l.org_id
+  and trim(p.first_name || ' ' || p.last_name) = a.detail ->> 'name'
+  and not exists (select 1 from player_contacts c where c.player_id = p.id);
+
 create or replace function public.set_season_archived(p_season uuid, p_archived boolean) returns void
 language plpgsql security definer set search_path = public, private as $$
 declare
@@ -37,10 +45,9 @@ begin
   end if;
   update seasons set archived_at = case when p_archived then now() else null end, keep_active = not p_archived where id = p_season;
   if not p_archived then
-    -- Not the ones an admin removed: they keep only their name on old rosters, with no contact info
     update players p set active = true
-    where not p.active and exists (select 1 from team_players t where t.season_id = p_season and t.player_id = p.id)
-      and exists (select 1 from player_contacts c where c.player_id = p.id);
+    where not p.active and p.removed_at is null
+      and exists (select 1 from team_players t where t.season_id = p_season and t.player_id = p.id);
   end if;
 end;
 $$;

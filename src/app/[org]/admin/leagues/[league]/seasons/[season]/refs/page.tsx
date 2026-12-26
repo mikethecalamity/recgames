@@ -110,6 +110,7 @@ async function Refs({ params }: { params: Params }) {
     supabase
       .from("matches")
       .select("id, day_id, court_id, starts_at, home_team_id, away_team_id, bracket_id, result_status")
+      .eq("event_id", eid)
       .or(["day_id.is.null", ...(days.length ? [`day_id.in.(${days.map((d) => d.id).join(",")})`] : [])].join(","))
       .not("status", "in", "(cancelled,postponed)")
       .order("starts_at")
@@ -151,11 +152,17 @@ async function Refs({ params }: { params: Params }) {
   const warnings = refWarnings(reffed, teamOf, nameOf, gameMinutes(slots));
 
   // Put on tonight's games after their scorecard's time, and not sent one: the page asks
+  const dateIn = (at: string) => new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(at));
   const tonight = new Set(days.filter((d) => d.plays_on === todayIn(zone)).map((d) => d.id));
   const sent = new Set(sends.map((x) => x.player_id));
   const owed = mine.filter((r) => {
     const own = reffed.filter(
-      (g) => g.starts_at && tonight.has(g.day_id ?? "") && (g.ref === r.id || (!!g.bracket_id && playoffRefs === "all")),
+      (g) =>
+        g.starts_at &&
+        g.home_team_id &&
+        g.away_team_id &&
+        (g.day_id ? tonight.has(g.day_id) : dateIn(g.starts_at) === todayIn(zone)) &&
+        (g.ref === r.id || (!!g.bracket_id && playoffRefs === "all")),
     );
     return (
       entry.includes("refs") &&
@@ -229,7 +236,12 @@ async function Refs({ params }: { params: Params }) {
       <Card title={`This season's refs (${mine.length})`}>
         {mine.length === 0 && <p className="text-sm text-neutral-500">No refs yet.</p>}
         {!season.archived_at && (
-          <SendScorecardsNow leagueId={league.id} seasonId={season.id} ask={owed.map((r) => ({ id: r.id, name: r.name }))} />
+          <SendScorecardsNow
+            leagueId={league.id}
+            seasonId={season.id}
+            ask={owed.map((r) => ({ id: r.id, name: r.name }))}
+            auto={event.scorecards_auto === true}
+          />
         )}
         {!entry.includes("refs") && (
           <p className="text-sm text-amber-700 dark:text-amber-400">

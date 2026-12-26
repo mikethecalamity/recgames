@@ -3,6 +3,7 @@
 import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { shortNight } from "@/lib/games/scorecard-send";
 import type { RefChoice } from "@/lib/scorecards";
+import { CHOSE } from "../../refs/chose";
 import { loadRefsToSend, sendScorecardsNow } from "./send-now-actions";
 
 type Way = "text" | "email";
@@ -22,10 +23,13 @@ export function SendScorecardsNow({
   leagueId,
   seasonId,
   ask,
+  auto = false,
 }: {
   leagueId: string;
   seasonId: string;
   ask?: { id: string; name: string }[];
+  /** The season sends scorecards by itself, so anyone without one is worth a line. Else only who was just picked here */
+  auto?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [data, setData] = useState<{ night: string; textsOff: boolean; refs: RefChoice[] } | null>(null);
@@ -56,30 +60,31 @@ export function SendScorecardsNow({
         if ("error" in r) setNote({ error: true, lines: [r.error] });
         else {
           setData(r);
-          // By text when that's possible, else email
-          const texts = (x: RefChoice) => x.phone && !r.textsOff;
-          setPicked(
-            new Set(
-              r.refs.flatMap((x) =>
-                ids.includes(x.officialId) && (texts(x) || x.email) ? [`${texts(x) ? "text" : "email"}:${x.officialId}`] : [],
-              ),
-            ),
-          );
+          setPicked(new Set(r.refs.flatMap((x) => (ids.includes(x.officialId) ? x.usual.map((way) => `${way}:${x.officialId}`) : []))));
         }
       } catch {
         setNote({ error: true, lines: [OFFLINE] });
       }
     });
   }
+  // Who was picked with the chips on this page, so time passing never opens it
+  const [chosen, setChosen] = useState<string[]>([]);
+  const asks = !!ask;
+  useEffect(() => {
+    if (!asks) return;
+    const chose = (e: Event) => setChosen((all) => [...all, (e as CustomEvent<string>).detail]);
+    window.addEventListener(CHOSE, chose);
+    return () => window.removeEventListener(CHOSE, chose);
+  }, [asks]);
   const owed = (ask ?? []).map((r) => r.id).join();
   const known = useRef(owed);
-  const opens = useEffectEvent((ids: string[]) => open(ids));
-  useEffect(() => {
-    const added = owed.split(",").filter((id) => id && !known.current.includes(id));
-    known.current = owed;
-    if (added.length) opens(added);
-  }, [owed]);
-  const names = (ask ?? []).map((r) => r.name).join(", ");
+  const added = useEffectEvent((now: string) => {
+    const ids = now.split(",").filter((id) => chosen.includes(id) && !known.current.includes(id));
+    known.current = now;
+    if (ids.length) open(ids);
+  });
+  useEffect(() => added(owed), [owed]);
+  const waiting = (ask ?? []).filter((r) => auto || chosen.includes(r.id));
 
   function send() {
     if (!data) return;
@@ -95,6 +100,7 @@ export function SendScorecardsNow({
             text: picked.has(`text:${x.officialId}`),
             email: picked.has(`email:${x.officialId}`),
           })),
+          !!ask,
         );
         if ("error" in r) return setNote({ error: true, lines: [r.error] });
         setNote({ error: r.failed.length > 0, lines: [`Sent ${r.sent}.`, ...r.failed.map((f) => `Not sent to ${f}`)] });
@@ -115,10 +121,10 @@ export function SendScorecardsNow({
           Send scorecards now
         </button>
       ) : (
-        ask.length > 0 && (
+        waiting.length > 0 && (
           <p className="text-sm text-amber-700 dark:text-amber-400">
-            {names} {ask.length === 1 ? "hasn't" : "haven't"} been sent tonight&apos;s scorecard.{" "}
-            <button type="button" onClick={() => open(ask.map((r) => r.id))} className="font-medium underline">
+            {waiting.map((r) => r.name).join(", ")} {waiting.length === 1 ? "hasn't" : "haven't"} been sent tonight&apos;s scorecard.{" "}
+            <button type="button" onClick={() => open(waiting.map((r) => r.id))} className="font-medium underline">
               Send it now
             </button>
           </p>

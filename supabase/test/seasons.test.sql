@@ -140,8 +140,7 @@ insert into players (id, org_id, slug, first_name, active) select 'c0000000-0000
   from leagues where id = '10000000-0000-0000-0000-000000000001';
 insert into players (id, org_id, slug, first_name, active) select 'c0000000-0000-0000-0000-0000000000c3', org_id, 'gone', 'Gone', false
   from leagues where id = '10000000-0000-0000-0000-000000000001';
-insert into player_contacts (player_id, org_id, email) select 'c0000000-0000-0000-0000-0000000000c2', org_id, 'kit@example.com'
-  from leagues where id = '10000000-0000-0000-0000-000000000001';
+update players set removed_at = now() where slug = 'gone';
 insert into team_players (team_id, season_id, player_id) select 'c0000000-0000-0000-0000-0000000000c1', s.id, p.id
   from seasons s, players p where s.slug = 'kept' and p.slug in ('kit', 'gone');
 select pg_temp.act('authenticated', '00000000-0000-0000-0000-00000000000a', 'owner@example.com');
