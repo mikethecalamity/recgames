@@ -1,9 +1,4 @@
 {
-  "permissions": {
-    "allow": [
-      "mcp__Supabase__execute_sql"
-    ]
-  },
   "hooks": {
     "PreToolUse": [
       {
