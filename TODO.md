@@ -35,7 +35,7 @@ What it has to do is in `docs/spec/registration.md`, with mockups at `/help/regi
       a price, a team limit, and the team landing in the season once it's paid.
 - [ ] Forms written as plain text, by hand or by AI, as `/help/registration` shows (the reader, `form-text.ts`, is built and tested).
       Mike to say what stays, from the mockups.
-- [ ] Payments: Stripe is the suggestion (Shopify and Shop are for stores). Stripe Connect would pay each league into its
+- [ ] Payments: Stripe is the suggestion (Shopify and Shop are for stores). Stripe Connect would pay each organization into its
       own account, so RecGames never holds their money. Card details stay on Stripe's page. Check fees and rules when building.
 - [ ] A switch to turn registration off, for a league or for the whole organization (Mike, Dec 26).
 - [ ] Mike to decide: deposits, and free agents.
@@ -43,7 +43,7 @@ What it has to do is in `docs/spec/registration.md`, with mockups at `/help/regi
 ## Monetization (Mike, Dec 26: later)
 
 - [ ] A cut of paid sign-ups. 2% of what the team pays is suggested, taken as Stripe's application fee, with nothing on free sign-ups.
-      The organization picks whether it or the team pays the fees. A refund gives the cut back in proportion.
+      The organization picks whether it or the team pays the fees (check card rules and state laws first). A refund gives the cut back in proportion.
 - [ ] **$8 per team per season** (Mike, Dec 26) for organizations that don't take payment through RecGames. Decide whether small or free
       leagues pay it, when it's billed (once the schedule is published is suggested), and what happens if it isn't paid: never hide a running
       season from its players.

@@ -2,7 +2,7 @@ import type { Block } from "./custom-pages-guide";
 import { QUESTION_TYPES, type OpenLeague } from "./form-text";
 
 // The registration forms guide, once: /help/registration shows it, and "Copy Markdown for AI" gives it to an agent with more detail.
-// Coming soon: nothing here works yet, so it's what we plan (Mike, Dec 26). Every example is made up, and its form is made from its text.
+// Coming soon: nothing here works yet, so it's all in the future (Mike, Dec 26). Every example is made up, and its form is made from its text.
 
 export type RegistrationBlock =
   | Exclude<Block, { code: string }>
@@ -48,7 +48,7 @@ const LEAGUES = `# Sign up your team
 ? Team name* [team name]
 ? Captain* [captain]`;
 
-const BY_HAND = `# Winter hoops: ask for a spot
+const MANUAL = `# Winter hoops: ask for a spot
 We have more teams than courts, so we pick once everyone has signed up. You only pay if you get in.
 
 Closes: December 10, 2027
@@ -251,7 +251,7 @@ export const SECTIONS: RegistrationSection[] = [
     blocks: [
       "You don't have to approve anyone: without this, teams get in and pay as they sign up, until the league is full. If you'd rather see everyone first and then decide, write `Approve: manual`. **Every team then starts on the waitlist**, and nobody pays when they sign up.",
       "**Try it:** answer Yes to last winter, and it asks for the old team name.",
-      { form: BY_HAND },
+      { form: MANUAL },
       "When you're ready, tick the teams you want and approve them together.",
       {
         mock: "approve",
@@ -356,7 +356,10 @@ export const SECTIONS: RegistrationSection[] = [
           ],
           ["`Early sign-up: July 25, 2027 at 9 AM`", "When early links start to work"],
           ["`Closes: August 27, 2027`", "The last day to sign up"],
-          ["`Approve: manual`", "Everyone starts on the waitlist, and you choose. Without it, teams get in right away until it's full"],
+          [
+            "`Approve: manual`",
+            "Everyone starts on the waitlist, and you choose. Without it (or with `Approve: automatic`), teams get in right away until it's full",
+          ],
           ["`Limit: 16 teams`", "Instead of the league's **Max number of teams**"],
           ["`Waitlist: no`", "Closes sign-ups when it's full, with no waitlist"],
           ["`Price: $400`", "What a team pays. Leave it out if it's free"],
@@ -440,9 +443,9 @@ export const SECTIONS: RegistrationSection[] = [
     blocks: [
       {
         list: [
-          "The plan is to take payments with Stripe, into your organization's own account. RecGames never holds your money.",
-          "RecGames may take a small cut of paid sign-ups, on top of Stripe's card fee. That isn't decided yet.",
-          "You'll choose who pays the fees: your organization, or the team at checkout.",
+          "Teams will pay with Stripe, straight into your organization's own account. RecGames never holds your money.",
+          "RecGames will take a small cut of paid sign-ups, on top of Stripe's card fee.",
+          "You'll choose who pays the fees: your organization, or the team at checkout where card rules and your state allow it.",
           "Card numbers are typed on Stripe's page and never reach RecGames.",
           "Phone numbers, emails, signatures and files are only for your admins. They never show on your public pages.",
         ],
@@ -453,7 +456,7 @@ export const SECTIONS: RegistrationSection[] = [
 
 const FOR_AGENTS = `# Write a registration form for RecGames (coming soon)
 
-**This isn't live yet.** RecGames can't open or take payments with these forms today, and the rules below may change. Say so when you give someone a form, and tell them to keep the text for when it opens.
+**This isn't live yet.** RecGames can't open or take payments with these forms today. Say so when you give someone a form, and tell them to keep the text for when it opens.
 
 You are helping a rec sports league organizer write a sign-up form for their season. They will paste your answer into a text box on RecGames. They may not be technical.
 
@@ -470,7 +473,7 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 - Captains sign in first, so \`[captain]\` fills itself in from their account.
 - \`Approve: manual\` is optional. Leave it out unless they want to choose teams.
 - Ask for names only (\`[roster …]\`) unless the organizer needs contact info. Never put anyone's email or phone in the form's text: early sign-up emails are typed in on RecGames.
-- With \`Approve: manual\`, say on the form that they only pay if they get in.
+- With \`Approve: manual\`, say on the form that they only pay if they get in, and leave out \`Waitlist: no\`.
 
 ## Exact rules
 
@@ -484,7 +487,7 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 - Two questions can't have the same words.
 - No square brackets in a question's words.
 - A choice's price goes last on its line: \`+$120\` or \`-$50\`. Whole dollars, or dollars and cents. No other \`$\` in a choice.
-- \`Price: $60 per player\` needs a \`[roster … to …]\` or \`[players … to …]\` question.
+- \`Price: $60 per player\` needs a \`[roster … to …]\` or \`[players … to …]\` question that has no \`Only if\`.
 - No HTML and no Markdown beyond the marks here.
 
 ## Check before you answer

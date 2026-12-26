@@ -39,8 +39,8 @@ export default function RegistrationHelp() {
       <div className="rounded-xl border-2 border-amber-500 bg-amber-50 p-4 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100">
         <p className="text-xl font-bold">Coming soon</p>
         <p className="mt-1 text-sm">
-          You can&apos;t make a registration form on RecGames yet. This page shows what we&apos;re planning, and it may change. The examples
-          are here to try, and send nothing.
+          You can&apos;t make a registration form on RecGames yet. This page shows how it will work. The examples are here to try, and send
+          nothing.
         </p>
       </div>
       <p className="text-neutral-600 dark:text-neutral-400">{INTRO}</p>

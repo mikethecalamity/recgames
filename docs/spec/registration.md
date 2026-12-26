@@ -17,7 +17,7 @@ What Mike wants, for when it's built. `/help/registration` shows all of it with 
 - **Early sign-up links** for certain teams or emails, before everyone else.
 - **Timed opening:** a day and a time, such as noon. The link is out before then, and the form goes live at that moment.
 - **Captains make an account.** It's a new role, **Player**, besides owner and admin. It opens their own teams and nothing else.
-- **Refunds:** a team that's refunded loses its spot.
+- **Refunds:** a team that's refunded in full loses its spot.
 - **Registration can be turned off** for a league, or for a whole organization. Off hides it from the dashboards and the public pages, and
   teams are added by hand or CSV as they are now.
 - What RecGames charges is in `TODO.md`, under Monetization.

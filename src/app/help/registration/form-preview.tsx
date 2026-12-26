@@ -33,7 +33,7 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
   const { settings } = form;
   const price = readPrice(settings.price);
   const later = paysLater(form, league ?? undefined);
-  const byHand = later && !league;
+  const manual = later && !league;
   const lines = priceLines(form, answers, league ?? undefined);
   const total = Math.max(
     0,
@@ -140,7 +140,7 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
           onClick={() => setTried(true)}
           className="w-full rounded-lg bg-emerald-600 px-4 py-2.5 font-medium text-white hover:bg-emerald-700"
         >
-          {byHand ? "Ask for a spot" : later ? "Join the waitlist" : today > 0 ? `Pay ${dollars(today)}` : "Sign up"}
+          {manual ? "Ask for a spot" : later ? "Join the waitlist" : today > 0 ? `Pay ${dollars(today)}` : "Sign up"}
         </button>
         <p role="status" className="text-center text-sm text-amber-700 dark:text-amber-400">
           {tried && "This is an example, so nothing was sent."}

@@ -27,7 +27,7 @@ export default function HelpPage() {
           <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-bold text-black">Coming soon</span>
         </span>
         <span className="block text-sm text-neutral-500">
-          Teams will sign up and pay on your site, with a waitlist and early links. See what&apos;s planned, with examples to try.
+          Teams will sign up and pay on your site, with a waitlist and early links. See how it will work, with examples to try.
         </span>
       </Link>
     </Page>
