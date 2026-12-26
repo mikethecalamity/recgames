@@ -75,6 +75,9 @@ kept-apart teams, team requests, a report like the verify script. Full nights us
 
 ## Build list (Mike, Dec 25) — before everything below
 
+0. [ ] Keep Vercel's **Active CPU** low (Mike, Dec 25: the free plan's 4 hours a month, shared with RecDraft, ran out and the site went
+       down). First the scorecard timer: the database checks whether anything could be due and only then calls the site. Then measure
+       and fix the pages, feeds and prefetches that use the most.
 1. [ ] Scorecard, best-of games: no scores in the games that aren't needed. Once a team has won enough (2 in a best of 3), the boxes after
        that are locked and empty; they open again if an earlier score changes the result. "Play every set" formats keep all their boxes. The
        server refuses the extra ones too.
