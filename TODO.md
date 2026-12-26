@@ -41,8 +41,17 @@ What it has to do is in `docs/spec/registration.md`, with mockups at `/help/regi
       webhooks and conditions are free.
 - [ ] Payments: Stripe is the suggestion (Shopify and Shop are for stores). Stripe Connect would pay each league into its
       own account, so RecGames never holds their money. Card details stay on Stripe's page. Check fees and rules when building.
-- [ ] Mike to decide: pay per team or per player, deposits, refunds, waivers, free agents, waitlist, early prices, and
-      whether RecGames takes a fee.
+- [ ] A switch to turn registration off, for a league or for the whole organization (Mike, Dec 26).
+- [ ] Mike to decide: deposits, and free agents.
+
+## Monetization (Mike, Dec 26: later)
+
+- [ ] A cut of paid sign-ups. 2% of what the team pays is suggested, taken as Stripe's application fee, with nothing on free sign-ups.
+      The organization picks whether it or the team pays the fees. A refund gives the cut back in proportion.
+- [ ] A fee per team per season for organizations that don't take payment through RecGames. Decide the amount, whether small or free
+      leagues pay it, when it's billed (once the schedule is published is suggested), and what happens if it isn't paid: never hide a running
+      season from its players.
+- [ ] Before either one: the Terms, a page with the prices, and notice to organizations already here.
 
 ## Schedule generator (`src/lib/games/season-solver.ts`)
 

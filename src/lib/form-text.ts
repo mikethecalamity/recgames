@@ -15,7 +15,7 @@ export const QUESTION_TYPES = {
   dropdown: "One choice from a menu. Best for more than six",
   checkbox: "One box to tick, such as agreeing to your rules",
   file: "A picture or PDF",
-  signature: "Their typed name and the date, for a waiver",
+  signature: "Their typed name and the date. For a waiver, use the `Waiver` setting",
   "team name": "Becomes the team's name in the season",
   "team color": "Becomes the team's color",
   captain: "The captain's name, email and phone, from their account. They get the payment request",
@@ -39,6 +39,7 @@ const SETTINGS = {
   price: [PRICE, "$400, $60 per player, or $350 until August 15, then $400"],
   deposit: [new RegExp(`^${DOLLARS}$`), "$100"],
   "pay within": [/^[1-9]\d* days$/, "3 days"],
+  waiver: [/^(every player|captain only)$/i, "every player, or captain only"],
   code: [new RegExp(`^\\S+ ${DOLLARS} off$`, "i"), "RETURNING $25 off"],
 } as const satisfies Record<string, readonly [RegExp, string]>;
 export type Setting = keyof typeof SETTINGS;

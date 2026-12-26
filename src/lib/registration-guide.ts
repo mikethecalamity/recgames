@@ -9,7 +9,10 @@ export type RegistrationBlock =
   /** A form's text, and the form it makes. `leagues`: the ones open, for its first page */
   | { form: string; leagues?: OpenLeague[] }
   /** A picture of a screen, drawn by the page; `says` is for the AI's copy, which can't show it */
-  | { mock: "states" | "signups" | "receipt" | "approve" | "request" | "early" | "account" | "countdown" | "templates"; says: string };
+  | {
+      mock: "states" | "signups" | "receipt" | "approve" | "request" | "early" | "account" | "countdown" | "templates" | "sign" | "waivers";
+      says: string;
+    };
 export type RegistrationSection = { id: string; title: string; blocks: RegistrationBlock[] };
 
 export const INTRO =
@@ -116,16 +119,6 @@ const EVERYTHING = `# Every kind of question
 ## Players, with contact info
 ? Players [players 6 to 12]`;
 
-const WAIVER = `# Waiver
-
-## Before you play
-Sports can cause injuries. By signing, I agree to the waiver below for my team.
-YOUR WAIVER'S WORDS GO HERE
-? I'm 18 or older* [yes or no]
-? Parent or guardian* [text]
-Only if: I'm 18 or older is No
-? Signature* [signature]`;
-
 export const SECTIONS: RegistrationSection[] = [
   {
     id: "how",
@@ -141,6 +134,7 @@ export const SECTIONS: RegistrationSection[] = [
           "Captains make an account and sign up their team. Each team that gets in lands in the season, ready for the schedule.",
         ],
       },
+      "Don't need it? You can turn registration off for one league, or for your whole organization, and it disappears from your dashboards and public pages. You add teams yourself, like today.",
       "A sign-up is always for a team. The captain fills it in, and adds players if you ask for them.",
     ],
   },
@@ -364,6 +358,7 @@ export const SECTIONS: RegistrationSection[] = [
             "Pay this much to get in, and the rest by the closing day. A team you approve later has `Pay within` for all of it",
           ],
           ["`Pay within: 3 days`", "How long an approved team has to pay"],
+          ["`Waiver: every player`", "Each player signs your organization's waiver. `Waiver: captain only` asks just the captain"],
           ["`Code: RETURNING $25 off`", "A discount code people can type in. The code itself never shows on the form"],
         ],
       },
@@ -373,9 +368,41 @@ export const SECTIONS: RegistrationSection[] = [
     id: "waivers",
     title: "Waivers",
     blocks: [
-      "Put the waiver's words in the form and ask for a signature. Each one is kept with the person's name and the date.",
-      { form: WAIVER },
-      "RecGames doesn't write waivers or check them. Ask a lawyer what yours should say.",
+      "Your organization will keep its waiver in one place. Add `Waiver: every player` to a form, and **each player signs for themselves**. A captain can't sign for the whole team.",
+      {
+        mock: "sign",
+        says: "What a player sees: the team, the waiver's words, a birth date, a box to agree, a place to type their name, and a Sign button.",
+      },
+      {
+        list: [
+          "The captain gets one link to send to the team. Players sign on their phone, with no account.",
+          "Under 18? It'll ask for a parent or guardian to sign instead.",
+          "A team gets its spot before everyone has signed. The captain and your admins see who's missing, and can send a reminder.",
+          "Each signature is kept with the name, the time, and the exact words they agreed to. If you change the waiver, old signatures keep the old words.",
+          "New players added during the season get asked too.",
+        ],
+      },
+      {
+        mock: "waivers",
+        says: "A team's waivers: 7 of 9 signed, each player with the day they signed or Not signed, and a Remind button.",
+      },
+      "RecGames won't write your waiver or check it. Have a lawyer in your state approve the words, and ask about players under 18: some states limit what a parent can sign away.",
+    ],
+  },
+  {
+    id: "refunds",
+    title: "Refunds",
+    blocks: [
+      "Only your admins can give a refund, from the team's sign-up. RecGames asks you to confirm, because a full refund gives up the team's spot.",
+      {
+        head: ["Refund", "What happens"],
+        rows: [
+          ["All of it", "The team loses its spot, and you can offer it to the next team on the waitlist"],
+          ["Part of it", "The team keeps its spot. Good for a rained-out week or a discount they missed"],
+          ["After the schedule is made", "You'll be warned first, and can keep the team's games for whoever takes its place"],
+        ],
+      },
+      "The captain gets a note either way. If they sign up again, they go to the back of the line. Stripe usually keeps its own card fee on a refund, so that part comes out of your account.",
     ],
   },
   {
@@ -389,7 +416,7 @@ export const SECTIONS: RegistrationSection[] = [
       {
         list: [
           "Every sign-up in one list, by league, with who has paid and what they still owe.",
-          "Change an answer, move a team to another division or league, or refund a payment.",
+          "Change an answer, move a team to another division or league, or give a refund.",
           "Send a payment request again, or mark a team paid in cash.",
           "Download everything as a spreadsheet.",
         ],
@@ -405,6 +432,8 @@ export const SECTIONS: RegistrationSection[] = [
       {
         list: [
           "The plan is to take payments with Stripe, into your organization's own account. RecGames never holds your money.",
+          "RecGames may take a small cut of paid sign-ups, on top of Stripe's card fee. That isn't decided yet.",
+          "You'll choose who pays the fees: your organization, or the team at checkout.",
           "Card numbers are typed on Stripe's page and never reach RecGames.",
           "Phone numbers, emails, signatures and files are only for your admins. They never show on your public pages.",
         ],
@@ -415,15 +444,24 @@ export const SECTIONS: RegistrationSection[] = [
     id: "tally",
     title: "Already use Tally?",
     blocks: [
-      "We're looking at letting you connect a form you made on Tally (tally.so) instead of writing one here. Teams would fill it in on your RecGames page.",
+      "We're looking at letting you use a form you made on Tally (tally.so) for the questions, and doing the rest here. Signing up and paying would be two separate steps:",
+      {
+        steps: [
+          "The captain fills in your Tally form, right on your RecGames page. It has no payment in it.",
+          "RecGames gets the answers and gives the team a spot, or a place on the waitlist.",
+          "If they have a spot, the payment page opens right away.",
+          "If they're waiting, nothing is due. When they get off the waitlist, or you approve them, RecGames sends the captain a personal link to pay for their team.",
+        ],
+      },
+      "The payment link is the same one either way, whether your form is made on Tally or written here. It knows the team and the amount, and stops working if the spot goes to someone else.",
       {
         head: ["", "Written here", "Made on Tally"],
         rows: [
           ["Who makes it", "You or an AI, as text", "You, on Tally's site"],
           ["The look", "Matches your site, light and dark", "Tally's design"],
           ["Teams and captains in your season", "By itself", "After you match its questions once"],
-          ["Max teams, waitlist and approving", "Built in", "In RecGames, after the form is sent"],
-          ["Payment after you approve a team", "Built in", "RecGames would send the request, not Tally"],
+          ["Max teams, waitlist and approving", "RecGames", "RecGames"],
+          ["Payment, refunds and waivers", "RecGames", "RecGames"],
         ],
       },
     ],
@@ -438,9 +476,9 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 
 ## How to answer
 
-- Ask first for anything that matters and is missing: which league and season it's for, the days it opens and closes, whether teams get in right away or are approved by hand, whether some teams sign up early, the price and any early price, divisions, whether they want rosters (names only, or contact info too), extras, and the words of any waiver. Ask everything at once, and briefly.
+- Ask first for anything that matters and is missing: which league and season it's for, the days it opens and closes, whether teams get in right away or are approved by hand, whether some teams sign up early, the price and any early price, divisions, whether they want rosters (names only, or contact info too), extras, and whether players sign a waiver. Ask everything at once, and briefly.
 - Never invent prices, dates, rules or legal text. Use an obvious placeholder such as \`$PRICE\`, and list every placeholder after the form.
-- Don't write a waiver. Leave a placeholder for their own text, and say a lawyer should check it.
+- For a waiver, use the setting \`Waiver: every player\`. Never put a waiver's words in the form or write one: the organization keeps its own, and a lawyer should check it. A captain can't sign for other players.
 - Give the whole form as one plain text block, ready to paste. When you change it, give all of it again.
 - Keep it short. Ask only what the organizer will use, and put the easy questions first.
 - Don't ask for card numbers, passwords, ID numbers, or health details beyond what the organizer says they need.

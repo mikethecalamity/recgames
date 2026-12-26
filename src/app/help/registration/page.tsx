@@ -5,7 +5,7 @@ import { agentMarkdown, INTRO, SECTIONS } from "@/lib/registration-guide";
 import { pageMeta } from "@/lib/seo";
 import { CodeBox, GuideSections, guideLabel } from "../guide";
 import { FormPreview } from "./form-preview";
-import { Account, Approve, Countdown, Early, Receipt, Request, Signups, States, Templates } from "./mocks";
+import { Account, Approve, Countdown, Early, Receipt, Request, Sign, Signups, States, Templates, Waivers } from "./mocks";
 
 export const metadata = {
   title: "Registration forms (coming soon)",
@@ -24,6 +24,8 @@ const MOCKS = {
   account: Account,
   countdown: Countdown,
   templates: Templates,
+  sign: Sign,
+  waivers: Waivers,
 };
 
 /** What registration forms will be, with examples to try. Nothing here works yet (Mike, Dec 26). */

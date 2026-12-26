@@ -75,6 +75,70 @@ export function Templates() {
   );
 }
 
+/** What each player signs, from the captain's link */
+export function Sign() {
+  const field = "rounded-lg border border-neutral-300 px-3 py-2 dark:border-neutral-700";
+  return (
+    <div className={`${box} mx-auto max-w-sm space-y-4 text-sm`}>
+      <div>
+        <p className="text-lg font-semibold">Sign your waiver</p>
+        <p className={muted}>Net Gains · Tuesday volleyball</p>
+      </div>
+      <p className="rounded-lg bg-neutral-100 p-3 text-neutral-600 dark:bg-neutral-900 dark:text-neutral-400">
+        Your organization&apos;s waiver goes here, word for word.
+      </p>
+      <div className="space-y-1">
+        <p className="font-medium">Birth date</p>
+        <p className={field}>March 4, 1994</p>
+      </div>
+      <p className="flex items-center gap-2">
+        <Mark on /> I&apos;ve read this and I agree
+      </p>
+      <div className="space-y-1">
+        <p className="font-medium">Type your full name</p>
+        <p className={field}>Morgan Lee</p>
+      </div>
+      <span className="block rounded-lg bg-emerald-600 px-4 py-2 text-center font-medium text-white">Sign</span>
+    </div>
+  );
+}
+
+/** Who on a team has signed */
+export function Waivers() {
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold">Net Gains: 7 of 9 signed</p>
+        <span className="rounded-lg border border-neutral-300 px-4 py-2 text-sm font-medium dark:border-neutral-700">Remind 2 players</span>
+      </div>
+      <GuideTable
+        head={["Player", "Waiver"]}
+        rows={[
+          [
+            "Robin Vale",
+            <Tag key="a" tone="good">
+              Signed August 2
+            </Tag>,
+          ],
+          [
+            "Morgan Lee",
+            <Tag key="b" tone="good">
+              Signed August 3
+            </Tag>,
+          ],
+          [
+            "Taylor Reed",
+            <Tag key="c" tone="look">
+              Not signed
+            </Tag>,
+          ],
+        ]}
+      />
+      <p className={muted}>And 6 more</p>
+    </div>
+  );
+}
+
 /** The form's page until it opens */
 export function Countdown() {
   return (

@@ -81,6 +81,7 @@ describe("a form's text", () => {
     ["## A\n? B\n> One\n> Two", /one note/],
     ["## A\n? B\n- One\n- Two", /needs a type like/],
     ["## A\n? B [pick one]\n- $5 shirt +$10\n- No", /price goes last/],
+    ["Waiver: yes", /Waiver should look like: every player, or captain only/],
     ["Limit: 0 teams", /Limit should look like/],
     ["Opens: Blah 99, 2027 at 99 PM", /Opens should look like/],
     ["Price: $5 until whenever, then $6", /Price should look like/],
