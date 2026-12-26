@@ -13,7 +13,7 @@ import {
 import { agentMarkdown, SECTIONS } from "./registration-guide";
 
 const examples = SECTIONS.flatMap((s) =>
-  s.blocks.flatMap((b) => (typeof b === "object" && "form" in b ? [{ title: s.title, form: b.form }] : [])),
+  s.blocks.flatMap((b) => (typeof b === "object" && "form" in b && !b.leagues ? [{ title: s.title, form: b.form }] : [])),
 );
 const questions = (source: string) => readForm(source).sections.flatMap((s) => s.items.filter((x): x is Question => x.kind === "question"));
 const problems = (body: string) => readForm(`# F\n${body}`).problems.join("\n");
@@ -31,7 +31,7 @@ describe("the registration guide", () => {
   });
   it("shows every kind of question, and tells an agent everything, starting with that it isn't live", () => {
     const used = new Set(examples.flatMap((e) => questions(e.form).map((q) => q.type)));
-    expect([...Object.keys(QUESTION_TYPES), "roster", "players"].filter((t) => !used.has(t as Question["type"]))).toEqual(["team color"]);
+    expect([...Object.keys(QUESTION_TYPES), "roster", "players"].filter((t) => !used.has(t as Question["type"]))).toEqual([]);
     const md = agentMarkdown();
     expect(md.slice(0, 200)).toContain("coming soon");
     for (const s of SECTIONS) expect(md).toContain(`## ${s.title}`);

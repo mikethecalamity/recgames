@@ -6,7 +6,7 @@ import { QUESTION_TYPES, type OpenLeague } from "./form-text";
 
 export type RegistrationBlock =
   | Exclude<Block, { code: string }>
-  /** A form's text, and the form it makes. `leagues`: the ones open, for its first page */
+  /** A form's text, and the form it makes. `leagues`: the ones open. Then only the screen shows, as its first page isn't in the text */
   | { form: string; leagues?: OpenLeague[] }
   /** A picture of a screen, drawn by the page; `says` is for the AI's copy, which can't show it */
   | {
@@ -43,13 +43,8 @@ Only if: Team shirts is 10 shirts
 ## Rules
 ? My team has read the house rules* [checkbox]`;
 
-const LEAGUES = `# Sandbar Sports: sign up a team
-Bring your friends.
+const LEAGUES = `# Sign up your team
 
-Opens: August 1, 2027
-Closes: August 27, 2027
-
-## Your team
 ? Team name* [team name]
 ? Captain* [captain]`;
 
@@ -74,6 +69,10 @@ const ROSTER = `# Spring softball: your team
 Price: $45 per player
 Deposit: $100
 
+## Your team
+? Team name* [team name]
+? Captain* [captain]
+
 ## Your roster
 ? Players* [roster 8 to 14]
 > Just names for now. You can change them until the season starts
@@ -89,6 +88,11 @@ Deposit: $100
 - Extra practice night +$75`;
 
 const EVERYTHING = `# Every kind of question
+
+## Your team
+? Team name [team name]
+? Team color [team color]
+? Captain [captain]
 
 ## Words and numbers
 ? One line [text]
@@ -116,8 +120,9 @@ const EVERYTHING = `# Every kind of question
 ? Proof of insurance [file]
 ? Sign here [signature]
 
-## Players, with contact info
-? Players [players 6 to 12]`;
+## Players
+? Just names [roster 6 to 12]
+? With contact info [players 6 to 12]`;
 
 export const SECTIONS: RegistrationSection[] = [
   {
@@ -162,13 +167,16 @@ export const SECTIONS: RegistrationSection[] = [
   {
     id: "example",
     title: "A whole form, start to finish",
-    blocks: ["First, all you'd write. Then the form it makes. **Try it:** choose the shirts and watch the total.", { form: TEAM }],
+    blocks: [
+      "First, all you'd write. Then the form it makes. **Try it:** choose 10 shirts. The total goes up, and **Shirt color** appears, because of its `Only if` line.",
+      { form: TEAM },
+    ],
   },
   {
     id: "leagues",
     title: "One link for every league",
     blocks: [
-      "Your organization has one sign-up link, and it never changes. When more than one league is open, the first page asks which one, with each one's price and spots left. Then it opens that season's form. You don't write that page: it makes itself. **Try it:** pick a league with spots, then change to the full one.",
+      "Your organization has one sign-up link, and it never changes. When more than one league is open, it starts by asking which one. **There's nothing to write for this:** the names, prices and spots left come from your leagues. Picking one opens that season's form. **Try it:** pick a league with spots, then change to the full one.",
       {
         form: LEAGUES,
         leagues: [
@@ -242,6 +250,7 @@ export const SECTIONS: RegistrationSection[] = [
     title: "Approve teams yourself (optional)",
     blocks: [
       "You don't have to approve anyone: without this, teams get in and pay as they sign up, until the league is full. If you'd rather see everyone first and then decide, write `Approve: by hand`. **Every team then starts on the waitlist**, and nobody pays when they sign up.",
+      "**Try it:** answer Yes to last winter, and it asks for the old team name.",
       { form: BY_HAND },
       "When you're ready, tick the teams you want and approve them together.",
       {
@@ -515,6 +524,8 @@ function blockMarkdown(b: RegistrationBlock): string {
   if (typeof b === "string")
     return b.replace(/ ?\*\*Try it:\*\*.*$/, "").replace("First, all you'd write. Then the form it makes.", "All you'd write:");
   if ("mock" in b) return `(A screen: ${b.says})`;
+  if ("form" in b && b.leagues)
+    return "(A screen: the leagues that are open, each with its price and spots left, then the form of the one picked.)";
   if ("form" in b) return `\`\`\`text\n${b.form}\n\`\`\``;
   if ("list" in b) return b.list.map((t) => `- ${t}`).join("\n");
   if ("steps" in b) return b.steps.map((t, i) => `${i + 1}. ${t}`).join("\n");
@@ -523,6 +534,6 @@ function blockMarkdown(b: RegistrationBlock): string {
 
 /** Everything an agent needs to write a form: its instructions, then the guide people read. */
 export function agentMarkdown(): string {
-  const guide = SECTIONS.map((s) => `## ${s.title}\n\n${s.blocks.map(blockMarkdown).join("\n\n")}`).join("\n\n");
+  const guide = SECTIONS.map((s) => `## ${s.title}\n\n${s.blocks.map(blockMarkdown).filter(Boolean).join("\n\n")}`).join("\n\n");
   return `${FOR_AGENTS}\n\n# The guide the organizer sees\n\n${INTRO}\n\n${guide}\n`;
 }

@@ -62,8 +62,8 @@ export default function RegistrationHelp() {
           }
           return (
             <div className="space-y-3">
-              <CodeBox kind="What you write" code={b.form} wrap />
-              <p className={guideLabel}>The form it makes (example)</p>
+              {!b.leagues && <CodeBox kind="What you write" code={b.form} wrap />}
+              <p className={guideLabel}>{b.leagues ? "What a team sees (example)" : "The form it makes (example)"}</p>
               <FormPreview form={readForm(b.form)} leagues={b.leagues} />
             </div>
           );

@@ -346,8 +346,8 @@ export function Signups() {
       <div className="grid grid-cols-3 gap-3">
         {[
           ["16 of 16", "teams in"],
-          ["$5,950", "paid"],
-          ["$250", "still owed"],
+          ["$5,610", "paid"],
+          ["$350", "still owed"],
         ].map(([n, what]) => (
           <div key={what} className={box}>
             <p className="text-lg font-semibold tabular-nums sm:text-xl">{n}</p>
@@ -371,7 +371,7 @@ export function Signups() {
             "Casey Brooks",
             "Beginner",
             <Tag key="b" tone="look">
-              Owes $250
+              Owes $350
             </Tag>,
           ],
           [
