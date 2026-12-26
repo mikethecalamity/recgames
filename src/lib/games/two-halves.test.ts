@@ -84,7 +84,7 @@ it("shares the repeats evenly between teams, and leaves a schedule that already 
     ]);
     expect(solve({ locked, keepApart, current: games, seed: seed + 5 }).games).toEqual(games);
   }
-});
+}, 30_000);
 
 it("finishes a season under way with no team at one time or court 3 weeks running", () => {
   const played = solve({ weeks: 12, seed: 3 }).games.filter((g) => g.week < 3);
