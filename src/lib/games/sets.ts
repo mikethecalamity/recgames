@@ -26,8 +26,8 @@ export interface SetScore {
 export interface SetRules {
   /** Points to win a set, e.g. 25 */
   to: number;
-  /** Points to win the last possible set, e.g. 15 */
-  lastTo?: number;
+  /** Points to win the last possible set: 15, or any of several, e.g. 15 or 25 */
+  lastTo?: number[];
   /** Margin needed, e.g. 2 */
   winBy?: number;
   /** Hard cap where the next point wins regardless of margin */
@@ -93,7 +93,9 @@ export function summarizeSets(sets: SetScore[], format: MatchFormat, rules?: Set
     if (set.home > set.away) s.homeSets++;
     else s.awaySets++;
     if (rules) {
-      const warn = ruleWarning(set, n === format.sets && format.sets > 1 ? (rules.lastTo ?? rules.to) : rules.to, rules);
+      const targets = (n === format.sets && format.sets > 1 && rules.lastTo) || [rules.to];
+      const warns = targets.map((to) => ruleWarning(set, to, rules));
+      const warn = warns.includes(null) ? null : warns[0];
       if (warn) s.warnings.push(`${label}: ${warn}`);
     }
   });

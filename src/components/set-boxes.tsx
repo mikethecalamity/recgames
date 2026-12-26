@@ -50,7 +50,7 @@ export function SetBoxes({
                 onChange(rows.map((r, i) => (i === n ? (side ? [r[0], v] : [v, r[1]]) : r)));
               }}
               // Over 16px, so phones don't zoom in on focus
-              className={`${inputClass} h-12 w-full min-w-0 text-center text-xl font-semibold tabular-nums`}
+              className={`${inputClass} h-12 w-full min-w-0 text-center text-xl font-semibold tabular-nums ${n < open ? "" : "bg-neutral-100! dark:bg-neutral-800!"}`}
             />
           ))}
         </div>

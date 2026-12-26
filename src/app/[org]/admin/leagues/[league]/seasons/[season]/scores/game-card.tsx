@@ -154,7 +154,7 @@ export function GameCard({
                   setDirty(true);
                   setError("");
                 }}
-                className={`${inputClass} h-12 w-full px-0.5! text-center text-lg tabular-nums`}
+                className={`${inputClass} h-12 w-full px-0.5! text-center text-lg tabular-nums ${i < open ? "" : "bg-neutral-100! dark:bg-neutral-800!"}`}
               />
             ))}
           </div>

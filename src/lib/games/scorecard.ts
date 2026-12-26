@@ -181,9 +181,14 @@ export interface Score {
   forfeit: Side | null;
 }
 
-/** Scoring rules to warn about (never to block on): volleyball to 25, a best-of decider to 15, win by 2. */
+/**
+ * Scoring rules to warn about (never to block on): volleyball to 25, a best-of decider to 15, win by 2. In a best of 3 the
+ * decider can go to 25 too (Mike, Dec 25).
+ */
 export const setRulesFor = (sport: string, format: MatchFormat): SetRules | undefined =>
-  sport === "volleyball" ? { to: 25, winBy: 2, ...(format.kind === "best_of" && { lastTo: 15 }) } : undefined;
+  sport === "volleyball"
+    ? { to: 25, winBy: 2, ...(format.kind === "best_of" && { lastTo: format.sets === 3 ? [15, 25] : [15] }) }
+    : undefined;
 
 /**
  * Checks a score from the browser against the game's format. `complete` (everyone but an admin) needs a finished

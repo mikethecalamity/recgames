@@ -203,6 +203,15 @@ describe("checkScore", () => {
     const r = checkScore(final(set(25, 24)), three, { rules: setRulesFor("volleyball", three) });
     expect("score" in r && r.warnings).toEqual(["Set 1: won by 1, not 2."]);
     expect(setRulesFor("soccer", three)).toBeUndefined();
+    // The decider: 15 or 25 in a best of 3, 15 in a best of 5
+    const decider = (sets: number, home: number, away: number) => {
+      const format = { kind: "best_of" as const, sets };
+      const even = Array.from({ length: sets - 1 }, (_, i) => (i % 2 ? set(20, 25) : set(25, 20)));
+      const r = checkScore(final(...even, set(home, away)), format, { rules: setRulesFor("volleyball", format) });
+      return "warnings" in r && r.warnings.length;
+    };
+    expect([decider(3, 15, 9), decider(3, 17, 15), decider(3, 25, 20), decider(3, 26, 24)]).toEqual([0, 0, 0, 0]);
+    expect([decider(3, 20, 12), decider(3, 25, 24), decider(3, 13, 9), decider(5, 25, 20)]).toEqual([1, 1, 1, 1]);
   });
 });
 

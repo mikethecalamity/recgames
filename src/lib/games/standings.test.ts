@@ -5,7 +5,7 @@ import { formatPct, standings, streakText, type StandingsMatch } from "./standin
 const fixed3: MatchFormat = { kind: "fixed", sets: 3 };
 const bo3: MatchFormat = { kind: "best_of", sets: 3 };
 const bo5: MatchFormat = { kind: "best_of", sets: 5 };
-const vb = { to: 25, lastTo: 15, winBy: 2 };
+const vb = { to: 25, lastTo: [15], winBy: 2 };
 
 it("lists teams level on everything in the order given (by name), as before any game is played", () => {
   const rows = standings(["zeta-id", "alpha-id", "mid-id"], []);

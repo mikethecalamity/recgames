@@ -45,7 +45,7 @@ says how many it reached. Each one is in Activity.
 ## Score engine (`src/lib/games`)
 
 - **Sets** (`sets.ts`): fixed sets (every set counts: BVLA's regular season) or best of N (playoffs). Ties in a set
-  only where the league allows draws. Volleyball scoring (to 25, last set to 15, win by 2) gives warnings, not errors.
+  only where the league allows draws. Volleyball scoring (to 25, last set to 15, or to 25 as well in a best of 3 (Mike, Dec 25), win by 2) gives warnings, not errors.
   Forfeits count as every set needed, no points.
 - **Scores** (`scorecard.ts`, design in `docs/scores.md`): who enters scores (refs, coaches, captains, all players;
   league default, season override); the ref for a match: a season default per court ("Ref A on Court 1") or for the
