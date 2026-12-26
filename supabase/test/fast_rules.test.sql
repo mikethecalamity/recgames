@@ -38,6 +38,10 @@ insert into team_players (team_id, season_id, player_id)
 insert into matches (event_id) select id from events;
 insert into match_sets select id, 1, 25, 20 from matches;
 
+insert into event_days (event_id, plays_on) select id, '2026-09-08' from events on conflict do nothing;
+insert into event_slots (event_id, starts_at) select id, '18:30' from events;
+insert into player_field_values (player_id, org_id, values) select id, org_id, '{}' from players;
+
 create temp table seen (what text, right_ bigint, got bigint);
 grant all on seen to public;
 do $$
@@ -61,7 +65,8 @@ begin
       insert into seen (what, got) values
         ('matches', (select count(*) from matches)), ('match_sets', (select count(*) from match_sets)),
         ('teams', (select count(*) from teams)), ('team_players', (select count(*) from team_players)),
-        ('event_days', (select count(*) from event_days)), ('players', (select count(*) from players)),
+        ('event_days', (select count(*) from event_days)), ('event_slots', (select count(*) from event_slots)),
+        ('player_field_values', (select count(*) from player_field_values)), ('players', (select count(*) from players)),
         ('player_contacts', (select count(*) from player_contacts));
       reset role; -- the claims stay, so the checks below still ask about this person, over every row
       update seen set right_ = case what
@@ -70,6 +75,8 @@ begin
         when 'teams' then (select count(*) from teams where private.season_visible(season_id))
         when 'team_players' then (select count(*) from team_players where private.season_visible(season_id))
         when 'event_days' then (select count(*) from event_days where private.event_visible(event_id))
+        when 'event_slots' then (select count(*) from event_slots where private.event_visible(event_id))
+        when 'player_field_values' then (select count(*) from player_field_values where private.is_org_staff(org_id))
         when 'players' then (select count(*) from players where private.is_org_staff(org_id))
         else (select count(*) from player_contacts where private.is_org_staff(private.player_org(player_id))) end;
       select string_agg(what || ' ' || got || ' not ' || right_, ', ') into bad from seen where got <> right_;
@@ -85,10 +92,11 @@ begin
       if bad <> '' then raise exception 'mix %, % %: %', mix, who.role, who.u, bad; end if;
       n := n + 1;
       -- The test would prove nothing if nobody were ever refused
-      if who.role = 'anon' and exists (select 1 from seen where what in ('players', 'player_contacts') and got > 0) then
+      if who.role = 'anon' and exists (select 1 from seen where what in ('players', 'player_contacts', 'player_field_values') and got > 0) then
         raise exception 'a visitor sees players';
       end if;
       if who.role = 'anon' and mix = 15 and exists (select 1 from seen where got > 0) then raise exception 'a visitor sees private games'; end if;
+      if who.u = 'a5' and exists (select 1 from seen where got = 0) then raise exception 'a table has no rows to test with'; end if;
       if who.role = 'anon' and mix = 0 and not exists (select 1 from seen where what = 'matches' and got > 0) then
         raise exception 'a visitor sees no public games';
       end if;
@@ -104,7 +112,7 @@ do $$
 declare slow text;
 begin
   select string_agg(distinct p.proname, ', ') into slow
-  from pg_proc p join pg_language l on l.oid = p.prolang join pg_policies y on coalesce(y.qual, '') like '%private.' || p.proname || '(%'
+  from pg_proc p join pg_language l on l.oid = p.prolang join pg_policies y on concat(y.qual, y.with_check) like '%private.' || p.proname || '(%'
   where p.pronamespace = 'private'::regnamespace and l.lanname = 'sql';
   if slow is not null then raise exception 'Write these in plpgsql, not sql: %', slow; end if;
 end;
