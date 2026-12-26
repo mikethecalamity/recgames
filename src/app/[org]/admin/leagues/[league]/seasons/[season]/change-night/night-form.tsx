@@ -188,7 +188,7 @@ export function NightForm({
         {!ok
           ? (kind !== "move" || to) && (
               <p className="text-sm text-amber-700 dark:text-amber-400">
-                <Icon name="warning" /> {plan.error}
+                <Icon name="warning" label="Warning" /> {plan.error}
               </p>
             )
           : plan.moves.length > 0 && (

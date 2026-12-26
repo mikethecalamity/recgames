@@ -182,7 +182,7 @@ async function Refs({ params }: { params: Params }) {
       </details>
       {warnings.get(g.id)?.map((w) => (
         <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
-          <Icon name="warning" /> {w}
+          <Icon name="warning" label="Warning" /> {w}
         </p>
       ))}
     </li>
@@ -303,7 +303,7 @@ async function Refs({ params }: { params: Params }) {
                   {gaps > 0 && <span className="ml-2 text-sm font-normal text-amber-700 dark:text-amber-400">{gaps} without a ref</span>}
                   {warned > 0 && (
                     <span className="ml-2 text-sm font-normal text-amber-700 dark:text-amber-400">
-                      <Icon name="warning" /> {warned}
+                      <Icon name="warning" label="Warning" /> {warned}
                     </span>
                   )}
                 </summary>

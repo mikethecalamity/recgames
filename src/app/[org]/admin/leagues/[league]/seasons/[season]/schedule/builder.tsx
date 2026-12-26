@@ -509,7 +509,7 @@ export function ScheduleBuilder({
             <ul className={`space-y-1 text-sm ${amber}`}>
               {plan.problems.map((p) => (
                 <li key={p.text}>
-                  <Icon name="warning" /> {p.text}{" "}
+                  <Icon name="warning" label="Warning" /> {p.text}{" "}
                   {p.page && (
                     <a href={links[p.page]} className="font-medium underline">
                       {p.page === "teams" ? "Teams" : p.page === "venues" ? "Venues" : "Season settings"}
@@ -870,7 +870,7 @@ export function ScheduleBuilder({
                         </div>
                         {g.played ? (
                           <span className="shrink-0 text-xs text-neutral-500">
-                            <Icon name="lock" /> {g.played}
+                            <Icon name="lock" label="Locked" /> {g.played}
                           </span>
                         ) : (
                           <div className="flex shrink-0 items-center gap-1">

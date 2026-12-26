@@ -151,7 +151,7 @@ async function Gaps(props: Props) {
             ""
           ) : (
             <>
-              <Icon name="warning" />{" "}
+              <Icon name="warning" label="Warning" />{" "}
             </>
           )}
           {g.role}: {g.text}.{" "}

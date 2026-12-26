@@ -170,7 +170,8 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
           {teamsSummary}
           {missing.length > 0 && (
             <span className="mt-1 block text-amber-700 dark:text-amber-400">
-              <Icon name="warning" /> {missing.length === 1 ? "1 player needs" : `${missing.length} players need`} contact info
+              <Icon name="warning" label="Warning" /> {missing.length === 1 ? "1 player needs" : `${missing.length} players need`} contact
+              info
             </span>
           )}
         </Tile>

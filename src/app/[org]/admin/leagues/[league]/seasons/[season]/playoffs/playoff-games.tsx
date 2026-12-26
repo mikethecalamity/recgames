@@ -148,13 +148,13 @@ export function PlayoffGames({
                       {g.ref && <p className="text-xs text-neutral-500">Ref: {g.ref}</p>}
                       {g.warnings.map((w) => (
                         <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
-                          <Icon name="warning" /> {w}
+                          <Icon name="warning" label="Warning" /> {w}
                         </p>
                       ))}
                     </div>
                     {g.done ? (
                       <span className="shrink-0 text-xs text-neutral-500">
-                        <Icon name="lock" /> {g.done}
+                        <Icon name="lock" label="Locked" /> {g.done}
                       </span>
                     ) : (
                       canEdit && (

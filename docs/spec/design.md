@@ -48,7 +48,8 @@ Read before building or changing any screen. Part of the spec: start at `SPEC.md
 - Find RecDraft's version first and copy it ("RecDraft is the model" in `SPEC.md`), then two or three pages here like it.
 - Use what's in `src/components` before writing your own.
 - Outline icons, never filled and never emoji: `icon.tsx`, the same file as RecDraft's (Mike, Dec 26). A new one comes from Lucide, added to
-  both. ★ ✓ ✕ ✎ are fine as text. Labels are in sentence case, not capitals, except score tags like FINAL and LIVE. Dark mode on every element.
+  both. ★ ✓ ✕ ✎ are fine as text. Labels are in sentence case, not capitals, except small
+  badges and the public schedule's dates and tags (FINAL, LIVE). Dark mode on every element.
 - Show work in progress at once ("Saving…"), and say so when the connection drops.
 - Short labels in sentence case. No "please", no "successfully".
 - Server Components by default; `"use client"` only where state or events need it.
