@@ -7,7 +7,8 @@ import { Suspense } from "react";
 import { Card, Page } from "@/components/ui";
 import { dayLabel } from "@/lib/games/link-page";
 import { gameMinutes, refWarnings } from "@/lib/games/refs";
-import { effectiveEntry, entryLabel, refFor } from "@/lib/games/scorecard";
+import { effectiveScorecards } from "@/lib/games/scorecard-send";
+import { entryLabel, refFor } from "@/lib/games/scorecard";
 import { loadLeagueBySlugs } from "@/lib/org-load";
 import { leagueAdminPath } from "@/lib/organizations";
 import { todayIn } from "@/lib/scores";
@@ -16,6 +17,7 @@ import { AddRef } from "../../../refs/add-ref";
 import { ActionButton, Chips } from "../../../refs/controls";
 import { leagueRefs, must } from "../../../refs/load";
 import { loadSeason } from "../../load";
+import { SendScorecardsNow } from "../send-now";
 import { LinkRow } from "../scores/link-row";
 import { seasonRefs } from "./load";
 
@@ -38,6 +40,8 @@ interface Game {
   starts_at: string | null;
   home_team_id: string | null;
   away_team_id: string | null;
+  bracket_id: string | null;
+  result_status: string;
 }
 
 async function Refs({ params }: { params: Params }) {
@@ -45,12 +49,12 @@ async function Refs({ params }: { params: Params }) {
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
   if (league.has_refs === false) notFound();
   const back = { href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`, label: season.name };
-  const event = must<{ id: string; score_entry: unknown } | null>(
-    await supabase.from("events").select("id, score_entry").eq("season_id", season.id).maybeSingle(),
+  const event = must<({ id: string } & Record<string, unknown>) | null>(
+    await supabase.from("events").select("*").eq("season_id", season.id).maybeSingle(),
   );
   if (!event) throw new Error("Couldn't load refs: the season has no event");
   const eid = event.id;
-  const entry = effectiveEntry(league.score_entry, event.score_entry);
+  const { entry, lead, playoffs: playoffRefs } = effectiveScorecards(league, event);
   const zone = league.timezone;
   const now = new Date().toISOString();
 
@@ -102,10 +106,10 @@ async function Refs({ params }: { params: Params }) {
       .eq("event_id", eid)
       .then((r) => must<{ venues: { name: string; nickname: string | null; courts: { id: string }[] } | null }[]>(r)),
   ]);
-  const [games, courts] = await Promise.all([
+  const [games, courts, sends] = await Promise.all([
     supabase
       .from("matches")
-      .select("id, day_id, court_id, starts_at, home_team_id, away_team_id")
+      .select("id, day_id, court_id, starts_at, home_team_id, away_team_id, bracket_id, result_status")
       .or(["day_id.is.null", ...(days.length ? [`day_id.in.(${days.map((d) => d.id).join(",")})`] : [])].join(","))
       .not("status", "in", "(cancelled,postponed)")
       .order("starts_at")
@@ -117,6 +121,14 @@ async function Refs({ params }: { params: Params }) {
       .select("id, name, venues(name, nickname)")
       .in("id", data.courtIds)
       .then((r) => must<{ id: string; name: string; venues: { name: string; nickname: string | null } | null }[]>(r)),
+    supabase
+      .from("scorecard_sends")
+      .select("player_id")
+      .eq("event_id", eid)
+      .eq("kind", "ref")
+      .eq("plays_on", todayIn(zone))
+      .neq("status", "failed")
+      .then((r) => must<{ player_id: string }[]>(r)),
   ]);
 
   const courtName = new Map(courts.map((c) => [c.id, venueLabel(c.venues, c.name)]));
@@ -137,6 +149,22 @@ async function Refs({ params }: { params: Params }) {
     ref: refFor({ id: g.id, dayId: g.day_id, courtId: g.court_id }, data.assignments),
   }));
   const warnings = refWarnings(reffed, teamOf, nameOf, gameMinutes(slots));
+
+  // Put on tonight's games after their scorecard's time, and not sent one: the page asks
+  const tonight = new Set(days.filter((d) => d.plays_on === todayIn(zone)).map((d) => d.id));
+  const sent = new Set(sends.map((x) => x.player_id));
+  const owed = mine.filter((r) => {
+    const own = reffed.filter(
+      (g) => g.starts_at && tonight.has(g.day_id ?? "") && (g.ref === r.id || (!!g.bracket_id && playoffRefs === "all")),
+    );
+    return (
+      entry.includes("refs") &&
+      r.active &&
+      !sent.has(r.playerId) &&
+      own.some((g) => g.result_status === "none") &&
+      own.some((g) => Date.parse(g.starts_at!) - lead * 60_000 <= Date.parse(now))
+    );
+  });
 
   // The last season with refs before this one, else the latest
   const earlier = others
@@ -200,6 +228,9 @@ async function Refs({ params }: { params: Params }) {
 
       <Card title={`This season's refs (${mine.length})`}>
         {mine.length === 0 && <p className="text-sm text-neutral-500">No refs yet.</p>}
+        {!season.archived_at && (
+          <SendScorecardsNow leagueId={league.id} seasonId={season.id} ask={owed.map((r) => ({ id: r.id, name: r.name }))} />
+        )}
         {!entry.includes("refs") && (
           <p className="text-sm text-amber-700 dark:text-amber-400">
             {entryLabel(entry)} enter scores this season, so a ref&apos;s link has no score boxes. Change{" "}
@@ -292,7 +323,7 @@ async function Refs({ params }: { params: Params }) {
 
       {!season.archived_at && (
         <Card title="Upcoming nights">
-          {reffed.some((g) => g.ref && g.starts_at && g.starts_at <= now) && (
+          {reffed.some((g) => g.day_id && g.ref && g.starts_at && g.starts_at <= now) && (
             <p className="text-sm text-neutral-500">Games that already started keep their ref. Open one to swap it.</p>
           )}
           {reffed.some((g) => !g.day_id) && (

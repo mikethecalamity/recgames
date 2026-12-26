@@ -114,6 +114,8 @@ export interface Scorecard {
   gameIds: string[];
   /** When it goes out (ms) */
   sendAt: number;
+  /** When it would go out for each of its later games: someone put on a night under way still gets it before the next one */
+  laterAt?: number[];
 }
 
 /** Every scorecard these games call for. A game with no time, a missing team, called off or finished is left out. */
@@ -122,14 +124,16 @@ export function scorecards(settings: ScorecardSettings, games: SendGame[], peopl
     .filter((g): g is SendGame & { night: string; startsAt: string } => !!(g.night && g.startsAt && g.home && g.away && !g.off))
     .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt) || a.id.localeCompare(b.id));
   const cards = new Map<string, Scorecard>();
-  const add = (card: Omit<Scorecard, "gameIds" | "sendAt">, g: (typeof playable)[number]) => {
+  const add = (card: Omit<Scorecard, "gameIds" | "sendAt" | "laterAt">, g: (typeof playable)[number]) => {
     const key = [card.kind, card.playerId, card.night, card.matchId].join("|");
     const have = cards.get(key);
     // Games are in time order, so the first one sets when it goes out
+    const at = Date.parse(g.startsAt) - settings.lead * 60_000;
     if (have) {
       have.gameIds.push(g.id);
+      (have.laterAt ??= []).push(at);
       have.playoffs ||= card.playoffs;
-    } else cards.set(key, { ...card, gameIds: [g.id], sendAt: Date.parse(g.startsAt) - settings.lead * 60_000 });
+    } else cards.set(key, { ...card, gameIds: [g.id], sendAt: at });
   };
   const gets = (isCaptain: boolean) => settings.entry.includes("players") || (isCaptain && settings.entry.includes("captains"));
   // How many times each pair has met that night, finished games included, so a number doesn't move as they're played
@@ -185,14 +189,15 @@ export function reminders(settings: ScorecardSettings, games: SendGame[], people
     const gameIds = card.gameIds.filter((id) => !byId.get(id)!.done && !byId.get(id)!.confirmed);
     if (!gameIds.length) return [];
     const last = Date.parse(byId.get(card.gameIds.at(-1)!)!.startsAt!);
-    return [{ ...card, gameIds, reminder: true, sendAt: daytime(last + settings.remind * 60 * 60_000, timeZone) }];
+    return [{ ...card, laterAt: undefined, gameIds, reminder: true, sendAt: daytime(last + settings.remind * 60 * 60_000, timeZone) }];
   });
 }
 
 /** Still worth sending this long after it was due. */
 export const LATE_MS = 2 * 60 * 60_000;
 
-export const dueNow = (cards: Scorecard[], now: number) => cards.filter((c) => c.sendAt <= now && now - c.sendAt <= LATE_MS);
+export const dueNow = (cards: Scorecard[], now: number) =>
+  cards.filter((c) => [c.sendAt, ...(c.laterAt ?? [])].some((at) => at <= now && now - at <= LATE_MS));
 
 /** The next ones to go out: everything due at the earliest time still ahead. */
 export function nextOut(cards: Scorecard[], now: number): Scorecard[] {

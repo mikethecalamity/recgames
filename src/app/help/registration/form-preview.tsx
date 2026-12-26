@@ -62,7 +62,7 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
       (x) =>
         x.kind === "question" &&
         x.required &&
-        !["captain", "roster", "players", "file"].includes(x.type) &&
+        !["captain", "roster", "players", "file", "team color"].includes(x.type) &&
         isAsked(form, x, answers) &&
         ![answers[x.label] ?? ""].flat().join("").trim(),
     );

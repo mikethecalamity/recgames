@@ -10,17 +10,20 @@ language sql security definer set search_path = public, private as $$
   insert into ref_assignments (event_id, match_id, official_id)
   select p_event, x.id, x.ref
   from (
-    select m.id, m.result_status, d.plays_on, (
+    select m.id, m.result_status, coalesce(d.plays_on, (m.starts_at at time zone l.timezone)::date) as night,
+      (now() at time zone l.timezone)::date as today, (
       select a.official_id from ref_assignments a
       where a.event_id = p_event and a.match_id is null
         and (a.day_id is null or a.day_id = m.day_id) and (a.court_id is null or a.court_id = m.court_id)
       order by (a.day_id is not null) desc, (a.court_id is not null) desc limit 1) as ref
-    from matches m left join event_days d on d.id = m.day_id
+    from matches m
+    join events e on e.id = m.event_id
+    join leagues l on l.id = e.league_id
+    left join event_days d on d.id = m.day_id
     where m.event_id = p_event and private.played(m.id)
       and not exists (select 1 from ref_assignments a where a.event_id = p_event and a.match_id = m.id)
   ) x
-  where x.ref is not null or x.result_status <> 'none'
-    or coalesce(x.plays_on < (select (now() at time zone l.timezone)::date from events e join leagues l on l.id = e.league_id where e.id = p_event), true);
+  where x.ref is not null or x.result_status <> 'none' or x.night < x.today;
 $$;
 
 create or replace function public.set_season_archived(p_season uuid, p_archived boolean) returns void
@@ -34,7 +37,10 @@ begin
   end if;
   update seasons set archived_at = case when p_archived then now() else null end, keep_active = not p_archived where id = p_season;
   if not p_archived then
-    update players set active = true where not active and id in (select player_id from team_players where season_id = p_season);
+    -- Not the ones an admin removed: they keep only their name on old rosters, with no contact info
+    update players p set active = true
+    where not p.active and exists (select 1 from team_players t where t.season_id = p_season and t.player_id = p.id)
+      and exists (select 1 from player_contacts c where c.player_id = p.id);
   end if;
 end;
 $$;

@@ -168,13 +168,15 @@ describe("scorecards", () => {
     expect(scorecards(settings(), bad, people)).toEqual([]);
   });
 
-  it("is due from its time until two hours later", () => {
+  it("is due from its time until two hours after the last game's", () => {
     const cards = scorecards(settings({ lead: 0 }), night, people);
     const t = Date.parse(at("2027-01-05", "18:30"));
     expect(dueNow(cards, t - 1)).toEqual([]);
     expect(dueNow(cards, t)).toHaveLength(2);
     expect(dueNow(cards, t + 2 * 3600_000)).toHaveLength(2);
-    expect(dueNow(cards, t + 2 * 3600_000 + 1)).toEqual([]);
+    // The second game is an hour after the first
+    expect(dueNow(cards, t + 3 * 3600_000)).toHaveLength(2);
+    expect(dueNow(cards, t + 3 * 3600_000 + 1)).toEqual([]);
   });
 
   it("keeps the wall-clock time across daylight saving", () => {
@@ -193,6 +195,18 @@ describe("scorecards", () => {
     expect(nightOf(null, "2027-01-06T03:00:00Z", ZONE)).toBe("2027-01-05");
     expect(nightOf(null, "2027-01-06T03:00:00Z", "UTC")).toBe("2027-01-06");
     expect(nightOf(null, null, ZONE)).toBeNull();
+  });
+});
+
+describe("a ref put on a night under way", () => {
+  it("still gets the card before the next game, not after the last one", () => {
+    const games = ["18:00", "19:00", "20:00", "21:00"].map((t, i) => game(`g${i}`, "2027-01-05", t));
+    const cards = scorecards(settings({ entry: ["refs"] }), games, people);
+    expect(cards).toHaveLength(1);
+    const clock = (time: string) => Date.parse(at("2027-01-05", time));
+    expect(dueNow(cards, clock("20:10"))).toHaveLength(1);
+    expect(dueNow(cards, clock("20:45"))).toHaveLength(1);
+    expect(dueNow(cards, clock("23:00"))).toEqual([]);
   });
 });
 

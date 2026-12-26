@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { shortNight } from "@/lib/games/scorecard-send";
 import type { RefChoice } from "@/lib/scorecards";
 import { loadRefsToSend, sendScorecardsNow } from "./send-now-actions";
@@ -12,8 +12,21 @@ const WAYS: { way: Way; label: string; has: "phone" | "email" }[] = [
 ];
 const OFFLINE = "Couldn't reach the server. Check your connection, then try again.";
 
-/** The backup for game night: pick refs, and text or email (or both) for each, and their scorecards go out now. */
-export function SendScorecardsNow({ leagueId, seasonId }: { leagueId: string; seasonId: string }) {
+/**
+ * The backup for game night: pick refs, and text or email (or both) for each, and their scorecards go out now.
+ *
+ * With `ask` (the Referees page), it's about refs put on a night under way who haven't been sent theirs: a line for them, and
+ * it opens by itself, with them picked, as soon as one is added (Mike, Dec 26).
+ */
+export function SendScorecardsNow({
+  leagueId,
+  seasonId,
+  ask,
+}: {
+  leagueId: string;
+  seasonId: string;
+  ask?: { id: string; name: string }[];
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [data, setData] = useState<{ night: string; textsOff: boolean; refs: RefChoice[] } | null>(null);
   // "text:<ref>" and "email:<ref>"
@@ -32,7 +45,7 @@ export function SendScorecardsNow({ leagueId, seasonId }: { leagueId: string; se
     setNote(null);
   };
 
-  function open() {
+  function open(ids: string[] = []) {
     setData(null);
     setNote(null);
     setPicked(new Set());
@@ -41,12 +54,33 @@ export function SendScorecardsNow({ leagueId, seasonId }: { leagueId: string; se
       try {
         const r = await loadRefsToSend(leagueId, seasonId);
         if ("error" in r) setNote({ error: true, lines: [r.error] });
-        else setData(r);
+        else {
+          setData(r);
+          // By text when that's possible, else email
+          const texts = (x: RefChoice) => x.phone && !r.textsOff;
+          setPicked(
+            new Set(
+              r.refs.flatMap((x) =>
+                ids.includes(x.officialId) && (texts(x) || x.email) ? [`${texts(x) ? "text" : "email"}:${x.officialId}`] : [],
+              ),
+            ),
+          );
+        }
       } catch {
         setNote({ error: true, lines: [OFFLINE] });
       }
     });
   }
+  const owed = (ask ?? []).map((r) => r.id).join();
+  const known = useRef(owed);
+  const opens = useEffectEvent((ids: string[]) => open(ids));
+  useEffect(() => {
+    const added = owed.split(",").filter((id) => id && !known.current.includes(id));
+    known.current = owed;
+    if (added.length) opens(added);
+  }, [owed]);
+  const names = (ask ?? []).map((r) => r.name).join(", ");
+
   function send() {
     if (!data) return;
     setNote(null);
@@ -76,9 +110,20 @@ export function SendScorecardsNow({ leagueId, seasonId }: { leagueId: string; se
   const box = "h-5 w-5 accent-emerald-600 disabled:opacity-30";
   return (
     <>
-      <button type="button" onClick={open} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-        Send scorecards now
-      </button>
+      {!ask ? (
+        <button type="button" onClick={() => open()} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+          Send scorecards now
+        </button>
+      ) : (
+        ask.length > 0 && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            {names} {ask.length === 1 ? "hasn't" : "haven't"} been sent tonight&apos;s scorecard.{" "}
+            <button type="button" onClick={() => open(ask.map((r) => r.id))} className="font-medium underline">
+              Send it now
+            </button>
+          </p>
+        )
+      )}
       <dialog
         ref={dialog}
         aria-label="Send scorecards now"

@@ -45,7 +45,8 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
   const { person, cards, today, night } = data;
   const items = arrangeCards(cards, today);
   const numbers = matchNumbers(cards);
-  const hint = entryHint(cards, person.role === "ref");
+  // Someone may still have a score to check
+  const hint = cards.some((c) => c.toCheck) ? entryHint(cards) : (person.note ?? entryHint(cards, person.role === "ref"));
   const who =
     person.role === "ref" ? `Ref: ${person.name}` : `${person.name}, ${person.team}${person.role === "captain" ? " (captain)" : ""}`;
   return (
@@ -56,7 +57,7 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
         <p className="text-sm break-words text-neutral-500">
           {dayLabel(night)} · {person.league} · {who}
         </p>
-        {(person.note ?? hint) && <p className="mt-2 text-xs text-neutral-500">{person.note ?? hint}</p>}
+        {hint && <p className="mt-2 text-xs text-neutral-500">{hint}</p>}
       </header>
       <OpenOnTime at={cards.map((c) => (c.off || c.pending ? null : c.opensAt))} />
       {items.length === 0 && <p className="text-neutral-500">No games on this night.</p>}

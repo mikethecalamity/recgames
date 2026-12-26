@@ -181,6 +181,14 @@ select pg_temp.check((select count(*) from ref_assignments where match_id = '700
 select pg_temp.check((select count(*) from ref_assignments where match_id = '70000000-0000-0000-0000-000000000007' and official_id is null) = 1,
   'one with a score stays without a ref');
 reset role;
+-- The same for a game without a night, by the day it starts
+insert into matches (id, event_id, court_id, starts_at, format, sets) select ('70000000-0000-0000-0000-0000000000a' || n)::uuid, fall, c2,
+  now() - make_interval(mins => 1, days => 2 * (n - 8)), 'fixed'::set_format, 1 from ids, generate_series(8, 9) n;
+select private.keep_past_refs(fall) from ids;
+select pg_temp.check((select array_agg(right(match_id::text, 1)) from ref_assignments where match_id in
+  ('70000000-0000-0000-0000-0000000000a8', '70000000-0000-0000-0000-0000000000a9')) = array['9'], 'without a night, only an earlier day is kept');
+delete from ref_assignments where match_id = '70000000-0000-0000-0000-0000000000a9';
+delete from matches where id in ('70000000-0000-0000-0000-0000000000a8', '70000000-0000-0000-0000-0000000000a9');
 delete from ref_assignments where day_id = '30000000-0000-0000-0000-000000000006';
 delete from matches where day_id = '30000000-0000-0000-0000-000000000006';
 

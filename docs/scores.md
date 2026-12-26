@@ -95,7 +95,7 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 - With Both, each half is claimed and retried on its own. A setting changed after someone's card went (or may have
   gone) sends them nothing more that night, except the other half of a Both under way. "Check this score" and dispute texts follow the same two
   gates: approved, and the season's switch. Scorecard texts start with the person's first name.
-- Never sent: more than 2 hours late, for archived seasons, cancelled, postponed, finished or forfeited games, games
+- Never sent: more than 2 hours late (counted from any of their games that night without a score, so a ref added mid-evening still gets it), for archived seasons, cancelled, postponed, finished or forfeited games, games
   without both teams or without a time, or to people off the roster.
 - Each goes once per person per night (claimed in `scorecard_sends` first). A clear refusal is retried on later runs,
   three tries in all. A timeout, network error or 5xx (or a run that died mid-send) shows as "May not have arrived" and
