@@ -118,7 +118,6 @@ export const dayLabel = (d: string | null) =>
 export const scoreRows = (s: Score, sets: number): [string, string][] =>
   Array.from({ length: sets }, (_, i) => [s.sets[i]?.home.toString() ?? "", s.sets[i]?.away.toString() ?? ""]);
 
-/** The boxes as a score for checkScore: trailing empty sets are left off; a half-filled set is refused there. */
 /**
  * How many of the boxes are needed: in a best of 3, two once a team has won both. What was typed past them stays in the rows, in
  * case an earlier score is being corrected, but isn't shown or sent (Mike, Dec 25).
@@ -134,6 +133,7 @@ export function openRows(rows: string[][], format: MatchFormat): number {
   return rows.length;
 }
 
+/** The boxes as a score for checkScore: trailing empty sets are left off; a half-filled set is refused there. */
 export function rowsScore(rows: [string, string][]) {
   const filled = rows.reduce((n, r, i) => (r[0] || r[1] ? i + 1 : n), 0);
   const num = (v: string) => (v === "" ? null : Number(v));

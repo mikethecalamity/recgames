@@ -222,6 +222,8 @@ function Card({
         }
         // What was typed into "That's not right" isn't the score: don't leave it in the boxes
         if (disputing) setRows(scoreRows(card.score, format.sets));
+        // Left in a locked box, it would come back if that set opened again
+        else setRows((all) => all.map((r, i) => (i < open ? r : ["", ""])));
         setDirty(false);
         setDisputing(false);
         setForfeit("");

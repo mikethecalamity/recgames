@@ -464,7 +464,7 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
   // A ref sent a link for a night they have no games on (Send scorecards now) is filling in: they get the night's
   const mine = own.length || person.role !== "ref" || person.matchId ? own : all;
   const [publicPage, teams, courts, asked] = await Promise.all([
-    seasonPage(person),
+    season ? null : seasonPage(person), // only the link's own page shows it
     db.from("teams").select("id, name").eq("season_id", person.seasonId),
     db
       .from("courts")

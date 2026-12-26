@@ -45,7 +45,7 @@ function query(table: string) {
 }
 
 /** What the database says could have something to send */
-let due: { data: string[] | null; error: { message: string } | null } = { data: ["e1"], error: null };
+const due: { data: string[] | null; error: { message: string } | null } = { data: ["e1"], error: null };
 const db = {
   from: query,
   rpc: async (name: string, args: { p_channel: string | null; p_kind: string }) => {

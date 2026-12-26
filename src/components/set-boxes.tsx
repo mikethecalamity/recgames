@@ -2,6 +2,9 @@
 
 import { inputClass } from "./autosave";
 
+/** Under boxes that are locked */
+export const NOT_NEEDED = "Already won, so the rest isn't needed.";
+
 /** A row per set with a box for each team, the team names bottom-aligned over their boxes however long they are. */
 export function SetBoxes({
   home,
@@ -43,7 +46,6 @@ export function SetBoxes({
               aria-label={one ? `${team} score` : `${team}, ${setWord} ${n + 1}`}
               value={n < open ? row[side] : ""}
               placeholder={n < open ? undefined : "–"}
-              title={n < open ? undefined : "Not needed: the match is already won"}
               disabled={disabled || n >= open}
               onChange={(e) => {
                 const v = e.target.value.replace(/\D/g, "");
@@ -55,6 +57,7 @@ export function SetBoxes({
           ))}
         </div>
       ))}
+      {open < rows.length && <p className="col-span-full text-center text-xs text-neutral-500">{NOT_NEEDED}</p>}
     </div>
   );
 }

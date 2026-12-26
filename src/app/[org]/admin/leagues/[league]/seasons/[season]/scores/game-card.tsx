@@ -3,6 +3,7 @@
 import { type CSSProperties, useState, useTransition, type ReactNode } from "react";
 import { inputClass } from "@/components/autosave";
 import { Checkbox } from "@/components/ui";
+import { NOT_NEEDED } from "@/components/set-boxes";
 import { openRows } from "@/lib/games/link-page";
 import { checkScore, type Score, type ResultStatus } from "@/lib/games/scorecard";
 import type { MatchFormat, SetRules } from "@/lib/games/sets";
@@ -145,7 +146,6 @@ export function GameCard({
                 aria-label={`${team}, ${setWord} ${i + 1}`}
                 value={i < open ? r[side] : ""}
                 placeholder={i < open ? undefined : "–"}
-                title={i < open ? undefined : "Not needed: the match is already won"}
                 disabled={pending || i >= open}
                 onChange={(e) => {
                   const v = e.target.value.replace(/\D/g, "");
@@ -160,6 +160,7 @@ export function GameCard({
           </div>
         ))}
       </div>
+      {open < rows.length && <p className="text-xs text-neutral-500">{NOT_NEEDED}</p>}
       {warnings.map((w) => (
         <p key={w} className="text-xs text-amber-700 dark:text-amber-400">
           ⚠ {w}
