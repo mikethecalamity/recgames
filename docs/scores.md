@@ -56,6 +56,8 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
   Changing the days moves every link that hasn't expired. It also stops when the season is archived or an admin turns
   it off, and taking someone off the roster stops it at once. A link never signs anyone in and never opens admin pages.
   The page isn't indexed and sends no referrer.
+- A ref's score saves by itself (`link-games.tsx`), but never over a score that arrived while they were typing: then only **Save** does. With
+  no connection it tries again every 8 seconds. Unsaved boxes are kept in the phone's `localStorage` (`readDraft`).
 - On a playoff night a ref's page lists their games from the start, each with its own Save. Ones whose teams aren't known yet show
   placeholders ("Winner of Semifinal 1") and can't be scored. A saved score fills in the teams on every ref's open page, right
   away or within 15 seconds; what's being typed stays (`follow.tsx`; Mike, Dec 23).

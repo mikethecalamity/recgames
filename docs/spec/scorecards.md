@@ -11,6 +11,10 @@ Who enters scores and how, refs, texts and emails. The design in detail is `docs
     "That's not right". In a best of, the sets that aren't needed lock by themselves, here, in "Not right?" and for admins
     (Mike, Dec 25). **View schedule** opens the season's public page, unless it's private (Mike, Dec 25); a ref's own page of every game to score is **Score any game** (Mike, Dec 26). No sign-in; never cached or indexed; a turned-off link stays off. Laid out like Mike's
     mock-up: a card per game with the court, time and teams, and a box per set.
+  - **A ref's score saves by itself** (Mike, Dec 26): 2 seconds after the last change (10 if the score looks unfinished, like 19-2), or at once when they tap out of the card or put the phone
+    away, as soon as every set that's needed is in. **Save** stays, to save right away, and for forfeits and replacing a score someone else saved
+    meanwhile. Captains and players still press Save, since that asks the other team to check it. Anything typed and not saved yet is kept on the
+    phone, and comes back if the page reloads.
   - Scorecards go out before each night's games by text, email or both, once the season's switch is on.
   - "Not right?" on finished games on a public, unarchived season's schedule (not on the bracket drawing): name, note
     and the right score, sent to admins. Limited per visitor and per game.

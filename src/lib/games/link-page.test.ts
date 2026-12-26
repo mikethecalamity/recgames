@@ -4,7 +4,9 @@ import {
   cardMode,
   cardPill,
   cardState,
+  draftText,
   entryHint,
+  readDraft,
   openRows,
   matchNumbers,
   pageTitle,
@@ -122,6 +124,23 @@ describe("page words", () => {
       "Enter points for each game, then save that match. Games that aren't needed lock by themselves.",
     );
     expect(entryHint([card({ format: { kind: "fixed", sets: 1 } })])).toBe("Enter the score, then save that match.");
+    expect(entryHint([card({ format: { kind: "fixed", sets: 1 } })], true)).toBe("Enter the score. It saves by itself.");
+    expect(entryHint([card()], true)).toBe("Enter points for each set. It saves by itself once they're all in.");
+  });
+  it("brings back a score that wasn't saved, with the score it was typed over", () => {
+    const none = card().score;
+    const rows: [string, string][] = [
+      ["25", "21"],
+      ["18", ""],
+    ];
+    const kept = draftText(rows, "none yet");
+    expect(readDraft(kept, none, 2)).toEqual({ rows, base: "none yet" });
+    expect(readDraft(kept, none, 3)).toBeNull();
+    // It got there after all
+    const all = draftText([["25", "21"]], "none yet");
+    expect(readDraft(all, { ...none, sets: [{ home: 25, away: 21 }] }, 1)).toBeNull();
+    for (const bad of [null, "", "{", "{}", '{"base":"none yet"}', draftText([["<b>", "1"]], "none yet")])
+      expect(readDraft(bad, none, 1)).toBeNull();
   });
   it("locks the games a best of doesn't need, and opens them again when a score is corrected", () => {
     const bo3 = { kind: "best_of" as const, sets: 3 };

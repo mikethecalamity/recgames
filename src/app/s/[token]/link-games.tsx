@@ -2,8 +2,8 @@
 
 import { Icon } from "@/components/icon";
 import Link from "next/link";
-import { useState, useTransition, type ReactNode } from "react";
-import { inputClass } from "@/components/autosave";
+import { useEffect, useEffectEvent, useRef, useState, useTransition, type ReactNode } from "react";
+import { focusLeft, inputClass } from "@/components/autosave";
 import { SetBoxes } from "@/components/set-boxes";
 import {
   arrangeCards,
@@ -11,10 +11,12 @@ import {
   cardPill,
   cardState,
   dayLabel,
+  draftText,
   entryHint,
   matchNumbers,
   openRows,
   pageTitle,
+  readDraft,
   rowsScore,
   savedText,
   scoreRows,
@@ -43,7 +45,7 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
   const { person, cards, today, night } = data;
   const items = arrangeCards(cards, today);
   const numbers = matchNumbers(cards);
-  const hint = entryHint(cards);
+  const hint = entryHint(cards, person.role === "ref");
   const who =
     person.role === "ref" ? `Ref: ${person.name}` : `${person.name}, ${person.team}${person.role === "captain" ? " (captain)" : ""}`;
   return (
@@ -73,6 +75,7 @@ export function LinkGames({ token, data }: { token: string; data: LinkPageData |
               card={item.card}
               number={numbers.get(item.card.id)!}
               isRef={person.role === "ref"}
+              auto={person.role === "ref"}
             />
           ),
         )}
@@ -98,7 +101,7 @@ export function SeasonGames({ token, data }: { token: string; data: LinkPageData
         <p className="text-sm break-words text-neutral-500">
           {person.league} · {person.season} · Ref: {person.name}
         </p>
-        <p className="mt-2 text-xs text-neutral-500">Tap a game to enter or change its score.</p>
+        <p className="mt-2 text-xs text-neutral-500">Tap a game to enter or change its score. It saves by itself.</p>
       </header>
       <OpenOnTime at={cards.map((c) => (c.off || c.pending ? null : c.opensAt))} />
       {nights.length === 0 && <p className="text-neutral-500">No games yet.</p>}
@@ -115,7 +118,7 @@ export function SeasonGames({ token, data }: { token: string; data: LinkPageData
             <ul className="mt-2 divide-y divide-neutral-200 dark:divide-neutral-800">
               {list.map((c) => (
                 <ScheduleRow key={c.id} card={c}>
-                  {!c.pending && <Card token={token} card={c} number={numbers.get(c.id)!} isRef={false} forfeits />}
+                  {!c.pending && <Card token={token} card={c} number={numbers.get(c.id)!} isRef={false} forfeits auto />}
                 </ScheduleRow>
               ))}
             </ul>
@@ -171,12 +174,18 @@ export function LinkFooter({ until }: { until: string | null }) {
   );
 }
 
+/** How long after the last change a ref's score saves by itself (Mike, Dec 26), and how long until it tries again with no connection */
+const AUTO_SAVE = 2_000;
+const RETRY = 8_000;
+const ODD_SAVE = 10_000;
+
 function Card({
   token,
   card,
   number,
   isRef,
   forfeits = isRef,
+  auto = false,
 }: {
   token: string;
   card: LinkCard;
@@ -184,6 +193,8 @@ function Card({
   /** Their own games: no need to say who the ref is */
   isRef: boolean;
   forfeits?: boolean;
+  /** Saves by itself. Only for refs: a captain's or player's score goes to the other team to check */
+  auto?: boolean;
 }) {
   const { home, away, format } = card;
   const saved = JSON.stringify(card.score);
@@ -195,11 +206,19 @@ function Card({
   const [forfeit, setForfeit] = useState<"" | "home" | "away">("");
   const [message, setMessage] = useState<{ error?: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
+  const typed = useRef(0); /* counts changes to the boxes */
   const [savedNow, setSavedNow] = useState<string | null>(null); /* when they saved, this visit */
+  const [saving, setSaving] = useState<string | null>(null); /* the score on its way, as text */
+  const [quiet, setQuiet] = useState(false); /* saving by itself: the boxes stay open for more typing */
+  const [refused, setRefused] = useState(false);
+  const [base, setBase] = useState(saved); /* the saved score that what's in the boxes was typed over */
+  const [offline, setOffline] = useState(false);
+  const draftKey = `score:${[auto ? "ref" : "team", card.id, home, away].join()}`;
   // Someone else changed it: show theirs, unless something is typed here (then it's shown above the boxes)
   if (was !== saved) {
     setWas(saved);
     if (!dirty) setRows(scoreRows(card.score, format.sets));
+    if (!dirty || scoreText(card.score, home, away) === saving) setBase(saved);
   }
 
   const state = cardState(card);
@@ -210,12 +229,22 @@ function Card({
   const warnings = dirty && "warnings" in check ? check.warnings : [];
   const hasScore = card.score.status === "forfeit" || card.score.sets.length > 0;
 
-  function run(work: () => Promise<{ error: string } | object>, done?: string) {
+  function run(work: () => Promise<{ error: string } | object>, done?: string, byItself = false) {
     setMessage(null);
+    setQuiet(byItself);
+    const sent = typed.current;
     start(async () => {
       try {
         const r = await work();
-        if ("error" in r) return setMessage({ error: true, text: String(r.error) });
+        setOffline(false);
+        if ("error" in r) {
+          setRefused(true);
+          return setMessage({ error: true, text: String(r.error) });
+        }
+        setRefused(false);
+        // Changed while it was saving: that saves next
+        if (typed.current !== sent) return;
+        drop();
         if (done) setMessage({ text: done });
         else {
           const at = new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
@@ -229,15 +258,68 @@ function Card({
         setDisputing(false);
         setForfeit("");
       } catch {
-        setMessage({ error: true, text: "Couldn't save. Check your connection, then try again." });
+        setOffline(true);
+        setMessage({
+          error: true,
+          text: auto
+            ? "Couldn't save yet. It's kept on this phone, and will try again."
+            : "Couldn't save. Check your connection, then try again.",
+        });
       }
     });
   }
-  function send() {
+  function send(byItself = false) {
     if ("error" in check) return setMessage({ error: true, text: check.error });
     if (mode === "dispute") run(() => disputeFromLink(token, card.id, check.score, note), "Sent. An admin will take a look.");
-    else run(() => saveFromLink(token, card.id, check.score, card.score));
+    else {
+      setSaving(scoreText(check.score, home, away));
+      run(() => saveFromLink(token, card.id, check.score, card.score), undefined, byItself);
+    }
   }
+
+  const drop = () => {
+    try {
+      localStorage.removeItem(draftKey);
+    } catch {}
+  };
+  // A score that was typed here and never saved comes back when the page is opened again
+  const restore = useEffectEvent(() => {
+    if (mode !== "edit") return;
+    try {
+      const kept = readDraft(localStorage.getItem(draftKey), card.score, format.sets);
+      if (!kept) return drop();
+      setRows(kept.rows);
+      setBase(kept.base);
+      setDirty(true);
+    } catch {}
+  });
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reading a browser-only copy after mount
+  useEffect(() => restore(), []);
+  const keep = dirty && mode === "edit" && !forfeit;
+  useEffect(() => {
+    if (!keep) return;
+    try {
+      localStorage.setItem(draftKey, draftText(rows, base));
+    } catch {}
+  }, [keep, draftKey, rows, base]);
+
+  // Refused, or someone else saved this game since: only the Save button may go on
+  const hold = auto && keep && (refused || base !== saved);
+  const ready = auto && keep && !hold && !pending && "score" in check;
+  // A score that looks unfinished ("19-2" on the way to 19-25) waits longer: it would show on the public page
+  const wait = offline ? RETRY : warnings.length ? ODD_SAVE : AUTO_SAVE;
+  const autoSave = useEffectEvent(() => send(true));
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(autoSave, wait);
+    // The phone is put away or the page closed: don't wait
+    const away = () => document.visibilityState === "hidden" && autoSave();
+    document.addEventListener("visibilitychange", away);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", away);
+    };
+  }, [ready, rows, wait]);
 
   const pill = cardPill(card, dirty);
   // In the Save button's place, until a score changes
@@ -248,9 +330,10 @@ function Card({
       away={away}
       rows={rows}
       setWord={card.setWord}
-      disabled={pending || !!forfeit}
+      disabled={(pending && !quiet) || !!forfeit}
       open={open}
       onChange={(r) => {
+        typed.current++;
         setRows(r);
         setDirty(true);
         setMessage(null);
@@ -261,6 +344,8 @@ function Card({
 
   return (
     <li
+      // Tapping out of the card saves without the wait (Mike, Dec 26)
+      onBlur={(e) => ready && focusLeft(e) && send(true)}
       className={`space-y-3 rounded-xl border p-4 ${state === "check" ? "border-amber-400 dark:border-amber-600" : "border-neutral-200 dark:border-neutral-800"} ${card.pending ? "opacity-60" : ""}`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -295,7 +380,8 @@ function Card({
           disabled={pending}
           onChange={(e) => {
             setForfeit(e.target.value as typeof forfeit);
-            setDirty(!!e.target.value);
+            // Back to Played: what's in the boxes counts again
+            setDirty(!!e.target.value || scoreRows(card.score, format.sets).join() !== rows.join());
             setSavedNow(null);
           }}
           className={`${inputClass} min-h-11 w-full`}
@@ -323,6 +409,9 @@ function Card({
           <Icon name="warning" label="Warning" /> {w}
         </p>
       ))}
+      {hold && !message && (
+        <p className="text-xs text-amber-700 dark:text-amber-400">This won&apos;t save by itself. Press Save to replace the saved score.</p>
+      )}
       {message && (
         <p
           role={message.error ? "alert" : "status"}
@@ -363,7 +452,7 @@ function Card({
           </button>
         )}
         {(mode === "edit" || mode === "dispute") && !done && (
-          <button type="button" className={primary} disabled={pending || !dirty} onClick={send}>
+          <button type="button" className={primary} disabled={pending || !dirty} onClick={() => send()}>
             {pending ? "Saving…" : mode === "dispute" ? "Send" : `Save match ${number.n}`}
           </button>
         )}
@@ -373,7 +462,9 @@ function Card({
             <p className="font-semibold text-emerald-700 dark:text-emerald-400">
               {savedText(savedNow, state === "waiting", card.playoffs)}
             </p>
-            {mode === "edit" && <p className="text-neutral-500">Change a score to save again.</p>}
+            {mode === "edit" && (
+              <p className="text-neutral-500">{auto ? "Change a score and it saves again." : "Change a score to save again."}</p>
+            )}
           </div>
         )}
       </div>

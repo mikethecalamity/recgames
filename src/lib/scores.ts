@@ -616,7 +616,9 @@ async function linkSave(token: unknown, matchId: string, input: unknown, action:
   const m = await loadMatch(db, matchId);
   if (!m || !covers(person, m)) return { error: NOT_WORKING };
   // shortcut: two saves in the same instant still both land (the last one wins); compare in save_match_result if that ever matters
-  if (action === "save" && JSON.stringify(seen) !== JSON.stringify(scoreOf(m)))
+  // (the same score again is fine: a save whose answer never reached the phone)
+  const now = JSON.stringify(scoreOf(m));
+  if (action === "save" && JSON.stringify(seen) !== now && JSON.stringify(input) !== now)
     return { error: "Someone else saved this score. Check it, then save again if it's wrong." };
   const x = await loadExtras(db, person, [m]);
   const decision = decideEntry(person.entry, actorOf(person), entryMatch(person, m, x), action);

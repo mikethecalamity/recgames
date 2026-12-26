@@ -153,15 +153,31 @@ export const scoreText = (s: Score, home: string, away: string) =>
 // ---------------------------------------------------------------------------
 export const pageTitle = (night: string, today: string) => `Scorecards for ${night === today ? "tonight" : dayLabel(night)}`;
 
-/** What to do with the boxes; null when there's nothing to fill in. */
-export function entryHint(cards: LinkCard[]): string | null {
+/** A score typed but not saved yet, kept on the phone. `base`: the saved score it was typed over, as JSON. */
+export const draftText = (rows: [string, string][], base: string) => JSON.stringify({ rows, base });
+
+/** What was kept, or null when there's nothing, it's what is saved now, or the game has another number of sets. */
+export function readDraft(text: string | null, saved: Score, sets: number): { rows: [string, string][]; base: string } | null {
+  try {
+    const d = JSON.parse(text ?? "null") as { rows: [string, string][]; base: string } | null;
+    if (typeof d?.base !== "string" || d.rows.length !== sets) return null;
+    if (!d.rows.every((r) => r.length === 2 && r.every((v) => /^\d{0,3}$/.test(v)))) return null;
+    return d.rows.join() === scoreRows(saved, sets).join() ? null : d;
+  } catch {
+    return null;
+  }
+}
+
+/** What to do with the boxes; null when there's nothing to fill in. `auto`: they save by themselves (a ref's). */
+export function entryHint(cards: LinkCard[], auto = false): string | null {
   const open = cards.filter((c) => cardMode(c) === "edit");
   if (!open.length) return null;
   const word = open[0].setWord.toLowerCase();
-  if (open.every((c) => c.format.sets === 1)) return "Enter the score, then save that match.";
+  if (open.every((c) => c.format.sets === 1))
+    return auto ? "Enter the score. It saves by itself." : "Enter the score, then save that match.";
   // Only a best-of can end with sets unplayed
   const blank = open.some((c) => c.format.kind === "best_of" && c.format.sets > 1);
-  return `Enter points for each ${word}, then save that match.${blank ? ` ${word[0].toUpperCase()}${word.slice(1)}s that aren't needed lock by themselves.` : ""}`;
+  return `Enter points for each ${word}${auto ? ". It saves by itself once they're all in." : ", then save that match."}${blank ? ` ${word[0].toUpperCase()}${word.slice(1)}s that aren't needed lock by themselves.` : ""}`;
 }
 
 /** "Match 1 of 2" counts within a night, in time order. */
