@@ -105,7 +105,8 @@ Mike's decisions are in `docs/handoff.md` (Scores) and `TODO.md` item 10. This i
 
 ### Scheduler (one-time setup)
 
-Supabase calls `/api/scorecards` every minute (Vercel's free cron only runs daily).
+Every minute Supabase checks whether a scorecard or reminder could be due (`scorecards_due`), and only then calls `/api/scorecards`
+(Vercel's free cron only runs daily). When sending times change in `scorecard-send.ts`, change `scorecards_due` with them.
 
 1. In Vercel, set `SCORECARDS_SECRET` (`openssl rand -hex 32`) and `SITE_URL=https://www.recgames.app`, check
    `SUPABASE_SECRET_KEY`, `RESEND_API_KEY` and the three `TWILIO_…` settings, then redeploy.
@@ -121,7 +122,8 @@ select cron.schedule('scorecards', '* * * * *', $$
     url := 'https://www.recgames.app/api/scorecards',
     headers := jsonb_build_object('Authorization',
       'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'scorecards_secret'))
-  );
+  )
+  where exists (select 1 from public.scorecards_due());
 $$);
 ```
 

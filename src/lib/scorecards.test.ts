@@ -44,9 +44,12 @@ function query(table: string) {
   return q;
 }
 
+/** What the database says could have something to send */
+let due: { data: string[] | null; error: { message: string } | null } = { data: ["e1"], error: null };
 const db = {
   from: query,
   rpc: async (name: string, args: { p_channel: string | null; p_kind: string }) => {
+    if (name === "scorecards_due") return due;
     if (name !== "claim_scorecard") throw new Error(name);
     const row = sends.find((r) => r.channel === args.p_channel && r.kind === args.p_kind);
     if (!row) {

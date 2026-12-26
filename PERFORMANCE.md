@@ -38,3 +38,22 @@ standings on TVs, refs saving scores from phones. Read RecDraft's `PERFORMANCE.m
 10. Remove every subscription, timer and listener on unmount and on reconnect; never add one per render.
 11. Reconnect with a growing, random wait (1 s, 2 s, 4 s… up to 30 s), then catch up with one version check.
 12. Collapse a burst of "changed" messages with one stamp into one check; throttle anything that fires often.
+
+## CPU time (Dec 25, 2026)
+
+Vercel's free plan has 4 hours a month of "Fluid Active CPU" for RecGames and RecDraft together. It ran out on Dec 25 and both sites were
+turned off (402) until Mike moved to Pro. What Vercel's own numbers showed:
+
+- **Most of it was RecDraft's test drafts** (Dec 12 to 20): about 48,600 uncached requests, against RecGames' 15,100.
+- **The scorecard timer** called the site every minute: about 170 ms each time, over 2 hours a month with nobody there. Now the database
+  checks first (`scorecards_due`), so the site is only called around game times.
+- **Two thirds of page requests were links loaded ahead of time**, most of them the footer's on every page, each waking the proxy
+  (10 to 20 ms). The footer's no longer are, and the proxy skips pages loaded ahead and visitors who aren't signed in.
+
+Rules:
+
+1. Anything that runs on a timer costs money when nobody is there. Let the database decide first, and call the site only when there's work.
+2. Links on every page, or in long lists, get `prefetch={false}`.
+3. Measure before fixing. In Vercel: Observability, or its metrics `vercel.function_invocation.function_cpu_time_ms` and
+   `vercel.middleware_invocation.function_cpu_time_ms` by route (the last 30 minutes), and `vercel.cdn_request.count` for longer.
+4. Load tests use the monthly allowance too. Run them on a local or test setup.

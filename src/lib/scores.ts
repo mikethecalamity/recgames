@@ -1,4 +1,5 @@
 import "server-only";
+import { publicSeasonPath } from "@/app/paths";
 import { byTimeThenVenue, venueLabel } from "./venue-label";
 import { effectivePrivacy, shortName, type PrivacyColumns } from "./privacy";
 import { createHash } from "node:crypto";
@@ -380,6 +381,18 @@ export interface LinkPageData {
   cards: LinkCard[];
   /** Set for a ref with a playoff game today: the page follows this event, as one game's score fills in another's teams */
   follow: string | null;
+  /** The season's public page; null when the public can't open it */
+  publicPage: string | null;
+}
+
+/** Read as an anonymous visitor, so a private season (or league, or organization) has no page to link to. */
+async function seasonPage(ctx: SeasonContext): Promise<string | null> {
+  const { data } = await createPublicClient()
+    .from("seasons")
+    .select("leagues!league_id!inner(organizations!org_id!inner(slug))")
+    .eq("id", ctx.seasonId)
+    .maybeSingle<{ leagues: { organizations: { slug: string } } }>();
+  return data ? publicSeasonPath(data.leagues.organizations.slug, ctx.league, ctx.seasonSlug) : null;
 }
 
 /** What to call an event's playoff games, and their sides that aren't known yet. */
@@ -450,7 +463,8 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
   );
   // A ref sent a link for a night they have no games on (Send scorecards now) is filling in: they get the night's
   const mine = own.length || person.role !== "ref" || person.matchId ? own : all;
-  const [teams, courts, asked] = await Promise.all([
+  const [publicPage, teams, courts, asked] = await Promise.all([
+    seasonPage(person),
     db.from("teams").select("id, name").eq("season_id", person.seasonId),
     db
       .from("courts")
@@ -484,6 +498,7 @@ export async function linkGames(token: unknown, season = false): Promise<LinkPag
       league: person.league.name,
       season: person.seasonName,
     },
+    publicPage,
     today: todayIn(zone),
     night: person.night,
     // It expires at the midnight that ends its last day

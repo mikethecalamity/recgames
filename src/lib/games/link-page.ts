@@ -3,7 +3,7 @@
  * order they're listed in. Pure.
  */
 import { orderNights, type ResultStatus, type Score } from "./scorecard";
-import type { MatchFormat, SetRules } from "./sets";
+import { setsToWin, type MatchFormat, type SetRules } from "./sets";
 
 export interface LinkCard {
   id: string;
@@ -119,6 +119,21 @@ export const scoreRows = (s: Score, sets: number): [string, string][] =>
   Array.from({ length: sets }, (_, i) => [s.sets[i]?.home.toString() ?? "", s.sets[i]?.away.toString() ?? ""]);
 
 /** The boxes as a score for checkScore: trailing empty sets are left off; a half-filled set is refused there. */
+/**
+ * How many of the boxes are needed: in a best of 3, two once a team has won both. What was typed past them stays in the rows, in
+ * case an earlier score is being corrected, but isn't shown or sent (Mike, Dec 25).
+ */
+export function openRows(rows: string[][], format: MatchFormat): number {
+  if (format.kind !== "best_of") return rows.length;
+  const won = [0, 0];
+  for (const [i, [home, away]] of rows.entries()) {
+    if (!home || !away) break;
+    if (Number(home) !== Number(away)) won[Number(home) > Number(away) ? 0 : 1]++;
+    if (Math.max(...won) >= setsToWin(format)) return i + 1;
+  }
+  return rows.length;
+}
+
 export function rowsScore(rows: [string, string][]) {
   const filled = rows.reduce((n, r, i) => (r[0] || r[1] ? i + 1 : n), 0);
   const num = (v: string) => (v === "" ? null : Number(v));
@@ -146,7 +161,7 @@ export function entryHint(cards: LinkCard[]): string | null {
   if (open.every((c) => c.format.sets === 1)) return "Enter the score, then save that match.";
   // Only a best-of can end with sets unplayed
   const blank = open.some((c) => c.format.kind === "best_of" && c.format.sets > 1);
-  return `Enter points for each ${word}, then save that match.${blank ? ` Leave a ${word} blank if it wasn't played.` : ""}`;
+  return `Enter points for each ${word}, then save that match.${blank ? ` ${word[0].toUpperCase()}${word.slice(1)}s that aren't needed lock by themselves.` : ""}`;
 }
 
 /** "Match 1 of 2" counts within a night, in time order. */

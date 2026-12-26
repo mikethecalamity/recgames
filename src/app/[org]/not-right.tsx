@@ -3,7 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import { inputClass } from "@/components/autosave";
 import { SetBoxes } from "@/components/set-boxes";
-import { rowsScore, scoreRows, scoreText } from "@/lib/games/link-page";
+import { openRows, rowsScore, scoreRows, scoreText } from "@/lib/games/link-page";
 import { checkScore, type Score } from "@/lib/games/scorecard";
 import type { MatchFormat } from "@/lib/games/sets";
 import { reportScore } from "./dispute-actions";
@@ -56,7 +56,7 @@ export function DisputeForm({ matchId, home, away, score, format, setWord, close
 
   function send(e: React.FormEvent) {
     e.preventDefault();
-    const check = checkScore(rowsScore(rows), format, { complete: true });
+    const check = checkScore(rowsScore(rows.slice(0, openRows(rows, format))), format, { complete: true });
     if ("error" in check) return setError(check.error);
     if (!name.trim()) return setError("Enter your name.");
     setError("");
@@ -88,7 +88,7 @@ export function DisputeForm({ matchId, home, away, score, format, setWord, close
         <span className="text-neutral-500">Now: </span>
         <span className="font-semibold tabular-nums">{scoreText(score, home, away)}</span>
       </p>
-      <SetBoxes home={home} away={away} rows={rows} setWord={setWord} disabled={pending} onChange={setRows} />
+      <SetBoxes home={home} away={away} rows={rows} setWord={setWord} disabled={pending} open={openRows(rows, format)} onChange={setRows} />
       <input
         aria-label="Your name"
         placeholder="Your name"

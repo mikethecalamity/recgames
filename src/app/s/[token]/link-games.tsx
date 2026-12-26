@@ -12,6 +12,7 @@ import {
   dayLabel,
   entryHint,
   matchNumbers,
+  openRows,
   pageTitle,
   rowsScore,
   savedText,
@@ -20,7 +21,7 @@ import {
   type LinkCard,
   type Tone,
 } from "@/lib/games/link-page";
-import { checkScore, OPENS_EARLY } from "@/lib/games/scorecard";
+import { checkScore } from "@/lib/games/scorecard";
 import type { LinkPageData } from "@/lib/scores";
 import { OpenOnTime } from "./follow";
 import { confirmFromLink, disputeFromLink, saveFromLink } from "./actions";
@@ -96,9 +97,7 @@ export function SeasonGames({ token, data }: { token: string; data: LinkPageData
         <p className="text-sm break-words text-neutral-500">
           {person.league} · Ref: {person.name}
         </p>
-        <p className="mt-2 text-xs text-neutral-500">
-          Tap a game to enter or change its score, from {OPENS_EARLY} minutes before it starts.
-        </p>
+        <p className="mt-2 text-xs text-neutral-500">Tap a game to enter or change its score.</p>
       </header>
       <OpenOnTime at={cards.map((c) => (c.off || c.pending ? null : c.opensAt))} />
       {nights.length === 0 && <p className="text-neutral-500">No games yet.</p>}
@@ -204,7 +203,8 @@ function Card({
 
   const state = cardState(card);
   const mode = disputing ? "dispute" : cardMode(card);
-  const score = forfeit ? { status: "forfeit", forfeit } : rowsScore(rows);
+  const open = openRows(rows, format);
+  const score = forfeit ? { status: "forfeit", forfeit } : rowsScore(rows.slice(0, open));
   const check = checkScore(score, format, { complete: true, rules: card.rules });
   const warnings = dirty && "warnings" in check ? check.warnings : [];
   const hasScore = card.score.status === "forfeit" || card.score.sets.length > 0;
@@ -246,6 +246,7 @@ function Card({
       rows={rows}
       setWord={card.setWord}
       disabled={pending || !!forfeit}
+      open={open}
       onChange={(r) => {
         setRows(r);
         setDirty(true);

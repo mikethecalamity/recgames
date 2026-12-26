@@ -8,7 +8,8 @@ Who enters scores and how, refs, texts and emails. The design in detail is `docs
   - A season's Scores page for admins: enter, clear, forfeit, cancel or postpone any game, approve or deny disputes,
     and copy, email or turn off captains' and players' links.
   - Personal link pages (`/s/<token>`) for captains, players and refs: check and confirm a score, enter their games,
-    "That's not right". No sign-in; never cached or indexed; a turned-off link stays off. Laid out like Mike's
+    "That's not right". In a best of, the sets that aren't needed lock by themselves, here, in "Not right?" and for admins
+    (Mike, Dec 25). **Public schedule** opens the season's page, unless it's private (Mike, Dec 25). No sign-in; never cached or indexed; a turned-off link stays off. Laid out like Mike's
     mock-up: a card per game with the court, time and teams, and a box per set.
   - Scorecards go out before each night's games by text, email or both, once the season's switch is on.
   - "Not right?" on finished games on a public, unarchived season's schedule (not on the bracket drawing): name, note

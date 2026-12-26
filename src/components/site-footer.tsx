@@ -10,7 +10,7 @@ import { Wordmark } from "./wordmark";
 async function SiteAdminLink() {
   if (!(await isListedSiteAdmin(await getSignedIn()))) return null;
   return (
-    <Link href="/system" className="font-medium text-violet-700 hover:underline dark:text-violet-400">
+    <Link prefetch={false} href="/system" className="font-medium text-violet-700 hover:underline dark:text-violet-400">
       Site admin
     </Link>
   );
@@ -18,7 +18,7 @@ async function SiteAdminLink() {
 
 function LoginLink() {
   return (
-    <Link href="/admin" className="hover:underline">
+    <Link prefetch={false} href="/admin" className="hover:underline">
       Login
     </Link>
   );
@@ -28,31 +28,31 @@ function LoginLink() {
 async function AccountLink() {
   if (!(await getSignedIn())) return <LoginLink />;
   return (
-    <Link href="/account" className="hover:underline">
+    <Link prefetch={false} href="/account" className="hover:underline">
       Account
     </Link>
   );
 }
 
-/** Small links at the bottom of every page. */
+/** Small links at the bottom of every page. Not loaded ahead: that was most of the site's requests (PERFORMANCE.md, "CPU time"). */
 export function SiteFooter() {
   return (
     <footer className="mt-auto full:hidden border-t border-neutral-200 px-4 py-6 text-sm text-neutral-500 dark:border-neutral-800">
       <nav className="mx-auto flex max-w-5xl flex-wrap items-center justify-center gap-x-6 gap-y-2" aria-label="Site">
-        <Link href="/" className="font-semibold text-neutral-700 hover:underline dark:text-neutral-300">
+        <Link prefetch={false} href="/" className="font-semibold text-neutral-700 hover:underline dark:text-neutral-300">
           <Wordmark />
           <Beta className="text-[0.85em] font-normal" />
         </Link>
-        <Link href="/help" className="hover:underline">
+        <Link prefetch={false} href="/help" className="hover:underline">
           Help
         </Link>
-        <Link href="/contact" className="hover:underline">
+        <Link prefetch={false} href="/contact" className="hover:underline">
           Contact
         </Link>
-        <Link href="/terms" className="hover:underline">
+        <Link prefetch={false} href="/terms" className="hover:underline">
           Terms
         </Link>
-        <Link href="/privacy" className="hover:underline">
+        <Link prefetch={false} href="/privacy" className="hover:underline">
           Privacy
         </Link>
         <Suspense fallback={<LoginLink />}>
@@ -67,11 +67,11 @@ export function SiteFooter() {
       </div>
       <p className="mt-3 text-center text-xs text-neutral-400">
         By using RecGames you agree to the{" "}
-        <Link href="/terms" className="underline">
+        <Link prefetch={false} href="/terms" className="underline">
           Terms
         </Link>{" "}
         and{" "}
-        <Link href="/privacy" className="underline">
+        <Link prefetch={false} href="/privacy" className="underline">
           Privacy Policy
         </Link>
         .

@@ -3,6 +3,7 @@
 import { type CSSProperties, useState, useTransition, type ReactNode } from "react";
 import { inputClass } from "@/components/autosave";
 import { Checkbox } from "@/components/ui";
+import { openRows } from "@/lib/games/link-page";
 import { checkScore, type Score, type ResultStatus } from "@/lib/games/scorecard";
 import type { MatchFormat, SetRules } from "@/lib/games/sets";
 import { saveGameScore, setExhibition } from "./actions";
@@ -68,7 +69,8 @@ export function GameCard({
   const [pending, start] = useTransition();
 
   const many = format.sets > 3;
-  const filled = rows.reduce((n, r, i) => (r[0] || r[1] ? i + 1 : n), 0);
+  const open = openRows(rows, format);
+  const filled = rows.slice(0, open).reduce((n, r, i) => (r[0] || r[1] ? i + 1 : n), 0);
   const typed = rows.slice(0, filled).map(([h, a]) => ({ home: h === "" ? null : Number(h), away: a === "" ? null : Number(a) }));
   const score = (): unknown => {
     if (other === "forfeit-home" || other === "forfeit-away") {
@@ -141,8 +143,10 @@ export function GameCard({
                 pattern="[0-9]*"
                 maxLength={3}
                 aria-label={`${team}, ${setWord} ${i + 1}`}
-                value={r[side]}
-                disabled={pending}
+                value={i < open ? r[side] : ""}
+                placeholder={i < open ? undefined : "–"}
+                title={i < open ? undefined : "Not needed: the match is already won"}
+                disabled={pending || i >= open}
                 onChange={(e) => {
                   const v = e.target.value.replace(/\D/g, "");
                   setRows((all) => all.map((x, n) => (n === i ? (side ? [x[0], v] : [v, x[1]]) : x)));

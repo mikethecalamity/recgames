@@ -9,6 +9,7 @@ export function SetBoxes({
   rows,
   setWord,
   disabled,
+  open = rows.length,
   onChange,
 }: {
   home: string;
@@ -16,6 +17,8 @@ export function SetBoxes({
   rows: [string, string][];
   setWord: string;
   disabled?: boolean;
+  /** The rows past this one aren't needed (openRows): empty and locked */
+  open?: number;
   onChange: (rows: [string, string][]) => void;
 }) {
   const one = rows.length === 1;
@@ -38,8 +41,10 @@ export function SetBoxes({
               maxLength={3}
               autoComplete="off"
               aria-label={one ? `${team} score` : `${team}, ${setWord} ${n + 1}`}
-              value={row[side]}
-              disabled={disabled}
+              value={n < open ? row[side] : ""}
+              placeholder={n < open ? undefined : "–"}
+              title={n < open ? undefined : "Not needed: the match is already won"}
+              disabled={disabled || n >= open}
               onChange={(e) => {
                 const v = e.target.value.replace(/\D/g, "");
                 onChange(rows.map((r, i) => (i === n ? (side ? [r[0], v] : [v, r[1]]) : r)));

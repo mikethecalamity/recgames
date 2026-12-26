@@ -5,6 +5,7 @@ import {
   cardPill,
   cardState,
   entryHint,
+  openRows,
   matchNumbers,
   pageTitle,
   rowsScore,
@@ -118,9 +119,83 @@ describe("page words", () => {
     expect(entryHint([card({ canSave: false, toCheck: true })])).toBeNull();
     expect(entryHint([card()])).toBe("Enter points for each set, then save that match.");
     expect(entryHint([card({ setWord: "Game", format: { kind: "best_of", sets: 3 } })])).toBe(
-      "Enter points for each game, then save that match. Leave a game blank if it wasn't played.",
+      "Enter points for each game, then save that match. Games that aren't needed lock by themselves.",
     );
     expect(entryHint([card({ format: { kind: "fixed", sets: 1 } })])).toBe("Enter the score, then save that match.");
+  });
+  it("locks the games a best of doesn't need, and opens them again when a score is corrected", () => {
+    const bo3 = { kind: "best_of" as const, sets: 3 };
+    expect(
+      openRows(
+        [
+          ["25", "20"],
+          ["25", "18"],
+          ["", ""],
+        ],
+        bo3,
+      ),
+    ).toBe(2);
+    expect(
+      openRows(
+        [
+          ["25", "20"],
+          ["18", "25"],
+          ["15", "9"],
+        ],
+        bo3,
+      ),
+    ).toBe(3);
+    // Halfway through typing, and a set that's level, decide nothing
+    expect(
+      openRows(
+        [
+          ["25", "20"],
+          ["25", ""],
+          ["", ""],
+        ],
+        bo3,
+      ),
+    ).toBe(3);
+    expect(
+      openRows(
+        [
+          ["25", "20"],
+          ["20", "20"],
+          ["", ""],
+        ],
+        bo3,
+      ),
+    ).toBe(3);
+    expect(
+      openRows(
+        [
+          ["25", "1"],
+          ["25", "1"],
+          ["25", "1"],
+          ["", ""],
+          ["", ""],
+        ],
+        { kind: "best_of", sets: 5 },
+      ),
+    ).toBe(3);
+    // Every set counts in a fixed match
+    expect(
+      openRows(
+        [
+          ["25", "20"],
+          ["25", "18"],
+          ["", ""],
+        ],
+        { kind: "fixed", sets: 3 },
+      ),
+    ).toBe(3);
+    // What was typed past them isn't sent
+    const rows: [string, string][] = [
+      ["25", "20"],
+      ["25", "18"],
+      ["15", "9"],
+    ];
+    expect(checkScore(rowsScore(rows.slice(0, openRows(rows, bo3))), bo3, { complete: true })).toMatchObject({ score: { sets: [{}, {}] } });
   });
   it("numbers a night's matches by the clock and lists one night without headings", () => {
     const cards = [card({ id: "pm", time: "1:00 PM" }), card({ id: "am", time: "10:00 AM" })];

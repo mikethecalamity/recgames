@@ -277,4 +277,32 @@ reset role;
 select pg_temp.check((select not scorecards_auto and scorecard_lead = 30 from events where id = (select event from ids))
   and (select scorecard_refs = 'game' from leagues where id = (select league from ids)), 'the admin changes the settings');
 
+-- Whether the timer has anything to call the site for (scorecards_due)
+reset role;
+create function pg_temp.ev() returns uuid language sql as $$ select e.id from events e join seasons s on s.id = e.season_id join leagues l on l.id = e.league_id where l.slug = 'heron' limit 1 $$;
+create function pg_temp.due(p_at text) returns boolean language sql as $$ select exists (select 1 from scorecards_due(p_at::timestamptz) x where x = pg_temp.ev()) $$;
+delete from matches where event_id = pg_temp.ev();
+update seasons set archived_at = null where id = (select season_id from events where id = pg_temp.ev());
+update leagues set timezone = 'America/New_York', scorecard_lead = 15, scorecard_remind = 18 where slug = 'heron';
+update events set scorecards_auto = true, scorecard_lead = null, scorecard_remind = null where id = pg_temp.ev();
+insert into teams (season_id, name) select e.season_id, n from events e, unnest(array['Due A', 'Due B']) n where e.id = pg_temp.ev();
+insert into matches (event_id, starts_at, home_team_id, away_team_id) select pg_temp.ev(), '2027-04-06 18:30-04', a.id, b.id from teams a, teams b where a.name = 'Due A' and b.name = 'Due B';
+select pg_temp.act('service_role');
+select pg_temp.check(not pg_temp.due('2027-04-06 12:00-04') and not pg_temp.due('2027-04-06 18:10-04'), 'quiet before a scorecard is due');
+select pg_temp.check(pg_temp.due('2027-04-06 18:15-04') and pg_temp.due('2027-04-06 18:32-04') and pg_temp.due('2027-04-06 20:15-04'), 'from 15 minutes before, up to two hours late');
+select pg_temp.check(not pg_temp.due('2027-04-06 21:00-04'), 'then quiet');
+select pg_temp.check(pg_temp.due('2027-04-07 12:30-04') and pg_temp.due('2027-04-07 14:29-04') and not pg_temp.due('2027-04-07 15:00-04'), 'the reminder, 18 hours after');
+reset role;
+update events set scorecard_remind = 6 where id = pg_temp.ev();
+select pg_temp.check(not pg_temp.due('2027-04-07 00:30-04') and pg_temp.due('2027-04-07 08:00-04'), 'a reminder due at night waits for 8 AM');
+update matches set status = 'final', result_status = 'confirmed' where event_id = pg_temp.ev();
+select pg_temp.check(not pg_temp.due('2027-04-06 18:15-04') and not pg_temp.due('2027-04-07 08:00-04'), 'nothing once it has its score');
+update matches set status = 'scheduled', result_status = 'none' where event_id = pg_temp.ev();
+update events set scorecards_auto = false where id = pg_temp.ev();
+select pg_temp.check(not pg_temp.due('2027-04-06 18:15-04'), 'nothing with scorecards off');
+select pg_temp.act('authenticated', '00000000-0000-0000-0000-0000000000c1');
+select pg_temp.err('select scorecards_due()', '%permission denied%');
+-- An unknown time zone would break the check for every league
+select pg_temp.err($$update leagues set timezone = 'Nowhere/Land' where slug = 'heron'$$, '%time zone%');
+reset role;
 rollback;

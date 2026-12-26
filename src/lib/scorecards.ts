@@ -330,17 +330,20 @@ async function unsent(db: Db, ctx: SeasonContext, jobs: Job[]) {
   return jobs.filter((j) => !done.has(key(j.card.playerId, sendKind(j.card), j.card.night, j.card.game, j.channel)));
 }
 
-/** One run of the scheduler: sends what's due for every season with sending on, until `stopAt`. */
+/** One run of the scheduler: sends what's due, season by season, until `stopAt`. */
 export async function runScorecards(origin: string, stopAt: number) {
   const db = createAdminClient();
-  const { data: events, error } = await db
-    .from("events")
-    .select("id, seasons!inner(archived_at)")
-    .eq("scorecards_auto", true)
-    .is("seasons.archived_at", null);
+  // Only seasons where something could be due: looking through every one each minute is what used up the CPU time
+  const { data: likely, error: dueError } = await db.rpc("scorecards_due");
+  if (dueError) console.error("Scorecards: looking through every season", dueError.message);
+  // Better every season than a text nobody gets
+  const { data: every, error } = dueError
+    ? await db.from("events").select("id, seasons!inner(archived_at)").eq("scorecards_auto", true).is("seasons.archived_at", null)
+    : { data: null, error: null };
   if (error) return console.error("Scorecards: couldn't load seasons", error.message);
+  const events = every ? every.map((e) => e.id as string) : (likely as string[]);
   const run: Run = { stopAt, emailBusy: false };
-  for (const { id } of events as { id: string }[]) {
+  for (const id of events) {
     if (Date.now() >= run.stopAt) return;
     // One season's trouble doesn't stop the others
     try {
