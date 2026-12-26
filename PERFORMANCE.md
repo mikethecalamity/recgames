@@ -57,3 +57,16 @@ Rules:
 3. Measure before fixing. In Vercel: Observability, or its metrics `vercel.function_invocation.function_cpu_time_ms` and
    `vercel.middleware_invocation.function_cpu_time_ms` by route (the last 30 minutes), and `vercel.cdn_request.count` for longer.
 4. Load tests use the monthly allowance too. Run them on a local or test setup.
+
+## The privacy rules (Dec 26, 2026)
+
+Row-level security ran several small `sql` functions for every row, and Postgres planned each again every time. Fixed in
+`20261228250000_fast_rules.sql`; the rule for new ones is in `supabase/CLAUDE.md`. On a local database with BVLA-sized seasons:
+
+| Read, as an admin         | Before | After   |
+| ------------------------- | ------ | ------- |
+| A season's games and sets | 44 ms  | 1.0 ms  |
+| 300 players               | 15 ms  | 0.07 ms |
+| A season's rosters        | 2.6 ms | 0.06 ms |
+
+To look for the next one: `extensions.pg_stat_statements` by `total_exec_time`, and compare the same read with and without the rules.
