@@ -137,7 +137,7 @@ export const SECTIONS: RegistrationSection[] = [
           "Write or paste your form's text. A preview beside it shows the real form as you type.",
           "Set when it opens and the price. The most teams comes from your league's settings.",
           "Connect your organization's own Stripe account, if you charge. You do this once.",
-          "Share your organization's sign-up link. The season shows up there by itself when it opens.",
+          "Share your organization's sign-up link. The season shows up there with the time it opens, and opens by itself.",
           "Captains make an account and sign up their team. Each team that gets in lands in the season, ready for the schedule.",
         ],
       },
@@ -158,7 +158,7 @@ export const SECTIONS: RegistrationSection[] = [
           ["**Registration templates**, on your organization's dashboard", "Forms to start from, for any league and season"],
           [
             "Your sign-up link, like `recgames.app/sandbar/register`",
-            "One link for your whole organization. It shows whatever is open right now",
+            "One link for your whole organization. It shows what's open now, and what opens next",
           ],
           ["**Your teams**, in a captain's account", "Where each of their teams stands, what they owe, and their rosters"],
         ],
@@ -232,7 +232,7 @@ export const SECTIONS: RegistrationSection[] = [
       "Each league stops at its **Max number of teams**, from League settings. Teams after that go on the waitlist, in order. They don't pay. A captain sees only their own place, like **3rd in line**, never which teams are ahead.",
       {
         mock: "states",
-        says: "The button on the season's page changes by itself: before it opens, early sign-up, open with spots left, full with a waitlist, closed.",
+        says: "The button on the season's page changes by itself: before it opens, open with spots left, full with a waitlist, asking for a spot when teams are approved by hand, and closed.",
       },
       {
         list: [
@@ -359,7 +359,10 @@ export const SECTIONS: RegistrationSection[] = [
           ["`Price: $400`", "What a team pays. Leave it out if it's free"],
           ["`Price: $60 per player`", "The price for each player on the roster"],
           ["`Price: $350 until August 15, then $400`", "An early price"],
-          ["`Deposit: $100`", "Pay this much now, and the rest by the closing day"],
+          [
+            "`Deposit: $100`",
+            "Pay this much to get in, and the rest by the closing day. A team you approve later has `Pay within` for all of it",
+          ],
           ["`Pay within: 3 days`", "How long an approved team has to pay"],
           ["`Code: RETURNING $25 off`", "A discount code people can type in. The code itself never shows on the form"],
         ],
@@ -442,7 +445,7 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 - Keep it short. Ask only what the organizer will use, and put the easy questions first.
 - Don't ask for card numbers, passwords, ID numbers, or health details beyond what the organizer says they need.
 - Use the special types where they fit, so the answers land in the season: \`[team name]\`, \`[team color]\`, \`[captain]\`, \`[roster 6 to 12]\` and \`[players 6 to 12]\`. Don't ask for a captain's name, email and phone as three questions.
-- A sign-up is for a team, never one player. Every form needs \`[team name]\` and \`[captain]\`. Never ask which league: RecGames asks that first by itself.
+- A sign-up is for a team, never one player. A form for teams should have \`[team name]\` and \`[captain]\`. Never ask which league: RecGames asks that first by itself.
 - Captains sign in first, so \`[captain]\` fills itself in from their account.
 - \`Approve: by hand\` is optional. Leave it out unless they want to choose teams.
 - Ask for names only (\`[roster …]\`) unless the organizer needs contact info. Never put anyone's email or phone in the form's text: early sign-up emails are typed in on RecGames.
@@ -452,7 +455,7 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 
 - One thing to a line. Spaces at the start of a line and empty lines don't matter.
 - The first line is \`# Title\`. Then any text, then settings, then sections. A setting after the first section is a mistake, and so is text between the settings and the first section.
-- Dates are written \`August 1, 2027\`, and with a time \`August 1, 2027 at noon\` or \`August 1, 2027 at 7:30 PM\`. Ask what time it opens.
+- Dates are written \`August 1, 2027\`, and with a time \`August 1, 2027 at noon\` or \`August 1, 2027 at 7:30 PM\`. Ask what time it opens. The day in an early price has no year: \`until August 15\`.
 - A question is \`? Words\`, then \`*\` if they must answer it, then its type in square brackets: \`? Email* [email]\`. No type means one line of text.
 - Under a question, in any order: its choices (\`- Choice\`), one note (\`> Note\`) and one \`Only if: Question is Answer\`.
 - \`[pick one]\`, \`[pick any]\` and \`[dropdown]\` need at least two choices.

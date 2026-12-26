@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Checkbox, Field, Input, Select } from "@/components/ui";
 import { chipClass } from "@/components/chip-class";
 import {
@@ -13,7 +13,6 @@ import {
   type Question,
   type RegistrationForm,
 } from "@/lib/form-text";
-import { OptionCard } from "@/components/option-card";
 
 const dollars = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0 })}`;
 
@@ -23,6 +22,13 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
   const [tried, setTried] = useState(false);
   // Several leagues open: the first page asks which one
   const [league, setLeague] = useState<OpenLeague | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+  // The button that was pressed is gone, so the keyboard goes to the new page
+  const go = (to: OpenLeague | null) => {
+    setLeague(to);
+    setTried(false);
+    requestAnimationFrame(() => top.current?.focus({ preventScroll: true }));
+  };
   const set = (label: string, value: Answers[string]) => setAnswers((a) => ({ ...a, [label]: value }));
   const { settings } = form;
   const price = readPrice(settings.price);
@@ -36,36 +42,32 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
   const box = "space-y-6 rounded-xl border border-neutral-200 p-4 sm:p-6 dark:border-neutral-800";
   if (leagues.length > 1 && !league)
     return (
-      <div className={box}>
-        <fieldset className="space-y-3">
-          <legend className="text-xl font-bold">Which league are you signing up for?</legend>
-          <div className="grid gap-2 pt-2">
-            {leagues.map((l) => (
-              <OptionCard
-                key={l.name}
-                type="radio"
-                name="example-league"
-                value={l.name}
-                label={l.name}
-                hint={`${dollars(l.price)} · ${l.left ? `${l.left} spots left` : "Full, join the waitlist"}`}
-                on={false}
-                onChange={() => setLeague(l)}
-              />
-            ))}
-          </div>
-        </fieldset>
+      <div ref={top} tabIndex={-1} className={`${box} outline-none`}>
+        <p className="text-xl font-bold">Which league are you signing up for?</p>
+        <ul className="space-y-2">
+          {leagues.map((l) => (
+            <li key={l.name}>
+              <button
+                type="button"
+                onClick={() => go(l)}
+                className="w-full rounded-xl border border-neutral-300 p-3 text-left transition-colors hover:border-emerald-500 hover:bg-emerald-50/60 dark:border-neutral-700 dark:hover:bg-emerald-950/30"
+              >
+                <span className="block font-semibold">{l.name}</span>
+                <span className="block text-sm text-neutral-500 dark:text-neutral-400">
+                  {dollars(l.price)} · {l.left ? `${l.left} spot${l.left === 1 ? "" : "s"} left` : "Full, join the waitlist"}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
       </div>
     );
   return (
-    <div className={box}>
+    <div ref={top} tabIndex={-1} className={`${box} outline-none`}>
       {league && (
         <div className="flex items-center justify-between gap-4 rounded-lg bg-neutral-100 px-3 py-2 text-sm dark:bg-neutral-900">
           <span className="font-medium">{league.name}</span>
-          <button
-            type="button"
-            onClick={() => setLeague(null)}
-            className="font-medium text-emerald-700 hover:underline dark:text-emerald-400"
-          >
+          <button type="button" onClick={() => go(null)} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
             Change
           </button>
         </div>
@@ -98,7 +100,11 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
         </section>
       ))}
       {lines.length > 0 && (
-        <div className="space-y-1 border-t border-neutral-200 pt-4 text-sm tabular-nums dark:border-neutral-800" aria-live="polite">
+        <div
+          className="space-y-1 border-t border-neutral-200 pt-4 text-sm tabular-nums dark:border-neutral-800"
+          aria-live="polite"
+          aria-atomic
+        >
           <dl className="space-y-1">
             {lines.map((l) => (
               <div key={l.label} className="flex justify-between gap-4">

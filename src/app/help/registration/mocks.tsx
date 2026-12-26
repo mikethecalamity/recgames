@@ -13,6 +13,7 @@ export function States() {
     { when: "Open", line: "9 of 16 spots left · $350 until August 15", button: "Sign up a team" },
     { when: "Full", line: "16 of 16 teams · 3 on the waitlist", button: "Join the waitlist" },
     { when: "You approve teams", line: "24 teams asked · answers by December 14", button: "Ask for a spot" },
+    { when: "Closed", line: "Team sign-ups closed August 27", button: "Closed", off: true },
   ];
   return (
     <div className="grid gap-3 sm:grid-cols-2">
@@ -50,7 +51,7 @@ const Mark = ({ on }: { on: boolean }) => (
 export function Templates() {
   const saved = [
     ["Fall and spring teams", "$350, early price · 7 questions"],
-    ["Winter hoops", "Approved by hand · $400 · rosters"],
+    ["Winter hoops", "Approved by hand · $400 · 5 questions"],
     ["Simple team sign-up", "Ready-made · name, captain and rules"],
   ];
   return (
@@ -280,8 +281,8 @@ export function Signups() {
     <div className="space-y-3">
       <div className="grid grid-cols-3 gap-3">
         {[
-          ["7 of 16", "teams in"],
-          ["$2,820", "paid"],
+          ["16 of 16", "teams in"],
+          ["$5,950", "paid"],
           ["$250", "still owed"],
         ].map(([n, what]) => (
           <div key={what} className={box}>

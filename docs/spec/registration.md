@@ -22,7 +22,8 @@ What Mike wants, for when it's built. `/help/registration` shows all of it with 
 
 - **Where it lives** (Mike wasn't sure, Dec 26): a **Registration** tile on the season's dashboard has that season's form, dates, price,
   sign-ups, waitlist and early links, since a team signs up for a season. Templates are on the organization's dashboard. The public link is
-  one per organization (`/<org>/register`, a word to reserve) and shows whatever is open.
+  one per organization (`/<org>/register`, a word to reserve) and shows what's open and what opens next. Each season has a link of its
+  own too.
 - Forms are plain text, written by hand or by AI. Tally (tally.so) stays a maybe: it takes payment inside its form, which doesn't fit
   approving first.
 - Stripe, paid into the organization's own account. A spot is held for a few minutes while a captain pays.

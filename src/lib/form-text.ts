@@ -23,21 +23,22 @@ export const QUESTION_TYPES = {
 export type QuestionType = keyof typeof QUESTION_TYPES | "roster" | "players";
 
 const DOLLARS = String.raw`\$(\d[\d,]*(?:\.\d\d)?)`;
-const PRICE = new RegExp(`^${DOLLARS}( per player)?(?: until (.+), then ${DOLLARS}(?: per player)?)?$`, "i");
+const DAY = "(?:January|February|March|April|May|June|July|August|September|October|November|December) (?:[1-9]|[12]\\d|3[01])";
+const PRICE = new RegExp(`^${DOLLARS}( per player)?(?: until (${DAY}), then ${DOLLARS}( per player)?)?$`, "i");
 /** A day, with a time if it matters: "August 1, 2027 at noon", "August 1, 2027 at 7:30 PM" */
-const DATE = /^[A-Z][a-z]+ \d{1,2}, \d{4}(?: at (?:noon|\d{1,2}(?::[0-5]\d)? [AP]M))?$/;
+const DATE = new RegExp(`^${DAY}, \\d{4}(?: at (?:noon|(?:1[0-2]|[1-9])(?::[0-5]\\d)? [AP]M))?$`);
 
 /** Each setting: what it has to look like, and an example for when it doesn't */
 const SETTINGS = {
   opens: [DATE, "August 1, 2027 at noon, or August 1, 2027 at 7:30 PM"],
   "early sign-up": [DATE, "July 25, 2027"],
   closes: [DATE, "August 27, 2027"],
-  limit: [/^\d+ teams$/, "16 teams"],
+  limit: [/^[1-9]\d* teams$/, "16 teams"],
   waitlist: [/^(yes|no)$/i, "yes or no"],
   approve: [/^(right away|by hand)$/i, "right away or by hand"],
   price: [PRICE, "$400, $60 per player, or $350 until August 15, then $400"],
   deposit: [new RegExp(`^${DOLLARS}$`), "$100"],
-  "pay within": [/^\d+ days$/, "3 days"],
+  "pay within": [/^[1-9]\d* days$/, "3 days"],
   code: [new RegExp(`^\\S+ ${DOLLARS} off$`, "i"), "RETURNING $25 off"],
 } as const satisfies Record<string, readonly [RegExp, string]>;
 export type Setting = keyof typeof SETTINGS;
@@ -75,7 +76,7 @@ const amount = (text: string) => Number(text.replaceAll(",", ""));
 /** "$350 until August 15, then $400", "$60 per player" or "$400" */
 export function readPrice(text: string | undefined) {
   const m = PRICE.exec(text?.trim() ?? "");
-  return m && { now: amount(m[1]), perPlayer: !!m[2], until: m[3] ?? null, later: m[4] ? amount(m[4]) : null };
+  return m && { now: amount(m[1]), perPlayer: !!(m[2] ?? m[5]), until: m[3] ?? null, later: m[4] ? amount(m[4]) : null };
 }
 
 /** The answers a question can have, when they're known */
@@ -93,7 +94,11 @@ export function readForm(source: string): RegistrationForm {
     if (line.startsWith("## ")) {
       form.sections.push({ title: line.slice(3).trim(), items: [] });
       last = null;
-    } else if (line.startsWith("# ")) form.title = line.slice(2).trim();
+    } else if (line.startsWith("# ")) {
+      if (form.title) return problem("a form has one title. A section starts with ##");
+      form.title = line.slice(2).trim();
+    } else if (/^(#{3,}|##?[^\s#]|[->]\S)/.test(line))
+      return problem("leave a space after the mark: # Title, ## Section, - Choice or > Note");
     else if (line.startsWith("?")) {
       last = null;
       // Words, then * if it's required, then [type]
@@ -120,10 +125,15 @@ export function readForm(source: string): RegistrationForm {
       form.sections.at(-1)!.items.push(last);
     } else if (line.startsWith("- ") && last) {
       const m = new RegExp(`^(.*\\S)\\s+([+-])${DOLLARS}$`).exec(line.slice(2).trim());
-      if (!m && line.includes("$")) return problem("a choice's price goes last, like: - 10 shirts +$120");
+      if ((m ? m[1] : line).includes("$")) return problem("a choice's price goes last, like: - 10 shirts +$120");
       last.choices.push(m ? { label: m[1], adds: Number(m[2] + amount(m[3])) } : { label: line.slice(2).trim(), adds: 0 });
-    } else if (line.startsWith("> ") && last) last.hint = line.slice(2).trim();
-    else if (/^only if:/i.test(line) && last) {
+    } else if (line.startsWith("> ") && last) {
+      if (last.hint) return problem("a question has one note");
+      last.hint = line.slice(2).trim();
+    } else if (/^[->] /.test(line)) return problem("choices and notes go right under their question");
+    else if (/^only if:/i.test(line)) {
+      if (!last) return problem("Only if goes right under its question");
+      if (last.when) return problem("a question has one Only if");
       const rest = line.slice("only if:".length).trim();
       // The longest name first, so a question with "is" in it still matches
       const about = [...questions.values()]
@@ -138,26 +148,31 @@ export function readForm(source: string): RegistrationForm {
         const [looks, like] = SETTINGS[name];
         if (form.sections.length) return problem(`${m[1]} is a setting, so it goes above the first section`);
         if (!looks.test(m[2])) return problem(`${m[1]} should look like: ${like}`);
+        if (form.settings[name]) return problem(`${m[1]} is set twice`);
         form.settings[name] = m[2];
       } else if (form.sections.length) {
         form.sections.at(-1)!.items.push({ kind: "text", text: line });
         last = null;
       } else if (Object.keys(form.settings).length) problem("this isn't a setting. Text goes above the settings, or in a section");
+      else if (m && m[2].startsWith("$")) problem(`there's no setting called ${m[1]}. A price goes: Price: $400`);
       else form.intro.push(line);
     }
   });
   if (!form.title) form.problems.push("Give the form a title on its first line, like: # Fall sign-up");
   const all = [...questions.values()];
   for (const q of all) {
-    if (["pick one", "pick any", "dropdown"].includes(q.type) && q.choices.length < 2)
-      form.problems.push(`"${q.label}" needs at least two choices, each on its own line starting with -`);
+    const picks = ["pick one", "pick any", "dropdown"].includes(q.type);
+    if (picks && q.choices.length < 2) form.problems.push(`"${q.label}" needs at least two choices, each on its own line starting with -`);
+    if (!picks && q.choices.length) form.problems.push(`"${q.label}" has choices, so it needs a type like [pick one]`);
     const about = q.when && questions.get(q.when.question)!;
     const known = about && answersOf(about);
     if (known && !known.includes(q.when!.answer))
       form.problems.push(`"${q.label}" waits for "${q.when!.answer}", but the answers to "${about.label}" are ${known.join(", ")}`);
   }
-  if (readPrice(form.settings.price)?.perPlayer && !all.some((q) => q.count))
-    form.problems.push("A price per player needs a roster question, like: ? Players* [roster 6 to 12]");
+  if (readPrice(form.settings.price)?.perPlayer && !all.some((q) => q.count && !q.when))
+    form.problems.push("A price per player needs a roster question that's always asked, like: ? Players* [roster 6 to 12]");
+  if (/^by hand$/i.test(form.settings.approve ?? "") && /^no$/i.test(form.settings.waitlist ?? ""))
+    form.problems.push("With Approve: by hand, every team starts on the waitlist, so take out Waitlist: no");
   return form;
 }
 
@@ -188,7 +203,7 @@ export const paysLater = (form: RegistrationForm, league?: OpenLeague) =>
 export function priceLines(form: RegistrationForm, answers: Answers, league?: OpenLeague): { label: string; amount: number }[] {
   const price = readPrice(form.settings.price);
   const asked = questionsOf(form).filter((q) => isAsked(form, q, answers));
-  const roster = asked.find((q) => q.count);
+  const roster = asked.find((q) => q.count && !q.when);
   const count = Number((roster && answers[roster.label]) ?? roster?.count!.min ?? 1);
   const base = league
     ? { label: league.name, amount: league.price }
