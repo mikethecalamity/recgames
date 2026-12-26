@@ -136,10 +136,17 @@ async function Season({ params }: { params: PageProps<"/[org]/admin/leagues/[lea
         </Link>
       }
     >
-      <div className="-mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-neutral-500">
-        {dateRange(season.starts_on, season.ends_on) && <span>{dateRange(season.starts_on, season.ends_on)}</span>}
-        <SeasonPrivacyButton seasonId={season.id} isPrivate={season.is_private} />
-        {season.is_private && <span className="text-amber-700 dark:text-amber-400">Private: only league admins can see this season</span>}
+      {/* The button lines up under View schedule */}
+      <div className="-mt-4 flex items-center justify-between gap-4 text-sm text-neutral-500">
+        <span>{dateRange(season.starts_on, season.ends_on)}</span>
+        <span className="shrink-0">
+          <SeasonPrivacyButton seasonId={season.id} isPrivate={season.is_private} />
+        </span>
+      </div>
+      <div className="-mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-neutral-500">
+        {season.is_private && (
+          <span className="w-full text-amber-700 dark:text-amber-400">Private: only league admins can see this season</span>
+        )}
         <Link href={`${templates}?from=${season.id}`} className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
           Save as template
         </Link>
