@@ -5,7 +5,7 @@ import { createAdminClient } from "./supabase/server";
 /**
  * Turns any pending league and organization invites for this user's email into admin access.
  * Runs on every login path, so an invite works whether they click the email,
- * log in with a magic link or password, or sign up fresh with that address.
+ * or log in with a magic link or password.
  */
 export async function claimInvites(user: User | null): Promise<void> {
   // An unconfirmed address could belong to anyone who typed it at sign-up
