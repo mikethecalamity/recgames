@@ -449,32 +449,6 @@ export const SECTIONS: RegistrationSection[] = [
       },
     ],
   },
-  {
-    id: "tally",
-    title: "Already use Tally?",
-    blocks: [
-      "We're looking at letting you use a form you made on Tally (tally.so) for the questions, and doing the rest here. Signing up and paying would be two separate steps:",
-      {
-        steps: [
-          "The captain fills in your Tally form, right on your RecGames page. It has no payment in it.",
-          "RecGames gets the answers and gives the team a spot, or a place on the waitlist.",
-          "If they have a spot, the payment page opens right away.",
-          "If they're waiting, nothing is due. When they get off the waitlist, or you approve them, RecGames sends the captain a personal link to pay for their team.",
-        ],
-      },
-      "The payment link is the same one either way, whether your form is made on Tally or written here. It knows the team and the amount, and stops working if the spot goes to someone else.",
-      {
-        head: ["", "Written here", "Made on Tally"],
-        rows: [
-          ["Who makes it", "You or an AI, as text", "You, on Tally's site"],
-          ["The look", "Matches your site, light and dark", "Tally's design"],
-          ["Teams and captains in your season", "By itself", "After you match its questions once"],
-          ["Max teams, waitlist and approving", "RecGames", "RecGames"],
-          ["Payment, refunds and waivers", "RecGames", "RecGames"],
-        ],
-      },
-    ],
-  },
 ];
 
 const FOR_AGENTS = `# Write a registration form for RecGames (coming soon)

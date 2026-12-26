@@ -31,9 +31,7 @@ What Mike wants, for when it's built. `/help/registration` shows all of it with 
   own too.
 - **Signing up and paying are two steps** (Mike, Dec 26). A team with a spot goes straight on to pay. One that's waiting gets a personal
   payment link once it's off the waitlist or approved. The link knows the team and the amount, and ends if the spot goes to someone else.
-- Forms are plain text, written by hand or by AI. **Tally (tally.so) is still in** (Mike, Dec 26) for the questions. The payment page is
-  suggested as RecGames' own: a Tally payment goes straight to the organizer's Stripe account, so RecGames couldn't take its cut,
-  and a refund there wouldn't give up the spot.
+- Forms are plain text, written by hand or by AI. **No Tally** (Mike, Dec 26): RecGames has to do the spots, waitlist and payment anyway.
 - Stripe, paid into the organization's own account. A spot is held for a few minutes while a captain pays.
 - Deposits, prices per player, discount codes.
 - **Waivers:** the organization keeps its waiver, and every player signs for themselves from one link the captain sends, with no account.

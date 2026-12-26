@@ -35,10 +35,6 @@ What it has to do is in `docs/spec/registration.md`, with mockups at `/help/regi
       a price, a team limit, and the team landing in the season once it's paid.
 - [ ] Forms written as plain text, by hand or by AI, as `/help/registration` shows (the reader, `form-text.ts`, is built and tested).
       Mike to say what stays, from the mockups.
-- [ ] Look into Tally (tally.so) for the registration forms, before building our own (Mike, Dec 26): whether it takes payments the way we
-      need, and how a sign-up gets from there into RecGames.
-      Found so far: Stripe payments go to the organizer's own account, cards only; free accounts may pay Tally 5% (its pages disagree);
-      webhooks and conditions are free.
 - [ ] Payments: Stripe is the suggestion (Shopify and Shop are for stores). Stripe Connect would pay each league into its
       own account, so RecGames never holds their money. Card details stay on Stripe's page. Check fees and rules when building.
 - [ ] A switch to turn registration off, for a league or for the whole organization (Mike, Dec 26).
