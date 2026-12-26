@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cache } from "react";
 import { dateRange } from "@/app/[org]/admin/leagues/[league]/seasons/format";
 import { publicLeaguePath, publicSeasonPath } from "@/app/paths";
 import { Logo, Watermark } from "@/components/logo";
@@ -10,7 +11,8 @@ import { leagueAdminPath } from "@/lib/organizations";
 import { divisionKeys } from "@/lib/games/divisions";
 import { DivisionButtons } from "./division-buttons";
 import { loadDivisions } from "@/lib/divisions";
-import { runsLeague, SeasonSchedule } from "@/app/[org]/season-schedule";
+import { runsLeague, seasonEvent, SeasonSchedule } from "@/app/[org]/season-schedule";
+import { disputableSeason } from "./game-dispute";
 import { todayIn } from "@/lib/scores";
 import { createClient } from "@/lib/supabase/server";
 import type { League, Organization } from "@/lib/types";
@@ -28,13 +30,13 @@ export interface SeasonRow {
 }
 
 /** A season by addresses (no leagueSlug: at the organization's own address; see findLeague). Row-level security hides private ones; null when it isn't there. */
-export async function getSeason(orgSlug: string, leagueSlug: string | undefined, seasonSlug: string) {
+export const getSeason = cache(async (orgSlug: string, leagueSlug: string | undefined, seasonSlug: string) => {
   const found = await findLeague(orgSlug, leagueSlug);
   if (!found) return null;
   const { org, league, supabase } = found;
   const season = await findSeason<SeasonRow>(supabase, league.id, seasonSlug);
   return season ? { org, league, season } : null;
-}
+});
 
 type SeasonItem = Pick<SeasonRow, "slug" | "name" | "starts_on" | "ends_on">;
 
@@ -176,6 +178,9 @@ export async function SeasonView({
     loadSponsors(supabase, org, league, season),
     runsLeague(league.id, org.id),
     loadDivisions(supabase, season),
+    // SeasonSchedule's first questions, asked now so it doesn't wait for a round of its own
+    seasonEvent(season.id),
+    disputableSeason(season.id),
   ]);
   const logo = logoPathFor(org, league, season);
   const keys = divisionKeys(divisions?.list ?? []);

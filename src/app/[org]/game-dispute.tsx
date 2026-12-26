@@ -1,13 +1,14 @@
 import { sportOf } from "@/lib/games/sports";
 import { createPublicClient } from "@/lib/supabase/server";
+import { cache } from "react";
 import { NotRight } from "./not-right";
 
 /** Whether signed-out visitors can see this season and it isn't archived (not when an admin views a private one). */
-export async function disputableSeason(seasonId: string): Promise<boolean> {
+export const disputableSeason = cache(async (seasonId: string): Promise<boolean> => {
   const { data } = await createPublicClient().from("seasons").select("*").eq("id", seasonId).maybeSingle<{ archived_at?: string | null }>();
   // A failed read just leaves the button off; the server checks again anyway
   return !!data && !data.archived_at;
-}
+});
 
 interface Game {
   id: string;

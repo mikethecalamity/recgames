@@ -76,6 +76,23 @@ export const runsLeague = cache(async (leagueId: string, orgId: string) => {
   return !!(admin || orgAdmin);
 });
 
+/** The season's event. Asked for once per page, however many parts need it. */
+export const seasonEvent = cache(async (seasonId: string) => {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("events")
+    .select("*") // tolerates columns that haven't landed yet
+    .eq("season_id", seasonId)
+    .maybeSingle<{
+      id: string;
+      tiebreakers: Tiebreaker[] | null;
+      standings_columns?: string[] | null;
+      show_captains?: boolean;
+      playoffs?: unknown;
+    }>();
+  return data;
+});
+
 /** Whether to offer this visitor score buttons: an admin, on a season that isn't archived. */
 export async function canScore(supabase: Awaited<ReturnType<typeof createClient>>, league: League, seasonId: string) {
   if (!(await runsLeague(league.id, league.org_id))) return false;
@@ -200,18 +217,11 @@ export async function SeasonSchedule({
   children?: ReactNode;
 }) {
   const supabase = await createClient();
-  const [disputable, scoring] = await Promise.all([disputableSeason(seasonId), canScore(supabase, league, seasonId)]);
-  const { data: event } = await supabase
-    .from("events")
-    .select("*") // tolerates columns that haven't landed yet
-    .eq("season_id", seasonId)
-    .maybeSingle<{
-      id: string;
-      tiebreakers: Tiebreaker[] | null;
-      standings_columns?: string[] | null;
-      show_captains?: boolean;
-      playoffs?: unknown;
-    }>();
+  const [disputable, scoring, event] = await Promise.all([
+    disputableSeason(seasonId),
+    canScore(supabase, league, seasonId),
+    seasonEvent(seasonId),
+  ]);
   const captains = event?.show_captains ? captainNames(roster) : null;
   const table = (matches: StandingsMatch[], won?: string[]) => (
     <section className="space-y-4">
