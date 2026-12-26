@@ -18,7 +18,7 @@ import {
   type ImportedPlayer,
   type PlayerChanges,
 } from "@/lib/player-import";
-import { createPlayer, emailOwner, playerInOrg, readContact } from "@/lib/roster";
+import { playerInOrg } from "@/lib/roster";
 import { diffSettings } from "@/lib/setting-changes";
 import { slugify, uniqueSlug } from "@/lib/slug";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -29,43 +29,6 @@ import { fieldValuesOf, type CustomField, type FieldValues, type FormState, type
 // Every action takes the organization's id first.
 
 type Admin = Awaited<ReturnType<typeof requireOrgStaff>>;
-
-export async function addPlayer(orgId: string, _: FormState, fd: FormData): Promise<FormState> {
-  const { org, supabase, user } = await requireOrgStaff(orgId);
-  const parsed = readContact(fd, org.contact_rule);
-  if ("error" in parsed) return parsed;
-  const made = await createPlayer(supabase, org.id, parsed.contact);
-  if ("error" in made) return made;
-  await logOrgAction(org.id, user, "player_added", { detail: { player_id: made.id } });
-  refresh();
-  return { message: `Added ${parsed.contact.first_name} ${parsed.contact.last_name}`.trim() + "." };
-}
-
-export async function savePlayer(orgId: string, playerId: string, _: FormState, fd: FormData): Promise<FormState> {
-  const { org, supabase, user } = await requireOrgStaff(orgId);
-  if (!(await playerInOrg(supabase, org.id, playerId))) return { error: "That player isn't in this organization." };
-  const parsed = readContact(fd, org.contact_rule);
-  if ("error" in parsed) return parsed;
-  const c = parsed.contact;
-  if (c.email && (await emailOwner(supabase, org.id, c.email, playerId)))
-    return { error: `Someone else in this organization already has the email ${c.email}.` };
-
-  const { error } = await supabase
-    .from("players")
-    .update({ first_name: c.first_name, last_name: c.last_name, active: fd.get("active") === "on" })
-    .eq("id", playerId)
-    .eq("org_id", org.id);
-  if (error) return { error: "Couldn't save the player." };
-  const { error: ce } = await supabase.from("player_contacts").upsert({ player_id: playerId, email: c.email, phone: c.phone });
-  if (ce)
-    return {
-      error:
-        ce.code === "23505" ? `Someone else in this organization already has the email ${c.email}.` : "Couldn't save their contact info.",
-    };
-  await logOrgAction(org.id, user, "player_saved", { detail: { player_id: playerId } });
-  refresh();
-  return { message: "Saved." };
-}
 
 /** Custom field values are staff-only, so they live in their own table (the org_id is filled in from the player). */
 async function saveFieldValues({ supabase }: Admin, rows: { player_id: string; values: FieldValues }[]) {

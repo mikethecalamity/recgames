@@ -71,11 +71,6 @@ export function Switch({
   );
 }
 
-/** A setting that isn't built yet: a greyed-out switch marked "Coming soon". */
-export function ComingSoon({ label, hint }: { label: string; hint?: string }) {
-  return <Switch label={label} hint={hint} badge="Coming soon" disabled title="Coming soon" />;
-}
-
 export function Radio({ label, hint, ...props }: InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string }) {
   return (
     <label className="flex items-start gap-3">

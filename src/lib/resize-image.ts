@@ -32,16 +32,6 @@ export function cropToJpeg(bitmap: ImageBitmap, crop: Crop, size = 512): Promise
   );
 }
 
-/** Shrinks a photo in the browser before upload, square-cropped to the center. */
-export async function resizeImage(file: File, size = 512): Promise<Blob> {
-  const bitmap = await decodeImage(file);
-  try {
-    return await cropToJpeg(bitmap, centerCrop(bitmap.width, bitmap.height), size);
-  } finally {
-    bitmap.close();
-  }
-}
-
 /** Shrinks a logo to fit within `max` px, keeping its shape and transparency (PNG). */
 export async function resizeLogo(file: File, max = 800): Promise<Blob> {
   const bitmap = await decodeImage(file);

@@ -74,10 +74,9 @@ RecDraft's sister app or talk about drafting.
 - **Copied, not shared.** The two are separate repositories with no common package, and the same stack and versions, so
   code moves between them by copying. A fix to a copied file is worth making in both.
 - **Components from RecDraft** (`src/components`):
-  - Unchanged: chip-group, form, pager, password-input, photo-cropper, photo-zoom, picker-sheet, range-slider,
-    reload-notice, scroll-row, sponsor-strip, stepper, tip, trophy, undo-later, fullscreen-button.
+  - Unchanged: password-input, photo-cropper, reload-notice, scroll-row, sponsor-strip, stepper, tip, trophy, undo-later.
   - Lightly changed: `ui.tsx` (Page, Card, Field, Input, Select, Switch, Checkbox, Radio), autosave, segmented,
-    undo-toast, theme-toggle, site-footer, legal, wordmark, update-watcher.
+    form, pager, photo-zoom, picker-sheet, theme-toggle, site-footer, legal, wordmark, update-watcher.
   - RecGames' own: address-input, file-box, logo, privacy-settings, set-boxes, chip-class.
 - **Also from RecDraft** (`src/lib`): accounts, sign-in and invites, site admin and its console, contact form, email and
   texting, players (table, CSV, merge, photos, name matching), logos and sponsors, lock buttons, activity log, season

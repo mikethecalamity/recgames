@@ -53,5 +53,3 @@ export async function leagueRefs(db: Db, leagueId: string, rule: ContactRule): P
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
-
-export const needsContact = (n: number) => `⚠ ${n === 1 ? "1 ref needs" : `${n} refs need`} contact info`;

@@ -5,7 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { accountName } from "./account-name";
 import { settingsSiteAdmins, siteAdminLoginExpired } from "./site-admin-settings";
 import { cache } from "react";
-import { getUser, requireUser } from "./auth";
+import { requireUser } from "./auth";
 import { createAdminClient } from "./supabase/server";
 
 export { settingsSiteAdmins } from "./site-admin-settings";
@@ -109,10 +109,6 @@ export async function requireSiteAdmin(): Promise<User> {
 export async function siteAdminEmails(): Promise<string[]> {
   const { data } = await createAdminClient().from("site_admins").select("email").returns<{ email: string }[]>();
   return [...new Set([...settingsSiteAdmins(), ...(data ?? []).map((a) => a.email.toLowerCase())])];
-}
-
-export async function viewerIsSiteAdmin(): Promise<boolean> {
-  return isSiteAdmin(await getUser());
 }
 
 /**

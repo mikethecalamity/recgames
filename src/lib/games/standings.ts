@@ -21,17 +21,6 @@ export const TIEBREAKERS = [
 ] as const;
 export type Tiebreaker = (typeof TIEBREAKERS)[number];
 
-export const TIEBREAKER_LABELS: Record<Tiebreaker, string> = {
-  set_pct: "Set win %",
-  match_pct: "Match win %",
-  head_to_head: "Head-to-head",
-  point_pct: "Point percentage",
-  point_diff: "Point difference",
-  sets_won: "Sets won",
-  standings_points: "Standings points",
-  points_for: "Points scored",
-};
-
 /** Columns a standings table can show; a league picks which, and their order */
 export const STANDINGS_COLUMNS = [
   "played",

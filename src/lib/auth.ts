@@ -92,13 +92,6 @@ export const requireLeagueAdmin = cache(async (leagueId: string) => {
   return { user, league, org, supabase, role: admin.role, siteAdmin: false };
 });
 
-/** Like requireLeagueAdmin, but only owners (who manage the admin list) pass. */
-export async function requireLeagueOwner(leagueId: string) {
-  const admin = await requireLeagueAdmin(leagueId);
-  if (admin.role !== "owner") throw new Error("Only league owners can do that.");
-  return admin;
-}
-
 async function loadOrgById(orgId: string) {
   const user = await requireUser();
   if (!isUuid(orgId)) notFound();
@@ -127,13 +120,6 @@ export const requireOrgAdmin = cache(async (orgId: string) => {
   }
   return { user, org, supabase, role: admin.role, siteAdmin: false };
 });
-
-/** Like requireOrgAdmin, but only owners (who manage the admin list) pass. */
-export async function requireOrgOwner(orgId: string) {
-  const admin = await requireOrgAdmin(orgId);
-  if (admin.role !== "owner") throw new Error("Only organization owners can do that.");
-  return admin;
-}
 
 /**
  * For the organization's players: org admins and admins of any of its leagues (they build rosters) pass.

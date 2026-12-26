@@ -25,8 +25,3 @@ export function takeDraft<T>(key: string): T | null {
 
 export const RELOAD_MESSAGE =
   "RecGames was just updated (or the connection dropped) while this page was open. Reload to pick up where you left off; your import is kept.";
-
-/** Next's redirect() after a successful action arrives as a thrown error; let it through. */
-export function isRedirect(e: unknown): boolean {
-  return !!e && typeof e === "object" && "digest" in e && String((e as { digest: unknown }).digest).startsWith("NEXT_REDIRECT");
-}

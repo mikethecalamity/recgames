@@ -27,7 +27,6 @@ export function mergeChanges(earlier: Change[], later: Change[]): Change[] {
   return out.filter((c) => c.from !== c.to);
 }
 
-export const onOff = (b: boolean | null | undefined) => (b ? "On" : "Off");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /** "2027-03-01" → "Mar 2027" */
 export const monthLabel = (d: string | null | undefined) => (d ? `${MONTHS[Number(d.slice(5, 7)) - 1] ?? "?"} ${d.slice(0, 4)}` : "None");
