@@ -1,3 +1,4 @@
+import { everyRow } from "@/lib/paged";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -27,7 +28,7 @@ async function Team({ params }: { params: PageProps<"/[org]/admin/leagues/[leagu
   const { league, org, supabase, season } = await loadSeason((await loadLeagueBySlugs(orgSlug, leagueSlug)).league.id, seasonSlug);
   if (!/^[0-9a-f-]{36}$/i.test(teamId)) notFound();
 
-  const [{ data: team }, { data: roster }, { data: everyone }, { data: taken }] = await Promise.all([
+  const [{ data: team }, { data: roster }, everyone, { data: taken }] = await Promise.all([
     supabase
       .from("teams")
       .select("id, name, color")
@@ -45,14 +46,17 @@ async function Team({ params }: { params: PageProps<"/[org]/admin/leagues/[leagu
           players: { first_name: string; last_name: string; player_contacts: { email: string | null; phone: string | null } | null } | null;
         }[]
       >(),
-    supabase
-      .from("players")
-      .select("id, first_name, last_name")
-      .eq("org_id", org.id)
-      .eq("active", true)
-      .order("first_name")
-      .order("last_name")
-      .returns<{ id: string; first_name: string; last_name: string }[]>(),
+    everyRow<{ id: string; first_name: string; last_name: string }>((from, to) =>
+      supabase
+        .from("players")
+        .select("id, first_name, last_name")
+        .eq("org_id", org.id)
+        .eq("active", true)
+        .order("first_name")
+        .order("last_name")
+        .order("id")
+        .range(from, to),
+    ),
     // A player can be on one team per season
     supabase.from("team_players").select("player_id").eq("season_id", season.id).returns<{ player_id: string }[]>(),
   ]);
@@ -69,7 +73,7 @@ async function Team({ params }: { params: PageProps<"/[org]/admin/leagues/[leagu
       href: `/${org.slug}/admin/players/${r.player_id}`,
     }))
     .sort((a, b) => Number(b.captain) - Number(a.captain) || a.name.localeCompare(b.name));
-  const available = (everyone ?? []).filter((p) => !takenIds.has(p.id)).map((p) => ({ id: p.id, name: personName(p) }));
+  const available = everyone.filter((p) => !takenIds.has(p.id)).map((p) => ({ id: p.id, name: personName(p) }));
 
   return (
     <Page title={team.name} back={{ href: `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}/teams`, label: "Teams" }}>

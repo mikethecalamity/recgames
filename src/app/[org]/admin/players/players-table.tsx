@@ -128,7 +128,7 @@ export function PlayersTable({
       phone: d.phone,
       field_values: d.fields,
       confirmedNew,
-    });
+    }).catch((): Awaited<ReturnType<typeof savePlayerRow>> => ({ error: "Couldn't save. Check your connection and try again." }));
     if (result.possibleMatches) return update(row.key, { saving: false, matches: result.possibleMatches });
     if (result.error) return update(row.key, { saving: false, error: result.error });
     const clean: Values = {

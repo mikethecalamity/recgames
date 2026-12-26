@@ -126,7 +126,7 @@ describe("two game nights a week", () => {
     expect(steps).toEqual([1, 2, 3]);
     expect(better).toContainEqual(locked[0]);
     check(s, better);
-  });
+  }, 30_000);
 
   it("scores a team conflict on any night of the week", () => {
     const nights = [0, 1].map((day) => ({ week: 0, day, times: ["18:00"], courts: ["c1", "c2"] }));

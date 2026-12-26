@@ -1,3 +1,4 @@
+import { everyRow } from "@/lib/paged";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -43,23 +44,25 @@ async function PlayerDetails({ params }: { params: PageProps<"/[org]/admin/playe
   if (!player) notFound();
   if (!byId) redirect(`/${org.slug}/admin/players/${player.id}`);
 
-  const [{ data: fields }, { data: everyone }, { data: teams }] = await Promise.all([
+  const [{ data: fields }, others, { data: teams }] = await Promise.all([
     supabase.from("custom_fields").select("*").eq("org_id", org.id).order("sort_order").returns<CustomField[]>(),
-    supabase
-      .from("players")
-      .select("id, slug, first_name, last_name")
-      .eq("org_id", org.id)
-      .neq("id", player.id)
-      .order("first_name")
-      .order("last_name")
-      .returns<(NamedPlayer & { id: string })[]>(),
+    everyRow<NamedPlayer & { id: string }>((from, to) =>
+      supabase
+        .from("players")
+        .select("id, slug, first_name, last_name")
+        .eq("org_id", org.id)
+        .neq("id", player.id)
+        .order("first_name")
+        .order("last_name")
+        .order("id")
+        .range(from, to),
+    ),
     supabase
       .from("team_players")
       .select("is_captain, teams(name), seasons(slug, name, leagues(slug))")
       .eq("player_id", player.id)
       .returns<TeamRow[]>(),
   ]);
-  const others = everyone ?? [];
   const suggestions = findNameMatches(player.first_name, player.last_name, others);
   const memberOf = teams ?? [];
 

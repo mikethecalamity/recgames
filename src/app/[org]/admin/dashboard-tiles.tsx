@@ -54,7 +54,14 @@ export async function PlayersTile({
       .eq("org_id", orgId)
       .order("id")
       .range(from, to),
-  );
+  ).catch(() => null);
+  // One tile that can't load doesn't take the dashboard down
+  if (!players)
+    return (
+      <Tile href={`/${orgSlug}/admin/players`} title="Players" icon="people">
+        Couldn&apos;t load. Reload the page.
+      </Tile>
+    );
   // Same email or phone counts too, as on the Players page
   const duplicates = (
     await possibleDuplicates(

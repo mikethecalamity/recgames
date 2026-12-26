@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 
 /** One choice as a card: its name, a line under it, and a check when it's on. A real radio button or checkbox, so forms read it. */
 export function OptionCard({
@@ -16,7 +16,7 @@ export function OptionCard({
   label: string;
   hint: ReactNode;
   on: boolean;
-  onChange: () => void;
+  onChange: (e: ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
     <label

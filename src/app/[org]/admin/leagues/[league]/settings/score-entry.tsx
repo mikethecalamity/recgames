@@ -37,8 +37,11 @@ export function ScoreEntry({
               label={c.label}
               hint={c.hint}
               on={on}
-              // The last one stays on
-              onChange={() => setPicked(on ? (picked.length > 1 ? picked.filter((v) => v !== c.value) : picked) : [...picked, c.value])}
+              onChange={(e) => {
+                // The last one stays on, and nothing is saved
+                if (on && picked.length === 1) return e.stopPropagation();
+                setPicked(on ? picked.filter((v) => v !== c.value) : [...picked, c.value]);
+              }}
             />
           );
         })}
