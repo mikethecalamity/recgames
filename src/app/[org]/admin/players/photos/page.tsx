@@ -1,3 +1,4 @@
+import { everyRow } from "@/lib/paged";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Page } from "@/components/ui";
@@ -19,13 +20,17 @@ async function Photos({ params }: { params: PageProps<"/[org]/admin/players/phot
   const { org: slug } = await params;
   const { org: found } = await loadOrg(slug);
   const { org, supabase } = await requireOrgStaff(found.id);
-  const { data: players } = await supabase
-    .from("players")
-    .select("id, slug, first_name, last_name, photo_path")
-    .eq("org_id", org.id)
-    .order("first_name")
-    .order("last_name")
-    .returns<{ id: string; slug: string; first_name: string; last_name: string; photo_path: string | null }[]>();
+  const players = await everyRow<{ id: string; slug: string; first_name: string; last_name: string; photo_path: string | null }>(
+    (from, to) =>
+      supabase
+        .from("players")
+        .select("id, slug, first_name, last_name, photo_path")
+        .eq("org_id", org.id)
+        .order("first_name")
+        .order("last_name")
+        .order("id")
+        .range(from, to),
+  );
 
   return (
     <Page title="Import photos" back={{ href: `/${org.slug}/admin/players`, label: "Players" }}>

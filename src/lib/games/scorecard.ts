@@ -13,9 +13,9 @@ const ROLES: ScoreRole[] = ["refs", "coaches", "captains", "players"];
 
 /** What the settings offer. Coaches is a legal value but not offered until leagues can have coaches. */
 export const SCORE_ENTRY_CHOICES: { value: ScoreRole; label: string; hint: string }[] = [
-  { value: "refs", label: "Refs", hint: "The ref's score is final." },
-  { value: "captains", label: "Captains", hint: "A captain enters; the other captain checks it." },
-  { value: "players", label: "All players", hint: "Anyone on either team enters; the other team checks it." },
+  { value: "refs", label: "Refs", hint: "The ref's score is final" },
+  { value: "captains", label: "Captains", hint: "A captain enters; the other captain checks it" },
+  { value: "players", label: "All players", hint: "Anyone on either team enters; the other team checks it" },
 ];
 
 export const DEFAULT_ENTRY: ScoreRole[] = ["captains"];

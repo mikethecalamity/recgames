@@ -1,5 +1,6 @@
 "use server";
 
+import { everyRow } from "@/lib/paged";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { logOrgAction } from "@/lib/activity";
@@ -82,9 +83,10 @@ function stateOf(
 
 const fullName = (first: string, last: string) => `${first} ${last}`.trim();
 
-async function orgPlayers({ org, supabase }: Admin): Promise<NamedPlayer[]> {
-  const { data } = await supabase.from("players").select("slug, first_name, last_name").eq("org_id", org.id).returns<NamedPlayer[]>();
-  return data ?? [];
+function orgPlayers({ org, supabase }: Admin): Promise<NamedPlayer[]> {
+  return everyRow<NamedPlayer>((from, to) =>
+    supabase.from("players").select("slug, first_name, last_name").eq("org_id", org.id).order("id").range(from, to),
+  );
 }
 
 /** Keeps only known fields, with values of the right type. Empty values are dropped. */
@@ -443,12 +445,15 @@ export async function importPlayers(
   if (players.some((p) => p.possibleMatches.length)) return { error: "Answer the possible duplicates first." };
   if (!players.length) return { added: 0, updated: 0 };
 
-  const { data: existing } = await supabase
-    .from("players")
-    .select("id, slug, first_name, last_name, player_field_values(values)")
-    .eq("org_id", org.id)
-    .returns<(Player & { player_field_values: { values: FieldValues } | null })[]>();
-  const bySlug = new Map((existing ?? []).map((p) => [p.slug, p]));
+  const existing = await everyRow<Player & { player_field_values: { values: FieldValues } | null }>((from, to) =>
+    supabase
+      .from("players")
+      .select("id, slug, first_name, last_name, player_field_values(values)")
+      .eq("org_id", org.id)
+      .order("id")
+      .range(from, to),
+  );
+  const bySlug = new Map(existing.map((p) => [p.slug, p]));
 
   // Matched on (org_id, slug); every row has the same keys so bulk upsert never fills a missing column with null.
   const rows = players.map((p) => {

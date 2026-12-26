@@ -1,3 +1,4 @@
+import { everyRow } from "@/lib/paged";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireOrgStaff } from "@/lib/auth";
 import { loadOrg } from "@/lib/org-load";
@@ -19,19 +20,22 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   let csv: string;
   let name: string;
   if (request.nextUrl.searchParams.get("file") === "export") {
-    const { data } = await supabase
-      .from("players")
-      .select("slug, first_name, last_name, player_field_values(values), player_contacts(email, phone)")
-      .eq("org_id", org.id)
-      .order("first_name")
-      .order("last_name")
-      .returns<
-        (Omit<ExportPlayer, "email" | "phone" | "field_values"> & {
-          player_contacts: { email: string | null; phone: string | null } | null;
-          player_field_values: { values: FieldValues } | null;
-        })[]
-      >();
-    const players: ExportPlayer[] = (data ?? []).map((p) => ({
+    const data = await everyRow<
+      Omit<ExportPlayer, "email" | "phone" | "field_values"> & {
+        player_contacts: { email: string | null; phone: string | null } | null;
+        player_field_values: { values: FieldValues } | null;
+      }
+    >((from, to) =>
+      supabase
+        .from("players")
+        .select("slug, first_name, last_name, player_field_values(values), player_contacts(email, phone)")
+        .eq("org_id", org.id)
+        .order("first_name")
+        .order("last_name")
+        .order("id")
+        .range(from, to),
+    );
+    const players: ExportPlayer[] = data.map((p) => ({
       ...p,
       field_values: fieldValuesOf(p),
       email: p.player_contacts?.email,

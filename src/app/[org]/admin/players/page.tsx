@@ -1,3 +1,4 @@
+import { everyRow } from "@/lib/paged";
 import type { Metadata } from "next";
 import { createHash } from "node:crypto";
 import { Suspense } from "react";
@@ -36,25 +37,32 @@ async function Players({
   const imported = count(added) !== null || count(updated) !== null ? { added: count(added) ?? 0, updated: count(updated) ?? 0 } : null;
   const { org: found } = await loadOrg(slug);
   const { org, supabase } = await requireOrgStaff(found.id);
-  const [{ data: fields }, { data: players }, { data: memberships }] = await Promise.all([
+  const [{ data: fields }, players, memberships] = await Promise.all([
     supabase.from("custom_fields").select("*").eq("org_id", org.id).order("sort_order").returns<CustomField[]>(),
-    supabase
-      .from("players")
-      .select("*, player_contacts(*), player_field_values(values)")
-      .eq("org_id", org.id)
-      .order("first_name")
-      .order("last_name")
-      .returns<PlayerWithContact[]>(),
-    supabase
-      .from("team_players")
-      .select("player_id, players!inner(org_id)")
-      .eq("players.org_id", org.id)
-      .returns<{ player_id: string }[]>(),
+    everyRow<PlayerWithContact>((from, to) =>
+      supabase
+        .from("players")
+        .select("*, player_contacts(*), player_field_values(values)")
+        .eq("org_id", org.id)
+        .order("first_name")
+        .order("last_name")
+        .order("id")
+        .range(from, to),
+    ),
+    everyRow<{ player_id: string }>((from, to) =>
+      supabase
+        .from("team_players")
+        .select("player_id, players!inner(org_id)")
+        .eq("players.org_id", org.id)
+        .order("team_id")
+        .order("player_id")
+        .range(from, to),
+    ),
   ]);
 
   // Possible duplicates for Merge & fix, minus pairs marked "not the same"
   const seasonCount = new Map<string, number>();
-  for (const m of memberships ?? []) seasonCount.set(m.player_id, (seasonCount.get(m.player_id) ?? 0) + 1);
+  for (const m of memberships) seasonCount.set(m.player_id, (seasonCount.get(m.player_id) ?? 0) + 1);
   const side = (p: PlayerWithContact) => ({
     id: p.id,
     slug: p.slug,

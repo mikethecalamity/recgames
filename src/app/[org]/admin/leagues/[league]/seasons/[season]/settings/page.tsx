@@ -25,7 +25,7 @@ type Params = PageProps<"/[org]/admin/leagues/[league]/seasons/[season]/settings
 
 export default function SeasonSettingsPage({ params }: { params: Params }) {
   return (
-    <Suspense fallback={<Page title="Settings">Loading…</Page>}>
+    <Suspense fallback={<Page title="Season settings">Loading…</Page>}>
       <SeasonSettings params={params} />
     </Suspense>
   );
@@ -84,7 +84,7 @@ async function SeasonSettings({ params }: { params: Params }) {
   const base = `${leagueAdminPath(org.slug, league.slug)}/seasons/${season.slug}`;
 
   return (
-    <Page title="Settings" back={{ href: base, label: season.name }}>
+    <Page title="Season settings" back={{ href: base, label: season.name }}>
       {season.is_template ? null : season.archived_at ? (
         <p className="text-sm text-amber-700 dark:text-amber-400">
           This season is archived, so its logo and sponsors are read-only. Unarchive it to change them.

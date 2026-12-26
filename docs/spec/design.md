@@ -14,6 +14,8 @@ Read before building or changing any screen. Part of the spec: start at `SPEC.md
 - **Settings save as you go**, with a "Saved" note. The schedule's games don't: a wrong move there touches everyone's
   season, so it has Save and Discard, and a warning before leaving with unsaved changes.
 - **Undo rather than "Are you sure?"** where a delete can wait (RecDraft's trash can with Undo).
+- **Option cards** (`option-card.tsx`) when each choice needs a line to explain it: sponsors, who gets a scorecard (Mike, Dec 26). Never a
+  chip with loose text beside it.
 - **Chips** for a few short choices, dropdowns for many, side by side when they fit. Weekdays are two letters, in one row.
 - **Inherit until changed:** organization → league → season. A season shows the league's value and a way back to it.
 - **Buttons in a list stay in the same place on every row**; long names wrap instead. A game's lock is just an icon: a green button with a

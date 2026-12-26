@@ -102,7 +102,7 @@ export function MatchFormat({ set, kind, sets }: { set: string; kind: "fixed" | 
   return (
     <>
       <fieldset className="space-y-1.5">
-        <legend className="mb-1.5 text-sm font-medium">{set}s</legend>
+        <legend className="mb-1.5 text-sm font-medium">Format</legend>
         <KindPill set={set} value={k} onChange={setK} name="set_format" />
         <p className="text-xs text-neutral-500">
           {k === "fixed" ? `Every ${word} is played and counts.` : `Play until one team has won a majority of the ${word}s.`}

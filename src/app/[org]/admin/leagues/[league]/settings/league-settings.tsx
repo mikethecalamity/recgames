@@ -40,7 +40,7 @@ export function LeagueSettings({
   const zone = TIME_ZONES.some(([v]) => v === league.timezone) ? league.timezone : "America/New_York";
   return (
     <AutoSaveForm action={action} className="space-y-6">
-      <Card title="League settings">
+      <Card title="League">
         <Field label="Sport" hint="Changing it resets the tiebreakers, standings columns and match format to that sport's.">
           <Select name="sport" defaultValue={sport.key}>
             {SPORTS.map((s) => (

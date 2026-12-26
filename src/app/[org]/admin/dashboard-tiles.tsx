@@ -1,3 +1,4 @@
+import { everyRow } from "@/lib/paged";
 import { effectiveScorecards } from "@/lib/games/scorecard-send";
 import { possibleDuplicates } from "@/lib/duplicates";
 import type { requireOrgStaff } from "@/lib/auth";
@@ -40,20 +41,20 @@ export async function PlayersTile({
   orgSlug: string;
   supabase: Awaited<ReturnType<typeof requireOrgStaff>>["supabase"];
 }) {
-  const { data } = await supabase
-    .from("players")
-    .select("id, slug, first_name, last_name, player_contacts(email, phone)")
-    .eq("org_id", orgId)
-    .returns<
-      {
-        id: string;
-        slug: string;
-        first_name: string;
-        last_name: string;
-        player_contacts: { email: string | null; phone: string | null } | null;
-      }[]
-    >();
-  const players = data ?? [];
+  const players = await everyRow<{
+    id: string;
+    slug: string;
+    first_name: string;
+    last_name: string;
+    player_contacts: { email: string | null; phone: string | null } | null;
+  }>((from, to) =>
+    supabase
+      .from("players")
+      .select("id, slug, first_name, last_name, player_contacts(email, phone)")
+      .eq("org_id", orgId)
+      .order("id")
+      .range(from, to),
+  );
   // Same email or phone counts too, as on the Players page
   const duplicates = (
     await possibleDuplicates(

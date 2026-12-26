@@ -150,10 +150,13 @@ function StopSlider({
         aria-valuetext={text}
         className="block h-10 w-full cursor-pointer accent-emerald-600"
       />
-      {/* Each centered under its stop: the thumb is 1rem wide, so the end stops sit half of that in */}
+      {/* Each centered under its stop, the thumb being 1rem wide; the two ends line up with the track instead, so they don't stick out */}
       <div className="flex justify-between px-2" aria-hidden>
         {stops.map((l, i) => (
-          <span key={l} className="flex w-0 justify-center">
+          <span
+            key={l}
+            className={`flex w-0 ${i === 0 ? "-ml-3 justify-start" : i === stops.length - 1 ? "-mr-3 justify-end" : "justify-center"}`}
+          >
             <span
               // Keeps the slider focused, so leaving it doesn't save the old stop first
               onMouseDown={(e) => e.preventDefault()}
