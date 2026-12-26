@@ -6,9 +6,12 @@ import { ThemeToggle } from "./theme-toggle";
 import { Beta } from "./beta";
 import { Wordmark } from "./wordmark";
 
+/** Nobody is on Vercel's previews: they have no database settings, and this is on every page. */
+const signedIn = async () => (process.env.NEXT_PUBLIC_SUPABASE_URL ? getSignedIn() : null);
+
 /** Only for site admins (reads the session, so it streams in after the page). */
 async function SiteAdminLink() {
-  if (!(await isListedSiteAdmin(await getSignedIn()))) return null;
+  if (!(await isListedSiteAdmin(await signedIn()))) return null;
   return (
     <Link prefetch={false} href="/system" className="font-medium text-violet-700 hover:underline dark:text-violet-400">
       Site admin
@@ -26,7 +29,7 @@ function LoginLink() {
 
 /** Login, or Account once signed in (reads the session, so it streams in after the page). */
 async function AccountLink() {
-  if (!(await getSignedIn())) return <LoginLink />;
+  if (!(await signedIn())) return <LoginLink />;
   return (
     <Link prefetch={false} href="/account" className="hover:underline">
       Account

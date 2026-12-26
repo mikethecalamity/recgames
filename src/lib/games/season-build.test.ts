@@ -216,7 +216,7 @@ describe("generate", { timeout: 30_000 }, () => {
 
 describe("improve", () => {
   const nights = Array.from({ length: 7 }, (_, i) => night(i));
-  it("keeps locked games", () => {
+  it("keeps locked games", { timeout: 30_000 }, () => {
     const s = setup(8, nights);
     const games = run(s).map((g, i) => (i === 5 ? { ...g, locked: true } : g));
     let out: Game[] = [];

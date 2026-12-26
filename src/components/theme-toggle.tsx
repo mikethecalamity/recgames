@@ -18,6 +18,9 @@ const OPTIONS = [
   { value: "dark", label: "Dark mode", icon: <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /> },
 ] as const;
 
+/** The account's saved choice. Vercel's previews have no database settings, so nothing is saved there. */
+const account = () => (process.env.NEXT_PUBLIC_SUPABASE_URL ? createClient() : null);
+
 /** Puts it on the page and says which one that is */
 function apply(theme: Theme): "light" | "dark" {
   const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
@@ -52,8 +55,8 @@ export function ThemeToggle() {
     // Logged in: the account's saved choice wins (e.g. set on another device). Read from the session this browser
     // already has, not a call to Supabase on every page load: in RecDraft's stress test a dozen captains arriving at
     // once made the sign-in service the bottleneck. A choice made on another device shows at the next token refresh.
-    const supabase = createClient();
-    supabase.auth.getSession().then(({ data }) => {
+    const supabase = account();
+    supabase?.auth.getSession().then(({ data }) => {
       const saved: unknown = data.session?.user.user_metadata?.theme;
       if (!picked.current && saved !== mine && (saved === "system" || saved === "light" || saved === "dark")) {
         mine = saved;
@@ -79,8 +82,8 @@ export function ThemeToggle() {
     } catch {}
     setShowing(apply(next));
     // Save to the account if logged in (ignored for visitors)
-    const supabase = createClient();
-    supabase.auth.getSession().then(({ data }) => {
+    const supabase = account();
+    supabase?.auth.getSession().then(({ data }) => {
       if (data.session) supabase.auth.updateUser({ data: { theme: next } });
     });
   }
