@@ -38,7 +38,9 @@ What it has to do is in `docs/spec/registration.md`, with mockups at `/help/regi
 - [ ] Payments: Stripe is the suggestion (Shopify and Shop are for stores). Stripe Connect would pay each organization into its
       own account, so RecGames never holds their money. Card details stay on Stripe's page. Check fees and rules when building.
 - [ ] A switch to turn registration off, for a league or for the whole organization (Mike, Dec 26).
-- [ ] Mike to decide: deposits, and free agents.
+- [ ] Send the answers to a Google Sheet, and download them (Mike, Dec 26).
+- [ ] Later: individual sign-ups, for returning and new players (Mike, Dec 26).
+- [ ] Mike to decide: deposits.
 
 ## Monetization (Mike, Dec 26: later)
 

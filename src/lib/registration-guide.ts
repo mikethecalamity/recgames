@@ -87,6 +87,30 @@ Deposit: $100
 - Rent a bat bag +$30
 - Extra practice night +$75`;
 
+const PAGES = `# Fall volleyball: team sign-up
+
+Pages: one per section
+Price: $350
+
+## Welcome
+? Have you been a captain here before?* [yes or no]
+
+## Welcome back
+Only if: Have you been a captain here before? is Yes
+? Same team as last season?* [yes or no]
+? Keep your Tuesday spot? [yes or no]
+
+## New here
+Only if: Have you been a captain here before? is No
+? How did you hear about us? [text]
+? How good is your team?* [pick one]
+- Here for fun
+- Here to win
+
+## Your team
+? Team name* [team name]
+? Captain* [captain]`;
+
 const EVERYTHING = `# Every kind of question
 
 ## Your team
@@ -297,6 +321,14 @@ export const SECTIONS: RegistrationSection[] = [
     ],
   },
   {
+    id: "pages",
+    title: "Pages that depend on an answer",
+    blocks: [
+      "Send returning captains one way and new captains another. Put `Only if` right under a section's title, and the whole section shows only after that answer. Add `Pages: one per section` to make each section its own page. **Try it:** answer Yes, press Next, then go back and answer No.",
+      { form: PAGES },
+    ],
+  },
+  {
     id: "team-info",
     title: "Rosters and anything else you want to know",
     blocks: [
@@ -322,7 +354,10 @@ export const SECTIONS: RegistrationSection[] = [
           ["`- Beginner`", "A choice, under its question"],
           ["`- 10 shirts +$120`", "A choice that adds to the price. `-$50` takes some off"],
           ["`> We'll send a picture`", "A small note under the question"],
-          ["`Only if: Shirts is Yes`", "Asks the question above it only after that answer"],
+          [
+            "`Only if: Shirts is Yes`",
+            "Asks the question above it only after that answer. Right under a `##` title, it's for the whole section",
+          ],
         ],
       },
       "If a line doesn't make sense, the preview will say which one and how to fix it. Nothing opens until it's right.",
@@ -362,6 +397,7 @@ export const SECTIONS: RegistrationSection[] = [
           ],
           ["`Limit: 16 teams`", "Instead of the league's **Max number of teams**"],
           ["`Waitlist: no`", "Closes sign-ups when it's full, with no waitlist"],
+          ["`Pages: one per section`", "Each section is its own page, with Next and Back. Without it, the form is one long page"],
           ["`Price: $400`", "What a team pays. Leave it out if it's free"],
           ["`Price: $60 per player`", "The price for each player on the roster"],
           ["`Price: $350 until August 15, then $400`", "An early price"],
@@ -421,6 +457,7 @@ export const SECTIONS: RegistrationSection[] = [
     id: "you",
     title: "What you'll see",
     blocks: [
+      "Every answer lands in RecGames, under **Registration** on the season's dashboard.",
       {
         mock: "signups",
         says: "Every team in one list: team, captain, division and payment, with totals for teams in, paid and still owed.",
@@ -430,7 +467,7 @@ export const SECTIONS: RegistrationSection[] = [
           "Every sign-up in one list, by league, with who has paid and what they still owe.",
           "Change an answer, move a team to another division or league, or give a refund.",
           "Send a payment request again, or mark a team paid in cash.",
-          "Download everything as a spreadsheet.",
+          "Send every answer to a **Google Sheet**, a row for each team and a column for each question, or download it for Excel.",
         ],
       },
       "A captain who gets in and pays will see this, and get it by email:",
@@ -481,7 +518,7 @@ You are helping a rec sports league organizer write a sign-up form for their sea
 - The first line is \`# Title\`. Then any text, then settings, then sections. A setting after the first section is a mistake, and so is text between the settings and the first section.
 - Dates are written \`August 1, 2027\`, and with a time \`August 1, 2027 at noon\` or \`August 1, 2027 at 7:30 PM\`. Ask what time it opens. The day in an early price has no year: \`until August 15\`.
 - A question is \`? Words\`, then \`*\` if they must answer it, then its type in square brackets: \`? Email* [email]\`. No type means one line of text.
-- Under a question, in any order: its choices (\`- Choice\`), one note (\`> Note\`) and one \`Only if: Question is Answer\`.
+- Under a question, in any order: its choices (\`- Choice\`), one note (\`> Note\`) and one \`Only if: Question is Answer\`. \`Only if\` right under a section's title is for the whole section. For pages, add the setting \`Pages: one per section\`: good for sending returning and new captains different ways.
 - \`[pick one]\`, \`[pick any]\` and \`[dropdown]\` need at least two choices.
 - \`Only if\` names a question above it, word for word without the \`*\`, and one of its answers. For \`[yes or no]\`, the answer is \`Yes\` or \`No\`.
 - Two questions can't have the same words.

@@ -36,7 +36,7 @@ schedule export. Pages don't update live. Not built: coaches, reminders and chan
 analytics, TV view, tournaments, import from RecDraft.
 
 A scorecard text to a real ref arrived on Dec 23, 15 minutes before the game. Never tried for real yet: a scorecard email to a real
-person, and saving a score from the current link page.
+person. A score saved from a ref's link worked on Dec 26 with the real app and a local database, not yet by a real ref.
 
 ## Decisions to keep
 

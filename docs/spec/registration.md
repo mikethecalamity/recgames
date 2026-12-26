@@ -5,7 +5,7 @@ What Mike wants, for when it's built. `/help/registration` shows all of it with 
 
 ## Decided (Mike, Dec 26)
 
-- **A sign-up is for a team**, never one player.
+- **A sign-up is for a team**, for now. Mike wants individuals later, with returning and new players going to different pages.
 - **When more than one league is open, the first page asks which league.** With one open, or from an early sign-up link, it goes straight
   to that form.
 - **Registration templates** belong to the organization, to start a form from.
@@ -13,6 +13,9 @@ What Mike wants, for when it's built. `/help/registration` shows all of it with 
   place in line, never who's ahead.
 - **Approving teams manually is optional** (`Approve: manual`). With it on, every team starts on the waitlist, admins approve them later, and only then is the
   payment request sent. Without it, teams get in as they sign up.
+- **Pages that depend on an answer:** a returning captain goes to one page, a new one to another. `Only if` under a section's title does it, and
+  `Pages: one per section` makes each section a page.
+- **Answers can go to a Google Sheet**, besides showing under the season's Registration.
 - **Extra info about a team**, whatever the organization wants to see, such as a roster ahead of time with just names.
 - **Early sign-up links** for certain teams or emails, before everyone else.
 - **Timed opening:** a day and a time, such as noon. The link is out before then, and the form goes live at that moment.
@@ -36,6 +39,8 @@ What Mike wants, for when it's built. `/help/registration` shows all of it with 
 - Deposits, prices per player, discount codes.
 - **Waivers:** the organization keeps its waiver, and every player signs for themselves from one link the captain sends, with no account.
   Under 18, a parent or guardian signs. A team gets its spot before everyone has signed. Keep the name, the time and the exact words.
+- Captains log in, so RecGames can already know who has been one before: fill that answer in for them.
+- The Google Sheet: decide between connecting a Google account and a private address a Sheet reads (contact info, so it can be turned off).
 - **Partial refunds** keep the spot; only a full one gives it up. RecGames gives its own cut back in proportion.
 
 ## Mind when building

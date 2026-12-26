@@ -5,6 +5,7 @@ import { Checkbox, Field, Input, Select } from "@/components/ui";
 import { chipClass } from "@/components/chip-class";
 import {
   isAsked,
+  isShown,
   paysLater,
   priceLines,
   readPrice,
@@ -14,6 +15,7 @@ import {
   type RegistrationForm,
 } from "@/lib/form-text";
 
+const quiet = "rounded-lg border border-neutral-300 px-4 py-2 font-medium hover:border-emerald-500 dark:border-neutral-700";
 const dollars = (n: number) => `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: n % 1 ? 2 : 0 })}`;
 
 /** The form a guide example makes, to try out: it follows the answers and adds up the price, and sends nothing. */
@@ -26,6 +28,11 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
   // The button that was pressed is gone, so the keyboard goes to the new page
   const go = (to: OpenLeague | null) => {
     setLeague(to);
+    turn(0);
+  };
+  const [step, setStep] = useState(0);
+  const turn = (to: number) => {
+    setStep(to);
     setTried(false);
     requestAnimationFrame(() => top.current?.focus({ preventScroll: true }));
   };
@@ -40,6 +47,10 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
     lines.reduce((n, l) => n + l.amount, 0),
   );
   const today = later ? 0 : Math.min(readPrice(settings.deposit)?.now ?? total, total);
+  // A page each, or everything on one
+  const shown = form.sections.filter((s) => isShown(form, s.when, answers));
+  const paged = !!settings.pages;
+  const last = !paged || step >= shown.length - 1;
   const box = "space-y-6 rounded-xl border border-neutral-200 p-4 sm:p-6 dark:border-neutral-800";
   if (leagues.length > 1 && !league)
     return (
@@ -86,7 +97,7 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
           </p>
         )}
       </header>
-      {form.sections.map((s) => (
+      {(paged ? shown.slice(step, step + 1) : shown).map((s) => (
         <section key={s.title} className="space-y-4">
           {s.title && <p className="font-semibold">{s.title}</p>}
           {s.items.map((x, i) =>
@@ -100,7 +111,7 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
           )}
         </section>
       ))}
-      {lines.length > 0 && (
+      {last && lines.length > 0 && (
         <div
           className="space-y-1 border-t border-neutral-200 pt-4 text-sm tabular-nums dark:border-neutral-800"
           aria-live="polite"
@@ -134,7 +145,20 @@ export function FormPreview({ form, leagues = [] }: { form: RegistrationForm; le
           )}
         </div>
       )}
-      <div className="space-y-2">
+      {paged && (
+        <div className="flex items-center justify-between gap-4 text-sm">
+          <button type="button" disabled={!step} onClick={() => turn(step - 1)} className={`${quiet} disabled:invisible`}>
+            Back
+          </button>
+          <span className="text-neutral-500">
+            Page {step + 1} of {shown.length}
+          </span>
+          <button type="button" disabled={last} onClick={() => turn(step + 1)} className={`${quiet} disabled:invisible`}>
+            Next
+          </button>
+        </div>
+      )}
+      <div className={last ? "space-y-2" : "hidden"}>
         <button
           type="button"
           onClick={() => setTried(true)}

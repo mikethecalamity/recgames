@@ -70,6 +70,9 @@ describe("a form's text", () => {
     ["## A\n? Me [yes or no]\nOnly if: Me is Yes", /name a question above/],
     ["## A\n? B [yes or no]\n? C\nOnly if: B is yes", /answers to "B" are Yes, No/],
     ["## A\n? B [pick one]\n- X +$7.5\n- Y", /price goes last/],
+    ["## A\n? Q [yes or no]\n## B\nOnly if: Q is Maybe\n? R", /"B" waits for "Maybe"/],
+    ["Price: $5 per player\n## A\n? Y [yes or no]\n## B\nOnly if: Y is Yes\n? P [roster 1 to 2]", /always asked/],
+    ["Pages: two", /Pages should look like/],
     ["Cost: $400", /no setting called Cost/],
     ["Price: $5\nPrice: $6", /set twice/],
     ["# Again", /one title/],
@@ -105,6 +108,17 @@ describe("a form's text", () => {
     expect(isAsked(f, last, { "Is this what is wanted?": "Yes", Then: "No" })).toBe(true);
     // Its question was hidden again, so its old answer doesn't count
     expect(isAsked(f, last, { "Is this what is wanted?": "No", Then: "No" })).toBe(false);
+  });
+  it("shows a whole section only after an answer, with what's in it", () => {
+    const f = readForm(
+      "# F\nPrice: $10\n## A\n? Returning? [yes or no]\n## Back again\nOnly if: Returning? is Yes\n? Shirt? [pick one]\n- No\n- Yes +$5\n## New here\nOnly if: Returning? is No\n? How did you find us?",
+    );
+    expect(f.problems).toEqual([]);
+    const shirt = f.sections[1].items[0] as Question;
+    expect(isAsked(f, shirt, {})).toBe(false);
+    expect(isAsked(f, shirt, { "Returning?": "Yes" })).toBe(true);
+    expect(priceLines(f, { "Returning?": "No", "Shirt?": "Yes" }).length).toBe(1);
+    expect(priceLines(f, { "Returning?": "Yes", "Shirt?": "Yes" }).length).toBe(2);
   });
   it("adds up the price, and leaves out choices nobody is asked about", () => {
     const f = readForm(

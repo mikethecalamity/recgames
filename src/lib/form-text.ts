@@ -36,6 +36,7 @@ const SETTINGS = {
   limit: [/^[1-9]\d* teams$/, "16 teams"],
   waitlist: [/^(yes|no)$/i, "yes or no"],
   approve: [/^(automatic|manual)$/i, "automatic or manual"],
+  pages: [/^one per section$/i, "one per section"],
   price: [PRICE, "$400, $60 per player, or $350 until August 15, then $400"],
   deposit: [new RegExp(`^${DOLLARS}$`), "$100"],
   "pay within": [/^[1-9]\d* days$/, "3 days"],
@@ -50,6 +51,10 @@ export interface Choice {
   /** Dollars it adds; less than 0 takes off */
   adds: number;
 }
+interface Condition {
+  question: string;
+  answer: string;
+}
 export interface Question {
   kind: "question";
   label: string;
@@ -58,7 +63,7 @@ export interface Question {
   hint: string | null;
   choices: Choice[];
   /** Only asked when that question has that answer */
-  when: { question: string; answer: string } | null;
+  when: Condition | null;
   /** How many, for a roster */
   count: { min: number; max: number } | null;
 }
@@ -67,7 +72,7 @@ export interface RegistrationForm {
   title: string;
   intro: string[];
   settings: Partial<Record<Setting, string>>;
-  sections: { title: string; items: FormItem[] }[];
+  sections: { title: string; when: Condition | null; items: FormItem[] }[];
   /** What a person has to fix, with its line */
   problems: string[];
 }
@@ -93,7 +98,7 @@ export function readForm(source: string): RegistrationForm {
     const problem = (text: string) => void form.problems.push(`Line ${i + 1}: ${text}`);
     if (!line) return;
     if (line.startsWith("## ")) {
-      form.sections.push({ title: line.slice(3).trim(), items: [] });
+      form.sections.push({ title: line.slice(3).trim(), when: null, items: [] });
       last = null;
     } else if (line.startsWith("# ")) {
       if (form.title) return problem("a form has one title. A section starts with ##");
@@ -122,7 +127,7 @@ export function readForm(source: string): RegistrationForm {
         count: many && { min: Number(many[2]), max: Number(many[3]) },
       };
       questions.set(label, last);
-      if (!form.sections.length) form.sections.push({ title: "", items: [] });
+      if (!form.sections.length) form.sections.push({ title: "", when: null, items: [] });
       form.sections.at(-1)!.items.push(last);
     } else if (line.startsWith("- ") && last) {
       const m = new RegExp(`^(.*\\S)\\s+([+-])${DOLLARS}$`).exec(line.slice(2).trim());
@@ -133,15 +138,18 @@ export function readForm(source: string): RegistrationForm {
       last.hint = line.slice(2).trim();
     } else if (/^[->] /.test(line)) return problem("choices and notes go right under their question");
     else if (/^only if:/i.test(line)) {
-      if (!last) return problem("Only if goes right under its question");
-      if (last.when) return problem("a question has one Only if");
+      // Right under a section's title, it's for the whole section
+      const section = form.sections.at(-1);
+      const target = last ?? (section?.items.length ? null : section);
+      if (!target) return problem("Only if goes right under its question, or its section's title");
+      if (target.when) return problem("only one Only if each");
       const rest = line.slice("only if:".length).trim();
       // The longest name first, so a question with "is" in it still matches
       const about = [...questions.values()]
         .filter((q) => q !== last && rest.startsWith(`${q.label} is `))
         .sort((a, b) => b.label.length - a.label.length)[0];
       if (!about) return problem("Only if has to name a question above it, like: Only if: Shirts is Yes");
-      last.when = { question: about.label, answer: rest.slice(about.label.length + " is ".length) };
+      target.when = { question: about.label, answer: rest.slice(about.label.length + " is ".length) };
     } else {
       const m = /^([a-z][a-z -]*):\s*(.+)$/i.exec(line);
       const name = m?.[1].toLowerCase() as Setting;
@@ -165,12 +173,17 @@ export function readForm(source: string): RegistrationForm {
     const picks = ["pick one", "pick any", "dropdown"].includes(q.type);
     if (picks && q.choices.length < 2) form.problems.push(`"${q.label}" needs at least two choices, each on its own line starting with -`);
     if (!picks && q.choices.length) form.problems.push(`"${q.label}" has choices, so it needs a type like [pick one]`);
-    const about = q.when && questions.get(q.when.question)!;
-    const known = about && answersOf(about);
-    if (known && !known.includes(q.when!.answer))
-      form.problems.push(`"${q.label}" waits for "${q.when!.answer}", but the answers to "${about.label}" are ${known.join(", ")}`);
   }
-  if (readPrice(form.settings.price)?.perPlayer && !all.some((q) => q.count && !q.when))
+  for (const [name, when] of [...all.map((q) => [q.label, q.when] as const), ...form.sections.map((s) => [s.title, s.when] as const)]) {
+    const about = when && questions.get(when.question)!;
+    const known = about && answersOf(about);
+    if (known && !known.includes(when.answer))
+      form.problems.push(`"${name}" waits for "${when.answer}", but the answers to "${about.label}" are ${known.join(", ")}`);
+  }
+  if (
+    readPrice(form.settings.price)?.perPlayer &&
+    !form.sections.some((s) => !s.when && s.items.some((q) => q.kind === "question" && q.count && !q.when))
+  )
     form.problems.push("A price per player needs a roster question that's always asked, like: ? Players* [roster 6 to 12]");
   if (/^manual$/i.test(form.settings.approve ?? "") && /^no$/i.test(form.settings.waitlist ?? ""))
     form.problems.push("With Approve: manual, every team starts on the waitlist, so take out Waitlist: no");
@@ -187,14 +200,15 @@ export interface OpenLeague {
 
 const questionsOf = (form: RegistrationForm) => form.sections.flatMap((s) => s.items.filter((x): x is Question => x.kind === "question"));
 
-/** Whether a question is asked, given the answers so far. A question that waits on a hidden one is hidden too. */
-export function isAsked(form: RegistrationForm, q: Question, answers: Answers): boolean {
-  if (!q.when) return true;
+/** Whether a section or a question is shown, given the answers so far. What waits on something hidden is hidden too. */
+export function isShown(form: RegistrationForm, when: Condition | null, answers: Answers): boolean {
+  if (!when) return true;
   // Only questions above it can be named, so this ends
-  const about = questionsOf(form).find((x) => x.label === q.when!.question);
-  if (!about || !isAsked(form, about, answers)) return false;
-  return [answers[about.label]].flat().includes(q.when.answer);
+  const about = questionsOf(form).find((x) => x.label === when.question);
+  return !!about && isAsked(form, about, answers) && [answers[about.label]].flat().includes(when.answer);
 }
+export const isAsked = (form: RegistrationForm, q: Question, answers: Answers): boolean =>
+  isShown(form, form.sections.find((s) => s.items.includes(q))!.when, answers) && isShown(form, q.when, answers);
 
 /** Whether a team pays only once it's let in: teams are approved manually, or its league is full. */
 export const paysLater = (form: RegistrationForm, league?: OpenLeague) =>
@@ -204,7 +218,7 @@ export const paysLater = (form: RegistrationForm, league?: OpenLeague) =>
 export function priceLines(form: RegistrationForm, answers: Answers, league?: OpenLeague): { label: string; amount: number }[] {
   const price = readPrice(form.settings.price);
   const asked = questionsOf(form).filter((q) => isAsked(form, q, answers));
-  const roster = asked.find((q) => q.count && !q.when);
+  const roster = asked.find((q) => q.count);
   const count = Number((roster && answers[roster.label]) ?? roster?.count!.min ?? 1);
   const base = league
     ? { label: league.name, amount: league.price }
