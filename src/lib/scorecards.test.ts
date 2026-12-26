@@ -23,7 +23,7 @@ const tables = (): Record<string, unknown[]> => ({
 function query(table: string) {
   let patch: Record<string, unknown> | undefined;
   const q: Record<string, unknown> = {};
-  for (const m of ["select", "is", "in", "gte", "order", "range", "single"]) q[m] = () => q;
+  for (const m of ["select", "is", "in", "gte", "order", "range", "single", "neq"]) q[m] = () => q;
   q.eq = (column: string, value: unknown) => {
     if (patch && column === "id") Object.assign(sends.find((s) => s.id === value)!, patch);
     return q;
@@ -256,8 +256,8 @@ describe("send scorecards now", () => {
       night,
       textsOff: false,
       refs: [
-        { officialId: "o1", name: "Sam Reed", games: 1, phone: true, email: true },
-        { officialId: "o2", name: "Pat Gray", games: 0, phone: false, email: false },
+        { officialId: "o1", name: "Sam Reed", games: 1, phone: true, email: true, usual: ["text"] },
+        { officialId: "o2", name: "Pat Gray", games: 0, phone: false, email: false, usual: [] },
       ],
     });
   });
@@ -277,6 +277,13 @@ describe("send scorecards now", () => {
     const again = await sendRefsNow("e1", "https://x.app", night, [pick("o1", true, false)]);
     expect(again).toMatchObject({ sent: 0, failed: [expect.not.stringContaining("5550100000")] });
     expect(sends.map((x) => x.status)).toEqual(["sent", "sent"]);
+  });
+
+  it("asked about a ref who got theirs meanwhile, sends nothing", async () => {
+    sends.push({ id: "s1", player_id: "p1", kind: "ref", channel: "text", status: "sent", claimed_at: "2027-01-05T00:00:00Z" });
+    const r = await sendRefsNow("e1", "https://x.app", night, [pick("o1", true, true)], true);
+    expect(r).toMatchObject({ sent: 0, failed: [expect.stringContaining("already sent"), expect.stringContaining("already sent")] });
+    expect([texts, mails]).toEqual([0, 0]);
   });
 
   it("leaves one that's being sent right now alone", async () => {
